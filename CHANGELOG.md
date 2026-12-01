@@ -28,6 +28,8 @@
 - bug fix: Show shared held and worn item appearances without opening a player's profile.
 - bug fix: Detect Gyrokinetic Wand left-click casts from mana feedback and distant ability sounds.
 - bug fix: Keep shared equipment visible while its direct connection is healthy and refresh the authenticated fallback.
+- bug fix: Keep shared positions updating when players move beyond entity range.
+- bug fix: Recover missing Hypixel instance IDs from the SkyBlock sidebar and show how many shared positions are received.
 
 ## 3.2.0
 

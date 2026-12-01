@@ -82,7 +82,7 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
             var kept=new HashMap<>(appearanceSnapshot);kept.keySet().retainAll(view.appearancePlayers());appearanceSnapshot=Map.copyOf(kept);
         }
         desired=view;block=new Block(hand,hand==BlockHand.NONE?"":itemId);this.position=position;
-        if(!view.equals(sent)){statusSnapshot="Connecting";nextStatusSnapshot=0;}
+        if(sent==null||!sameScope(view,sent)){statusSnapshot="Connecting";nextStatusSnapshot=0;}
     }
     static boolean sameScope(View a,View b){return a.world().equals(b.world())&&a.roster().equals(b.roster())&&a.environment()==b.environment()&&a.esp()==b.esp()&&a.p2p()==b.p2p()&&a.audience().equals(b.audience());}
     static int positionInterval(boolean udp,int recommendation){return Math.clamp(recommendation,udp?200:500,1000);}
@@ -92,7 +92,7 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         if(previous.hand()!=hand||!previous.itemId().equals(value))block=new Block(hand,value);
     }
     public boolean closed(){return closed;}
-    public synchronized boolean ready(){return ready&&!closed&&desired.equals(sent)&&acknowledged==scope;}
+    public synchronized boolean ready(){return ready&&!closed&&sent!=null&&sameScope(desired,sent)&&acknowledged==scope;}
     public String status(){return statusSnapshot;}
     synchronized boolean usingUdpRelay(){return udpSelected;}
     public Set<UUID> directPeers(){return directSnapshot;}
@@ -110,7 +110,8 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         lines.add("Position audience="+desired.audience().mode()+"; selected recipients="+(desired.audience().members().size()+desired.audience().names().size())+"; receive shared positions="+desired.audience().receive());
         if(forceWss)lines.add("P2P: Disabled by forced WSS transport.");
         else if(!desired.p2p())lines.add("P2P: Disabled by local setting or missing party position sharing.");
-        else if(desired.world().isEmpty())lines.add("P2P: Waiting for a valid world from Hypixel Mod API.");
+        else if(desired.world().isEmpty())lines.add("P2P: Waiting for a verified Hypixel instance.");
+        lines.add("Fresh positions received: "+teammates.size());
         lines.addAll(peers.diagnostics(now,udpSelected?route.udpMs():route.wssMs()));
         return List.copyOf(lines);
     }

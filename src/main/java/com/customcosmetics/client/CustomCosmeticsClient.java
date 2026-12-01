@@ -48,6 +48,7 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
         ModErrors.run(ModErrors.Key.SNAPLOOK, com.customcosmetics.features.camera.CameraZoom::init);
         ModErrors.run(ModErrors.Key.SKINS, com.customcosmetics.features.skins.LocalSkins::init);
         ModErrors.run(ModErrors.Key.SYNC, PresenceSync::init);
+        ModErrors.run(ModErrors.Key.WORLD, com.customcosmetics.features.animations.PresenceWorld::init);
         com.customcosmetics.sync.ModModeration.init();
         ModErrors.run(ModErrors.Key.PARTY, com.customcosmetics.features.party.PartyFeatures::init);
         ModErrors.run(ModErrors.Key.NICK_HIDER, NickHider::init);
@@ -66,7 +67,6 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
         // Callback objects are built once; ordinary ticks do not allocate guard lambdas.
         var steps = new java.util.ArrayList<>(java.util.List.of(
             new TickStep(ModErrors.Key.CREATURE,com.customcosmetics.features.creature.CreatureModels::tick),
-            new TickStep(ModErrors.Key.WORLD,c->{if(com.customcosmetics.sync.RemoteAccess.online())com.customcosmetics.features.animations.PresenceWorld.init();}),
             new TickStep(ModErrors.Key.CONFIG,c->ConfigManager.flushPendingSave()),
             new TickStep(ModErrors.Key.GAMEPLAY,com.customcosmetics.features.gameplay.LobbyMarker::tick),
             new TickStep(ModErrors.Key.SIZE,com.customcosmetics.features.smolpeople.SmolPlayers::tick),

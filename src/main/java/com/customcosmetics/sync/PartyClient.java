@@ -44,13 +44,14 @@ public final class PartyClient implements WebSocket.Listener,AutoCloseable{
         if(!scope.equals(desired))positions.accept(Map.of());
         desired=scope;this.position=position;
     }
-    public boolean ready(){return ready&&!closed;}
+    public boolean ready(){return ready&&!closed&&RemoteAccess.online();}
     public synchronized boolean sharingReady(){return ready()&&!desired.roster().empty()&&desired.equals(acknowledgedScope);}
     public boolean closed(){return closed;}
     public boolean chat(String text){return ready()&&desired.chat()&&PartyChatRules.valid(text)&&outgoing.offer(new Pending(desired,text));}
     private void send(JsonObject body){sending=socket.sendText(body.toString(),true);}
     private synchronized void pump(){
         if(closed||socket==null)return;
+        if(!RemoteAccess.online()){close();return;}
         if(sending!=null&&!sending.isDone())return;
         if(sending!=null&&sending.isCompletedExceptionally()){close();return;}
         if(!ready){if(System.currentTimeMillis()-started>=10000)close();return;}

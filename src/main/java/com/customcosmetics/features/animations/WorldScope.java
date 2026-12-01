@@ -33,6 +33,11 @@ public final class WorldScope {
         }
         return host.equals("hypixel.net") || host.endsWith(".hypixel.net");
     }
+    static boolean isPublicHypixelAddress(String address) {
+        int port = address.indexOf(':');
+        String host = port < 0 ? address : address.substring(0, port);
+        return isHypixelHost(address) && Set.of("hypixel.net", "mc.hypixel.net", "play.hypixel.net").contains(host);
+    }
     public static String hash(String key) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8))); }
         catch (java.security.NoSuchAlgorithmException impossible) { throw new AssertionError(impossible); }

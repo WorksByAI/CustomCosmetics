@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.animations;
 
+import com.customcosmetics.features.map.DungeonSidebarReader;
 import com.customcosmetics.features.waypoint.SkyblockIslands;
 import net.minecraft.client.Minecraft;
 import java.util.Locale;
@@ -9,7 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-/** Official Hypixel location events, plus a local list of nearby loaded players. */
+/** Hypixel instance identity and a separate interest list for nearby entities. */
 public final class PresenceWorld {
     private static boolean initialized;
     private static Object connection;
@@ -18,11 +19,14 @@ public final class PresenceWorld {
     private static boolean hypixel;
     private static String gameType, islandMode = "";
     private static GameLocation reportedLocation;
+    private static DungeonSidebarReader.Snapshot cachedSidebar;
+    private static GameLocation sidebarLocation;
+    private static String sidebarWorld = "";
     private static Object sidebarTitle;
     private static boolean sidebarSkyblock;
     private static final Scope EMPTY = new Scope("", Set.of());
     private static String locationWorld = "", cachedHost = "", normalizedHost = "", cachedWorldKey = "", cachedWorldHash = "";
-    private static boolean hypixelHost;
+    private static boolean hypixelHost, publicHypixelHost;
     private static Scope cachedScope;
     private static Object cachedLevel,cachedPlayer;
     private static int cachedTick,cachedDistance;
@@ -32,7 +36,10 @@ public final class PresenceWorld {
 
     public static GameLocation gameLocation(Minecraft client) {
         context(client);
-        return client.player != null && client.level != null && !client.hasSingleplayerServer() ? reportedLocation : null;
+        if (!inMultiplayerWorld(client)) return null;
+        if (reportedLocation != null) return reportedLocation;
+        readSidebarLocation(client);
+        return sidebarLocation;
     }
 
     static GameLocation describeLocation(String instance, String gameType, String mode) {
@@ -64,12 +71,45 @@ public final class PresenceWorld {
         if(title!=sidebarTitle){sidebarTitle=title;sidebarSkyblock=title!=null&&title.getString().toUpperCase(Locale.ROOT).contains("SKYBLOCK");}
         return sidebarSkyblock;
     }
-    /** Cheap render-time check; do not rebuild the nearby-player interest list for every marker frame. */
-    public static boolean hasHypixelLocation(Minecraft client){
-        return client.player!=null&&client.level!=null&&!client.hasSingleplayerServer()&&connection==client.getConnection()&&hypixel&&!locationWorld.isEmpty();
+    /** Do not rebuild the nearby-player interest list to check position-sharing eligibility. */
+    public static boolean hasHypixelLocation(Minecraft client) {
+        context(client);
+        return inMultiplayerWorld(client) && !hypixelWorld(client).isEmpty();
+    }
+    public static String locationSource(Minecraft client) {
+        if (!hasHypixelLocation(client)) return "unknown";
+        return locationWorld.isEmpty() ? "SkyBlock sidebar" : "Hypixel Mod API";
     }
     public static String appearanceWorld(Minecraft client) {
-        return hasHypixelLocation(client) && "SKYBLOCK".equals(gameType) ? locationWorld : "";
+        context(client);
+        return inMultiplayerWorld(client) && "SKYBLOCK".equals(gameType) ? locationWorld : "";
+    }
+    private static boolean inMultiplayerWorld(Minecraft client) {
+        return client.player != null && client.level != null && client.getConnection() != null && !client.hasSingleplayerServer();
+    }
+    private static String hypixelWorld(Minecraft client) {
+        if (!locationWorld.isEmpty()) return locationWorld;
+        readSidebarLocation(client);
+        return sidebarWorld;
+    }
+    private static void readSidebarLocation(Minecraft client) {
+        if (!hypixel && !publicHypixelHost) {
+            clearSidebarLocation();
+            return;
+        }
+        var sidebar = DungeonSidebarReader.read(client);
+        if (sidebar == cachedSidebar) return;
+        cachedSidebar = sidebar;
+        var location = HypixelSidebarLocation.read(sidebar.title(), sidebar.rows(), sidebar.detected());
+        if (location == null) sidebarWorld = "";
+        else if (sidebarLocation == null || !location.serverId().equals(sidebarLocation.serverId()))
+            sidebarWorld = WorldScope.hash(WorldScope.hypixelKey(environment, location.serverId()));
+        sidebarLocation = location;
+    }
+    private static void clearSidebarLocation() {
+        cachedSidebar = null;
+        sidebarLocation = null;
+        sidebarWorld = "";
     }
 
     public static void init() {
@@ -88,7 +128,9 @@ public final class PresenceWorld {
         var source = client.getConnection();
         client.execute(() -> {
             if (source == null || source != client.getConnection()) return;
-            connection = source; hypixel = true; update.run();cachedScope=null;
+            context(client);
+            hypixel = true; update.run();cachedScope=null;
+            clearSidebarLocation();
             String key = WorldScope.hypixelKey(environment, instance);
             locationWorld = key.isEmpty() ? "" : WorldScope.hash(key);
             reportedLocation = describeLocation(instance, gameType, islandMode);
@@ -100,14 +142,17 @@ public final class PresenceWorld {
             connection = client.getConnection(); instance = ""; hypixel = false; environment = 0;cachedScope=null;
             gameType=null;islandMode="";reportedLocation=null;sidebarTitle=null;sidebarSkyblock=false;
             locationWorld = ""; cachedWorldKey = cachedWorldHash = "";
+            clearSidebarLocation();
         }
         var server = client.getCurrentServer();
         String host = server == null ? "" : server.ip;
         if (!Objects.equals(host, cachedHost)) {
             cachedHost = host; normalizedHost = host.toLowerCase(Locale.ROOT);
-            hypixelHost = WorldScope.isHypixelHost(host); cachedScope = null;
+            hypixelHost = WorldScope.isHypixelHost(host);
+            publicHypixelHost = WorldScope.isPublicHypixelAddress(normalizedHost);
+            cachedScope = null;
         }
-        if(client.level==null||client.player==null){cachedScope=null;cachedLevel=cachedPlayer=null;}
+        if(client.level==null||client.player==null){cachedScope=null;cachedLevel=cachedPlayer=null;clearSidebarLocation();}
     }
     public static Scope read(Minecraft client) {
         context(client);
@@ -115,7 +160,7 @@ public final class PresenceWorld {
         int distance=client.options.getEffectiveRenderDistance();
         if(cachedScope!=null&&cachedLevel==client.level&&cachedPlayer==client.player&&cachedTick==client.player.tickCount&&cachedDistance==distance)return cachedScope;
         String world;
-        if (hypixel || hypixelHost) world = hypixel ? locationWorld : "";
+        if (hypixel || hypixelHost) world = hypixelWorld(client);
         else {
             String key = normalizedHost.isEmpty() ? "" : normalizedHost + ":" + client.level.dimension().identifier();
             if (!key.equals(cachedWorldKey)) {

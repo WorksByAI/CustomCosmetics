@@ -27,6 +27,20 @@ class WorldScopeTest {
             new WorldScope.Candidate(id, 1), new WorldScope.Candidate(UUID.randomUUID(), -1),
             new WorldScope.Candidate(UUID.randomUUID(), Double.POSITIVE_INFINITY)), 2));
     }
+    @Test void verifiedSidebarFallbackMatchesOfficialScopeAndRejectsOtherWorlds() {
+        var hub = HypixelSidebarLocation.read("§6SKYBLOCK", List.of("§712/01/26 §8m105BB", "⏣ Village"), false);
+        assertEquals(new PresenceWorld.GameLocation("mini105BB", "Village"), hub);
+        var dungeon = HypixelSidebarLocation.read("SKYBLOCK", List.of("12/01/26  m115AA", "⏣ The Catacombs (M7)"), true);
+        assertEquals(new PresenceWorld.GameLocation("mini115AA", "Dungeons"), dungeon);
+        assertEquals(WorldScope.hypixelKey(Environment.PRODUCTION.getId(), "mini105BB"), WorldScope.hypixelKey(0, hub.serverId()));
+        assertNotEquals(WorldScope.hypixelKey(0, hub.serverId()), WorldScope.hypixelKey(0, dungeon.serverId()));
+        assertNull(HypixelSidebarLocation.read("HYPIXEL", List.of("12/01/26 m105BB"), false));
+        assertNull(HypixelSidebarLocation.read("SKYBLOCK", List.of("⏣ Village", "m105BB"), false));
+        assertNull(HypixelSidebarLocation.read("SKYBLOCK", List.of("12/01/26 m105BB", "12/01/26 m115AA"), false));
+        assertTrue(WorldScope.isPublicHypixelAddress("mc.hypixel.net:25565"));
+        assertFalse(WorldScope.isPublicHypixelAddress("alpha.hypixel.net"));
+        assertFalse(WorldScope.isPublicHypixelAddress("hypixel.net.evil.test"));
+    }
     @Test void realOfficialApiHelloAndLocationChangeInstanceWithoutChatCommands() {
         var env = new AtomicInteger(-1); var instance = new AtomicReference<String>();var game=new AtomicReference<String>();var mode=new AtomicReference<String>();
         assertTrue(HypixelLocationBridge.register(getClass().getClassLoader(), env::set, location -> {instance.set(location.instance());game.set(location.gameType());mode.set(location.mode());}));

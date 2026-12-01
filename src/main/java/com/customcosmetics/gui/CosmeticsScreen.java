@@ -1045,7 +1045,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             ConfigManager.partyNametagMode="distance".equals(ConfigManager.partyNametagMode)?"fixed":"distance";changed();rebuildWidgets();
         },false);
         sliderRow("Nametag Size","",()->ConfigManager.partyNametagSize,.5,3,.1,1,v->ConfigManager.partyNametagSize=v);
-        toggleRow("Distant Markers","Requires Hypixel Mod API and both players sharing positions.",()->ConfigManager.partyFarMarkers,v->ConfigManager.partyFarMarkers=v);
+        toggleRow("Distant Markers","Show teammates who share positions in your Hypixel instance, even when their character is out of range.",()->ConfigManager.partyFarMarkers,v->ConfigManager.partyFarMarkers=v);
         label("Without Mod API: /p list for nearby ESP and chat.",contentX,rowY+4,DIM,contentWidth);rowY+=24;
     }
 
@@ -2327,6 +2327,12 @@ public final class CosmeticsScreen extends ThemedScreen {
         var roster = com.customcosmetics.features.party.PartyFeatures.roster();
         connectionRosterTitle = roster.title(); connectionRosterSource = roster.sourceLabel();
         String status = com.customcosmetics.sync.RealtimeSync.connectionStatus();
+        if (status.startsWith("Connected") && (com.customcosmetics.features.party.PartyFeatures.sharingPositions()
+                || com.customcosmetics.features.party.PositionSharing.enabled())) {
+            int received = com.customcosmetics.sync.PartySync.teammates().size();
+            status += com.customcosmetics.features.animations.PresenceWorld.hasHypixelLocation(minecraft)
+                ? "\nPositions received: " + received : "\nPositions: Waiting for Hypixel instance";
+        }
         if (!status.equals(connectionSummary)) { connectionSummary = status; connectionLines = status.lines().toList(); }
     }
 
