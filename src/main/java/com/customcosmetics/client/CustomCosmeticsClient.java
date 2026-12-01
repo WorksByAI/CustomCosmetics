@@ -61,6 +61,7 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
         ModErrors.run(ModErrors.Key.GAMEPLAY,com.customcosmetics.features.gameplay.MissingEnchants::init);
         ModErrors.run(ModErrors.Key.GAMEPLAY, com.customcosmetics.features.gameplay.SeymourColors::init);
         ModErrors.run(ModErrors.Key.GAMEPLAY, com.customcosmetics.features.gameplay.TooltipTweaks::init);
+        ModErrors.run(ModErrors.Key.ITEM_COOLDOWN, com.customcosmetics.features.hud.ItemCooldown::init);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> ModErrors.attempt(ModErrors.Key.COMMANDS,()->SyncCommands.register(dispatcher)));
         // Callback objects are built once; ordinary ticks do not allocate guard lambdas.
         var steps = new java.util.ArrayList<>(java.util.List.of(

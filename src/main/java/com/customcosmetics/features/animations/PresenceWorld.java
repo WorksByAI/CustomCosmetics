@@ -68,6 +68,9 @@ public final class PresenceWorld {
     public static boolean hasHypixelLocation(Minecraft client){
         return client.player!=null&&client.level!=null&&!client.hasSingleplayerServer()&&connection==client.getConnection()&&hypixel&&!locationWorld.isEmpty();
     }
+    public static String appearanceWorld(Minecraft client) {
+        return hasHypixelLocation(client) && "SKYBLOCK".equals(gameType) ? locationWorld : "";
+    }
 
     public static void init() {
         if (initialized) return;

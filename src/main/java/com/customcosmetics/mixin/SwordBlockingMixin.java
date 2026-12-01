@@ -12,18 +12,23 @@ import com.customcosmetics.features.blocking.BlockHand;
 import com.customcosmetics.features.blocking.BlockingPose;
 import com.customcosmetics.features.blocking.SwordBlocking;
 import com.customcosmetics.features.animations.ViewModelAnimations;
+import com.customcosmetics.compatibility.SwingAccess;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -185,22 +190,33 @@ public final class SwordBlockingMixin {
         }
     }
 
-    @Mixin(value = PlayerModel.class, priority = 900)
+    @Mixin(ArmedEntityRenderState.class)
+    public static class ThirdPersonSwing {
+        @Inject(method = "extractArmedEntityRenderState", at = @At("TAIL"))
+        private static void customcosmetics$redirectEmptyHandSwing(LivingEntity entity, ArmedEntityRenderState state,
+                ItemModelResolver resolver, float partialTick, CallbackInfo ci) {
+            if (!(entity instanceof Player player)) return;
+            BlockHand blocking = SwordBlocking.hand(player);
+            if (blocking == BlockHand.NONE) return;
+            InteractionHand guard = blocking == BlockHand.MAIN ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+            InteractionHand swing = SwingAccess.hand(player);
+            if (swing != guard && player.getItemInHand(swing).isEmpty()) SwingAccess.replaceRenderHand(state, guard, state.mainArm);
+        }
+    }
+
+    @Mixin(value = HumanoidModel.class, priority = 900)
     public static class ThirdPerson {
-        @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("TAIL"))
-        private void customcosmetics$blockPose(AvatarRenderState state, CallbackInfo ci) {
+        @Inject(method = "setupAttackAnimation", at = @At("HEAD"))
+        private void customcosmetics$blockPose(HumanoidRenderState state, CallbackInfo ci) {
+            if (!(state instanceof AvatarRenderState avatar)) return;
             var level = Minecraft.getInstance().level;
-            if (level == null || !(level.getEntity(state.id) instanceof Player player)) return;
+            if (level == null || !(level.getEntity(avatar.id) instanceof Player player)) return;
             BlockHand blocking = SwordBlocking.hand(player);
             if (blocking == BlockHand.NONE) return;
             HumanoidArm arm = blocking == BlockHand.MAIN ? player.getMainArm() : player.getMainArm().getOpposite();
-            PlayerModel model = (PlayerModel) (Object) this;
-            var part = arm == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
-            part.xRot = part.xRot * 0.5f - 0.9424778f;
-            part.yRot = 0;
-            part.zRot = 0;
-            // Sleeves are children of the arms in 26.1+, so they already inherit this pose.
-            // Copying it to the child rotates the sleeve twice and survives vanilla's bare-hand reset.
+            var model = (HumanoidModel<?>) (Object) this;
+            var pose = arm == HumanoidArm.RIGHT ? state.rightArmPose : state.leftArmPose;
+            BlockingPose.thirdPersonArm(model.getArm(arm), arm, pose == HumanoidModel.ArmPose.ITEM);
         }
     }
 }

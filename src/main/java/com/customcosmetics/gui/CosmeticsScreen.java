@@ -5,6 +5,7 @@ import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.compatibility.NativeFileDialogs;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.hud.HudLayout;
+import com.customcosmetics.features.hud.ItemCooldown;
 import com.customcosmetics.features.hud.PurseDisplay;
 import com.customcosmetics.features.nickname.NickHider;
 import com.customcosmetics.features.nickname.SkyBlockLevel;
@@ -25,6 +26,8 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -40,7 +43,7 @@ import static com.customcosmetics.gui.PinkUi.*;
 public final class CosmeticsScreen extends ThemedScreen {
     public enum Page {
         MAIN, SIZE, NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS, ANIMATIONS, DAMAGE, ITEMS, ACCESSORIES, MAP, PARTY, LOCATION_SHARING, SKINS, SYNC, THEME, MODULES, SEARCH, EXPERIMENTAL,
-        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, TEXT_COLORS, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, LOBBY_MARKER, BOBBY, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY;
+        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, TEXT_COLORS, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, LOBBY_MARKER, BOBBY, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN;
 
         boolean qolOption() { return switch (this) {
             case HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, INVENTORY_BLUR,
@@ -216,6 +219,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case PLAYER_SPIN -> playerSpin();
             case LOBBY_MARKER -> lobbyMarker();
             case TOOLTIP_TWEAKS -> tooltipTweaks();
+            case ITEM_COOLDOWN -> itemCooldown();
             case DROP_2D -> {toggleRow("2D Drop","Render dropped items as flat sprites facing the camera.",()->ConfigManager.droppedItems2dEnabled,v->ConfigManager.droppedItems2dEnabled=v);}
             case ITEMS -> itemCosmetics();
             case MAP -> mapEditor();
@@ -348,6 +352,7 @@ public final class CosmeticsScreen extends ThemedScreen {
                 resetKeys("key.customcosmetics.zoom");
             }
             case SEYMOUR -> ConfigManager.resetSettings("seymour*");
+            case ITEM_COOLDOWN -> ConfigManager.resetSettings("itemCooldown*");
             case TOOLTIP_TWEAKS -> {
                 ConfigManager.resetSettings("tooltip*", "missingEnchants*");
                 resetKeys("key.customcosmetics.tooltip_hex");
@@ -402,6 +407,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case PLAYER_SPIN -> "Player Spin";
             case LOBBY_MARKER -> "Lobby Marker";
             case TOOLTIP_TWEAKS -> "Tooltip Tweaks";
+            case ITEM_COOLDOWN -> "Item Cooldown";
             case DROP_2D -> "2D Drop";
             case ITEMS -> "Item Customization";
             case MAP -> "Map Editor";
@@ -455,6 +461,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         navSection(Section.SKYBLOCK);
         navItem("Animations", Page.ANIMATIONS);
         navItem("Damage Splash", Page.DAMAGE);
+        navItem("Item Cooldown", Page.ITEM_COOLDOWN);
         navItem("Item Customization", Page.ITEMS);
         navItem("Lobby Marker", Page.LOBBY_MARKER);
         navItem("Map Editor", Page.MAP);
@@ -476,7 +483,7 @@ public final class CosmeticsScreen extends ThemedScreen {
                  BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS -> Section.APPEARANCE;
             case PARTY, LOCATION_SHARING, POSITION_RECIPIENTS -> Section.CONNECTIONS;
             case EXPERIMENTAL, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, BOBBY, ZOOM -> Section.QOL;
-            case ANIMATIONS, DAMAGE, ITEMS, MAP, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, PACK_DISABLER, LOBBY_MARKER, SEYMOUR, TOOLTIP_TWEAKS -> Section.SKYBLOCK;
+            case ANIMATIONS, DAMAGE, ITEMS, MAP, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, PACK_DISABLER, LOBBY_MARKER, SEYMOUR, TOOLTIP_TWEAKS, ITEM_COOLDOWN -> Section.SKYBLOCK;
             default -> null;
         };
     }
@@ -1733,6 +1740,48 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Seymour Analyzer", "Show the closest dye and color difference on dyed armor tooltips.",
             () -> ConfigManager.seymourEnabled, value -> ConfigManager.seymourEnabled = value);
         toggleRow("Match Fade Dyes", "", () -> ConfigManager.seymourFadeDyes, value -> ConfigManager.seymourFadeDyes = value);
+    }
+
+    private void itemCooldown() {
+        toggleRow("Item Cooldown", "Show ability countdowns on SkyBlock items in your hotbar and inventory.",
+            () -> ConfigManager.itemCooldownEnabled, value -> ConfigManager.itemCooldownEnabled = value);
+        dropdown("Display Mode", List.of("text", "both", "background"), List.of("Text Only", "Text + Background", "Background Only"),
+            () -> ConfigManager.itemCooldownDisplay, value -> ConfigManager.itemCooldownDisplay = value);
+        dropdown("Decimals", List.of("off", "final", "always"), List.of("Off", "Below 1.6 seconds", "Always"),
+            () -> ConfigManager.itemCooldownDecimals, value -> ConfigManager.itemCooldownDecimals = value);
+        toggleRow("Ready Indicator", "Show R on ready abilities in the hotbar.",
+            () -> ConfigManager.itemCooldownReady, value -> ConfigManager.itemCooldownReady = value);
+        sliderGrid(List.of(
+            new NumericSetting("Left Click X", () -> ConfigManager.itemCooldownLeftX, -24, 24, 1, 0, value -> ConfigManager.itemCooldownLeftX = (int) value),
+            new NumericSetting("Left Click Y", () -> ConfigManager.itemCooldownLeftY, -24, 24, 1, 0, value -> ConfigManager.itemCooldownLeftY = (int) value)));
+        sliderGrid(List.of(
+            new NumericSetting("Right Click X", () -> ConfigManager.itemCooldownX, -24, 24, 1, 0, value -> ConfigManager.itemCooldownX = (int) value),
+            new NumericSetting("Right Click Y", () -> ConfigManager.itemCooldownY, -24, 24, 1, 0, value -> ConfigManager.itemCooldownY = (int) value)));
+        int y = row(76);
+        label("Text Color", contentX + 6, y + 1, TEXT, contentWidth - 12);
+        add(new PinkUi.ColorPicker(contentX + 6, y + 15, Math.min(290, contentWidth - 12), 55, ConfigManager.itemCooldownColor,
+            color -> { ConfigManager.itemCooldownColor = color; changed(); }));
+        int backgroundColor = row(76);
+        label("Background Color", contentX + 6, backgroundColor + 1, TEXT, contentWidth - 12);
+        add(new PinkUi.ColorPicker(contentX + 6, backgroundColor + 15, Math.min(290, contentWidth - 12), 55,
+            ConfigManager.itemCooldownBackgroundColor, color -> { ConfigManager.itemCooldownBackgroundColor = color; changed(); }));
+        int preview = row(96), column = contentWidth / 2, top = preview + 45;
+        label("Left Click Preview", contentX + 6, preview + 3, TEXT, column - 12);
+        label("Right Click Preview", contentX + column + 6, preview + 3, TEXT, column - 12);
+        var previewItem = new ItemStack(Items.BLAZE_ROD);
+        art.add(bounded(preview, preview + 96, graphics -> {
+            for (int i = 0; i < 2; i++) {
+                int x = contentX + i * column + column / 2 - 8;
+                outline(graphics, x - 1, top - 1, 18, 18, 2, BORDER, CARD);
+                graphics.item(previewItem, x, top);
+                long sample = i == 0 ? 1_270 : 930;
+                if (ItemCooldown.showBackground())
+                    ItemCooldown.drawBackground(graphics, x, top, ItemCooldown.backgroundHeight(sample, 2_000), false);
+                if (ItemCooldown.showText())
+                    ItemCooldown.drawLabel(graphics, font, ItemCooldown.format(sample, ConfigManager.itemCooldownDecimals),
+                        ConfigManager.itemCooldownColor, x, top, i == 0);
+            }
+        }));
     }
 
     private void tooltipTweaks() {

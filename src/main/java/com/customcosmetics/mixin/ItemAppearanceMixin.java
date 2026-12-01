@@ -3,6 +3,7 @@ package com.customcosmetics.mixin;
 
 import com.customcosmetics.features.items.ItemCosmetics;
 import com.customcosmetics.features.items.HeadSkins;
+import com.customcosmetics.features.items.SharedEquipment;
 import com.customcosmetics.features.items.ItemModelVisibility.RenderCall;
 import com.customcosmetics.features.pack.LegacyPackItems;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
@@ -10,6 +11,8 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.network.chat.Component;
@@ -18,6 +21,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.ItemOwner;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -44,6 +50,16 @@ public final class ItemAppearanceMixin {
             return ItemCosmetics.foil(stack, LegacyPackItems.foil(stack, original));
         }
     }
+    @Mixin(ArmedEntityRenderState.class)
+    public static class HeldEquipment {
+        @WrapOperation(method = "extractArmedEntityRenderState", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;getItemHeldByArm(Lnet/minecraft/world/entity/HumanoidArm;)Lnet/minecraft/world/item/ItemStack;"))
+        private static ItemStack customcosmetics$sharedHeldItem(LivingEntity entity, HumanoidArm arm, Operation<ItemStack> original) {
+            EquipmentSlot slot = arm == entity.getMainArm() ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
+            return SharedEquipment.render(entity, slot, original.call(entity, arm));
+        }
+    }
+
     @Mixin(ItemModelResolver.class)
     public static class Models {
         @org.spongepowered.asm.mixin.Unique private static final ThreadLocal<java.util.Deque<RenderCall>> customcosmetics$calls = ThreadLocal.withInitial(java.util.ArrayDeque::new);

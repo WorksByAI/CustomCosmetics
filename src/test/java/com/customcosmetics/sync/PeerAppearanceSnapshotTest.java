@@ -6,9 +6,30 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PeerAppearanceSnapshotTest {
+    @Test void remoteEquipmentOnlyReferencesItemsSharedByThatPeer() {
+        var item = "12345678-1234-4234-8234-123456789abc";
+        var features = JsonParser.parseString("""
+            {"nickTweaks":{"itemAppearances":{"%1$s":{"model":"minecraft:diamond_sword"}},
+              "itemEquipment":{"world":"%2$s","slots":{
+                "mainhand":{"uuid":"%1$s","item":"minecraft:iron_sword","skyblockId":"HYPERION"},
+                "offhand":{"uuid":"11111111-1111-4111-8111-111111111111","item":"minecraft:stick"}
+              }}}}
+            """.formatted(item, "a".repeat(64))).getAsJsonObject();
+        var peer = PresenceSync.decodePeerAppearance(UUID.randomUUID(), "Alice", features);
+        var equipment = peer.user().equipment();
+        assertEquals("a".repeat(64), equipment.world());
+        assertEquals(Set.of(net.minecraft.world.entity.EquipmentSlot.MAINHAND), equipment.slots().keySet());
+        var held = equipment.slots().get(net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+        assertEquals(item, held.uuid());
+        assertEquals("HYPERION", held.skyblockId());
+        var nickOnly = PresenceSync.decodePeerAppearance(UUID.randomUUID(), "Bob", new JsonObject());
+        assertEquals(Set.of(nickOnly.uuid()), PresenceSync.httpAppearanceExclusions(Map.of(
+            nickOnly.uuid(), nickOnly, peer.uuid(), peer)));
+    }
+
     private static java.lang.reflect.Field field(String name)throws Exception{var field=PresenceSync.class.getDeclaredField(name);field.setAccessible(true);return field;}
     @Test void directOverlaySurvivesHttpRefreshKeepsAuthorityAndRestoresRelayOnLoss()throws Exception{
-        var saved=new HashMap<java.lang.reflect.Field,Object>();for(String name:List.of("remoteSnapshot","relaySnapshot","peerSnapshots","peerFallbackPending")){var field=field(name);saved.put(field,field.get(null));}
+        var saved=new HashMap<java.lang.reflect.Field,Object>();for(String name:List.of("remoteSnapshot","relaySnapshot","peerSnapshots","snapshotRefreshPending")){var field=field(name);saved.put(field,field.get(null));}
         boolean offline=ConfigManager.offlineMode;ConfigManager.offlineMode=false;
         try{
             PresenceSync.peerAppearances(Map.of());var id=UUID.randomUUID();
@@ -31,7 +52,7 @@ class PeerAppearanceSnapshotTest {
             assertTrue(PresenceSync.getChromaProfileByName("Alice").italicSelf());
             assertTrue(PresenceSync.remoteRanks().stream().anyMatch(rank->rank.administrator()&&rank.prefix().equals("[MOD]")));
             var effective=PresenceSync.remoteRanks().stream().filter(rank->rank.uuid().equals(id)).reduce((first,last)->last).orElseThrow();assertTrue(effective.administrator());assertEquals("[MOD]",effective.prefix());
-            PresenceSync.peerAppearances(Map.of());assertEquals("Relay",PresenceSync.getChromaProfileByName("Alice").nickChanger());assertEquals(true,field("peerFallbackPending").get(null));
+            PresenceSync.peerAppearances(Map.of());assertEquals("Relay",PresenceSync.getChromaProfileByName("Alice").nickChanger());assertEquals(true,field("snapshotRefreshPending").get(null));
             assertFalse(PresenceSync.getChromaProfileByName("Alice").italicSelf(), "Legacy relay snapshots default to regular text");
         }finally{for(var entry:saved.entrySet())entry.getKey().set(null,entry.getValue());ConfigManager.offlineMode=offline;}
     }

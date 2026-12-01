@@ -9,6 +9,72 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConfigManagerTest {
+    @Test void cooldownDisplayModeAndBackgroundColorMigrateIndependently() throws Exception {
+        var file = directory.resolve("cooldown-display.json");
+        String display = ConfigManager.itemCooldownDisplay;
+        int text = ConfigManager.itemCooldownColor, background = ConfigManager.itemCooldownBackgroundColor;
+        try {
+            // The previous Background Only switch took precedence over slot tinting.
+            Files.writeString(file, """
+                {"settings":{"itemCooldownHighlight":true,"itemCooldownBackgroundOnly":true,"itemCooldownColor":16711680}}
+                """);
+            ConfigManager.load(file);
+            assertEquals("background", ConfigManager.itemCooldownDisplay);
+            assertEquals(0xFF0000, ConfigManager.itemCooldownBackgroundColor);
+
+            Files.writeString(file, """
+                {"settings":{"itemCooldownHighlight":true,"itemCooldownColor":16711680,"itemCooldownBackgroundColor":255}}
+                """);
+            ConfigManager.load(file);
+            assertEquals("both", ConfigManager.itemCooldownDisplay);
+            assertEquals(0x0000FF, ConfigManager.itemCooldownBackgroundColor);
+            ConfigManager.itemCooldownDisplay = "text";
+            ConfigManager.itemCooldownColor = 0x00FF00;
+            ConfigManager.save(file);
+            ConfigManager.load(file);
+            assertEquals("text", ConfigManager.itemCooldownDisplay);
+            assertEquals(0x00FF00, ConfigManager.itemCooldownColor);
+            assertEquals(0x0000FF, ConfigManager.itemCooldownBackgroundColor);
+        } finally {
+            ConfigManager.itemCooldownDisplay = display;
+            ConfigManager.itemCooldownColor = text;
+            ConfigManager.itemCooldownBackgroundColor = background;
+        }
+    }
+
+    @Test void sharedItemCooldownOffsetsMigrateAndThenSaveIndependently() throws Exception {
+        var file = directory.resolve("item-cooldown.json");
+        int leftX = ConfigManager.itemCooldownLeftX, leftY = ConfigManager.itemCooldownLeftY;
+        int rightX = ConfigManager.itemCooldownX, rightY = ConfigManager.itemCooldownY;
+        try {
+            Files.writeString(file, """
+                {"settings":{"itemCooldownX":7,"itemCooldownY":-35}}
+                """);
+            ConfigManager.load(file);
+            assertEquals(7, ConfigManager.itemCooldownLeftX);
+            assertEquals(-24, ConfigManager.itemCooldownLeftY);
+            assertEquals(7, ConfigManager.itemCooldownX);
+            assertEquals(-24, ConfigManager.itemCooldownY);
+
+            ConfigManager.itemCooldownLeftX = -3;
+            ConfigManager.itemCooldownLeftY = 4;
+            ConfigManager.save(file);
+            ConfigManager.resetSettings("itemCooldownLeftX", "itemCooldownLeftY", "itemCooldownX", "itemCooldownY");
+            assertEquals(0, ConfigManager.itemCooldownLeftX);
+            assertEquals(0, ConfigManager.itemCooldownY);
+            ConfigManager.load(file);
+            assertEquals(-3, ConfigManager.itemCooldownLeftX);
+            assertEquals(4, ConfigManager.itemCooldownLeftY);
+            assertEquals(7, ConfigManager.itemCooldownX);
+            assertEquals(-24, ConfigManager.itemCooldownY);
+        } finally {
+            ConfigManager.itemCooldownLeftX = leftX;
+            ConfigManager.itemCooldownLeftY = leftY;
+            ConfigManager.itemCooldownX = rightX;
+            ConfigManager.itemCooldownY = rightY;
+        }
+    }
+
     @Test void skyBlockColorPresetsRoundTripWithIndependentModes() throws Exception {
         var original = com.customcosmetics.features.nickname.SkyBlockLevelColors.capture();
         var previousPresets = ConfigManager.skyBlockLevelColorPresets;

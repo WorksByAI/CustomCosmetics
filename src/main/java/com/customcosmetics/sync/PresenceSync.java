@@ -15,7 +15,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.customcosmetics.config.CosmeticsConfigDir;
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.config.FeatureModules;
 import com.customcosmetics.config.RemoteServerConfig;
+import com.customcosmetics.features.animations.PresenceWorld;
 import com.customcosmetics.features.nickname.NicknameSegments;
 import com.customcosmetics.features.nickname.RankSettings;
 import com.customcosmetics.features.nickname.SkyBlockLevel;
@@ -23,6 +25,7 @@ import com.customcosmetics.config.PlayerBlocklist;
 import com.customcosmetics.features.items.ItemAppearanceStore.Appearance;
 import com.customcosmetics.features.items.ItemCosmetics;
 import com.customcosmetics.features.items.SharedItemAppearances;
+import com.customcosmetics.features.items.SharedEquipment;
 import com.customcosmetics.features.nickname.RankAppearance;
 import com.customcosmetics.features.playersize.PlayerSizeSettings;
 import com.customcosmetics.features.accessories.AccessoriesSettings;
@@ -107,7 +110,8 @@ public final class PresenceSync {
     private static RemoteSnapshot relaySnapshot=remoteSnapshot;
     private static volatile Map<UUID,PeerAppearance> peerSnapshots=Map.of();
     private static volatile long lastFetchStarted;
-    private static boolean peerFallbackPending;
+    private static boolean lastFetchAuthenticated;
+    private static boolean snapshotRefreshPending;
     /** Only decoded, authenticated peer appearance; server authority is deliberately absent. */
     public record PeerAppearance(UUID uuid,RemoteUserState user,ChromaProfile profile,RankSettings rank,String signature){}
 
@@ -150,6 +154,23 @@ public final class PresenceSync {
         return indexedItems;
     }
 
+    public static SharedEquipment.SlotItem remoteEquipment(UUID owner, net.minecraft.world.entity.EquipmentSlot slot) {
+        if (!RemoteAccess.online()) return null;
+        var user = remoteSnapshot.users().get(owner);
+        if (!equipmentFresh(user, peerSnapshots.get(owner), System.currentTimeMillis())
+                || !user.equipment().world().equals(PresenceWorld.appearanceWorld(Minecraft.getInstance()))) return null;
+        var item = user.equipment().slots().get(slot);
+        return item != null && remoteItemAppearances().containsKey(item.uuid()) ? item : null;
+    }
+
+    static boolean equipmentFresh(RemoteUserState user, PeerAppearance directPeer, long now) {
+        if (user == null || user.stale() || user.equipment().slots().isEmpty()) return false;
+        // An unchanged direct document retains its identity. PartyPeerClient renews the live grant
+        // with heartbeats and removes it on loss, independently of the document's original decode time.
+        if (directPeer != null && directPeer.user() == user) return true;
+        return user.lastSeenEpochMs() > 0 && now - user.lastSeenEpochMs() <= 2 * SyncCadence.HEARTBEAT_MS;
+    }
+
     private PresenceSync() {
     }
 
@@ -182,6 +203,8 @@ public final class PresenceSync {
         CADENCE.reset();
         nextReportAllowedAt = 0L;
         lastReportedSignature = "";
+        lastFetchAuthenticated = false;
+        lastFetchStarted = 0L;
         lastSeenLocalPlayerUuid = null;
         STARTUP_NOTICE.leaveWorld();
         RATE_LIMIT_NOTICE.reset();
@@ -268,7 +291,7 @@ public final class PresenceSync {
         lastReportedSignature = "";
         nextReportAllowedAt = 0;
         remoteSnapshot = new RemoteSnapshot(Map.of(), Map.of(), List.of(), false, Map.of(), List.of(), java.util.Set.of());
-        relaySnapshot=remoteSnapshot;peerSnapshots=Map.of();peerFallbackPending=false;
+        relaySnapshot=remoteSnapshot;peerSnapshots=Map.of();snapshotRefreshPending=false;lastFetchAuthenticated=false;lastFetchStarted=0L;
         NickRenderUtils.invalidateLocalTargetsCache();
         STARTUP_NOTICE.addressChanged();
     }
@@ -314,6 +337,9 @@ public final class PresenceSync {
                     Minecraft.getInstance().submit(() -> {
                         if (endpointVersion != ENDPOINT_VERSION.get()) return;
                         lastReportedSignature = signature;
+                        // The first read can finish before the shared session has authenticated.
+                        // Anonymous responses deliberately omit item appearances and equipped slots.
+                        if (!lastFetchAuthenticated) snapshotRefreshPending = true;
                         var snapshot = remoteSnapshot;
                         cacheLater(endpointVersion, () -> updateCacheForSelfFromLocalState(state, snapshot, base));
                     }).join();
@@ -356,7 +382,7 @@ public final class PresenceSync {
                     nowIsoToEpochMs(nowIso),
                     false,
                     local.gradientStyle(),
-                    local.shimmerSpeed(), local.shimmerColor(), local.shimmerHighlightColor(), local.shimmerSize(),local.shimmerInterval(),local.segments(),local.playerSize(),local.accessories(),local.creatureModel(),local.skyBlockLevel(),local.itemAppearances()
+                    local.shimmerSpeed(), local.shimmerColor(), local.shimmerHighlightColor(), local.shimmerSize(),local.shimmerInterval(),local.segments(),local.playerSize(),local.accessories(),local.creatureModel(),local.skyBlockLevel(),local.itemAppearances(), SharedEquipment.EMPTY
             ));
 
             JsonObject root = new JsonObject();
@@ -486,6 +512,7 @@ public final class PresenceSync {
                 if (switchedAccount) {
                     RATE_LIMIT_NOTICE.reset();
                     lastReportedSignature = "";
+                    lastFetchAuthenticated = false;
                     SESSIONS.reset();
                     CADENCE.reset();
                 }
@@ -499,15 +526,13 @@ public final class PresenceSync {
             RATE_LIMIT_NOTICE.reset();
         }
         wasAutoSyncActive = active;
-        SyncCadence.Due due = CADENCE.tick(System.currentTimeMillis(), active,
-            ConfigManager.getSyncRefreshIntervalSeconds() * 1000L);
-        if(active&&peerFallbackPending&&!FETCHING.get()&&System.currentTimeMillis()-lastFetchStarted>=15_250){
-            peerFallbackPending=false;CADENCE.noteRead(System.currentTimeMillis());requestRemoteRefresh(false);
-        }
-        if (due.read()) {
-            requestRemoteRefresh(false);
-            attemptReport(System.currentTimeMillis(), true, false);
-        }
+        long pollMs = ConfigManager.getSyncRefreshIntervalSeconds() * 1000L;
+        if (active && (pollMs > SyncCadence.HEARTBEAT_MS) && needsItemAppearanceFallback()) pollMs = SyncCadence.HEARTBEAT_MS;
+        long now = System.currentTimeMillis();
+        SyncCadence.Due due = CADENCE.tick(now, active, pollMs);
+        boolean needsAuthenticatedRead = active && snapshotRefreshPending && actionSession() != null;
+        if ((due.read() || needsAuthenticatedRead) && now - lastFetchStarted >= 15_250) requestRemoteRefresh(false);
+        if (due.read()) attemptReport(now, true, false);
         if (inWorld) {
             long version = ENDPOINT_VERSION.get();
             if (MANUAL_RESULT.needs(version, StartupSyncNotice.Operation.READ)) requestRemoteRefresh(true);
@@ -521,6 +546,12 @@ public final class PresenceSync {
                 MessageUtils.sendSyncResult(true, true);
             }
         }
+    }
+
+    private static boolean needsItemAppearanceFallback() {
+        var store = ItemCosmetics.store();
+        return store != null && store.enabled() && FeatureModules.enabled(FeatureModules.Feature.ITEMS)
+            && (!ItemCosmetics.shared().isEmpty() || !remoteItemAppearances().isEmpty());
     }
 
     private static void completeManualResult(long endpointVersion, StartupSyncNotice.Operation operation, boolean success, SyncFailure failure) {
@@ -674,7 +705,7 @@ public final class PresenceSync {
             HttpURLConnection connection = null;
             try {
                 lastFetchStarted=System.currentTimeMillis();
-                connection = openHttpConnection(peerFetchUrl(url,peerSnapshots.keySet()), attempt);
+                connection = openHttpConnection(peerFetchUrl(url, httpAppearanceExclusions(peerSnapshots)), attempt);
                 connection.setRequestMethod("GET");
                 connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
                 connection.setReadTimeout(FETCH_READ_TIMEOUT_MS);
@@ -714,6 +745,9 @@ public final class PresenceSync {
                             if (endpointVersion != ENDPOINT_VERSION.get() || !RemoteAccess.online() || !url.equals(resolveFetchUrl())) return;
                             SharedItemAppearances.readLimit(payload);
                             publishSnapshot(decoded);
+                            lastFetchAuthenticated = identity != null;
+                            if (lastFetchAuthenticated && peerSnapshots.keySet().containsAll(decoded.omitted()))
+                                snapshotRefreshPending = false;
                             String base = serviceBaseUrl();
                             CapeSync.acceptSnapshot(capes, base);
                             if(identity!=null&&payload.has("announcements")&&payload.get("announcements").isJsonArray())ServerAnnouncements.accept(payload.getAsJsonArray("announcements"));
@@ -770,6 +804,7 @@ public final class PresenceSync {
         boolean boldSelf = ConfigManager.nickTweaksBoldSelf;
         boolean customNickColorEnabled = ConfigManager.nickTweaksCustomNickColorEnabled;
         String nickChanger = com.customcosmetics.config.NicknameLimit.limit(ConfigManager.nickTweaksNickChanger);
+        var sharedItems = ItemCosmetics.shared();
         LocalUserState state = new LocalUserState(
             client.getUser().getProfileId(),
             playerName,
@@ -795,7 +830,7 @@ public final class PresenceSync {
                 ? NicknameSegments.normalize(ConfigManager.nickTweaksGradientSegments) : List.of(),PlayerSizeSettings.local().active(),com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.EQUIPMENT)?ConfigManager.accessories.active():AccessoriesSettings.NONE,
             com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.CREATURE_MODEL)
                 ? com.customcosmetics.features.creature.CreatureModels.parse(ConfigManager.creatureModel).id : "player", RankAppearance.local(),
-            SkyBlockLevel.local(), ItemCosmetics.shared()
+            SkyBlockLevel.local(), sharedItems, SharedEquipment.capture(client, sharedItems)
         );
         return state;
     }
@@ -810,6 +845,7 @@ public final class PresenceSync {
         JsonObject nickTweaks = new JsonObject();
         SkyBlockLevel.encode(nickTweaks, state.skyBlockLevel());
         SharedItemAppearances.encode(nickTweaks, state.itemAppearances(), includePreviews);
+        SharedEquipment.encode(nickTweaks, state.equipment());
         nickTweaks.addProperty("enabled", state.nickTweaksEnabled());
         nickTweaks.addProperty("boldEnabled", state.boldSelf());
         nickTweaks.addProperty("italicEnabled", state.italicSelf());
@@ -1097,6 +1133,7 @@ public final class PresenceSync {
                 continue;
             }
 
+            var sharedItems = SharedItemAppearances.decode(nickTweaksObj == null ? null : nickTweaksObj.get("itemAppearances"));
             RemoteUserState state = new RemoteUserState(
                 uuid,
                 name,
@@ -1121,7 +1158,7 @@ public final class PresenceSync {
                 shimmerSpeed, shimmerColor, shimmerHighlightColor, shimmerSize, shimmerInterval,segments,PlayerSizeSettings.parse(features==null?null:features.get("playerSize")),AccessoriesSettings.parse(features==null?null:features.get("accessories")),
                 com.customcosmetics.features.creature.CreatureModels.parse(getAsString(features,"creatureModel","player")).id,
                 SkyBlockLevel.decode(nickTweaksObj == null ? null : nickTweaksObj.get("skyBlockLevel")),
-                SharedItemAppearances.decode(nickTweaksObj == null ? null : nickTweaksObj.get("itemAppearances"))
+                sharedItems, SharedEquipment.decode(nickTweaksObj == null ? null : nickTweaksObj.get("itemEquipment"), sharedItems)
             );
             newUsers.put(uuid, state);
             var rank=RankSettings.parse(nickTweaksObj==null?null:nickTweaksObj.get("rank"));
@@ -1154,6 +1191,13 @@ public final class PresenceSync {
         String ids=peers.stream().sorted().limit(16).map(UUID::toString).collect(java.util.stream.Collectors.joining(","));
         return url+(url.contains("?")?"&":"?")+"peerExcluded="+ids;
     }
+
+    static java.util.Set<UUID> httpAppearanceExclusions(Map<UUID, PeerAppearance> directPeers) {
+        var excluded = new java.util.HashSet<>(directPeers.keySet());
+        // Keep a server copy of shared items ready for immediate fallback after a direct path loss.
+        excluded.removeIf(uuid -> !directPeers.get(uuid).user().itemAppearances().isEmpty());
+        return excluded;
+    }
     private static java.util.Set<UUID> parsePeerExclusions(JsonObject root){
         if(!root.has("appearanceVersion")||root.get("appearanceVersion").getAsInt()!=1||!root.has("peerExcluded")||!root.get("peerExcluded").isJsonArray())return java.util.Set.of();
         var array=root.getAsJsonArray("peerExcluded");if(array.size()>16)return java.util.Set.of();
@@ -1172,7 +1216,14 @@ public final class PresenceSync {
     /** Client-thread publication; unchanged heartbeats retain the render cache identity. */
     static void peerAppearances(Map<UUID,PeerAppearance> next){
         if(next==peerSnapshots)return;
-        if(!next.keySet().containsAll(peerSnapshots.keySet()))peerFallbackPending=true;
+        if (!next.keySet().containsAll(peerSnapshots.keySet())) snapshotRefreshPending = true;
+        for (var peer : next.values()) {
+            var before = peerSnapshots.get(peer.uuid());
+            if (!peer.user().itemAppearances().isEmpty() && (before == null || before.user().itemAppearances().isEmpty())) {
+                snapshotRefreshPending = true;
+                break;
+            }
+        }
         peerSnapshots=next;rebuildCombinedSnapshot();
     }
     private static void publishSnapshot(RemoteSnapshot decoded) {
@@ -1437,7 +1488,8 @@ public final class PresenceSync {
             AccessoriesSettings accessories,
             String creatureModel,
             SkyBlockLevel skyBlockLevel,
-            Map<String, Appearance> itemAppearances
+            Map<String, Appearance> itemAppearances,
+            SharedEquipment.Snapshot equipment
     ) {
         public RemoteUserState{playerSize=playerSize==null?PlayerSizeSettings.NORMAL:playerSize.active();accessories=accessories==null?AccessoriesSettings.NONE:accessories.active();creatureModel=com.customcosmetics.features.creature.CreatureModels.parse(creatureModel).id;}
     }
@@ -1472,7 +1524,8 @@ public final class PresenceSync {
             String creatureModel,
             RankSettings rank,
             SkyBlockLevel skyBlockLevel,
-            Map<String, Appearance> itemAppearances
+            Map<String, Appearance> itemAppearances,
+            SharedEquipment.Snapshot equipment
     ) {
         private LocalUserState{rank=rank==null?RankSettings.OFF:rank;playerSize=playerSize==null?PlayerSizeSettings.NORMAL:playerSize.active();accessories=accessories==null?AccessoriesSettings.NONE:accessories.active();creatureModel=com.customcosmetics.features.creature.CreatureModels.parse(creatureModel).id;}
         String signature() {
@@ -1480,7 +1533,7 @@ public final class PresenceSync {
                     + "|" + chromaSize + "|" + chromaAmount + "|" + chromaLightness
                     + "|" + gradientStart + "|" + gradientEnd + "|" + boldSelf + "|" + italicSelf + "|" + customNickColorEnabled + "|" + nickChanger
                     + "|" + gradientStyle + "|" + shimmerSpeed + "|" + shimmerColor + "|" + shimmerHighlightColor + "|" + shimmerSize + "|" + shimmerInterval
-                    + "|" + segments + "|" + playerSize + "|" + accessories + "|" + creatureModel + "|" + rank + "|" + skyBlockLevel + "|" + itemAppearances + "|" + java.util.Arrays.toString(chromaPalette);
+                    + "|" + segments + "|" + playerSize + "|" + accessories + "|" + creatureModel + "|" + rank + "|" + skyBlockLevel + "|" + itemAppearances + "|" + equipment + "|" + java.util.Arrays.toString(chromaPalette);
         }
     }
 }

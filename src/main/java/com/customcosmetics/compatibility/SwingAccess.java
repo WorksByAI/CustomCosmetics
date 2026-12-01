@@ -3,7 +3,9 @@ package com.customcosmetics.compatibility;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Constructor;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 
 /** Access to the swing snapshot and interaction animation across Minecraft versions. */
 public final class SwingAccess {
@@ -31,6 +33,21 @@ public final class SwingAccess {
                         description.getReturnType().getMethod("hand"), description.getReturnType().getMethod("animation"));
                 }
             } catch (ReflectiveOperationException missing) { throw new IllegalStateException("Unsupported swing snapshot", missing); }
+        }
+    };
+    private record RenderHand(Field field, Constructor<?> description, Method animation, Method duration) {}
+    private static final ClassValue<RenderHand> RENDER_HAND = new ClassValue<>() {
+        @Override protected RenderHand computeValue(Class<?> type) {
+            try {
+                try { return new RenderHand(type.getField("attackArm"), null, null, null); }
+                catch (NoSuchFieldException modern) {
+                    var field = type.getField("currentSwing");
+                    var description = field.getType();
+                    var animation = description.getMethod("animation");
+                    return new RenderHand(field, description.getConstructor(InteractionHand.class, animation.getReturnType(), int.class),
+                        animation, description.getMethod("durationTicks"));
+                }
+            } catch (ReflectiveOperationException error) { throw new IllegalStateException("Unsupported render swing snapshot", error); }
         }
     };
     private static final ClassValue<Method> ITEM_ANIMATION = new ClassValue<>() {
@@ -84,5 +101,18 @@ public final class SwingAccess {
             Object description = access.description.invoke(player);
             return description == null ? InteractionHand.MAIN_HAND : (InteractionHand) access.descriptionHand.invoke(description);
         } catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot read swing hand", error); }
+    }
+
+    public static void replaceRenderHand(Object state, InteractionHand hand, HumanoidArm mainArm) {
+        var access = RENDER_HAND.get(state.getClass());
+        try {
+            if (access.description() == null) {
+                access.field().set(state, hand == InteractionHand.MAIN_HAND ? mainArm : mainArm.getOpposite());
+            } else {
+                var swing = access.field().get(state);
+                if (swing != null) access.field().set(state, access.description().newInstance(hand,
+                    access.animation().invoke(swing), access.duration().invoke(swing)));
+            }
+        } catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot change the rendered swing hand", error); }
     }
 }

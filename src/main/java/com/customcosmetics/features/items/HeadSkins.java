@@ -121,7 +121,7 @@ public final class HeadSkins {
         var copy = ItemCosmetics.preview(source, MODEL); copy.set(DataComponents.PROFILE, profile(texture)); PREVIEWS.put(copy, texture); return copy;
     }
     public static void worn(LivingEntity entity, LivingEntityRenderState state) {
-        String texture = selected(entity.getItemBySlot(EquipmentSlot.HEAD));
+        String texture = selected(SharedEquipment.render(entity, EquipmentSlot.HEAD, entity.getItemBySlot(EquipmentSlot.HEAD)));
         if (texture.isEmpty()) return;
         state.headItem.clear(); state.wornHeadType = SkullBlock.Types.PLAYER; state.wornHeadProfile = profile(texture);
     }

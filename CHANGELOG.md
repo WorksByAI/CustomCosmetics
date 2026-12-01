@@ -9,6 +9,10 @@
 - new feat: Add UUID-based armor dye commands to Pack Disabler.
 - new feat: Prefetch the official SkyBlock pack manifest.
 - new feat: Update Optifine Skies to Skyboxify 3.5 with texture filtering and optional preloading.
+- new feat: Show SkyBlock item cooldowns with Ice Spray Wand support and configurable text.
+- new feat: Position left-click and right-click cooldown text independently.
+- new feat: Select text, background, or both for item cooldowns.
+- new feat: Set the item cooldown background color independently.
 - bug fix: Record Croesus loot only after the server confirms the chest claim.
 - bug fix: Preserve unique route indices on restore and allow clearing route waits.
 - bug fix: Wait for the Teleport Maze reward chest before moving to the exit.
@@ -18,6 +22,12 @@
 - bug fix: Keep offline switches responsive and bound update checks and downloads with cancellable deadlines.
 - bug fix: Restart Prism-launched games through their real entry point and detect immediate restart failures.
 - bug fix: Retry transient update file locks and keep prepared updates waiting until Minecraft exits.
+- bug fix: Shrink the item cooldown background as the cooldown runs down.
+- bug fix: Render empty-hand blockhit swings on the hand holding the guard.
+- bug fix: Apply the legacy third-person guard before the attack animation for a smooth blockhit swing.
+- bug fix: Show shared held and worn item appearances without opening a player's profile.
+- bug fix: Detect Gyrokinetic Wand left-click casts from mana feedback and distant ability sounds.
+- bug fix: Keep shared equipment visible while its direct connection is healthy and refresh the authenticated fallback.
 
 ## 3.2.0
 

@@ -38,6 +38,46 @@ class PartyPeerClientTest {
         var arena=new Arena(0);arena.a.context(new PartyPeerClient.Context(A,101,1,WORLD,PartyRoster.EMPTY,true,com.customcosmetics.features.party.PositionAudience.PARTY,false,Set.of(B)));
         arena.a.permit(ids(),arena.now);var grant=offer(true);grant.addProperty("sendPosition",false);grant.addProperty("receivePosition",false);arena.a.offer(grant,arena.now);assertEquals(0,arena.a.size());assertTrue(arena.a.appearances().isEmpty());
     }
+    @Test void unchangedEquipmentStaysFreshWhileTheDirectPeerRenewsItsGrant() throws Exception {
+        var arena = new Arena(60_000);
+        arena.states = false;
+        var audience = com.customcosmetics.features.party.PositionAudience.PARTY;
+        arena.a.context(new PartyPeerClient.Context(A, 101, 1, WORLD, PartyRoster.EMPTY, true, audience, false, Set.of(B)));
+        arena.b.context(new PartyPeerClient.Context(B, 102, 1, WORLD, PartyRoster.EMPTY, true, audience, false, Set.of(A)));
+        var grantA = offer(true);
+        var grantB = offer(false);
+        for (var grant : List.of(grantA, grantB)) {
+            grant.addProperty("appearance", true);
+            grant.addProperty("sendPosition", false);
+            grant.addProperty("receivePosition", false);
+        }
+        String item = "32345678-1234-4234-8234-123456789abc";
+        var features = JsonParser.parseString("""
+            {"nickTweaks":{"itemAppearances":{"%1$s":{"model":"minecraft:diamond_sword"}},
+              "itemEquipment":{"world":"%2$s","slots":{"mainhand":{"uuid":"%1$s","item":"minecraft:golden_sword"}}}}}
+            """.formatted(item, WORLD)).getAsJsonObject();
+        arena.a.appearance(AppearanceTransfer.encode(features));
+        PresenceSync.PeerAppearance first = null;
+        int elapsed = 0;
+        while (elapsed < 126_000) {
+            arena.a.permit(ids(), arena.now);
+            arena.b.permit(ids(), arena.now + arena.offset);
+            arena.a.offer(grantA, arena.now);
+            arena.b.offer(grantB, arena.now + arena.offset);
+            arena.run(2_000, true);
+            elapsed += 2_000;
+            if (first == null) first = arena.b.appearances().get(A);
+        }
+        assertNotNull(first);
+        var current = arena.b.appearances().get(A);
+        assertSame(first, current, "Unchanged peer data must keep the same render-cache identity");
+        long later = current.user().lastSeenEpochMs() + elapsed;
+        assertTrue(PresenceSync.equipmentFresh(current.user(), current, later));
+        assertFalse(PresenceSync.equipmentFresh(current.user(), null, later), "The HTTPS age limit still applies");
+        arena.b.permit(new JsonArray(), arena.now + arena.offset);
+        arena.run(20, true);
+        assertNull(arena.b.appearances().get(A), "Removing the grant must not keep peer equipment alive");
+    }
     private static final UUID A=UUID.fromString("12345678-1234-4234-8234-123456789abc"),B=UUID.fromString("82345678-1234-4234-8234-123456789abc");
     private static final String ID="1".repeat(32),WORLD="a".repeat(64),KEY="2".repeat(64);
     private static final PartyRoster ROSTER=new PartyRoster(Set.of(A,B),Set.of(),"fixture");

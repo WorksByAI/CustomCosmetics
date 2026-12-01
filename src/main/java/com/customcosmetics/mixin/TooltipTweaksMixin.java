@@ -2,6 +2,7 @@
 package com.customcosmetics.mixin;
 
 import com.customcosmetics.features.gameplay.TooltipTweaks;
+import com.customcosmetics.features.hud.ItemCooldown;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -34,7 +35,9 @@ public final class TooltipTweaksMixin {
     public static class Decorations {
         @Inject(method = "itemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V", at = @At("TAIL"))
         private void csb$stars(Font font, ItemStack stack, int x, int y, String countText, CallbackInfo callback) {
-            TooltipTweaks.stars((GuiGraphicsExtractor) (Object) this, font, stack, x, y);
+            var graphics = (GuiGraphicsExtractor) (Object) this;
+            TooltipTweaks.stars(graphics, font, stack, x, y);
+            ItemCooldown.render(graphics, font, stack, x, y);
         }
     }
 

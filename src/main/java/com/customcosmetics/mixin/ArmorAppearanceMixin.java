@@ -3,6 +3,7 @@ package com.customcosmetics.mixin;
 
 import com.customcosmetics.features.items.ArmorAppearance;
 import com.customcosmetics.features.items.HeadSkins;
+import com.customcosmetics.features.items.SharedEquipment;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -50,8 +51,9 @@ public final class ArmorAppearanceMixin {
         }
         @ModifyExpressionValue(method = "getEquipmentIfRenderable", at = @At(value = "INVOKE",
                 target = "Lnet/minecraft/world/entity/LivingEntity;getItemBySlot(Lnet/minecraft/world/entity/EquipmentSlot;)Lnet/minecraft/world/item/ItemStack;"))
-        private static ItemStack customcosmetics$headArmorProxy(ItemStack original, @Local(argsOnly = true) EquipmentSlot slot) {
-            return ArmorAppearance.headProxy(original, slot);
+        private static ItemStack customcosmetics$headArmorProxy(ItemStack original, @Local(argsOnly = true) EquipmentSlot slot,
+                @Local(argsOnly = true) net.minecraft.world.entity.LivingEntity entity) {
+            return ArmorAppearance.headProxy(SharedEquipment.render(entity, slot, original), slot);
         }
     }
 

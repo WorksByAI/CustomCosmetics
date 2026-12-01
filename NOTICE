@@ -338,3 +338,8 @@ https://github.com/schnerry/SeymourAnalyzerFabric
 Hit Color overlay settings and presets are adapted from HitColor X 1.2.0 by
 Contt. Its MIT notice is in LICENSES/HitColorX-MIT.txt.
 https://modrinth.com/mod/hitcolorx
+
+SkyHanni's item ability cooldown catalog and activation behavior served as a
+reference for the CustomSkyBlock item cooldown implementation. SkyHanni is
+licensed under LGPL-2.1.
+https://github.com/SkyHanniStudios/SkyHanni/tree/82df687/src/main/java/at/hannibal2/skyhanni/features/itemabilities/abilitycooldown

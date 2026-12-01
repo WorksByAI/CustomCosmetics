@@ -15,6 +15,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.animations.ViewModelAnimations;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.world.entity.HumanoidArm;
 
 /** Render-only PvP pose. The resource pack's item display transform remains intact. */
 public final class BlockingPose {
@@ -97,6 +99,15 @@ public final class BlockingPose {
         rotate(pose, Axis.ZP, 180f * side);
         rotate(pose, Axis.XP, 197.2f);
         pose.translate(-0.22f * side, 0.13f, -0.22f);
+    }
+
+    /** Prepare the legacy guard before the model adds its continuous swing and idle movement. */
+    public static void thirdPersonArm(ModelPart part, HumanoidArm arm, boolean itemPose) {
+        float heldItemPitch = (float) Math.PI / 10;
+        float walkPitch = itemPose ? part.xRot + heldItemPitch : part.xRot * .5f;
+        part.xRot = walkPitch - 3 * heldItemPitch;
+        part.yRot = (float) Math.PI / 6 * (arm == HumanoidArm.RIGHT ? -1 : 1);
+        part.zRot = 0;
     }
     private static void rotate(PoseStack pose, Axis axis, float degrees) {
         pose.mulPose(new org.joml.Matrix4f().rotation(axis.rotationDegrees(degrees)));

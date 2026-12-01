@@ -96,6 +96,23 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
                 NickRenderUtils.invalidateLocalTargetsCache();
                 ClientUiAccess.setScreen(client, null);
             });
+            context.runOnClient(client -> {
+                ConfigManager.itemCooldownDisplay = "text";
+                ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.ITEM_COOLDOWN));
+                var screen = ClientUiAccess.screen(client);
+                button(screen, "Item Cooldown");
+                button(screen, "Ready Indicator");
+                button(screen, "Display Mode: Text Only  ▾");
+            });
+            context.waitTicks(10);
+            context.runOnClient(client -> {
+                var screen = ClientUiAccess.screen(client);
+                var dropdown = button(screen, "Display Mode: Text Only  ▾");
+                dropdown.keyPressed(new net.minecraft.client.input.KeyEvent(ClientInput.ENTER, 0, 0));
+                dropdown.keyPressed(new net.minecraft.client.input.KeyEvent(ClientInput.UP, 0, 0));
+                dropdown.keyPressed(new net.minecraft.client.input.KeyEvent(ClientInput.ENTER, 0, 0));
+                verify("background".equals(ConfigManager.itemCooldownDisplay), "Display mode did not switch to background only");
+            });
             verifyModuleReset(context);
         }
         System.out.println("CSB_LEGIT_EDITION_OK");

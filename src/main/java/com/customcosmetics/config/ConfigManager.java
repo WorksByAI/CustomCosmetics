@@ -87,6 +87,11 @@ public final class ConfigManager {
     public static boolean skyBlockLevelEnabled;
     public static boolean purseDisplayEnabled;
     public static String purseDisplayOffset = "0";
+    public static boolean itemCooldownEnabled, itemCooldownReady;
+    public static String itemCooldownDecimals = "final", itemCooldownDisplay = "text";
+    public static int itemCooldownX, itemCooldownY, itemCooldownColor = 0xFFFF55;
+    public static int itemCooldownBackgroundColor = 0xFFFF55;
+    public static int itemCooldownLeftX, itemCooldownLeftY;
     public static int skyBlockLevelValue = 40, skyBlockLevelColor = 0xFFFFFF;
     public static String skyBlockLevelColorMode = "auto";
     public static java.util.List<Integer> skyBlockLevelDigitColors = java.util.List.of();
@@ -412,6 +417,15 @@ public final class ConfigManager {
             ? value.getAsInt() : fallback;
     }
 
+    private static String readCooldownDisplay(JsonObject settings) {
+        if (settings.get("itemCooldownDisplay") instanceof com.google.gson.JsonPrimitive mode && mode.isString()) {
+            String value = mode.getAsString();
+            if (value.equals("text") || value.equals("both") || value.equals("background")) return value;
+        }
+        if (new com.google.gson.JsonPrimitive(true).equals(settings.get("itemCooldownBackgroundOnly"))) return "background";
+        return new com.google.gson.JsonPrimitive(true).equals(settings.get("itemCooldownHighlight")) ? "both" : "text";
+    }
+
     public static int getSyncRefreshIntervalSeconds() {
         return Math.clamp(syncRefreshIntervalSeconds, 30, 7200);
     }
@@ -505,6 +519,15 @@ public final class ConfigManager {
             nickHiderPrefix = com.customcosmetics.features.nickname.NickHider.prefix(nickHiderPrefix);
             com.customcosmetics.features.nickname.SkyBlockLevel.normalizeConfig();
             purseDisplayOffset = com.customcosmetics.features.hud.PurseDisplay.normalizeOffset(purseDisplayOffset);
+            itemCooldownDecimals = com.customcosmetics.features.hud.ItemCooldown.normalizeDecimals(itemCooldownDecimals);
+            itemCooldownDisplay = readCooldownDisplay(settings);
+            itemCooldownX = Math.clamp(itemCooldownX, -24, 24);
+            itemCooldownY = Math.clamp(itemCooldownY, -24, 24);
+            itemCooldownLeftX = Math.clamp(readNumber(settings, "itemCooldownLeftX", readNumber(settings, "itemCooldownX", 0)), -24, 24);
+            itemCooldownLeftY = Math.clamp(readNumber(settings, "itemCooldownLeftY", readNumber(settings, "itemCooldownY", 0)), -24, 24);
+            itemCooldownColor &= 0xFFFFFF;
+            itemCooldownBackgroundColor = readNumber(settings, "itemCooldownBackgroundColor",
+                readNumber(settings, "itemCooldownColor", 0xFFFF55)) & 0xFFFFFF;
             nickHiderSelfAlias = com.customcosmetics.features.nickname.NickHider.selfAlias(nickHiderSelfAlias);
             nickHiderSelfSkinMode = com.customcosmetics.features.skins.LocalSkins.selfMaskMode(nickHiderSelfSkinMode);
             smolLimbSwingSpeed = Math.clamp(smolLimbSwingSpeed, 0.5, 5.0);

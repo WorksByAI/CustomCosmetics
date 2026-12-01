@@ -1,6 +1,7 @@
 package com.customcosmetics.compatibility;
 
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -12,11 +13,30 @@ class SwingAccessTest {
     public record Animation(int duration) {}
     public static class OldItem { public Animation getSwingAnimation() { return new Animation(12); } }
     public static class ModernItem { public Animation getAttackAnimation() { return new Animation(15); } }
-    public record Description(InteractionHand hand, Animation animation) {}
+    public record Description(InteractionHand hand, Animation animation, int durationTicks) {}
     public static class ModernPlayer {
-        public Description current = new Description(InteractionHand.OFF_HAND, new Animation(18));
+        public Description current = new Description(InteractionHand.OFF_HAND, new Animation(18), 6);
         public Description getCurrentSwing() { return current; }
         public float getSwingAnimation(float partial) { return .7f * partial; }
+    }
+    public static class OldRenderState { public HumanoidArm attackArm = HumanoidArm.LEFT; }
+    public static class ModernRenderState { public Description currentSwing; }
+
+    @Test void changesOnlyTheRenderHandAndKeepsTheSwingTiming() {
+        var old = new OldRenderState();
+        SwingAccess.replaceRenderHand(old, InteractionHand.MAIN_HAND, HumanoidArm.RIGHT);
+        assertEquals(HumanoidArm.RIGHT, old.attackArm);
+        SwingAccess.replaceRenderHand(old, InteractionHand.OFF_HAND, HumanoidArm.LEFT);
+        assertEquals(HumanoidArm.RIGHT, old.attackArm);
+
+        var player = new ModernPlayer();
+        var render = new ModernRenderState();
+        render.currentSwing = player.current;
+        SwingAccess.replaceRenderHand(render, InteractionHand.MAIN_HAND, HumanoidArm.RIGHT);
+        assertEquals(InteractionHand.OFF_HAND, player.current.hand());
+        assertEquals(InteractionHand.MAIN_HAND, render.currentSwing.hand());
+        assertSame(player.current.animation(), render.currentSwing.animation());
+        assertEquals(player.current.durationTicks(), render.currentSwing.durationTicks());
     }
     @Test void bothSnapshotVersionsAreReadWithoutWritingOrStartingSwings() {
         var old = new OldPlayer(); var modern = new ModernPlayer();

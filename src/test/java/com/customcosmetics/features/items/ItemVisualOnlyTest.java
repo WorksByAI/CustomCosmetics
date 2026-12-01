@@ -10,8 +10,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ItemVisualOnlyTest {
     @Test void itemEditingCannotUseGameActionsOrEitherNetworkTransport() throws Exception {
-        for(String type:List.of("features/items/ItemCosmetics","features/items/ArmorAppearance","features/items/ItemModelVisibility","features/items/ItemAppearanceStore","features/items/ItemNameText",
-            "gui/ItemAppearanceScreen","gui/ItemChoiceScreen","gui/ItemChoiceScreen$Row","mixin/ItemAppearanceMixin$Names","mixin/ItemAppearanceMixin$Models",
+        for(String type:List.of("features/items/ItemCosmetics","features/items/SharedEquipment","features/items/ArmorAppearance","features/items/ItemModelVisibility","features/items/ItemAppearanceStore","features/items/ItemNameText",
+            "gui/ItemAppearanceScreen","gui/ItemChoiceScreen","gui/ItemChoiceScreen$Row","mixin/ItemAppearanceMixin$Names","mixin/ItemAppearanceMixin$Models","mixin/ItemAppearanceMixin$HeldEquipment",
             "mixin/ArmorAppearanceMixin$Assets","mixin/ArmorAppearanceMixin$HeadEquipment","mixin/ArmorAppearanceMixin$HideOriginalHead",
             "mixin/ArmorAppearanceMixin$Model","mixin/ArmorAppearanceMixin$Color")){
             try(var input=getClass().getClassLoader().getResourceAsStream("com/customcosmetics/"+type+".class")){
@@ -19,8 +19,12 @@ class ItemVisualOnlyTest {
                 for(var method:model.methods())for(var instruction:method.code().map(code->code.elementStream().toList()).orElse(List.of())){
                     if(instruction instanceof InvokeInstruction call){
                         String owner=call.owner().name().stringValue(),name=call.name().stringValue();
-                        assertFalse(owner.startsWith("java/net/")||owner.startsWith("com/customcosmetics/sync/")
-                            ||owner.startsWith("net/minecraft/network/protocol/")||owner.startsWith("net/minecraft/client/multiplayer/"),owner);
+                        boolean cachedAppearance = owner.equals("com/customcosmetics/sync/RemoteAccess") && name.equals("online")
+                            || owner.equals("com/customcosmetics/sync/PresenceSync") && Set.of("remoteItemAppearances", "remoteEquipment").contains(name);
+                        boolean sharingLimit = type.equals("gui/ItemAppearanceScreen")
+                            && owner.equals("com/customcosmetics/sync/PresenceSync") && name.equals("refreshItemShareLimit");
+                        assertFalse(owner.startsWith("java/net/")||owner.startsWith("com/customcosmetics/sync/")&&!cachedAppearance&&!sharingLimit
+                            ||owner.startsWith("net/minecraft/network/protocol/")||owner.startsWith("net/minecraft/client/multiplayer/"),owner + "." + name);
                         assertFalse(Set.of("sendPacket","sendCommand","getConnection","useItem","useItemOn","attack","swing",
                             "startDestroyBlock","continueDestroyBlock","setItemInHand","setDown").contains(name),name);
                         if(type.equals("features/items/ItemCosmetics")&&!method.methodName().stringValue().equals("preview")&&owner.equals("net/minecraft/world/item/ItemStack"))
