@@ -30,6 +30,7 @@ class SliderComponent<E>(
 ) : UIComponent<E>(name, desc), Saving where E : Number, E : Comparable<E> {
 
     override var value: E = default
+    private var hidden = false
 
     val incrementD = increment.toDouble()
     private val minD = min.toDouble()
@@ -56,6 +57,7 @@ class SliderComponent<E>(
 
     override fun hide(): SliderComponent<E> {
         super.hide()
+        hidden = true
         return this
     }
 
@@ -64,14 +66,22 @@ class SliderComponent<E>(
     }
 
     override fun read(element: JsonElement) {
-        element.asNumber?.let {
+        val text = (element as? JsonPrimitive)?.asString ?: return
+        val number = text.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return
+        val integer = if (default is Long) text.toLongOrNull() else null
+        if (hidden) {
             value = when (default) {
-                is Int -> it.toInt()
-                is Float -> it.toFloat()
-                is Long -> it.toLong()
-                is Double -> it.toDouble()
-                else -> it
-            } as E
+                is Int -> number.toInt() as E
+                is Float -> number.toFloat() as E
+                is Long -> (integer ?: number.toLong()) as E
+                else -> number as E
+            }
+        } else if (integer != null && incrementD == 1.0) {
+            value = (integer as E).coerceIn(min, max)
+        } else if (number == default.toDouble() && default in min..max) {
+            value = default
+        } else {
+            set(number)
         }
     }
 

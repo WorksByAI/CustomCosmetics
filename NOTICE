@@ -98,6 +98,8 @@ cosmetic swing clock; game input, attack timing and entity use state are not mod
 
 Legacy held skull rendering was adapted from NoammAddons (CC0-1.0).
 Source: https://github.com/Noamm9/NoammAddons/tree/1536e34772d9dc3e2eb2c720abcba0aa4169367c
+HUD box selection and group movement are adapted from NoammAddons PR #569 (CC0-1.0).
+https://github.com/Noamm9/NoammAddons/pull/569
 Our modifications are AGPL-3.0-or-later.
 Swing duration and Ignore Haste were ported from NoammAddons MixinLivingEntity
 at 44e447abbe2f3a1c0678c6388abd3a3b0b2287d8 on 2026-10-11. The calculation
@@ -135,6 +137,7 @@ License: MIT (also offered by the author in the public domain).
 The complete original copyright and MIT permission notice is preserved
 in LICENSES/Oklab-MIT.txt and included in binary and source distributions.
 The Baity adaptation and this derivative project remain AGPL-3.0-or-later.
+The Nick Changer static chroma hue picker follows Baity commit be55c6475afba2c424d8e57fdce8ecdd838840d9.
 
 Gradle Wrapper (gradlew, gradlew.bat, gradle/wrapper/gradle-wrapper.jar):
 Copyright and author notices in the scripts and JAR are retained.
@@ -219,6 +222,7 @@ The legacy model and head texture identifier catalog is derived from PackDisable
 PackDisabler is by Noamm9 and published under CC0-1.0; see LICENSES/NoammAddons-CC0.txt
 for the CC0 legal text. No Hypixel resource pack files are included.
 https://github.com/Noamm9/PackDisabler/tree/cbf53d76457be5346fa636191aa4e3cc65940b7e
+UUID-based armor dye and manifest prefetch follow PackDisabler 1.1.4 (62840c8).
 NEU repository metadata: MIT License, Copyright (c) 2020 Moulberry.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -247,6 +251,7 @@ lowercasebtw and contributors. Original code by AMereBagatelle is credited in
 LICENSES/Skyboxify-Original-MIT.txt. The GPL-3.0-or-later text and Minecraft
 linking exception are in LICENSES/Skyboxify-GPL-3.0.txt.
 https://github.com/Legacy-Visuals-Project/Skyboxify
+Texture preloading, filtering and sky visibility follow Skyboxify 3.5 (2d4dd06).
 Modified for CustomCosmetics in November 2026: renamed packages, adapted the
 reload lifecycle, configuration and render hooks for Minecraft 26.1–26.3.
 
@@ -292,6 +297,7 @@ The leap cooldowns, terminal delay and Goldor trigger incorporate Quoi fixes thr
 21a26828c70d4d6e29a225cefa24e6f27657448b, adapted 2026-11-16.
 The Croesus menu action and Custom Triggers editor incorporate Quoi commits
 0062b72, 9d325fe, and 9dcad3d. See src/quoi/LICENSE and the original per-file credit notices.
+Selected map, route, Croesus and configuration changes are adapted from Quoi's multiversion branch through 6f3b26d.
 
 
 Natural Motion Blur

@@ -35,8 +35,10 @@ internal data class ClaimingChestInfo(
     val floor: String,
     val page: Int,
     val runSlot: Int,
-    var chestSlot: Int = -1,
+    var secondChest: ChestData? = null,
     var skipKismet: Boolean = false,
+    var score: Int = 0,
+    var loggedLoot: LoggedRun? = null,
 )
 
 internal data class ChestData(

@@ -32,10 +32,10 @@ import com.mojang.math.Axis;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.*;
 import com.mojang.blaze3d.systems.RenderPass;
-import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.systems.RenderPassDescriptor;
+import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.*;
@@ -61,7 +61,7 @@ public final class SkyRenderer26_2 implements Skyboxify.Renderer {
     private void draw(RenderPass pass,ClientLevel level,float delta){
         var indices=RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         var index=indices.getBuffer(indexCount);
-        var sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        var sampler=RenderSystem.getSamplerCache().getClampToEdge(Skyboxify.linearFiltering() ? FilterMode.LINEAR : FilterMode.NEAREST);
         var textures=Minecraft.getInstance().getTextureManager();
         var modelView=new Matrix4f(RenderSystem.getModelViewStack()).rotate(Axis.YP.rotationDegrees(-90));
         RenderSystem.bindDefaultUniforms(pass);

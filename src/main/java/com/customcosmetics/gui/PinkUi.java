@@ -211,6 +211,7 @@ public final class PinkUi {
         private final String label,displayLabel;
         private final double min, max, step;
         private final DoubleConsumer setter;
+        private boolean hueBand;
         private int labelSpace;
         private DoubleFunction<String> valueFormatter;
         private String displayValue;
@@ -229,6 +230,7 @@ public final class PinkUi {
         }
 
         public double actual() { return Math.clamp(Math.round((min + value * (max - min)) / step) * step, min, max); }
+        public Slider hueBand() { hueBand = true; return this; }
         public Slider labelSpace(int pixels) { labelSpace = pixels; return this; }
         public Slider showValue(DoubleFunction<String> formatter) {
             valueFormatter = formatter;
@@ -252,10 +254,17 @@ public final class PinkUi {
             }
             text(g, font, displayLabel, getX(), getY(), TEXT, labelWidth);
             int trackY = getY() + 21;
-            rounded(g, getX(), trackY, width, 3, 1, BORDER);
+            if (hueBand) {
+                for (int pixel = 0; pixel < width; pixel++) {
+                    int color = net.minecraft.util.Mth.hsvToRgb((float) pixel / width, 1, 1);
+                    g.fill(getX() + pixel, trackY, getX() + pixel + 1, trackY + 5, 0xFF000000 | color);
+                }
+            } else {
+                rounded(g, getX(), trackY, width, 3, 1, BORDER);
+            }
             float progress = knob.value((float)value,com.customcosmetics.config.ConfigManager.uiAnimationsEnabled)*(width-8);
             int progressPixel = Math.round(progress);
-            rounded(g, getX(), trackY, progressPixel + 4, 3, 1, PINK);
+            if (!hueBand) rounded(g, getX(), trackY, progressPixel + 4, 3, 1, PINK);
             float over=hover.value(isMouseOver(mx,my)&&active?1:0,com.customcosmetics.config.ConfigManager.uiAnimationsEnabled);
             int grow=com.customcosmetics.config.ConfigManager.uiAnimationsEnabled?Math.round(over*2):0;
             if(grow>0)rounded(g,getX()+progressPixel-4,trackY-7,16,17,8,alpha(PINK,Math.round(28*over)));

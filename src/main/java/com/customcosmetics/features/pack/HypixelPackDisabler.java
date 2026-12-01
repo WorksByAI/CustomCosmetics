@@ -62,6 +62,8 @@ public final class HypixelPackDisabler {
     private static int recoveryTicks;
     private static long nextRecovery;
     private static long waitForNativeUntil;
+    private static CompletableFuture<DownloadQueue.DownloadRequest> manifest;
+    private static long manifestExpires;
 
     public interface DownloadedPacks {
         ServerPackManager customcosmetics$packManager();
@@ -198,16 +200,30 @@ public final class HypixelPackDisabler {
         return !SKYBLOCK_PACKS.isEmpty() && System.nanoTime() - waitForNativeUntil < 0;
     }
 
-    private static void recover(Minecraft client, boolean notify) {
-        downloading = true;
+    public static void warmManifest() {
+        if (enabled()) manifestRequest();
+    }
+
+    private static CompletableFuture<DownloadQueue.DownloadRequest> manifestRequest() {
+        long now = System.nanoTime();
+        if (manifest != null && (!manifest.isDone() || !manifest.isCompletedExceptionally() && now - manifestExpires < 0)) {
+            return manifest;
+        }
+        manifestExpires = now + TimeUnit.MINUTES.toNanos(5);
         int format = SharedConstants.getCurrentVersion().packVersion(PackType.CLIENT_RESOURCES).major();
-        CompletableFuture.supplyAsync(() -> {
+        manifest = CompletableFuture.supplyAsync(() -> {
             try {
                 return HypixelPackManifest.read(format);
             } catch (Exception error) {
                 throw new CompletionException(error);
             }
-        }, Util.ioPool()).whenComplete((request, error) -> client.execute(() -> {
+        }, Util.ioPool());
+        return manifest;
+    }
+
+    private static void recover(Minecraft client, boolean notify) {
+        downloading = true;
+        manifestRequest().whenComplete((request, error) -> client.execute(() -> {
             if (error != null || !enabled() || !inSkyBlock(client) || usingFallback() || waitingForNative()) {
                 finishRecovery(error, notify);
             } else {

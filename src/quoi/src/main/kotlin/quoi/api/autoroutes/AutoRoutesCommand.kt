@@ -144,12 +144,11 @@ object AutoRoutesCommand : EventListener {
         ar.sub("restore") {
             val entries = removedNodes.removeLastOrNull() ?: return@sub modMessage("&cNo nodes to restore!")
 
+            entries.sortedBy { it.node.chain?.index }.forEach { entry ->
+                entry.node.chain?.let { shiftChain(entry.room, it.name, it.index, 1) }
+            }
             entries.forEach { entry ->
-                val nodes = routeNodes.getOrPut(entry.room) { mutableListOf() }
-                if (entries.size == 1) {
-                    entry.node.chain?.let { shiftChain(entry.room, it.name, it.index, 1) }
-                }
-                nodes.add(entry.node)
+                routeNodes.getOrPut(entry.room) { mutableListOf() }.add(entry.node)
             }
             save()
             modMessage("Restored &e${if (entries.size == 1) entries[0].node.typeName else "${entries.size} &rnodes"}&r!")
@@ -309,14 +308,14 @@ object AutoRoutesCommand : EventListener {
 
     private fun editNode(node: RouteNode, input: GreedyString?) {
         val str = input?.string?.lowercase()?.trim() ?: ""
-        val new = parseArgs(node.typeName, input)
+        val new = parseArgs(node.typeName, input, edit = true)
 
         val keys = str.split(Regex("\\s+")).map { it.substringBefore(":") }.toSet()
         if ("radius" in keys) node.radius = new.radius
         if ("height" in keys) node.height = new.height
         if ("start" in keys) node.start = new.start
         if ("unsneak" in keys) node.unsneak = new.unsneak
-        if (new.awaits.isNotEmpty()) node.awaits = new.awaits.toMutableList()
+        if ("await" in keys) node.awaits = new.awaits.takeIf { it.isNotEmpty() }?.toMutableList()
 
         val newName = if ("chain" in keys) new.chain?.takeIf { it.isNotEmpty() } else node.chain?.name
         val index = "index" in keys
@@ -348,7 +347,7 @@ object AutoRoutesCommand : EventListener {
         modMessage("Updated &e${node.typeName}&r!")
     }
 
-    private fun parseArgs(type: String, input: GreedyString?): NodeArgs {
+    private fun parseArgs(type: String, input: GreedyString?, edit: Boolean = false): NodeArgs {
         val str = input?.string?.trim()
         if (str.isNullOrBlank()) return NodeArgs()
         val ether = type.equals("etherwarp", true)
@@ -375,6 +374,7 @@ object AutoRoutesCommand : EventListener {
                 "index" -> index = value.toIntOrNull()
                 "await" -> {
                     when (value.lowercase()) {
+                        "" if (edit && parts.size == 2) -> Unit
                         "raycast" if (ether) -> awaits.add(RaycastAwait())
                         else -> awaits.add(SecretAwait((value.toIntOrNull() ?: 1).coerceAtLeast(0)))
                     }

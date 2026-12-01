@@ -114,8 +114,11 @@ object Location : EventListener {
         on<ServerEvent.Disconnect> {
             currentArea = Island.Unknown
             subarea = null
+            currentServer = null
+            previousServer = null
             inSkyblock = false
             onP3Sim = false
+            onAlpha = false
         }
     }
 }

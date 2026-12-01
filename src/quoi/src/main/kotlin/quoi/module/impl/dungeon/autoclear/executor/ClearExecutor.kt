@@ -97,11 +97,18 @@ object ClearExecutor : EventListener {
         }
     }
 
-    fun etherPath(to: BlockPos, config: PathConfig = PathConfig(), owner: Any? = null, onComplete: (() -> Unit)? = null) {
+    fun etherPath(
+        to: BlockPos,
+        config: PathConfig = PathConfig(),
+        owner: Any? = null,
+        onComplete: (() -> Unit)? = null,
+        onUnavailable: ((String) -> Unit)? = null,
+    ) {
         cancel()
         if (player.at(to)) {
             onComplete?.invoke()
-            return modMessage("Already there")
+            if (onUnavailable == null) modMessage("Already there")
+            return
         }
 
         this.owner = owner
@@ -110,11 +117,17 @@ object ClearExecutor : EventListener {
                 from = player.position(),
                 to = to,
                 config = config,
-            ) ?: return@launch
+            )
 
             ensureActive()
             mc.submit {
-                if (isActive) clearPath(p.map { it.toEther() }, owner, onComplete)
+                if (!isActive) return@submit
+                if (p == null) {
+                    this@ClearExecutor.owner = null
+                    onUnavailable?.invoke("No travel path found.")
+                } else {
+                    clearPath(p.map { it.toEther() }, owner, onComplete)
+                }
             }.join()
         }
     }

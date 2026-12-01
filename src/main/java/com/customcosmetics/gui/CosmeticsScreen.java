@@ -601,6 +601,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Hide Hypixel SkyBlock Pack", "Reloads textures when changed in SkyBlock.",
             () -> ConfigManager.hideHypixelSkyBlockPack, value -> {
                 ConfigManager.hideHypixelSkyBlockPack = value;
+                if (value) HypixelPackDisabler.warmManifest();
                 HypixelPackDisabler.refresh(minecraft);
             });
         toggleRow("Hypixel Text Colors", "Uses Hypixel’s palette for standard colors such as gold and blue.", () -> ConfigManager.hypixelPackTextColors, value -> {
@@ -833,6 +834,11 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Vanilla Sun and Moon","",()->ConfigManager.customSkySunMoon,v->ConfigManager.customSkySunMoon=v);
         toggleRow("Vanilla Stars","",()->ConfigManager.customSkyStars,v->ConfigManager.customSkyStars=v);
         toggleRow("Overworld Sky in Other Dimensions","",()->ConfigManager.customSkyFallback,v->ConfigManager.customSkyFallback=v);
+        dropdown("Sky Texture Filter", List.of("nearest", "linear"),
+            () -> ConfigManager.customSkyLinearFiltering ? "linear" : "nearest",
+            value -> ConfigManager.customSkyLinearFiltering = value.equals("linear"));
+        toggleRow("Preload Sky Textures", "Load textures when resource packs reload.",
+            () -> ConfigManager.customSkyPreloadTextures, value -> ConfigManager.customSkyPreloadTextures = value);
         toggleRow("Sky Debug Logging","",()->ConfigManager.customSkyDebug,v->ConfigManager.customSkyDebug=v);
     }
 
@@ -1508,6 +1514,15 @@ public final class CosmeticsScreen extends ThemedScreen {
     private void chroma() {
         if (!pinnedNickname) { previewCard(); tabs(); }
         toggleRow("Chroma", "Overrides custom nick color.", () -> ConfigManager.nickTweaksChromaEnabled, v -> ConfigManager.nickTweaksChromaEnabled = v);
+        toggleRow("Static Chroma", "Keep the rainbow stationary.", () -> ConfigManager.nickTweaksChromaStatic,
+            value -> { ConfigManager.nickTweaksChromaStatic = value; changed(); rebuildWidgets(); });
+        if (ConfigManager.nickTweaksChromaStatic) {
+            indexOption("Start Hue", "Starting color of the static rainbow.", rowY);
+            add(new PinkUi.Slider(contentX + 6, row(35), contentWidth - 12, "Start Hue",
+                ConfigManager.nickTweaksChromaStartHue, 0, 1, 1.0 / 360,
+                value -> { ConfigManager.nickTweaksChromaStartHue = value; changed(); })
+                .hueBand().showValue(value -> Math.round(value * 360) + "°"));
+        }
         sliderGrid(List.of(
             new NumericSetting("Lightness", () -> ConfigManager.nickTweaksChromaLightness, 0.2, 1, 0.05, 0.8, v -> ConfigManager.nickTweaksChromaLightness = v),
             new NumericSetting("Chroma", () -> ConfigManager.nickTweaksChromaChroma, 0, 0.4, 0.01, 0.2, v -> ConfigManager.nickTweaksChromaChroma = v),

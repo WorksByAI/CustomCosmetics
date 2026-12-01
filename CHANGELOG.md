@@ -1,7 +1,20 @@
 # Changelog
 
-## Unreleased
+## 3.2.1
 
+- new feat: Add box selection and group dragging to the Cheating HUD Editor.
+- new feat: Add a static chroma hue picker to Nick Changer.
+- new feat: Add Interactive Map travel notifications.
+- new feat: Refill decoys with Auto GFS.
+- new feat: Add UUID-based armor dye commands to Pack Disabler.
+- new feat: Prefetch the official SkyBlock pack manifest.
+- new feat: Update Optifine Skies to Skyboxify 3.5 with texture filtering and optional preloading.
+- bug fix: Record Croesus loot only after the server confirms the chest claim.
+- bug fix: Preserve unique route indices on restore and allow clearing route waits.
+- bug fix: Wait for the Teleport Maze reward chest before moving to the exit.
+- bug fix: Clear stale party and dungeon location state on disconnect.
+- bug fix: Handle malformed dungeon module settings without interrupting config loading.
+- bug fix: Correct pet and wardrobe shortcut handling.
 - bug fix: Keep offline switches responsive and bound update checks and downloads with cancellable deadlines.
 - bug fix: Restart Prism-launched games through their real entry point and detect immediate restart failures.
 - bug fix: Retry transient update file locks and keep prepared updates waiting until Minecraft exits.

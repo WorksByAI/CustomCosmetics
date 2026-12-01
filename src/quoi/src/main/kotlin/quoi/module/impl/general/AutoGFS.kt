@@ -21,6 +21,7 @@ object AutoGFS : Module( // untested
     private val pearls by switch("Pearls").childOf(::itemsDropdown)
     private val booms by switch("Super booms").childOf(::itemsDropdown)
     private val jerries by switch("Inflatable Jerries").childOf(::itemsDropdown)
+    private val decoys by switch("Decoys").childOf(::itemsDropdown)
     private val leaps by switch("Spirit Leaps").childOf(::itemsDropdown)
 
     private val mode by selector("Mode", "Amount", arrayListOf("Amount", "Time"))
@@ -41,9 +42,7 @@ object AutoGFS : Module( // untested
             }
         }
 
-        on<WorldEvent.Change> {
-            emptySacks.clear()
-        }
+        on<WorldEvent.Change> { resetRefills() }
 
         on<TickEvent.End> {
             if (commandCooldown > 0) commandCooldown--
@@ -64,6 +63,15 @@ object AutoGFS : Module( // untested
                 commandCooldown = COMMAND_COOLDOWN_TICKS
             }
         }
+    }
+
+    override fun onDisable() = resetRefills()
+
+    private fun resetRefills() {
+        tickCount = 0
+        commandCooldown = 0
+        nextItemIndex = 0
+        emptySacks.clear()
     }
 
     private fun isBelowPercentage(n: Int, max: Int) = n < (amount / 100.0) * max
@@ -91,12 +99,14 @@ object AutoGFS : Module( // untested
         PEARL(16, "ENDER_PEARL", "ender_pearl", "Ender Pearls"),
         BOOM(64, "SUPERBOOM_TNT", "superboom_tnt", "Superboom TNT"),
         JERRY(64, "INFLATABLE_JERRY", "inflatable_jerry", "Inflatable Jerries"),
+        DECOY(64, "DUNGEON_DECOY", "dungeon_decoy", "Decoy"),
         LEAP(16, "SPIRIT_LEAP", "spirit_leap", "Spirit Leaps");
 
         val enabled get() = when (this) {
             PEARL -> pearls
             BOOM -> booms
             JERRY -> jerries
+            DECOY -> decoys
             LEAP -> leaps
         }
 
@@ -104,6 +114,7 @@ object AutoGFS : Module( // untested
             if (!enabled) return false
 
             val currentAmount = PlayerUtils.getItemsAmount(itemId)
+            if (currentAmount <= 0) return false
             return when (mode.selected) {
                 "Amount" -> isBelowPercentage(currentAmount, maxStack)
                 "Time" -> currentAmount < maxStack

@@ -10,6 +10,7 @@ object GameAccess {
     /*fun screen() = mc.screen
     fun setScreen(screen: Screen?) = mc.setScreen(screen)
     fun hud() = mc.gui
+    fun toastManager() = mc.toastManager
     fun camera() = mc.gameRenderer.mainCamera
     fun fov() = camera().fov
     fun hudHidden() = mc.options.hideGui
@@ -17,6 +18,7 @@ object GameAccess {
     fun screen() = mc.gui.screen()
     fun setScreen(screen: Screen?) = mc.gui.setScreen(screen)
     fun hud() = mc.gui.hud
+    fun toastManager() = mc.gui.toastManager()
     fun camera() = mc.gameRenderer.mainCamera()
     fun fov() = camera().fov
     fun hudHidden() = hud().isHidden

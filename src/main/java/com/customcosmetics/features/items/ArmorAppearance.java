@@ -74,6 +74,10 @@ public final class ArmorAppearance {
     }
     public static int color(ItemStack stack, int original) {
         Integer selected = ItemCosmetics.appearance(stack).armorColor();
+        if (selected == null && com.customcosmetics.features.pack.HypixelPackDisabler.enabled()) {
+            var colors = com.customcosmetics.config.ConfigManager.hypixelPackArmorColors;
+            if (!colors.isEmpty()) selected = colors.get(ItemCosmetics.uuid(stack));
+        }
         return selected == null ? original : 0xFF000000 | selected;
     }
     /** A render-state copy for player-head helmets; the inventory stack is never changed. */

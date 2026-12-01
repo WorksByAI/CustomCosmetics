@@ -58,18 +58,20 @@ object Config : EventListener {
                 }
                 migrateMapAppearance(jsonArray)
 
-                for (modules in jsonArray) {
-                    val moduleObj = modules?.asJsonObject ?: continue
-                    val name = moduleObj.get("name").asString
+                for (entry in jsonArray) {
+                    val moduleObj = entry as? JsonObject ?: continue
+                    val name = (moduleObj.get("name") as? JsonPrimitive)?.takeIf { it.isString }?.asString ?: continue
                     val module = if (name == DungeonOptions.name) DungeonOptions else ModuleManager.getModuleByName(name) ?: continue
-                    if (moduleObj.get("enabled").asBoolean != module.enabled) module.toggle()
+                    val enabled = (moduleObj.get("enabled") as? JsonPrimitive)
+                        ?.asString?.lowercase()?.toBooleanStrictOrNull() ?: module.enabled
+                    if (enabled != module.enabled) module.toggle()
                     val settingsElement = moduleObj.get("settings") ?: continue
                     if (module === Terminals) migrateTerminalLeapDelay(settingsElement)
 
                     when {
                         settingsElement.isJsonArray -> {
                             for (j in settingsElement.asJsonArray) {
-                                val settingObj = j?.asJsonObject?.entrySet() ?: continue
+                                val settingObj = (j as? JsonObject)?.entrySet() ?: continue
                                 val setting = module.getSettingByName(settingObj.firstOrNull()?.key) ?: continue
                                 if (setting is Saving) setting.read(settingObj.first().value)
                             }
@@ -96,7 +98,7 @@ object Config : EventListener {
 
     private fun migrateMapAppearance(modules: JsonArray) {
         val legacy = modules.filterIsInstance<JsonObject>()
-            .firstOrNull { it.get("name")?.asString == "Dungeon Map" } ?: return
+            .firstOrNull { (it.get("name") as? JsonPrimitive)?.asString == "Dungeon Map" } ?: return
         val settings = legacy.get("settings") as? JsonObject ?: return
         val hud = settings.get("Dungeon map") as? JsonObject ?: return
         for ((name, value) in hud.entrySet()) {

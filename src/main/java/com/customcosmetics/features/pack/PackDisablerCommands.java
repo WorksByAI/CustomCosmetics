@@ -20,6 +20,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.tags.ItemTags;
+import com.customcosmetics.features.items.ItemCosmetics;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -90,7 +92,41 @@ public final class PackDisablerCommands {
                     })
                     .executes(context -> whitelist(normalizeId(StringArgumentType.getString(context, "id").strip())))))
             .then(replacements())
-            .then(glints());
+            .then(glints())
+            .then(armorColors());
+    }
+
+    private static LiteralArgumentBuilder<FabricClientCommandSource> armorColors() {
+        return ClientCommands.literal("armorcolor")
+            .then(ClientCommands.literal("set")
+                .then(ClientCommands.argument("color", StringArgumentType.greedyString())
+                    .executes(context -> setArmorColor(StringArgumentType.getString(context, "color").strip()))))
+            .then(ClientCommands.literal("remove").executes(context -> setArmorColor(null)));
+    }
+
+    private static int setArmorColor(String value) {
+        var player = Minecraft.getInstance().player;
+        var stack = player == null ? ItemStack.EMPTY : player.getMainHandItem();
+        String uuid = ItemCosmetics.uuid(stack);
+        if (uuid.isEmpty()) return message("The held item has no SkyBlock UUID.");
+        if (value == null) {
+            var colors = new HashMap<>(ConfigManager.hypixelPackArmorColors);
+            colors.remove(uuid);
+            ConfigManager.hypixelPackArmorColors = Map.copyOf(colors);
+            ConfigManager.requestSave();
+            return message("Removed the held item's Pack Disabler armor color.");
+        }
+        if (!value.matches("#?[0-9a-fA-F]{6}")) return message("Use a six-digit armor color such as #FF6600.");
+        var replacement = ConfigManager.hypixelPackReplacements.get(LegacyPackItems.id(stack));
+        if (replacement != null) {
+            var itemId = Identifier.tryParse(replacement);
+            if (itemId != null) stack = BuiltInRegistries.ITEM.getValue(itemId).getDefaultInstance();
+        }
+        if (!stack.is(ItemTags.CAULDRON_CAN_REMOVE_DYE)) return message("The held item's armor model is not dyeable.");
+        int color = Integer.parseInt(value.replace("#", ""), 16);
+        ConfigManager.hypixelPackArmorColors = update(ConfigManager.hypixelPackArmorColors, uuid, color);
+        ConfigManager.requestSave();
+        return message("Pack Disabler armor color set to #%06X.".formatted(color));
     }
 
     private static int help() {
@@ -99,6 +135,7 @@ public final class PackDisablerCommands {
             /csb pack reload | textcolors | whitelist [id]
             /csb pack replace set <vanilla item> | remove | list | export | import
             /csb pack glint set <on|off> | remove | list
+            /csb pack armorcolor set <#RRGGBB> | remove
             Replace and glint apply to the held item's SkyBlock ID.
             """.formatted(whitelistKey.getTranslatedKeyMessage().getString()).stripTrailing());
     }

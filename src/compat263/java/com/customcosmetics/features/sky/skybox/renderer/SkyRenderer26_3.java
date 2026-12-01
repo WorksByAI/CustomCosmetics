@@ -55,7 +55,7 @@ public final class SkyRenderer26_3 implements Skyboxify.Renderer {
     private void draw(RenderPass pass,ClientLevel level,float delta){
         var indices=RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         var index=indices.getBuffer(indexCount);
-        var sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        var sampler=RenderSystem.getSamplerCache().getClampToEdge(Skyboxify.linearFiltering() ? FilterMode.LINEAR : FilterMode.NEAREST);
         var textures=Minecraft.getInstance().getTextureManager();
         var modelView=RenderSystem.getModelViewMatrixCopy().rotate(Axis.YP.rotationDegrees(-90));
         RenderSystem.bindDefaultUniforms(pass);

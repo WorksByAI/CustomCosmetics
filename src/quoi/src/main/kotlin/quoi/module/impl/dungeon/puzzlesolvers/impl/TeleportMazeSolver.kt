@@ -11,6 +11,7 @@ import quoi.api.events.*
 import quoi.api.events.core.Event
 import quoi.api.events.core.on
 import quoi.api.skyblock.dungeon.Dungeon
+import quoi.api.skyblock.dungeon.odonscanning.tiles.RoomState
 import quoi.module.impl.dungeon.autoclear.executor.ClearExecutor
 import quoi.module.impl.dungeon.puzzlesolvers.PuzzleSolvers
 import quoi.module.settings.UIComponent.Companion.childOf
@@ -32,6 +33,7 @@ import kotlin.math.atan2
  */
 object TeleportMazeSolver : SettingGroup(PuzzleSolvers, "Teleport maze") { // todo cleanup/recode auto
     private const val EXIT_DELAY_NANOS = 1_000_000_000L
+    private val rewardChest = BlockPos(15, 70, 20)
     private val solver by switch("Solver", desc = "Shows the solution for the TP maze puzzle.")
     private val colourOne by colourPicker("Colour for one", Colour.MINECRAFT_GREEN.withAlpha(0.5f), true, desc = "Colour for when there is a single solution.").childOf(::solver)
     private val colourMultiple by colourPicker("Colour for multiple", Colour.MINECRAFT_GOLD.withAlpha(0.5f), true, desc = "Colour for when there are multiple solutions.").childOf(::solver)
@@ -48,6 +50,7 @@ object TeleportMazeSolver : SettingGroup(PuzzleSolvers, "Teleport maze") { // to
     private var walking = false
     private var movingToFrame = false
     private var solutionReachedAt: Long? = null
+    private var rewardInteractedAt: Long? = null
     private var endWalkStarted = false
     private var nextMove = false
     private var realCells = listOf<Set<BlockPos>>()
@@ -111,6 +114,12 @@ object TeleportMazeSolver : SettingGroup(PuzzleSolvers, "Teleport maze") { // to
             }
         }
 
+        on<DungeonEvent.Secret.Interact> {
+            if (solutionReachedAt == null || rewardInteractedAt != null) return@on
+            val room = Dungeon.currentRoom ?: return@on
+            if (blockPos == room.getRealCoords(rewardChest)) rewardInteractedAt = System.nanoTime()
+        }
+
         on<RenderEvent.World> {
             if (!solver) return@on
             tpPads.forEach {
@@ -141,8 +150,9 @@ object TeleportMazeSolver : SettingGroup(PuzzleSolvers, "Teleport maze") { // to
                     }
                     walking = true
                 } else if (arrivedAt != null) {
-                    // Stay in the reward area while Secret Aura has time to open the chest.
-                    if (System.nanoTime() - arrivedAt < EXIT_DELAY_NANOS) return@on
+                    val room = Dungeon.currentRoom ?: return@on
+                    val readyAt = rewardInteractedAt ?: if (room.data.state == RoomState.GREEN) arrivedAt else return@on
+                    if (System.nanoTime() - readyAt < EXIT_DELAY_NANOS) return@on
                     endPad?.let { target ->
                         endWalkStarted = true
                         movingToFrame = true
@@ -249,6 +259,7 @@ object TeleportMazeSolver : SettingGroup(PuzzleSolvers, "Teleport maze") { // to
         nextMove = false
         endPad = null
         solutionReachedAt = null
+        rewardInteractedAt = null
         endWalkStarted = false
     }
 

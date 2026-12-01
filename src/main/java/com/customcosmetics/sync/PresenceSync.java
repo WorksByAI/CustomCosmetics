@@ -759,8 +759,11 @@ public final class PresenceSync {
         double chromaSize = Math.max(0.1, Math.min(12.0, ConfigManager.nickTweaksChromaSize));
         double chromaAmount = Math.max(0.0, Math.min(0.4, ConfigManager.nickTweaksChromaChroma));
         double chromaLightness = Math.max(0.2, Math.min(1.0, ConfigManager.nickTweaksChromaLightness));
-        int[] palette = generatePalette(chromaAmount, chromaLightness);
-        double speed = chromaEnabled ? Math.max(0.0, Math.min(8.0, ConfigManager.nickTweaksChromaSpeed)) : 0.0;
+        boolean stationary = ConfigManager.nickTweaksChromaStatic;
+        int[] palette = stationary
+            ? generateStaticPalette(chromaAmount, chromaLightness, chromaSize, ConfigManager.nickTweaksChromaStartHue)
+            : generatePalette(chromaAmount, chromaLightness);
+        double speed = chromaEnabled && !stationary ? Math.clamp(ConfigManager.nickTweaksChromaSpeed, 0.0, 8.0) : 0.0;
 
         int gradientStart = ConfigManager.nickTweaksGradientStartColor & 0xFFFFFF;
         int gradientEnd = ConfigManager.nickTweaksGradientEndColor & 0xFFFFFF;
@@ -974,6 +977,15 @@ public final class PresenceSync {
         for (int i = 0; i < count; i++) {
             float hue = (float) i / (float) count;
             colors[i] = Mth.hsvToRgb(hue, saturation, (float) lightness);
+        }
+        return colors;
+    }
+
+    private static int[] generateStaticPalette(double chroma, double lightness, double size, double startHue) {
+        int[] colors = new int[16];
+        for (int i = 0; i < colors.length; i++) {
+            double hue = startHue + i / (double) (colors.length - 1) / size;
+            colors[i] = Mth.hsvToRgb((float) (hue - Math.floor(hue)), (float) (chroma / 0.4), (float) lightness);
         }
         return colors;
     }

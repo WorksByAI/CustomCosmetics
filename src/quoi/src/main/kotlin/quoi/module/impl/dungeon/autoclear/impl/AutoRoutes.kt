@@ -291,16 +291,27 @@ object AutoRoutes : Module(
         }
     }
 
-    fun skipNode(): Boolean {
-        if (!active || editMode || breakerRing != null || ClearExecutor.routing) return false
-        if (stallRecovery && stall?.reported == true) return false
-        if (pendingInteract != null || continuation != null) return false
+    fun skipNode(feedback: ((String) -> Unit)? = null): Boolean {
+        val blocked = when {
+            !active -> "Enable Auto Routes before continuing a route."
+            editMode || breakerRing != null -> "Exit the route editor before continuing."
+            ClearExecutor.routing || pendingInteract != null || continuation != null -> "Wait for the current action to finish."
+            stallRecovery && stall?.reported == true -> "Use the Skip to Next Etherwarp keybind to continue."
+            else -> null
+        }
+        if (blocked != null) {
+            feedback?.invoke(blocked)
+            return false
+        }
         val pausedNode = mimicNode
         val pos = if (pausedNode != null) player.position().mutable() else position ?: player.position().mutable()
 
         val nodes = (if (pausedNode != null) listOf(pausedNode) else roomNodes)
             .filter { it.inside(pos) && canRunStep(it) }.sortedByDescending { it.priority }
-        if (nodes.isEmpty()) return false
+        if (nodes.isEmpty()) {
+            feedback?.invoke("There's no route step at your current position.")
+            return false
+        }
 
         val next = (nodes.indexOf(forcedNode) + 1) % nodes.size
         val node = nodes[next]

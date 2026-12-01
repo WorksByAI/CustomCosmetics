@@ -847,7 +847,9 @@ public final class NickRenderUtils {
             if (!local) {
                 if (remoteChromaEnabled && palette.length > 0) {
                     double phase = (nowMs / 1000.0) * speed;
-                    double position = positiveModulo(progress + phase, 1.0) * palette.length;
+                    double position = speed == 0
+                        ? Math.clamp(progress, 0, 1) * (palette.length - 1)
+                        : positiveModulo(progress + phase, 1.0) * palette.length;
                     int fromIndex = Math.floorMod((int) Math.floor(position), palette.length);
                     int toIndex = Math.floorMod(fromIndex + 1, palette.length);
                     double frac = position - Math.floor(position);
@@ -881,7 +883,9 @@ public final class NickRenderUtils {
             double lightness = clamp(ConfigManager.nickTweaksChromaLightness, 0.2, 1.0);
             double chroma = clamp(ConfigManager.nickTweaksChromaChroma, 0.0, 0.4);
             double size = Math.max(0.1, ConfigManager.nickTweaksChromaSize);
-            double phase = (nowMs / 1000.0) * (speed * 0.5);
+            double phase = ConfigManager.nickTweaksChromaStatic
+                ? -ConfigManager.nickTweaksChromaStartHue
+                : (nowMs / 1000.0) * (speed * 0.5);
             float saturation = (float) (chroma / 0.4);
             float hue = (float) positiveModulo((progress / size) - phase, 1.0);
             return Mth.hsvToRgb(hue, saturation, (float) lightness);

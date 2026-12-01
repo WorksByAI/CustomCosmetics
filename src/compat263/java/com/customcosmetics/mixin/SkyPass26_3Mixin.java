@@ -32,6 +32,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SkyRenderer;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.MoonPhase;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -57,5 +58,14 @@ public abstract class SkyPass26_3Mixin {
     @WrapWithCondition(method="render",at=@At(value="INVOKE",target="Lnet/minecraft/client/renderer/SkyRenderer;renderSunMoonAndStars(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/blaze3d/vertex/PoseStack;FFFLnet/minecraft/world/level/MoonPhase;FF)V"))
     private boolean ccos$sky(SkyRenderer sky,RenderPass pass,PoseStack pose,float sun,float moon,float star,MoonPhase phase,float rain,float brightness){
         return !Skyboxify.render(pass)||!Minecraft.getInstance().level.dimension().equals(Level.NETHER);
+    }
+
+    @Mixin(GameRenderer.class)
+    public abstract static class SkyVisibility {
+        @ModifyArg(method="renderLevel", at=@At(value="INVOKE",
+            target="Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V"), index=5)
+        private boolean ccos$allowCustomSky(boolean vanilla) {
+            return vanilla || Skyboxify.active(Minecraft.getInstance().level);
+        }
     }
 }

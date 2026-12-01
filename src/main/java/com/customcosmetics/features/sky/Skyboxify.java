@@ -9,7 +9,6 @@ import com.customcosmetics.config.FeatureModules;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.Identifier;
@@ -18,6 +17,7 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.world.level.Level;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
+import java.util.HashSet;
 import java.util.List;
 
 public final class Skyboxify {
@@ -52,7 +52,26 @@ public final class Skyboxify {
         case 7 -> Identifier.fromNamespaceAndPath("twilightforest","twilight_forest");
         default -> null;
     };}
-    public static void replace(List<Skybox> loaded){skies=loaded;preparedSkies=null;failed=false;}
+    public static void replace(List<Skybox> loaded) {
+        skies = loaded;
+        preparedSkies = null;
+        failed = false;
+        var client = Minecraft.getInstance();
+        if (enabled() && ConfigManager.customSkyPreloadTextures) {
+            var textures = client.getTextureManager();
+            var unique = new HashSet<Identifier>();
+            for (var sky : loaded) {
+                for (var layer : sky.layers()) {
+                    if (unique.add(layer.texture())) textures.getTexture(layer.texture());
+                }
+            }
+        }
+        if (client.level != null) tick(client.level);
+    }
+
+    public static boolean linearFiltering() {
+        return ConfigManager.customSkyLinearFiltering;
+    }
     public static List<Skybox> skies(){return skies;}
     public static boolean enabled(){return !EXTERNAL&&!failed&&ConfigManager.customSkyEnabled&&FeatureModules.enabled(FeatureModules.Feature.SKYBOX);}
     public static boolean debug(){return ConfigManager.customSkyDebug;}
@@ -72,24 +91,16 @@ public final class Skyboxify {
     public static boolean stars(){return ConfigManager.customSkyStars||!active(Minecraft.getInstance().level);}
     private static void tick(ClientLevel level){if(active(level))for(var sky:skies)sky.tick(level);}
     public static void extract(ClientLevel level,float delta,Matrix4f view,LayerSink sink){
-        for(var sky:skies)if(sky.isActive()&&matches(sky,level.dimension()))sky.extractRenderState(sink,level,view,delta);
+        float skyDelta = level.dimension().equals(Level.END) ? 0 : delta;
+        for (var sky : skies) {
+            if (sky.isActive() && matches(sky, level.dimension())) sky.extractRenderState(sink, level, view, skyDelta);
+        }
     }
     private static String suffix(){return FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getMetadata().getVersion().getFriendlyString().split("[.+-]")[1];}
-    public static Camera camera(){
-        var game=Minecraft.getInstance().gameRenderer;
-        return "1".equals(Version.SUFFIX)?Camera26_1.get(game):game.mainCamera();
+    private static final class Version {
+        private static final String SUFFIX = suffix();
     }
-    private static final class Version { static final String SUFFIX=suffix(); }
-    private static final class Camera26_1 {
-        private static final java.lang.invoke.MethodHandle ACCESS=access();
-        private static java.lang.invoke.MethodHandle access(){
-            try{return java.lang.invoke.MethodHandles.publicLookup().findVirtual(net.minecraft.client.renderer.GameRenderer.class,"getMainCamera",java.lang.invoke.MethodType.methodType(Camera.class));}
-            catch(ReflectiveOperationException e){throw new IllegalStateException(e);}
-        }
-        private static Camera get(net.minecraft.client.renderer.GameRenderer game){
-            try{return (Camera)ACCESS.invokeExact(game);}catch(Throwable e){throw new IllegalStateException(e);}
-        }
-    }
+
     public static void prepare(ClientLevel level){
         if(level==null||ready(level)||!active(level))return;
         try{

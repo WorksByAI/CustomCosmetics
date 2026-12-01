@@ -19,10 +19,12 @@ import quoi.api.abobaui.elements.impl.Text.Companion.shadow
 import quoi.api.abobaui.elements.impl.Text.Companion.textSupplied
 import quoi.api.colour.Colour
 import quoi.api.commands.internal.GreedyString
+import quoi.api.events.ChatEvent
 import quoi.api.events.GuiEvent
 import quoi.api.events.TickEvent
 import quoi.api.events.WorldEvent
 import quoi.api.events.core.on
+import java.util.concurrent.TimeUnit
 import quoi.api.input.Keybinds
 import quoi.api.input.Keyboard
 import quoi.api.skyblock.SkyblockPrices
@@ -111,11 +113,10 @@ object AutoCroesus : Module(
     private val chestParser = AutoCroesusChestParser(worthless) { bazaarPriceType.selected }
 
     private val failedIndexes = mutableSetOf<Int>()
-    private val loggedIndexes = mutableSetOf<Int>()
     private val log = mutableListOf<String>()
     private var pendingStart: Any? = null
     private var claiming = false
-    private var waitingForCroesus = false
+    private var croesusDeadline = 0L
     private var waitingForRunToOpen = false
     private var waitingForChestToOpen = false
     private var waitingOnPage = -1
@@ -125,6 +126,9 @@ object AutoCroesus : Module(
     private var lastClick = -1L
     private var slotToClick = -1
     private var currentChest: ClaimingChestInfo? = null
+    private var selectedReward: ChestData? = null
+    private var pendingReward: PendingReward? = null
+    private data class PendingReward(val run: ClaimingChestInfo, val chest: ChestData, val deadline: Long)
     private var currentChestData: List<ChestData> = emptyList()
 
     init {
@@ -153,11 +157,29 @@ object AutoCroesus : Module(
                 return@on
             }
 
+            val pending = pendingReward
+            if (pending != null) {
+                if (System.nanoTime() - pending.deadline >= 0) {
+                    modMessage("&cAuto Croesus stopped because the server did not confirm the chest rewards.")
+                    reset()
+                }
+                return@on
+            }
             onClickTick()
+            if (pendingReward != null) return@on
             onClaimingTick()
             onCroesusTick()
             onRunChestTick()
             onChestTick()
+        }
+
+        on<ChatEvent.Packet> {
+            val pending = pendingReward ?: return@on
+            val header = "${pending.chest.name.uppercase()} CHEST REWARDS"
+            if (unformatted.lineSequence().none { it.trim() == header }) return@on
+            logChest(pending.run, pending.chest)
+            pendingReward = null
+            if (pending.run.secondChest == null) currentChest = null
         }
 
         on<GuiEvent.Slot.Draw> {
@@ -348,14 +370,33 @@ object AutoCroesus : Module(
         val container = container() ?: return
         if (container.menu.slots.size <= slotToClick) return
 
-        log.add("clicking $slotToClick in ${container.title.string}")
-        player.clickSlot(slotToClick, container.menu.containerId)
-        lastClick = System.currentTimeMillis()
+        val slot = slotToClick
+        val reward = selectedReward
+        val run = currentChest
+        if (slot == 31 && reward != null && run != null) {
+            if (container.title.string != "${reward.name} Chest") {
+                modMessage("&cAuto Croesus stopped because the reward menu changed.")
+                reset()
+                return
+            }
+            pendingReward = PendingReward(run, reward, System.nanoTime() + TimeUnit.SECONDS.toNanos(4))
+            selectedReward = null
+        }
+        log.add("clicking $slot in ${container.title.string}")
         slotToClick = -1
+        lastClick = System.currentTimeMillis()
+        player.clickSlot(slot, container.menu.containerId)
     }
 
     private fun onClaimingTick() {
-        if (!claiming || waitingForCroesus || container() != null) return
+        if (!claiming || container() != null) return
+        if (croesusDeadline != 0L) {
+            if (System.nanoTime() - croesusDeadline >= 0) {
+                modMessage("&cAuto Croesus stopped waiting for the Croesus menu.")
+                reset()
+            }
+            return
+        }
         if (waitingForRunToOpen || waitingForChestToOpen) {
             modMessage("&cAuto Croesus went out of sync and reset.")
             log.add("out of sync")
@@ -367,7 +408,7 @@ object AutoCroesus : Module(
 
     private fun onCroesusTick() {
         if (!inCroesus() || !claiming || waitingForRunToOpen) return
-        waitingForCroesus = false
+        croesusDeadline = 0
 
         val container = container() ?: return
         if (!invLoaded(container)) return
@@ -420,10 +461,12 @@ object AutoCroesus : Module(
         lastPageOn = -1
         waitingOnPage = -1
 
-        currentChest?.chestSlot?.takeIf { it != -1 }?.let {
+        if (slotToClick != -1) return
+        currentChest?.secondChest?.let { second ->
             waitingForChestToOpen = true
-            slotToClick = it
-            currentChest?.chestSlot = -1
+            selectedReward = second
+            slotToClick = second.slot
+            currentChest?.secondChest = null
             return
         }
 
@@ -457,7 +500,7 @@ object AutoCroesus : Module(
         }
 
         val best = sorted.firstOrNull { it.profit > 0 || it.items.any { item -> alwaysBuy.containsId(item.id) } }
-        if (best == null) {
+        if (best == null || chest == null) {
             currentChest?.let { failedIndexes.add(it.runSlot + (it.page - 1) * 54) }
             currentChest = null
             slotToClick = 30
@@ -465,21 +508,15 @@ object AutoCroesus : Module(
         }
 
         modMessage("Claiming the ${best.name} Chest (${formatCoins(best.profit)} profit).")
-        val second = sorted.getOrNull(1)
-        if (second != null && useChestKeys && second.profit >= chestKeyMinProfit.coinsFromMillions()) {
+        val second = sorted.getOrNull(1)?.takeIf { useChestKeys && it.profit >= chestKeyMinProfit.coinsFromMillions() }
+        if (second != null) {
             modMessage("Using a Dungeon Chest Key on the ${second.name} Chest (${formatCoins(second.profit)} profit).")
-            currentChest?.chestSlot = second.slot
         }
-
-        chest?.let {
-            val runIndex = it.runSlot + (it.page - 1) * 54
-            if (loggedIndexes.add(runIndex)) {
-                log.add("loot ${it.floor}: ${data.joinToString { chestData -> "${chestData.name}:${chestData.profit}" }}")
-                logRunLoot(it.floor, data.size, listOfNotNull(best, second?.takeIf { chest -> useChestKeys && chest.profit >= chestKeyMinProfit.coinsFromMillions() }))
-            }
-            failedIndexes.add(runIndex)
-        }
-
+        chest.secondChest = second
+        chest.score = scoreFromChestCount(data.size)
+        log.add("loot ${chest.floor}: ${data.joinToString { "${it.name}:${it.profit}" }}")
+        failedIndexes.add(chest.runSlot + (chest.page - 1) * 54)
+        selectedReward = best
         waitingForChestToOpen = true
         slotToClick = best.slot
     }
@@ -501,8 +538,8 @@ object AutoCroesus : Module(
                 canKismet = false
                 modMessage("&cNo Kismet Feather found. Auto Croesus disabled kismet claims for this session.")
                 currentChest = null
-                connection.send(ServerboundContainerClosePacket(container.menu.containerId))
-                quoi.compat.GameAccess.setScreen(null)
+                slotToClick = 49
+                waitingForRunToOpen = true
                 return
             }
 
@@ -518,8 +555,12 @@ object AutoCroesus : Module(
             return
         }
 
+        if (selectedReward?.name != chestTitle || currentChest == null) {
+            modMessage("&cAuto Croesus stopped because the wrong reward chest opened.")
+            reset()
+            return
+        }
         slotToClick = 31
-        if (currentChest?.chestSlot == -1) currentChest = null
     }
 
     private fun shouldKismet(chest: ClaimingChestInfo, bedrock: ChestData): Boolean =
@@ -537,7 +578,7 @@ object AutoCroesus : Module(
             reset()
             return
         }
-        waitingForCroesus = true
+        croesusDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4)
     }
 
     private fun clickCroesus(): Boolean {
@@ -597,22 +638,16 @@ object AutoCroesus : Module(
         return null to null
     }
 
-    private fun logRunLoot(floor: String, chestCount: Int, claimedChests: List<ChestData>) {
-        if (claimedChests.isEmpty()) return
-        val items = mutableMapOf<String, Int>()
-        claimedChests.forEach { chest ->
-            chest.items.forEach { item ->
-                items[item.id] = (items[item.id] ?: 0) + item.amount
-            }
-        }
-        runLoot.add(
-            LoggedRun(
-                floor = floor,
-                score = scoreFromChestCount(chestCount),
-                chestCost = claimedChests.sumOf { it.cost },
-                items = items,
-            )
-        )
+    private fun logChest(run: ClaimingChestInfo, chest: ChestData) {
+        val index = run.loggedLoot?.let { previous -> runLoot.indexOfLast { it === previous } } ?: -1
+        val previous = runLoot.getOrNull(index)
+        val items = previous?.items?.toMutableMap() ?: mutableMapOf()
+        chest.items.forEach { items[it.id] = (items[it.id] ?: 0) + it.amount }
+
+        val loot = previous?.copy(chestCost = previous.chestCost + chest.cost, items = items)
+            ?: LoggedRun(run.floor, run.score, chest.cost, items)
+        if (index == -1) runLoot.add(loot) else runLoot[index] = loot
+        run.loggedLoot = loot
     }
 
     private fun scoreFromChestCount(chestCount: Int): Int = when (chestCount) {
@@ -635,7 +670,7 @@ object AutoCroesus : Module(
     private fun reset() {
         pendingStart = null
         claiming = false
-        waitingForCroesus = false
+        croesusDeadline = 0
         waitingForRunToOpen = false
         waitingForChestToOpen = false
         waitingOnPage = -1
@@ -647,6 +682,7 @@ object AutoCroesus : Module(
         currentChest = null
         currentChestData = emptyList()
         failedIndexes.clear()
-        loggedIndexes.clear()
+        selectedReward = null
+        pendingReward = null
     }
 }

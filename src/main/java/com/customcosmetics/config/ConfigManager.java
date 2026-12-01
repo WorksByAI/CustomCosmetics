@@ -67,6 +67,7 @@ public final class ConfigManager {
     public static java.util.EnumMap<com.customcosmetics.features.hud.HudLayout.Element,com.customcosmetics.features.hud.HudLayout.Options> hudLayout=
         new java.util.EnumMap<>(com.customcosmetics.features.hud.HudLayout.Element.class);
     public static boolean customSkyEnabled=false,customSkyDisc=true,customSkySunMoon=true,customSkyStars=false,customSkyFallback=true,customSkyDebug=false;
+    public static boolean customSkyLinearFiltering = false, customSkyPreloadTextures = false;
     public static int uiAccentColor=0xFFA8CA;
     public static boolean uiAnimationsEnabled=true;
     public static boolean uiBackgroundBlur=false;
@@ -96,6 +97,7 @@ public final class ConfigManager {
     public static java.util.Set<String> hypixelPackWhitelist = java.util.Set.of();
     public static java.util.Map<String, String> hypixelPackReplacements = java.util.Map.of();
     public static java.util.Map<String, Boolean> hypixelPackGlints = java.util.Map.of();
+    public static java.util.Map<String, Integer> hypixelPackArmorColors = java.util.Map.of();
     public static boolean useFontInGame = true;
     public static int uiFontOversample = com.customcosmetics.gui.UiFonts.MAX_SAMPLING;
     public static float uiFontBaseline = 0;
@@ -121,6 +123,8 @@ public final class ConfigManager {
     public static String nickTweaksRankTagColor = "gold";
     public static java.util.List<com.customcosmetics.config.PlayerBlocklist.Entry> nickTweaksBlockedPlayers = java.util.List.of();
     public static boolean nickTweaksChromaEnabled = false;
+    public static boolean nickTweaksChromaStatic = false;
+    public static double nickTweaksChromaStartHue = 0;
     public static boolean nickTweaksCustomNickColorEnabled = false;
     public static boolean nickTweaksBoldSelf = false;
     public static boolean nickTweaksItalicSelf = false;
@@ -595,6 +599,7 @@ public final class ConfigManager {
             }
             zoomInSeconds = Math.clamp(zoomInSeconds, 0, 2);
             zoomOutSeconds = Math.clamp(zoomOutSeconds, 0, 2);
+            nickTweaksChromaStartHue = Double.isFinite(nickTweaksChromaStartHue) ? Math.clamp(nickTweaksChromaStartHue, 0, 1) : 0;
             nickTweaksChromaSpeed = Math.clamp(nickTweaksChromaSpeed, 0.0, 8.0);
             nickTweaksChromaSize = Math.clamp(nickTweaksChromaSize, 0.1, 12.0);
             nickTweaksChromaChroma = Math.clamp(nickTweaksChromaChroma, 0.0, 0.4);

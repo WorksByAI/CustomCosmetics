@@ -36,6 +36,30 @@ class NicknamePresetStoreTest {
         Files.writeString(path,root.toString());disk.load();
         assertEquals(.16,disk.entries().get("Wide").shimmerSize());assertEquals(2,disk.entries().get("Wide").shimmerInterval());
     }
+    @Test void staticChromaHueSurvivesPresetSaveAndLegacyPresetsDefaultToAnimated() throws Exception {
+        ConfigManager.nickTweaksChromaEnabled = true;
+        ConfigManager.nickTweaksChromaStatic = true;
+        ConfigManager.nickTweaksChromaStartHue = .65;
+        var path = directory.resolve("chroma.json");
+        var store = new NicknamePresetStore(path);
+        store.put("Static", NicknameColors.capture());
+        store.load();
+
+        ConfigManager.nickTweaksChromaStatic = false;
+        ConfigManager.nickTweaksChromaStartHue = 0;
+        store.entries().get("Static").apply();
+        assertTrue(ConfigManager.nickTweaksChromaStatic);
+        assertEquals(.65, ConfigManager.nickTweaksChromaStartHue);
+
+        var json = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+        var legacy = json.getAsJsonObject("presets").getAsJsonObject("Static");
+        legacy.remove("staticChroma");
+        legacy.remove("startHue");
+        Files.writeString(path, json.toString());
+        store.load();
+        assertFalse(store.entries().get("Static").staticChroma());
+        assertEquals(0, store.entries().get("Static").startHue());
+    }
     @TempDir Path directory;
     private final Map<Field,Object> original = new HashMap<>();
     @BeforeEach void isolate() throws Exception {

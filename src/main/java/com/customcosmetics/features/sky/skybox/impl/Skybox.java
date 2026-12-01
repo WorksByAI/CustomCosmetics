@@ -27,8 +27,6 @@ import com.customcosmetics.features.sky.Skyboxify;
 import com.customcosmetics.features.sky.skybox.AbstractSkybox;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -80,7 +78,7 @@ public class Skybox extends AbstractSkybox {
     public void extractRenderState(final com.customcosmetics.features.sky.Skyboxify.LayerSink sink, final ClientLevel level, final Matrix4f modelViewMatrix, final float tickDelta) {
         final long dayTime = level.getOverworldClockTime();
         final int clampedTimeOfDay = (int) (dayTime % 24000L);
-        final float skyAngle = this.getSkyAngle(tickDelta);
+        final float skyAngle = level.environmentAttributes().getDimensionValue(EnvironmentAttributes.SUN_ANGLE) / 360.0F;
 
         float thunderLevel = level.getThunderLevel(tickDelta);
         final float rainLevel = level.getRainLevel(tickDelta);
@@ -103,10 +101,5 @@ public class Skybox extends AbstractSkybox {
                 !level.dimension().equals(Level.END);
         this.active = this.dimension.equals(level.dimension()) || allowOtherDimensions;
         this.layers.forEach(layer -> layer.tick(this, level));
-    }
-
-    private float getSkyAngle(final float tickDelta) {
-        final Camera camera = Skyboxify.camera();
-        return camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,tickDelta)/360.0F;
     }
 }

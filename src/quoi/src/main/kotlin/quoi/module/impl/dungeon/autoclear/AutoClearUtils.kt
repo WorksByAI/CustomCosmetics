@@ -1,6 +1,9 @@
 package quoi.module.impl.dungeon.autoclear
 
 import net.minecraft.core.BlockPos
+import net.minecraft.client.gui.components.toasts.SystemToast
+import net.minecraft.network.chat.Component
+import quoi.compat.GameAccess
 import net.minecraft.world.phys.Vec3
 import quoi.api.colour.Colour
 import quoi.api.pathfinding.TeleportPathNode
@@ -32,6 +35,12 @@ import quoi.utils.skyblock.player.RotationUtils.rotate
 import quoi.utils.center
 
 const val HYPE_AOE = 6.0
+
+private val mapToastId = SystemToast.SystemToastId()
+
+fun mapToast(message: String) {
+    SystemToast.addOrUpdate(GameAccess.toastManager(), mapToastId, Component.literal("Interactive Map"), Component.literal(message))
+}
 
 private val roomOverrides = mapOf(
     "Creeper Beams" to BlockPos(15, 68, 5),
@@ -99,21 +108,25 @@ fun getLockedDoor(): OdonDoor? {
  * @param door Destination door
  */
 fun pathToDoor(door: OdonDoor, faceOnArrival: Boolean = false, owner: Any? = null) {
-    if (!canPath) return
-    val room = Dungeon.currentRoom ?: return
+    val feedback = if (owner == null) ::mapToast else null
+    if (!canPath) return feedback?.invoke("Can't start travel from this position.") ?: Unit
+    val room = Dungeon.currentRoom ?: return feedback?.invoke("Current room hasn't been detected yet.") ?: Unit
     val goal = DungeonMapPathfinder.getDoorPos(room, door) ?: run {
-        modMessage("Could not find door coordinates")
+        if (feedback != null) feedback("Could not find the door coordinates.")
+        else modMessage("Could not find door coordinates")
         return
     }
 
-    val onArrival = if (faceOnArrival) {
-        {
+    val onArrival = {
+        if (faceOnArrival) {
             val doorCentre = Vec3(door.pos.x + 0.5, 71.0, door.pos.z + 0.5)
             player.rotate(getDirection(doorCentre))
         }
-    } else null
-
-    ClearExecutor.etherPath(to = goal, owner = owner, onComplete = onArrival)
+        feedback?.invoke("Reached the door.")
+        Unit
+    }
+    feedback?.invoke("Travelling to the door...")
+    ClearExecutor.etherPath(to = goal, owner = owner, onComplete = onArrival, onUnavailable = feedback)
 }
 
 /**
@@ -124,7 +137,8 @@ fun pathToDoor(door: OdonDoor, faceOnArrival: Boolean = false, owner: Any? = nul
  * @param type Navigation type: 0 for room entry, 1 for an autoroute start, 2 for room entry followed by an autoroute start.
  */
 fun pathToRoom(room: OdonRoom, tile: RoomTile = room.tiles.first(), type: Int) {
-    if (!canPath || type !in 0..2) return
+    if (type !in 0..2) return
+    if (!canPath) return mapToast("Can't start travel from this position.")
 
     val enterRoomFirst = type == 2 && Dungeon.currentRoom != room
     val goal = when {
@@ -135,12 +149,12 @@ fun pathToRoom(room: OdonRoom, tile: RoomTile = room.tiles.first(), type: Int) {
                 room.getRealCoords(overridePos)
             } else {
                 tile.blockPos.firstNearbyBlock(25f) { it.etherwarpable }
-                    ?: return modMessage("Couldn't find goal position for tile &e${tile.core}&r in &e${room.name}")
+                    ?: return mapToast("Could not find a landing point in ${room.name}.")
             }
         }
         else -> {
-            if (!room.ready) return modMessage("Room data has not loaded yet. Enter the room before starting its route.")
-            val rings = routeNodes[room.name] ?: return modMessage("No rings found in &e${room.name}")
+            if (!room.ready) return mapToast("Enter the room before starting its route.")
+            val rings = routeNodes[room.name] ?: return mapToast("No route nodes found in ${room.name}.")
 
             val starts = rings
                 .filter { it.start == true }
@@ -149,20 +163,22 @@ fun pathToRoom(room: OdonRoom, tile: RoomTile = room.tiles.first(), type: Int) {
 
             val target = starts
                 .find { it.distanceToSqr(tile.blockPos) < 225 } ?: starts.firstOrNull()
-            ?: return modMessage("&cCouldn't find start ring.")
+            ?: return mapToast("Could not find a reachable route start.")
 
             target
         }
     }
 
-    val onArrival = if (enterRoomFirst) {
-        {
+    val destination = if (type == 0 || enterRoomFirst) room.name else "${room.name} route start"
+    mapToast("Travelling to $destination...")
+    ClearExecutor.etherPath(to = goal, onUnavailable = ::mapToast, onComplete = {
+        if (enterRoomFirst) {
             if (Dungeon.currentRoom == room) pathToRoom(room, tile, type = 1)
-            else modMessage("Couldn't reach &e${room.name}&r. Travel to route start cancelled.")
+            else mapToast("Couldn't reach ${room.name}.")
+        } else {
+            mapToast("Reached $destination.")
         }
-    } else null
-
-    ClearExecutor.etherPath(to = goal, onComplete = onArrival)
+    })
 }
 
 fun TeleportPathNode.toEther(): ClearEtherNode {

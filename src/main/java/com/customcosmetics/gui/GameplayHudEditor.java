@@ -7,7 +7,9 @@ import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.gameplay.EnabledModulesHud;
 import com.customcosmetics.features.gameplay.GameplayFeatures;
 import com.customcosmetics.features.gameplay.GameplayModule;
+import java.util.BitSet;
 import java.util.Locale;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -15,8 +17,13 @@ import net.minecraft.network.chat.Component;
 
 public final class GameplayHudEditor extends ThemedScreen {
     private final Screen parent;
-    private int selected = -1;
-    private double grabX, grabY;
+    private static final int HUD_COUNT = 3;
+    private final BitSet selected = new BitSet(HUD_COUNT);
+    private final int[] originX = new int[HUD_COUNT], originY = new int[HUD_COUNT];
+    private int dragAnchor = -1;
+    private boolean selecting;
+    private boolean additiveSelection;
+    private double startX, startY, pointerX, pointerY;
 
     GameplayHudEditor(Screen parent) {
         super(Component.literal("HUD Editor"));
@@ -25,10 +32,11 @@ public final class GameplayHudEditor extends ThemedScreen {
 
     @Override protected void init() {
         addRenderableWidget(new PinkUi.Action(width / 2 - 128, 8, 160, 22, "Module List Style", false, () -> ClientUiAccess.setScreen(minecraft, new CheatingConfigScreen(this, true))));
-        addRenderableWidget(new PinkUi.Action(width / 2 + 38, 8, 90, 22, "5 px Grid", false, () -> {
+        var grid = addRenderableWidget(new PinkUi.Action(width / 2 + 38, 8, 90, 22, "5 px Grid", false, () -> {
             ConfigManager.hudLayoutGrid = !ConfigManager.hudLayoutGrid;
             ConfigManager.requestSave();
         }).selected(() -> ConfigManager.hudLayoutGrid));
+        grid.setTooltip(Tooltip.create(Component.literal("Drag on empty space to select HUDs. Shift-click adds or removes a HUD.")));
         addRenderableWidget(new PinkUi.Action(width / 2 - 80, height - 32, 76, 22, "Reset", false, () -> {
             ConfigManager.f7HudX = .02f;
             ConfigManager.f7HudY = .08f;
@@ -52,7 +60,19 @@ public final class GameplayHudEditor extends ThemedScreen {
             graphics.nextStratum();
         }
         GameplayFeatures.drawHud(graphics, true);
-        int hovered = GameplayFeatures.hudEnabled(selected) ? selected : hudAt(x, y);
+        for (int id = selected.nextSetBit(0); id >= 0; id = selected.nextSetBit(id + 1)) {
+            if (GameplayFeatures.hudEnabled(id)) {
+                PinkUi.outline(graphics, hudX(id) - 2, hudY(id) - 2, hudWidth(id) + 4, hudHeight(id) + 4, 0, PinkUi.PINK, 0);
+            }
+        }
+        if (selecting) {
+            int left = (int) Math.min(startX, pointerX), top = (int) Math.min(startY, pointerY);
+            int right = (int) Math.max(startX, pointerX), bottom = (int) Math.max(startY, pointerY);
+            if (right > left && bottom > top) {
+                PinkUi.outline(graphics, left, top, right - left, bottom - top, 0, PinkUi.PINK, 0x337E9BCF);
+            }
+        }
+        int hovered = dragAnchor >= 0 && GameplayFeatures.hudEnabled(dragAnchor) ? dragAnchor : hudAt(x, y);
         if (hovered >= 0) drawHoverLabel(graphics, hovered);
     }
 
@@ -86,10 +106,30 @@ public final class GameplayHudEditor extends ThemedScreen {
 
     boolean beginHudDrag(MouseButtonEvent event) {
         if (event.button() != ClientInput.MOUSE_LEFT) return false;
-        selected = hudAt(event.x(), event.y());
-        if (selected < 0) return false;
-        grabX = event.x() - hudX(selected);
-        grabY = event.y() - hudY(selected);
+        startX = pointerX = event.x();
+        startY = pointerY = event.y();
+        int hit = hudAt(startX, startY);
+        boolean additive = event.hasShiftDown();
+        if (hit < 0) {
+            if (!additive) selected.clear();
+            selecting = true;
+            additiveSelection = additive;
+            return true;
+        }
+        if (additive && selected.get(hit)) {
+            selected.clear(hit);
+            return true;
+        }
+        if (!additive && !selected.get(hit)) selected.clear();
+        selected.set(hit);
+        dragAnchor = hit;
+        for (int id = 0; id < HUD_COUNT; id++) {
+            if (!GameplayFeatures.hudEnabled(id)) selected.clear(id);
+            if (selected.get(id)) {
+                originX[id] = hudX(id);
+                originY[id] = hudY(id);
+            }
+        }
         return true;
     }
 
@@ -99,7 +139,7 @@ public final class GameplayHudEditor extends ThemedScreen {
 
     boolean scaleHudAt(double x, double y, double vertical) {
         if (vertical == 0) return false;
-        int id = GameplayFeatures.hudEnabled(selected) ? selected : hudAt(x, y);
+        int id = dragAnchor >= 0 && GameplayFeatures.hudEnabled(dragAnchor) ? dragAnchor : hudAt(x, y);
         if (id == 2) {
             ConfigManager.enabledModulesScale = Math.clamp(Math.round((EnabledModulesHud.scale() + Math.signum(vertical) * .1) * 10) / 10f, .2f, 5f);
             ConfigManager.requestSave();
@@ -111,7 +151,7 @@ public final class GameplayHudEditor extends ThemedScreen {
     }
 
     private int hudAt(double x, double y) {
-        for (int id = 2; id >= 0; id--) {
+        for (int id = HUD_COUNT - 1; id >= 0; id--) {
             if (!GameplayFeatures.hudEnabled(id)) continue;
             int left = hudX(id), top = hudY(id);
             if (x >= left - 2 && x < left + hudWidth(id) + 2 && y >= top - 2 && y < top + hudHeight(id) + 2) return id;
@@ -131,23 +171,43 @@ public final class GameplayHudEditor extends ThemedScreen {
     }
 
     boolean dragHud(MouseButtonEvent event) {
-        if (!GameplayFeatures.hudEnabled(selected) || event.button() != ClientInput.MOUSE_LEFT) return false;
-        int width = viewportWidth(), height = viewportHeight();
-        double left = event.x() - grabX, top = event.y() - grabY;
-        float x = (float) Math.clamp(left / width, 0, .99);
-        float y = (float) Math.clamp(top / height, 0, .95);
-        if (ConfigManager.hudLayoutGrid) {
-            int reservedWidth = selected == 2 ? hudWidth(selected) : 100;
-            int reservedHeight = selected == 2 ? hudHeight(selected) : 22;
-            x = HudGrid.fraction(left, width, Math.max(0, width - reservedWidth));
-            y = HudGrid.fraction(top, height, Math.max(0, height - reservedHeight));
+        if (event.button() != ClientInput.MOUSE_LEFT) return false;
+        if (selecting) {
+            pointerX = event.x();
+            pointerY = event.y();
+            return true;
         }
-        if (selected == 2) { ConfigManager.enabledModulesX = x; ConfigManager.enabledModulesY = y; } else if (selected == 0) {
-            ConfigManager.f7HudX = x;
-            ConfigManager.f7HudY = y;
-        } else {
-            ConfigManager.trevorHudX = x;
-            ConfigManager.trevorHudY = y;
+        if (dragAnchor < 0 || !GameplayFeatures.hudEnabled(dragAnchor)) return false;
+        int width = viewportWidth(), height = viewportHeight();
+        double dx = event.x() - startX, dy = event.y() - startY;
+        boolean grid = ConfigManager.hudLayoutGrid;
+        if (grid) {
+            dx = HudGrid.snap(originX[dragAnchor] + dx) - originX[dragAnchor];
+            dy = HudGrid.snap(originY[dragAnchor] + dy) - originY[dragAnchor];
+        }
+        double minX = -width, maxX = width, minY = -height, maxY = height;
+        for (int id = selected.nextSetBit(0); id >= 0; id = selected.nextSetBit(id + 1)) {
+            if (!GameplayFeatures.hudEnabled(id)) continue;
+            int reservedWidth = id == 2 ? hudWidth(id) : 100;
+            int reservedHeight = id == 2 ? hudHeight(id) : 22;
+            double right = grid ? width - reservedWidth : width * .99;
+            double bottom = grid ? height - reservedHeight : height * .95;
+            minX = Math.max(minX, -originX[id]);
+            minY = Math.max(minY, -originY[id]);
+            maxX = Math.min(maxX, Math.max(originX[id], right) - originX[id]);
+            maxY = Math.min(maxY, Math.max(originY[id], bottom) - originY[id]);
+        }
+        dx = Math.clamp(dx, minX, maxX);
+        dy = Math.clamp(dy, minY, maxY);
+        for (int id = selected.nextSetBit(0); id >= 0; id = selected.nextSetBit(id + 1)) {
+            if (!GameplayFeatures.hudEnabled(id)) continue;
+            float x = (float) (originX[id] + dx) / width;
+            float y = (float) (originY[id] + dy) / height;
+            switch (id) {
+                case 0 -> { ConfigManager.f7HudX = x; ConfigManager.f7HudY = y; }
+                case 1 -> { ConfigManager.trevorHudX = x; ConfigManager.trevorHudY = y; }
+                case 2 -> { ConfigManager.enabledModulesX = x; ConfigManager.enabledModulesY = y; }
+            }
         }
         return true;
     }
@@ -157,19 +217,36 @@ public final class GameplayHudEditor extends ThemedScreen {
     }
 
     boolean endHudDrag(MouseButtonEvent event) {
-        if (event.button() != ClientInput.MOUSE_LEFT || selected < 0) return false;
+        if (event.button() != ClientInput.MOUSE_LEFT) return false;
+        if (selecting) {
+            double left = Math.min(startX, event.x()), right = Math.max(startX, event.x());
+            double top = Math.min(startY, event.y()), bottom = Math.max(startY, event.y());
+            if (!additiveSelection) selected.clear();
+            if (left < right && top < bottom) {
+                for (int id = 0; id < HUD_COUNT; id++) {
+                    if (!GameplayFeatures.hudEnabled(id)) continue;
+                    int x = hudX(id), y = hudY(id);
+                    if (x < right && x + hudWidth(id) > left && y < bottom && y + hudHeight(id) > top) selected.set(id);
+                }
+            }
+            selecting = false;
+            return true;
+        }
+        if (dragAnchor < 0) return false;
         finishHudDrag();
         return true;
     }
 
     void finishHudDrag() {
-        if (selected < 0) return;
-        selected = -1;
+        selecting = false;
+        if (dragAnchor < 0) return;
+        dragAnchor = -1;
         ConfigManager.requestSave();
     }
 
     @Override public boolean isPauseScreen() { return false; }
     @Override public void onClose() {
+        finishHudDrag();
         ConfigManager.requestSave();
         ClientUiAccess.setScreen(minecraft, parent);
     }

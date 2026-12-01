@@ -515,6 +515,33 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    constructor.setAccessible(true);
    ClientUiAccess.setScreen(client, (Screen) constructor.newInstance((Object) null));
    click(widget(ClientUiAccess.screen(client), "5 px Grid"));
+   var window = client.getWindow();
+   ConfigManager.enabledModulesX = 50f / window.getGuiScaledWidth();
+   ConfigManager.enabledModulesY = 100f / window.getGuiScaledHeight();
+   ConfigManager.trevorHudX = 30f / window.getGuiScaledWidth();
+   ConfigManager.trevorHudY = 60f / window.getGuiScaledHeight();
+  });
+  context.waitTicks(2);
+  context.runOnClient(client -> {
+   var editor = ClientUiAccess.screen(client);
+   var window = client.getWindow();
+   int width = window.getGuiScaledWidth(), height = window.getGuiScaledHeight();
+   var boxStart = mouseAt(20, 45);
+   var boxEnd = mouseAt(150, 125);
+   if (!editor.mouseClicked(boxStart, false) || !editor.mouseDragged(boxEnd, 130, 80) || !editor.mouseReleased(boxEnd)) {
+    throw new AssertionError("HUD editor did not accept a drag selection");
+   }
+   var groupStart = mouseAt(32, 62);
+   var groupEnd = mouseAt(44, 78);
+   if (!editor.mouseClicked(groupStart, false) || !editor.mouseDragged(groupEnd, 12, 16) || !editor.mouseReleased(groupEnd)
+       || GameplayFeatures.hudX(1, width) != 40 || GameplayFeatures.hudY(1, height) != 75
+       || EnabledModulesHud.x(width) != 60 || EnabledModulesHud.y(height) != 115) {
+    throw new AssertionError("Selected HUDs did not move together on the grid: Trevor %d,%d, Module List %d,%d".formatted(
+        GameplayFeatures.hudX(1, width), GameplayFeatures.hudY(1, height), EnabledModulesHud.x(width), EnabledModulesHud.y(height)));
+   }
+   ConfigManager.enabledModulesX = .85f;
+   ConfigManager.trevorHudX = .02f;
+   ConfigManager.trevorHudY = .32f;
    click(widget(ClientUiAccess.screen(client), "Module List Style"));
   });
   context.waitTicks(3);
