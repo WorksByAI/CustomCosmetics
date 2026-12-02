@@ -689,6 +689,22 @@ final class SettingsGuiGameTest {
             .filter(child -> child.getMessage().getString().startsWith(prefix)).findFirst().orElseThrow(() -> new AssertionError("Missing control " + prefix));
     }
     private static void click(ClientGameTestContext context,String prefix,Class<?> type) throws Exception {
+        var parentLabel = new AtomicReference<String>();
+        context.runOnClient(client -> {
+            var screen=ClientUiAccess.screen(client);
+            if (!(screen instanceof CosmeticsScreen)) return;
+            var target=widget(client,prefix,type);
+            for(var entry:(java.util.List<?>)read(screen,"sidebarControls")){
+                if(read(entry,"widget")!=target) continue;
+                var parent=read(entry,"parent");
+                if(parent!=null && parent!=read(screen,"expanded")) parentLabel.set((String)read(parent,"label"));
+                break;
+            }
+        });
+        if(parentLabel.get()!=null){
+            click(context,parentLabel.get(),PinkUi.Action.class);
+            context.waitTicks(8);
+        }
         var position = new AtomicReference<double[]>();
         context.runOnClient(client -> {
             var screen = ClientUiAccess.screen(client); var widget = widget(client,prefix,type);

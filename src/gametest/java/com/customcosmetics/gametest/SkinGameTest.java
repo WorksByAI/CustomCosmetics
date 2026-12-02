@@ -59,6 +59,8 @@ public final class SkinGameTest implements FabricClientGameTest {
                 var remote=((RemotePlayer)client.level.getEntity(-29101)).getSkin();
                 check(remote.model()==PlayerModelType.WIDE && !remote.body().texturePath().equals(skin.body().texturePath()),"Home skin did not override the direct peer");
                 check(client.player.getSkin().body().texturePath().equals(remote.body().texturePath()),"Managed owner and observer disagree");
+                var tab=new net.minecraft.client.multiplayer.PlayerInfo(new com.mojang.authlib.GameProfile(PEER,"PeerMate"),true);
+                check(LocalSkins.rosterSkin(tab,skin).body().texturePath().equals(remote.body().texturePath()),"Managed TAB portrait differs from the world model");
                 ConfigManager.offlineMode=true;
                 check(!client.player.getSkin().body().texturePath().equals(remote.body().texturePath()),"Managed skin remained in offline mode");
                 ConfigManager.offlineMode=false;LocalSkins.managed(java.util.Map.of());

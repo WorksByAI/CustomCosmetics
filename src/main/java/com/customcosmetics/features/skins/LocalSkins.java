@@ -157,9 +157,15 @@ public final class LocalSkins {
     }
     public static PlayerSkin skin(UUID id,PlayerSkin original){return skin(id,null,original);}
     public static PlayerSkin rosterSkin(PlayerInfo entry, PlayerSkin original) {
-        if (!ConfigManager.nickHiderSelfSkin || !FeatureModules.enabled(FeatureModules.Feature.SKINS)
-                || !isOwnRosterEntry(entry)) return original;
-        return hiddenSelfSkin(entry.getProfile().id(), original);
+        if (!FeatureModules.enabled(FeatureModules.Feature.SKINS)) return original;
+        var profile=entry.getProfile();
+        if (ConfigManager.nickHiderSelfSkin && isOwnRosterEntry(entry)) return hiddenSelfSkin(profile.id(),original);
+        if (RemoteAccess.online() && !managed.isEmpty()) {
+            var self=Minecraft.getInstance().getUser().getProfileId();
+            if (managed.containsKey(profile.id())) return skin(profile.id(),profile.name(),original);
+            if (managed.containsKey(self) && isOwnRosterEntry(entry)) return skin(self,profile.name(),original);
+        }
+        return original;
     }
 
     public static PlayerSkin tabSkin(PlayerInfo entry, PlayerSkin original) {
