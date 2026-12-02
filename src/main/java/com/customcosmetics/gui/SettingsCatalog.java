@@ -77,6 +77,7 @@ public final class SettingsCatalog {
         add(entries, "QOL", "DROP_2D", "Camera-facing dropped item sprites", "2D Drop");
         add(entries, "Optifine Skies", "SKYBOX", "Custom skies", "Optifine Skies");
         add(entries, "HUD Manager", "HUD_LAYOUT", "HUD positioning", "HUD Manager");
+        add(entries, "Edit HUD Positions", "HUD_LAYOUT", "Drag HUD", "Move HUD");
         add(entries, "Windowed Fullscreen", "WINDOW", "Window mode borderless window title icon", "Windowed Fullscreen");
         add(entries, "Fast Ping", "FAST_PING", "Server list DNS numeric IP addresses", "Fast Ping");
         add(entries, "Command Tooltips", "COMMAND_TOOLTIPS", "Show command on hover", "Command Tooltips");

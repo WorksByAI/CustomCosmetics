@@ -122,9 +122,49 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
             });
             verifyModuleReset(context);
             verifyVanillaFix(context);
+            verifyHudPositionEditor(context);
             verifyFontCoverage(context);
         }
         System.out.println("CSB_LEGIT_EDITION_OK");
+    }
+
+    private static void verifyHudPositionEditor(ClientGameTestContext context) {
+        var itemName = com.customcosmetics.features.hud.HudLayout.Element.ITEM_NAME;
+        context.runOnClient(client -> {
+            ConfigManager.hudLayoutEnabled = false;
+            ConfigManager.hudLayoutGrid = true;
+            ConfigManager.hudLayout.clear();
+            ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.HUD_LAYOUT));
+        });
+        context.waitTicks(8);
+        context.runOnClient(client -> {
+            var parent = ClientUiAccess.screen(client);
+            clickButton(parent, "Edit HUD Positions");
+            var editor = ClientUiAccess.screen(client);
+            verify(editor != parent && ConfigManager.hudLayoutEnabled, "HUD position editor did not open");
+            int x = client.getWindow().getGuiScaledWidth() / 2;
+            int y = client.getWindow().getGuiScaledHeight() - 47;
+            var left = new MouseButtonInfo(ClientInput.MOUSE_LEFT, 0);
+            var start = new MouseButtonEvent(x, y, left);
+            var end = new MouseButtonEvent(x + 53, y - 32, left);
+            editor.mouseClicked(start, false);
+            verify(editor.mouseDragged(end, 53, -32), "HUD item-name drag was not accepted");
+            editor.mouseReleased(end);
+            var options = com.customcosmetics.features.hud.HudLayout.options(itemName);
+            verify(options.x() == 55 && options.y() == -30, "Item-name offset did not snap to the 5 px grid");
+            com.customcosmetics.features.hud.HudLayout.set(itemName,
+                new com.customcosmetics.features.hud.HudLayout.Options(false, 1, 1, 0, 0));
+            verify(!editor.mouseClicked(start, false), "A hidden HUD retained its drag handle");
+            com.customcosmetics.features.hud.HudLayout.set(itemName, options);
+            clickButton(editor, "Done");
+            verify(ClientUiAccess.screen(client) == parent, "HUD editor did not return to HUD Manager");
+            verify(com.customcosmetics.features.hud.HudLayout.options(itemName).equals(options), "HUD offset was lost on exit");
+            ClientUiAccess.setScreen(client, editor);
+        });
+        context.waitTicks(5);
+        context.takeScreenshot("hud-manager-position-editor");
+        context.runOnClient(client -> ClientUiAccess.setScreen(client, null));
+        System.out.println("HUD_MANAGER_POSITION_EDITOR_OK");
     }
 
     private static void verifyVanillaFix(ClientGameTestContext context) {

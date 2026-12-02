@@ -817,6 +817,12 @@ public final class CosmeticsScreen extends ThemedScreen {
         }
         toggleRow("HUD Manager","",()->ConfigManager.hudLayoutEnabled,v->ConfigManager.hudLayoutEnabled=v);
         toggleRow("5 px Grid","Show the grid and snap position changes to it.",()->ConfigManager.hudLayoutGrid,v->ConfigManager.hudLayoutGrid=v);
+        fullButton("Edit HUD Positions", () -> {
+            ConfigManager.hudLayoutEnabled = true;
+            com.customcosmetics.config.FeatureModules.set(com.customcosmetics.config.FeatureModules.Feature.HUD_LAYOUT, true);
+            changed();
+            ClientUiAccess.setScreen(minecraft, new HudLayoutEditor(this));
+        }, true);
         var elements=List.of(HudLayout.Element.values());
         for(var element:elements)indexOption(element.label,"",rowY);
         dropdown("HUD Element",elements.stream().map(Enum::name).toList(),elements.stream().map(e->e.label).toList(),
@@ -2641,10 +2647,6 @@ public final class CosmeticsScreen extends ThemedScreen {
         return new MouseButtonEvent(UiEntrance.pointer(event.x(),panelX+panelWidth/2d,entranceScale),UiEntrance.pointer(event.y(),panelY+panelHeight/2d,entranceScale),event.buttonInfo());
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
-        if (page == Page.HUD_LAYOUT && HudLayout.available() && ConfigManager.hudLayoutGrid) {
-            HudGrid.draw(g);
-            g.nextStratum();
-        }
         entranceScale=UiEntrance.scale(entrance.value(1,ConfigManager.uiAnimationsEnabled));
         boolean opening=entranceScale!=1;
         if(opening){

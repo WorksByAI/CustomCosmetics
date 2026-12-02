@@ -1866,5 +1866,6 @@
   "customcosmetics.ui.7de37e2e679a": "Keep the rainbow stationary.",
   "customcosmetics.ui.be732c6d080a": "Start Hue",
   "customcosmetics.ui.d89f7a0a7e74": "Starting color of the static rainbow.",
-  "customcosmetics.ui.d187a70e8c06": "Requires Static Chroma: starting color of the stationary rainbow."
+  "customcosmetics.ui.d187a70e8c06": "Requires Static Chroma: starting color of the stationary rainbow.",
+  "customcosmetics.ui.7ca043f3c630": "Edit HUD Positions"
 }

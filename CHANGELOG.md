@@ -5,6 +5,7 @@
 - new feat: Prefer direct peer connections for sword blocking, with UDP and WebSocket fallback.
 - new feat: Assign player skins from the administration page across all sync routes.
 - new feat: Edit the full shared appearance document from the player administration page.
+- new feat: Drag HUD elements directly from the HUD Manager position editor.
 - bug fix: Keep home-server appearance settings synchronized across direct and relayed connections.
 - bug fix: Honor manual blocking UDP while keeping appearance sharing connected.
 - bug fix: Preserve shared equipment when editing unrelated appearance fields.
