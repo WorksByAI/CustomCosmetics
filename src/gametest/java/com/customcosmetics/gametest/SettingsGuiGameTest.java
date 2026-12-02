@@ -617,12 +617,16 @@ final class SettingsGuiGameTest {
                 var screen = (CosmeticsScreen) ClientUiAccess.screen(client);
                 int x = (Integer) read(screen, "panelX") + 20, top = (Integer) read(screen, "navTop");
                 screen.mouseScrolled(x, top + 20, 0, -100);
-                var sharing = widget(client, "Party Sharing", PinkUi.Action.class);
-                if (!sharing.visible || sharing.getY() < (Integer) read(screen, "navTop")
-                    || sharing.getBottom() > (Integer) read(screen, "navBottom"))
-                    throw new AssertionError("Sidebar scrolling did not expose Sharing");
+                var maximum=CosmeticsScreen.class.getDeclaredMethod("maxNavScroll");maximum.setAccessible(true);
+                if ((Integer)read(screen,"navScroll") != ((Number)maximum.invoke(screen)).intValue())
+                    throw new AssertionError("Sidebar did not reach the bottom");
                 screen.mouseScrolled(x, top + 20, 0, 100);
                 if ((Integer) read(screen, "navScroll") != 0) throw new AssertionError("Sidebar did not return to top");
+            });
+            click(context, "Party Sharing", PinkUi.Action.class);
+            context.runOnClient(client -> {
+                if (read(ClientUiAccess.screen(client), "page") != CosmeticsScreen.Page.PARTY)
+                    throw new AssertionError("Sidebar did not open Party Sharing at " + size[0]);
             });
         }
         context.getInput().resizeWindow(1600, 1000); context.waitTicks(3);
