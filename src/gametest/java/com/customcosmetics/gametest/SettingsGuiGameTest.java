@@ -611,6 +611,8 @@ final class SettingsGuiGameTest {
                     throw new AssertionError("Overview control overflows its content area: " + widget.getMessage().getString());
             });
             context.waitTicks(2); context.takeScreenshot("studio-overview-" + size[0]);
+            click(context, "Connections", PinkUi.Action.class);
+            context.waitTicks(8);
             context.runOnClient(client -> {
                 var screen = (CosmeticsScreen) ClientUiAccess.screen(client);
                 int x = (Integer) read(screen, "panelX") + 20, top = (Integer) read(screen, "navTop");
