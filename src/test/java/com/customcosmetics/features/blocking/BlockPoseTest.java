@@ -2,6 +2,8 @@ package com.customcosmetics.features.blocking;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.customcosmetics.config.ConfigManager;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -178,9 +180,30 @@ class BlockPoseTest {
         assertTrue(idle.last().pose().equals(equip.last().pose(), .00001f));
         var recoveringSwing = new PoseStack(); BlockingPose.apply(recoveringSwing, 1, .4f, 1);
         assertTrue(swing.last().pose().equals(recoveringSwing.last().pose(), .00001f));
-        var third = new PoseStack(); BlockingPose.thirdPerson(third, 1);
-        assertEquals(1, third.last().pose().determinant3x3(), .00001);
-        assertFalse(third.last().pose().equals(new org.joml.Matrix4f(), .00001f));
+    }
+
+    @Test void thirdPersonSwordRisesAcrossTheChestAndStaysInTheBlockingHand() {
+        for (int side : new int[]{1, -1}) {
+            var arm = new Matrix4f().rotationY((float) Math.toRadians(-30 * side))
+                .rotateX((float) Math.toRadians(-54));
+            var pose = new PoseStack();
+            pose.mulPose(arm);
+            // ItemInHandLayer positioning before the mixin, then the stock handheld display.
+            pose.mulPose(new Matrix4f().rotationX((float) -Math.PI / 2).rotateY((float) Math.PI)
+                .translate(side / 16f, 2 / 16f, -10 / 16f));
+            BlockingPose.thirdPerson(pose, side);
+            pose.mulPose(new Matrix4f().translation(0, 4 / 16f, .5f / 16)
+                .rotateY((float) -Math.PI / 2).rotateZ((float) Math.toRadians(55)).scale(.85f));
+            var model = pose.last().pose();
+            var blade = new Vector3f(1, 1, 0).mulDirection(model).normalize();
+            double elevation = Math.toDegrees(Math.atan2(-blade.y, blade.x * side));
+            assertTrue(elevation > 30 && elevation < 50, "The sword should rise toward the opposite shoulder");
+            assertTrue(Math.abs(blade.z) < .2, "The tip should stay near the plane of the chest");
+            var grip = new Vector3f(-.375f, -.375f, 0).mulPosition(model).mulPosition(arm.invert()).mul(16);
+            assertTrue(Math.abs(grip.x) <= 1.0001 && grip.y >= 8 && grip.y <= 10 && Math.abs(grip.z) <= 2,
+                "The hilt should sit inside the model's hand: " + grip);
+            assertEquals(.85 * .85 * .85, model.determinant3x3(), .00001);
+        }
     }
 
     @Test void blockhitReturnsToItsGuardAndRejectsInvalidProgress() {

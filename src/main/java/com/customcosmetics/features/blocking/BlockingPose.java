@@ -1,5 +1,5 @@
 /*
- * Third-person blocking offsets adapted from FelpisLipe/BringBlockingBack (MIT),
+ * Earlier third-person blocking offsets adapted from FelpisLipe/BringBlockingBack (MIT),
  * commit f15a780e0f077dfd5468aadbc7efa9c7afbc90dd, misc/Utils.java.
  * Copyright (c) 2026 Felps
  * Earlier render hooks adapted from TeamMidnightDust/SwordBlocking (MIT).
@@ -17,11 +17,14 @@ import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.animations.ViewModelAnimations;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.HumanoidArm;
+import org.joml.Matrix4f;
 
 /** Render-only PvP pose. The resource pack's item display transform remains intact. */
 public final class BlockingPose {
     private static final org.joml.Matrix4f RIGHT_DISPLAY_INVERSE = modernDisplay(1).invert();
     private static final org.joml.Matrix4f LEFT_DISPLAY_INVERSE = modernDisplay(-1).invert();
+    private static final Matrix4f RIGHT_THIRD_PERSON = thirdPersonCorrection(1);
+    private static final Matrix4f LEFT_THIRD_PERSON = thirdPersonCorrection(-1);
     private BlockingPose() {}
     public static void apply(PoseStack pose, int side) { apply(pose, side, 0, 0); }
     public static void apply(PoseStack pose, int side, float swing, float ignoredEquip) {
@@ -93,12 +96,29 @@ public final class BlockingPose {
         pose.mulPose(side > 0 ? RIGHT_DISPLAY_INVERSE : LEFT_DISPLAY_INVERSE);
     }
     public static void thirdPerson(PoseStack pose, int side) {
-        rotate(pose, Axis.YP, -90f * side);
-        rotate(pose, Axis.ZP, -40f * side);
-        rotate(pose, Axis.XP, 51f);
-        rotate(pose, Axis.ZP, 180f * side);
-        rotate(pose, Axis.XP, 197.2f);
-        pose.translate(-0.22f * side, 0.13f, -0.22f);
+        pose.mulPose(side > 0 ? RIGHT_THIRD_PERSON : LEFT_THIRD_PERSON);
+    }
+
+    private static Matrix4f thirdPersonCorrection(int side) {
+        var handLayer = new Matrix4f().rotateX((float) -Math.PI / 2).rotateY((float) Math.PI)
+            .translate(side / 16f, 2 / 16f, -10 / 16f);
+        // Specify the blade relative to the chest in the resting guard, then attach
+        // it to the animated arm. Walking, idle bob and blockhits still move the grip.
+        var restingArm = new Matrix4f().rotationY((float) -Math.PI / 6).rotateX((float) Math.toRadians(-54));
+        var sword = new Matrix4f().translation(1f / 16, 8.5f / 16, 1.25f / 16)
+            .mul(restingArm.invert())
+            .rotateY((float) Math.toRadians(-15)).rotateX((float) Math.toRadians(10))
+            .rotateZ((float) Math.toRadians(-85))
+            // Seat the hilt six texels below and left of the stock model centre.
+            .translate(6 * .85f / 16, 6 * .85f / 16, 0);
+        // Reflect the blade plane with the arm and exchange its front and back
+        // faces so the left-hand model retains its winding and thickness.
+        if (side < 0) sword.scaleLocal(-1, 1, 1).scale(1, 1, -1);
+        // Both modern handheld displays resolve to the same rotation after hand conversion.
+        // Cancel only the stock display so resource-pack adjustments still apply at submit.
+        var stockDisplay = new Matrix4f().translation(0, 4 / 16f, .5f / 16)
+            .rotateY((float) -Math.PI / 2).rotateZ((float) Math.toRadians(55));
+        return handLayer.invert().mul(sword).mul(stockDisplay.invert());
     }
 
     /** Prepare the legacy guard before the model adds its continuous swing and idle movement. */

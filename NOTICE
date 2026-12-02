@@ -80,8 +80,8 @@ Source: https://github.com/TeamMidnightDust/SwordBlocking/tree/e8d42e50338a04b28
 Our changes remain AGPL-3.0-or-later. OldAnimations was reviewed as a
 feature reference; no source code from it is included.
 
-Third-person blocking offsets were adapted from
-BringBlockingBack (third-person offsets in features/blocking/BlockingPose.java):
+Earlier third-person blocking offsets were adapted from BringBlockingBack.
+The current held-sword transform was fitted to third-person reference images.
 Copyright (c) 2026 Felps
 License: MIT; full text in LICENSES/BringBlockingBack-MIT.txt.
 Source: https://github.com/FelpisLipe/BringBlockingBack/tree/f15a780e0f077dfd5468aadbc7efa9c7afbc90dd

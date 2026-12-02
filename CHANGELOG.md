@@ -13,6 +13,7 @@
 - bug fix: Keep blocking on WebSocket while establishing a UDP connection.
 - bug fix: Receive home appearance updates without reserving a relay for idle clients.
 - bug fix: Release connections that close during registration without blocking other network cleanup.
+- bug fix: Raise the blocking sword diagonally across the chest in third person with either hand.
 
 ## 3.2.1.1
 
