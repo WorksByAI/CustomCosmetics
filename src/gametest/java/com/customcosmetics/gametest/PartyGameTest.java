@@ -109,14 +109,14 @@ public final class PartyGameTest implements FabricClientGameTest{
             context.runOnClient(client->{try{
                 var dispatcher=new com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource>();SyncCommands.register(dispatcher);
                 if(SyncDebug.enabled())throw new AssertionError("Debug mode must default to off");
-                dispatcher.execute("customcosmetics dev on",null);if(!SyncDebug.enabled())throw new AssertionError("Debug command did not enable sampling");
-                dispatcher.execute("customcosmetics dev status",null);
-                dispatcher.execute("customcosmetics dev off",null);if(SyncDebug.enabled())throw new AssertionError("Debug command did not stop sampling");
-                dispatcher.execute("customcosmetics dev",null);if(!SyncDebug.enabled())throw new AssertionError("Debug toggle did not enable sampling");
-                dispatcher.execute("customcosmetics dev",null);if(SyncDebug.enabled())throw new AssertionError("Debug toggle did not disable sampling");
+                dispatcher.execute("customskyblock dev on",null);if(!SyncDebug.enabled())throw new AssertionError("Debug command did not enable sampling");
+                dispatcher.execute("customskyblock dev status",null);
+                dispatcher.execute("customskyblock dev off",null);if(SyncDebug.enabled())throw new AssertionError("Debug command did not stop sampling");
+                dispatcher.execute("customskyblock dev",null);if(!SyncDebug.enabled())throw new AssertionError("Debug toggle did not enable sampling");
+                dispatcher.execute("customskyblock dev",null);if(SyncDebug.enabled())throw new AssertionError("Debug toggle did not disable sampling");
                 for(String feature:List.of("accessories","nick","cape")){
-                    if(dispatcher.execute("customcosmetics block add "+feature+" NativeMate",null)!=1)throw new AssertionError("Block command failed for "+feature);
-                    if(dispatcher.execute("customcosmetics block remove "+feature+" NativeMate",null)!=1)throw new AssertionError("Unblock command failed for "+feature);
+                    if(dispatcher.execute("csb block add "+feature+" NativeMate",null)!=1)throw new AssertionError("Block command failed for "+feature);
+                    if(dispatcher.execute("csb block remove "+feature+" NativeMate",null)!=1)throw new AssertionError("Unblock command failed for "+feature);
                 }
                 System.out.println("LOCAL_BLOCK_COMMAND_ADD_REMOVE_ALL_THREE_FEATURES_OK");
                 System.out.println("SYNC_DEBUG_NATIVE_COMMAND_ON_OFF_STATUS_AND_LOCAL_COPY_REPORT_OK");
