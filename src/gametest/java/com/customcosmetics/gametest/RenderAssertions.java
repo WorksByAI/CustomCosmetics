@@ -9,7 +9,7 @@ public final class RenderAssertions {
     public static final AtomicInteger nicknameGlyphs = new AtomicInteger();
     public static final AtomicInteger calls = new AtomicInteger();
     public static final AtomicInteger models = new AtomicInteger();
-    public static final AtomicInteger remoteModels = new AtomicInteger();
+    public static final java.util.Set<Integer> remoteModels = java.util.concurrent.ConcurrentHashMap.newKeySet();
     public static final java.util.Set<Integer> remoteSeen = java.util.concurrent.ConcurrentHashMap.newKeySet();
     public static final AtomicInteger itemModelOverrides = new AtomicInteger();
     public static volatile String customizedItemModel = "", untouchedItemModel = "";

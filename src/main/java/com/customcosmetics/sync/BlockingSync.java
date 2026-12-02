@@ -26,10 +26,13 @@ public final class BlockingSync {
     private static long nextConnect;
     private BlockingSync() {}
     private static long now() { return System.nanoTime() / 1_000_000; }
-    public static void localHandChanged(BlockHand hand, String itemId, boolean attack) { if(RealtimeSync.enabled())RealtimeSync.block(hand,itemId,attack);else if (live != null && !live.closed()) live.setPose(hand, itemId); }
+    public static void localHandChanged(BlockHand hand, String itemId, boolean attack) {
+        if (RealtimeSync.handlesBlocking()) RealtimeSync.block(hand, itemId, attack);
+        else if (live != null && !live.closed()) live.setPose(hand, itemId);
+    }
     public static BlockingTransport.Pose pose(UUID uuid) {
         if (!RemoteAccess.online()) return null;
-        if(RealtimeSync.enabled())return RealtimeSync.pose(uuid);
+        if (RealtimeSync.handlesBlocking()) return RealtimeSync.pose(uuid);
         var pose = remote.get(uuid);
         return pose != null && pose.expiresAt() > now() ? pose : null;
     }
@@ -43,9 +46,19 @@ public final class BlockingSync {
         return pose != null ? pose.hand() : BlockHand.NONE;
     }
     public static void tick(BlockHand local, String itemId, boolean attack, Object worldIdentity) {
-        if(RealtimeSync.enabled()){
-            if(live!=null){GENERATION.incrementAndGet();live.close();live=null;remote=Map.of();endpoint="";}
-            RealtimeSync.block(local,itemId,attack);return;
+        if (RealtimeSync.handlesBlocking()) {
+            if (!endpoint.isEmpty()) {
+                // Invalidate authentication in flight even if the old socket has not opened yet.
+                GENERATION.incrementAndGet();
+                if (live != null) live.close();
+                live = null;
+                remote = Map.of();
+                authenticated = null;
+                endpoint = "";
+                nextConnect = 0;
+            }
+            RealtimeSync.block(local, itemId, attack);
+            return;
         }
         String base = PresenceSync.serviceBaseUrl(), host = SyncEndpoint.normalizeHost(ConfigManager.syncUdpHost);
         boolean useUdp = "udp".equals(ConfigManager.syncBlockingTransport);

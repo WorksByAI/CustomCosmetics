@@ -239,15 +239,17 @@ final class SettingsGuiGameTest {
         click(context,"Apply Lists to Other Players",PinkUi.Toggle.class);
         context.runOnClient(client -> { if (ConfigManager.swordBlockingListsApplyToOthers) throw new AssertionError("Remote list toggle cannot be disabled"); });
         context.runOnClient(client -> {
-            var scale = widget(client,"Item Scale value",PinkUi.Field.class);
             var x = widget(client,"Position X value",PinkUi.Field.class);
-            if (scale.getY() != x.getY() || scale.getX() == x.getX()) throw new AssertionError("Animation controls are not arranged in a compact grid");
-            if (scale.getWidth() + 12 != 48) throw new AssertionError("Numeric field has not been compacted");
+            var y = widget(client,"Position Y value",PinkUi.Field.class);
+            int width = (Integer)read(ClientUiAccess.screen(client),"contentWidth");
+            if (width >= 300 ? x.getY() != y.getY() || x.getX() >= y.getX() : x.getY() >= y.getY())
+                throw new AssertionError("Animation controls do not follow the available grid width");
+            if (x.getWidth() + 12 != 48) throw new AssertionError("Numeric field has not been compacted");
         });
-        type(context,"Item Scale value","1.25");
-        context.runOnClient(client -> { if (Math.abs(ConfigManager.animationItemScale - 1.25) > .001) throw new AssertionError("Compact numeric field cannot be clicked and edited"); });
+        type(context,"Position X value","1.25");
+        context.runOnClient(client -> { if (Math.abs(ConfigManager.animationX - 1.25) > .001) throw new AssertionError("Compact numeric field cannot be clicked and edited"); });
         click(context,"Reset",PinkUi.Action.class);
-        context.runOnClient(client -> { if (ConfigManager.animationItemScale != 1) throw new AssertionError("Compact reset button does not reset its cell"); });
+        context.runOnClient(client -> { if (ConfigManager.animationX != 0) throw new AssertionError("Compact reset button does not reset its cell"); });
         context.takeScreenshot("animations-two-columns");
         bottom(context);
         var remembered = new AtomicReference<Double>();

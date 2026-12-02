@@ -46,8 +46,8 @@ final class RemoteCosmeticsGameTest {
             ConfigManager.nickTweaksBlockedPlayers = List.of();
             RemoteAccess.offline(false); BlockingSync.disconnect();
             PresenceSync.onServerAddressChanged();
-            if (!RemoteAccess.online() || RealtimeSync.enabled())
-                throw new AssertionError("Remote fixture did not select its injected legacy receiver");
+            if (!RemoteAccess.online() || !RealtimeSync.enabled())
+                throw new AssertionError("Manual blocking UDP must preserve the independent appearance channel");
             var apply = PresenceSync.class.getDeclaredMethod("applyPayload", String.class, boolean.class);
             apply.setAccessible(true); apply.invoke(null, publicData, false);
             // Use the local skin type so all three players share exactly the same renderer/model.
@@ -79,12 +79,13 @@ final class RemoteCosmeticsGameTest {
             if (!names.contains("Cherry") || !names.contains("Blossom")) throw new AssertionError("Received nicknames were not displayed: " + names);
             if (SwordBlocking.hand(a) != BlockHand.MAIN || SwordBlocking.hand(b) != BlockHand.OFF)
                 throw new AssertionError("Received blocking hands were not applied to remote entities");
-            RenderAssertions.remoteModels.set(0);
+            RenderAssertions.remoteModels.clear();
+            RenderAssertions.remoteSeen.clear();
             RenderAssertions.remoteSleeveMismatch.set(0);
             client.player.setYRot(0); client.player.setXRot(0);
         });
         context.waitTicks(10); context.takeScreenshot("remote-nick-smol-blocking");
-        if (RenderAssertions.remoteModels.get() < 2) throw new AssertionError("Remote small-player/blocking models were not rendered; seen=" + RenderAssertions.remoteSeen);
+        if (!RenderAssertions.remoteModels.containsAll(Set.of(-1001,-1002))) throw new AssertionError("Remote small-player/blocking models were not rendered; seen=" + RenderAssertions.remoteSeen);
         checkFirstPersonSleeves(context);
         context.runOnClient(client -> {
             ConfigManager.swordBlockingListsApplyToOthers = true;

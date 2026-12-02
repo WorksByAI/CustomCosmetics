@@ -2,6 +2,7 @@
 package com.customcosmetics.sync;
 
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.config.FeatureModules;
 import com.customcosmetics.features.animations.PresenceWorld;
 import com.customcosmetics.features.blocking.BlockHand;
 import com.customcosmetics.features.party.*;
@@ -21,9 +22,14 @@ public final class RealtimeSync {
         return ConfigManager.syncEnabled&&com.customcosmetics.client.ModErrors.active(com.customcosmetics.client.ModErrors.Key.APPEARANCE)
             &&(ConfigManager.skyBlockLevelEnabled||(ConfigManager.disabledModules&APPEARANCE_MODULES)!=APPEARANCE_MODULES);
     }
-    public static boolean enabled(){return !"udp".equals(ConfigManager.syncBlockingTransport)||PositionSharing.enabled()||appearanceEnabled();}
+    static boolean handlesBlocking() { return !"udp".equals(ConfigManager.syncBlockingTransport); }
+    private static boolean sharesBlocking() {
+        return handlesBlocking() && ConfigManager.syncEnabled && ConfigManager.swordBlockingSyncEnabled
+            && ConfigManager.swordBlockingEnabled && FeatureModules.enabled(FeatureModules.Feature.ANIMATIONS);
+    }
+    public static boolean enabled(){return handlesBlocking()||PositionSharing.enabled()||appearanceEnabled();}
     public static void block(BlockHand value,String id,boolean attacking){
-        boolean share=(ConfigManager.swordBlockingEnabled && com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.ANIMATIONS))&&ConfigManager.swordBlockingSyncEnabled&&ConfigManager.syncEnabled;
+        boolean share=sharesBlocking();
         hand=share?value:BlockHand.NONE;item=share?id:"";attack=share&&attacking;if(live!=null)live.block(hand,item,attack);
     }
     public static BlockingTransport.Pose pose(UUID id){if(!RemoteAccess.online()||live==null)return null;var pose=live.blocks().get(id);return pose!=null&&pose.expiresAt()>System.nanoTime()/1000000?pose:null;}
@@ -43,7 +49,7 @@ public final class RealtimeSync {
     public static void onSettingsClosed(){if(live!=null&&live.requestedUdpPort()!=ConfigManager.getSyncP2pPort())disconnect();}
     public static void tick(Minecraft client){
         if(!RemoteAccess.online()||client.player==null||client.level==null||client.hasSingleplayerServer()){disconnect();return;}
-        boolean blocking=(ConfigManager.swordBlockingEnabled && com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.ANIMATIONS))&&ConfigManager.swordBlockingSyncEnabled&&ConfigManager.syncEnabled;
+        boolean blocking=sharesBlocking();
         boolean appearance=appearanceEnabled()&&PresenceWorld.isHypixel(client);
         var roster=PartyFeatures.roster();
         boolean party=PartyFeatures.sharingPositions()&&!roster.empty();

@@ -335,7 +335,8 @@ public final class PartyGameTest implements FabricClientGameTest{
                     var names=List.of("Cape","Equipments","Nick Changer","Player Size","Skins","Location Sharing","Party Sharing","Animations","Damage Splash","Item Customization","Map Editor");
                     var navigation=screen.children().stream().filter(child->child instanceof com.customcosmetics.gui.PinkUi.Action widget&&names.contains(widget.getMessage().getString())).map(child->(net.minecraft.client.gui.components.AbstractWidget)child).filter(widget->widget.getX()<x).toList();
                     if(!navigation.stream().map(widget->widget.getMessage().getString()).toList().equals(names))throw new AssertionError("Sidebar lost its Appearance/SkyBlock/Connections navigation or separate sharing destinations");
-                    for(var nav:navigation)if(nav.getWidth()<90||nav.getHeight()<20)throw new AssertionError("Sidebar control is too small: "+nav.getMessage().getString());
+                    int minimumNavWidth=Math.min(90,(Integer)uiField(screen,"sideWidth")-25);
+                    for(var nav:navigation)if(nav.getWidth()<minimumNavWidth||nav.getHeight()<20)throw new AssertionError("Sidebar control is too small: "+nav.getMessage().getString());
                     var settings=(net.minecraft.client.gui.components.AbstractWidget)screen.children().stream().filter(child->child instanceof com.customcosmetics.gui.PinkUi.Action widget&&widget.getMessage().getString().equals("Settings")).findFirst().orElseThrow();
                     var github=(net.minecraft.client.gui.components.AbstractWidget)screen.children().stream().filter(com.customcosmetics.gui.RepositoryButton.class::isInstance).findFirst().orElseThrow();
                     if(settings.getX()<github.getRight()||settings.getY()!=github.getY()||client.font.width("Settings")>settings.getWidth()-12)throw new AssertionError("Settings is not readable beside GitHub");

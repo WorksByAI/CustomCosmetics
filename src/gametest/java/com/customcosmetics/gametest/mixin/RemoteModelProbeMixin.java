@@ -20,6 +20,8 @@ public class RemoteModelProbeMixin {
             RenderAssertions.remoteSleeveMismatch.incrementAndGet();
         if (RenderAssertions.remoteSeen.add(state.id)) System.out.println("REMOTE_MODEL " + state.id
             + " headScale=" + model.head.xScale + " arm=" + arm.xRot + "," + arm.yRot);
-        if (model.head.xScale == 2 && arm.xRot < -.6 && arm.yRot == 0) RenderAssertions.remoteModels.incrementAndGet();
+        float guardYaw = (float)(Math.PI / 6) * (state.id == -1001 ? -1 : 1);
+        if (model.head.xScale == 2 && arm.xRot < -.6 && Math.abs(arm.yRot - guardYaw) < .0001f)
+            RenderAssertions.remoteModels.add(state.id);
     }
 }

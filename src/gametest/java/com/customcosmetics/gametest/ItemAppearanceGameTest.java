@@ -312,9 +312,10 @@ final class ItemAppearanceGameTest {
             });
         }catch(java.io.IOException error){throw new AssertionError(error);}
         context.waitTicks(2);scrollTo(context,"Select Head Skin");click(context,"Select Head Skin");
-        context.runOnClient(client->field(client,"Search").setValue("Celestial"));context.waitTicks(3);
+        context.runOnClient(client->field(client,"Search").setValue("animated:GOLDOR_CELESTIAL"));context.waitTicks(3);
         context.takeScreenshot("animated-celestial-goldor-picker");
-        click(context,"Goldor Celestial (Animated)");click(context,"Done");
+        String label=context.computeOnClient(client->HeadSkins.entries().stream().filter(entry->entry.id().equals("animated:GOLDOR_CELESTIAL")).findFirst().orElseThrow().name());
+        click(context,label+" (Animated)");click(context,"Done");
         final String chosen=selection;
         context.runOnClient(client->{
             if(!ItemCosmetics.store().get(A).headTexture().equals(chosen))throw new AssertionError("Animated selection was not saved by Done");

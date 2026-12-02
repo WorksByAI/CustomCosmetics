@@ -6,6 +6,7 @@
 - new feat: Assign player skins from the administration page across all sync routes.
 - new feat: Edit the full shared appearance document from the player administration page.
 - bug fix: Keep home-server appearance settings synchronized across direct and relayed connections.
+- bug fix: Honor manual blocking UDP while keeping appearance sharing connected.
 - bug fix: Preserve shared equipment when editing unrelated appearance fields.
 - bug fix: Reduce repeated head catalog decoding, idle server wakeups and client download size.
 

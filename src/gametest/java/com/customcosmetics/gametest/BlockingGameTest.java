@@ -30,6 +30,11 @@ public final class BlockingGameTest implements FabricClientGameTest {
             world.getServer().runCommand("time set noon");
             world.getServer().runCommand("weather clear");
             waitForWorldRender(world);
+            if (Boolean.getBoolean("customcosmetics.remoteBlockingOnly")) {
+                try { RemoteCosmeticsGameTest.check(context); }
+                catch (ReflectiveOperationException error) { throw new AssertionError("Cannot inspect remote render state", error); }
+                return;
+            }
             if(Boolean.getBoolean("customcosmetics.nicknameOnly")) {
                 NicknameGradientGameTest.check(context,world);context.waitTicks(5);return;
             }
