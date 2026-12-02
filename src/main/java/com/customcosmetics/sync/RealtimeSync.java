@@ -39,8 +39,8 @@ public final class RealtimeSync {
     public static String connectionStatus(){return live==null||live.closed()?PartySync.status():live.status();}
     public static List<String> diagnostics(){
         if(!RemoteAccess.online())return List.of("Realtime: Offline mode; remote connections are closed.");
-        if(!enabled())return List.of("Realtime: Manual legacy UDP transport does not support party P2P.");
         if(live!=null&&!live.closed())return live.diagnostics();
+        if(!enabled())return List.of("Realtime: Manual legacy UDP transport does not support party P2P.");
         if(lastAuthFailure!=null)return List.of("Realtime: "+(authenticating?"Retrying authentication; last failure: ":"")+lastAuthFailure.diagnostic());
         if(!lastConnectFailure.isEmpty())return List.of("Realtime: "+lastConnectFailure);
         return List.of("Realtime: "+(authenticating?"Waiting for Minecraft authentication":identity==null?"No authenticated realtime session":"Waiting to connect; retry in "+Math.max(0,nextAttempt-System.currentTimeMillis())+"ms"));
@@ -77,7 +77,7 @@ public final class RealtimeSync {
         long version=generation;
         if(auth==null){authenticating=true;PresenceSync.authenticatedSession().whenComplete((session,error)->client.execute(()->{if(version!=generation)return;authenticating=false;lastAuthFailure=error==null?null:SyncFailure.fromException(error,SyncFailure.Stage.SERVER_AUTH);if(error==null)nextAttempt=0;}));return;}
         if(live!=null&&live.closed())lastConnectFailure=live.status();
-        try{live=RemoteAccess.channel(()->new RealtimeClient(base,auth,noticesOnly||"wss".equals(ConfigManager.syncBlockingTransport)));}
+        try{live=RemoteAccess.channel(()->noticesOnly ? RealtimeClient.homeNotifications(base,auth) : new RealtimeClient(base,auth,"wss".equals(ConfigManager.syncBlockingTransport)));}
         catch(Exception unavailable){lastConnectFailure="Realtime setup: "+SyncFailure.fromException(unavailable,SyncFailure.Stage.OTHER).description();}
     }
 }

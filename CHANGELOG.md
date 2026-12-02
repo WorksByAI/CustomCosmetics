@@ -9,6 +9,10 @@
 - bug fix: Honor manual blocking UDP while keeping appearance sharing connected.
 - bug fix: Preserve shared equipment when editing unrelated appearance fields.
 - bug fix: Reduce repeated head catalog decoding, idle server wakeups and client download size.
+- bug fix: Restore search results for static nickname colors, held skulls and glass settings.
+- bug fix: Keep blocking on WebSocket while establishing a UDP connection.
+- bug fix: Receive home appearance updates without reserving a relay for idle clients.
+- bug fix: Release connections that close during registration without blocking other network cleanup.
 
 ## 3.2.1.1
 

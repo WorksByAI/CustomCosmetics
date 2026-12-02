@@ -1861,5 +1861,10 @@
   "customcosmetics.ui.bf340be0d616": "5 px Grid",
   "customcosmetics.ui.71eee46a40bb": "Show the grid and snap position changes to it.",
   "customcosmetics.ui.5be6586232be": "Loadout Keybinds",
-  "customcosmetics.ui.568e26a4d0c1": "Auto Close After Use"
+  "customcosmetics.ui.568e26a4d0c1": "Auto Close After Use",
+  "customcosmetics.ui.12df22a3e3e5": "Static Chroma",
+  "customcosmetics.ui.7de37e2e679a": "Keep the rainbow stationary.",
+  "customcosmetics.ui.be732c6d080a": "Start Hue",
+  "customcosmetics.ui.d89f7a0a7e74": "Starting color of the static rainbow.",
+  "customcosmetics.ui.d187a70e8c06": "Requires Static Chroma: starting color of the stationary rainbow."
 }

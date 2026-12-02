@@ -630,6 +630,7 @@ final class SettingsGuiGameTest {
             });
         }
         context.getInput().resizeWindow(1600, 1000); context.waitTicks(3);
+        var missingSettings = new java.util.LinkedHashSet<String>();
         for (var page : java.util.List.of(CosmeticsScreen.Page.SIZE, CosmeticsScreen.Page.NICK, CosmeticsScreen.Page.COLOR,
             CosmeticsScreen.Page.CHROMA, CosmeticsScreen.Page.PRESETS, CosmeticsScreen.Page.ANIMATIONS, CosmeticsScreen.Page.DAMAGE,
             CosmeticsScreen.Page.ITEMS, CosmeticsScreen.Page.ACCESSORIES, CosmeticsScreen.Page.PARTY, CosmeticsScreen.Page.LOCATION_SHARING, CosmeticsScreen.Page.SKINS,
@@ -640,9 +641,10 @@ final class SettingsGuiGameTest {
                 @SuppressWarnings("unchecked") var options = (java.util.List<SettingsSearch.Entry>) read(ClientUiAccess.screen(client), "searchOptions");
                 for (var option : options) if (SettingsCatalog.entries().stream().noneMatch(entry -> entry.page().equals(page.name())
                     && SettingsSearch.sameSetting(option.title(), entry.title())))
-                    throw new AssertionError("Setting missing from lightweight catalogue: " + page + " / " + option.title());
+                    missingSettings.add(page + " / " + option.title());
             });
         }
+        if (!missingSettings.isEmpty()) throw new AssertionError("Settings missing from catalogue: " + missingSettings);
         checkSelectedCreatureSearch(context);
         context.runOnClient(client -> ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.SIZE)));
         type(context, "Search Settings", "Location Tracer Color");

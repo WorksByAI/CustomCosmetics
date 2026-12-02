@@ -30,7 +30,8 @@ public final class SettingsCatalog {
         add(entries, "Nick Changer", "COLOR", "Requires Shimmer: select the Shimmer gradient style first.",
             "Shimmer Size|Shimmer Speed|Shimmer Interval|Shimmer Colors");
         add(entries, "Nick Changer", "CHROMA", "Rainbow nickname chroma color animation",
-            "Chroma|Lightness|Size|Speed");
+            "Chroma|Static Chroma|Lightness|Size|Speed");
+        add(entries, "Nick Changer", "CHROMA", "Requires Static Chroma: starting color of the stationary rainbow.", "Start Hue");
         add(entries, "Nick Changer", "RANK", "Hypixel MVP+ MVP++ rank plus color synchronized appearance", "Custom Rank|Rank Type|MVP++ Style|Plus Color");
         add(entries, "Nick Changer", "PRESETS", "Saved nickname color presets",
             "Save Current Colors|Save / Update");
@@ -38,7 +39,7 @@ public final class SettingsCatalog {
             "Sword Blocking|Adjust Blocking|Blocking List Mode|Edit Blocking Lists|Apply Lists to Other Players|Share Blocking");
         add(entries, "Animations", "ANIMATIONS", "Sword blocking item whitelist blacklist pose Vanilla Smooth Default Jigsaw", "Blocking Style");
         add(entries, "Animations", "ANIMATIONS", "Held item view model position rotation scale",
-            "View Model|Item Scale|Position X|Position Y|Position Z|Rotation X|Rotation Y|Rotation Z|Swing X|Swing Y|Swing Z|Disable Hand Movement|Disable Equip Animation|Disable Swing Animation|Reset View Model");
+            "View Model|1.8 Held Skull|Item Scale|Position X|Position Y|Position Z|Rotation X|Rotation Y|Rotation Z|Swing X|Swing Y|Swing Z|Disable Hand Movement|Disable Equip Animation|Disable Swing Animation|Reset View Model");
         add(entries, "Animations", "ANIMATIONS", "Requires Disable Swing Animation to be enabled.", "Terminator Only");
         add(entries, "Animations", "ANIMATIONS", "Requires swing animation: turn off Disable Swing Animation or enable Terminator Only.",
             "Swing Speed|Ignore Haste");
@@ -97,7 +98,7 @@ public final class SettingsCatalog {
         add(entries, "Hit Color", "HIT_COLOR", "Hurt color palette hex", "Hit Color|Hurt Flash Color|Opacity");
         add(entries, "Fonts", "FONTS", "Game text and system fonts",
             "Find System Fonts|Choose System Font|Character Scope|Custom Characters|Use Font Throughout the Game|Font Size|Letter Spacing|Font Sampling|Baseline Offset|Text Shadow Offset");
-        add(entries,"Interface","THEME","Local theme colors and finite screen animations","Mode|Accent Color|Interface Animations|Background Blur|Reset Theme");
+        add(entries,"Interface","THEME","Local theme colors and finite screen animations","Mode|Accent Color|Interface Animations|Background Blur|Frosted Glass|Glass Opacity (%)|Reset Theme");
         add(entries, "Settings", "SYNC", "Connections automatic sync online offline",
             "Mode|Automatic Sync|Refresh Interval (seconds)|Notifications|Sync Now");
         add(entries, "Settings", "SYNC", "Advanced connections proxy",

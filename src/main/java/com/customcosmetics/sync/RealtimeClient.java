@@ -13,7 +13,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 /** Shared counters and world scope for primary UDP and home WSS; never touches game networking. */
-public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
+public final class RealtimeClient implements WebSocket.Listener,RemoteAccess.Channel {
     interface DatagramFactory {DatagramSocket open()throws SocketException;}
     public record View(String world,Set<UUID> players,PartyRoster roster,int environment,boolean esp,boolean p2p,PositionAudience audience,Set<UUID> appearancePlayers){
         public View(String world,Set<UUID> players,PartyRoster roster,int environment,boolean esp,boolean p2p,PositionAudience audience){this(world,players,roster,environment,esp,p2p,audience,Set.of());}
@@ -29,6 +29,8 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
     private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(r->{var t=new Thread(r,"CustomSkyBlock-Realtime");t.setDaemon(true);return t;});
     private final HttpClient http=WebSocketPresenceClient.createHttpClient();
     private final RealtimeRoute route=new RealtimeRoute();private final boolean forceWss;
+    private final boolean notificationsOnly;
+    private final ExecutorService udpSetup = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("csb-udp-setup").factory());
     private final String serviceBase;
     private final UUID self;private final PartyPeerClient peers;private long epoch;private InetSocketAddress relayAddress;private JsonObject localCandidate;
     private final DatagramFactory datagrams;private final int requestedUdpPort;
@@ -57,21 +59,37 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         this(base,session,forceWss,com.customcosmetics.config.ConfigManager.getSyncP2pPort());
     }
     RealtimeClient(String base,PresenceAuthClient.Session session,boolean forceWss,int port){
-        this(base,session,forceWss,()->new DatagramSocket(port),port);
+        this(base,session,forceWss,()->new DatagramSocket(port),port,false);
     }
     RealtimeClient(String base,PresenceAuthClient.Session session,boolean forceWss,DatagramFactory datagrams){
-        this(base,session,forceWss,datagrams,0);
+        this(base,session,forceWss,datagrams,0,false);
     }
-    private RealtimeClient(String base,PresenceAuthClient.Session session,boolean forceWss,DatagramFactory datagrams,int requestedUdpPort){
+    static RealtimeClient homeNotifications(String base, PresenceAuthClient.Session session) {
+        return new RealtimeClient(base, session, true, DatagramSocket::new, com.customcosmetics.config.ConfigManager.getSyncP2pPort(), true);
+    }
+    private RealtimeClient(String base,PresenceAuthClient.Session session,boolean forceWss,DatagramFactory datagrams,int requestedUdpPort,boolean notificationsOnly){
+        this.notificationsOnly = notificationsOnly;
         if(requestedUdpPort<0||requestedUdpPort>65535)throw new IllegalArgumentException("Invalid local UDP port");
         if(session==null||!session.baseUrl().equals(base))throw new IllegalArgumentException("Realtime requires an authenticated service session");
         serviceBase = base;
         this.forceWss=forceWss;this.datagrams=datagrams;this.requestedUdpPort=requestedUdpPort;token=session.token();self=session.uuid();
         peers=new PartyPeerClient((bytes,address)->{if(udp==null)throw new java.io.IOException("UDP unavailable");udp.send(new DatagramPacket(bytes,bytes.length,address));},m->acceptRecord(m,0,RealtimeConnections.Path.P2P));
         peers.skins(com.customcosmetics.features.skins.LocalSkins.exchange());
-        connecting=http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(8)).subprotocols("customcosmetics.realtime.v1").buildAsync(endpoint(base),this);
-        connecting.whenComplete((ws,error)->{if(error!=null)fail("WSS connection failed ("+error.getClass().getSimpleName()+")");else if(closed)ws.abort();});
-        worker.scheduleWithFixedDelay(()->{try{pump();}catch(Exception invalid){fail("Realtime worker failed ("+invalid.getClass().getSimpleName()+")");}},0,10,TimeUnit.MILLISECONDS);
+        try {
+            worker.scheduleWithFixedDelay(() -> {
+                try { pump(); }
+                catch (Exception failure) { fail("Realtime worker failed (" + failure.getClass().getSimpleName() + ")"); }
+            }, 0, notificationsOnly ? 1000 : 10, TimeUnit.MILLISECONDS);
+            connecting = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(8))
+                .subprotocols("customcosmetics.realtime.v1").buildAsync(endpoint(base), this);
+            connecting.whenComplete((ws, error) -> {
+                if (error != null) fail("WSS connection failed (" + error.getClass().getSimpleName() + ")");
+                else if (closed) ws.abort();
+            });
+        } catch (RuntimeException failure) {
+            close();
+            throw failure;
+        }
     }
     static URI endpoint(String base){String uri=WebSocketPresenceClient.endpoint(base).toString();return URI.create(uri.substring(0,uri.length()-"/actions/ws".length())+"/realtime/ws");}
     private static long clock(){return System.nanoTime()/1000000;}
@@ -106,7 +124,7 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
             block=new Block(hand,itemId,attack);
     }
     public boolean closed(){return closed;}
-    public synchronized boolean ready(){return ready&&!closed&&sent!=null&&sameScope(desired,sent)&&acknowledged==scope;}
+    public synchronized boolean ready(){return ready && !closed && (notificationsOnly || sent!=null && sameScope(desired,sent) && acknowledged==scope);}
     public String status(){return statusSnapshot;}
     synchronized boolean usingUdpRelay(){return udpSelected;}
     public Set<UUID> directPeers(){return directSnapshot;}
@@ -116,6 +134,10 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
     public synchronized List<String> diagnostics(){
         long now=clock();var lines=new ArrayList<String>();
         lines.add("Realtime: "+(closed?closeReason:ready()?"Connected":"Connecting; waiting for authentication or view acknowledgement"));
+        if (notificationsOnly) {
+            lines.add("Home appearance notifications over WSS; RTT=" + PartyPeerClient.ms(route.wssMs()));
+            return List.copyOf(lines);
+        }
         lines.add("Relay: "+(udpSelected?"UDP":"TCP/WSS")+"; UDP RTT="+PartyPeerClient.ms(route.udpMs())+"; WSS RTT="+PartyPeerClient.ms(route.wssMs()));
         lines.add("UDP socket="+(udp!=null&&!udp.isClosed()?"open":"unavailable")+"; probes sent/replies="+udpProbesSent+"/"+udpReplies+"; last reply="+PartyPeerClient.age(now,lastUdpReply)+"; return-path cookie="+(!peerCookie.isEmpty()?"received (server verification not yet confirmed)":"not received"));
         lines.add("Local UDP port="+(udp!=null&&!udp.isClosed()?udp.getLocalPort():"unbound")+"; configured="+(requestedUdpPort==0?"automatic":requestedUdpPort));
@@ -141,6 +163,15 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         if(channel.equals("position")){if(now<nextRelayPosition)return;nextRelayPosition=now+positionInterval(udpSelected,udpSelected?udpPositionInterval:wssPositionInterval);}
         if(udpSelected)datagram(1,m);else pendingStates.put(channel,m);
     }
+    private void ping(long now, boolean fallback) {
+        var message = new JsonObject();
+        message.addProperty("type", "ping");
+        message.addProperty("ping", now);
+        message.addProperty("fallback", fallback);
+        if (!notificationsOnly) direct(message);
+        send(message);
+        nextProbe = now + 1000;
+    }
     private synchronized void pump()throws Exception{
         try {
         if(closed||socket==null)return;
@@ -148,6 +179,11 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         if(!ready){if(now-started>10000)fail("WSS authentication timed out");return;}
         if(System.currentTimeMillis()>=expires){fail("Realtime authentication lease expired");return;}
         if(now-lastWs>10000){fail("WSS control replies timed out");return;}
+        if (notificationsOnly) {
+            if (sending != null && sending.isCompletedExceptionally()) close();
+            else if (now >= nextProbe && (sending == null || sending.isDone())) ping(now, false);
+            return;
+        }
         boolean selected=!forceWss&&udp!=null&&(desired.players().isEmpty()?route.select(now):route.reachable(now));udpSelected=selected;
         if(selected!=lastRoute){lastRoute=selected;pendingStates.clear();sentBlock=null;nextBlock=nextPosition=nextRelayPosition=nextProbe=nextUdpProbe=0;}
         if(ready())peers.context(new PartyPeerClient.Context(self,epoch,scope,desired.world(),desired.roster(),desired.p2p()&&!forceWss&&udp!=null,desired.audience(),desired.esp(),desired.appearancePlayers(),desired.players()));
@@ -181,7 +217,7 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
             var names=new JsonArray();sent.roster().names().stream().sorted().forEach(names::add);roster.add("names",names);roster.addProperty("environment",sent.environment());roster.addProperty("esp",sent.esp());roster.add("sharing",sent.audience().json());m.add("roster",roster);
             send(m);canSend=false;
         }
-        if(canSend&&now>=nextProbe){nextProbe=now+1000;var m=new JsonObject();m.addProperty("type","ping");m.addProperty("ping",now);m.addProperty("fallback",!selected);direct(m);send(m);canSend=false;}
+        if(canSend&&now>=nextProbe){ping(now,!selected);canSend=false;}
         if(acknowledged!=scope)return;
         var value=block;
         if(!value.equals(sentBlock)||now>=nextBlock&&(value.hand()!=BlockHand.NONE||stopCopies>0)){
@@ -197,6 +233,11 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         } finally { publishReadState(); }
     }
     private void publishReadState(){
+        if (closed) return;
+        if (notificationsOnly) {
+            statusSnapshot = ready ? "Connected" : "Connecting";
+            return;
+        }
         directSnapshot=closed?Set.of():peers.connected();
         appearanceSnapshot=closed?Map.of():peers.appearances();
         if(!ready()){statusSnapshot="Connecting";nextStatusSnapshot=0;return;}
@@ -238,7 +279,7 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
             peers.permit(m.getAsJsonArray("peerIds"),now);return;}
         if(type.equals("peer-list")&&datagram){if(ready()&&m.get("scope").getAsLong()==scope)peers.permit(m.getAsJsonArray("ids"),now);return;}
         if(type.equals("peer")&&datagram){try{peers.offer(m,now);}catch(Exception invalid){/* Keep relaying if a direct offer is unusable. */}return;}
-        if(type.equals("udp")&&!datagram){if(!forceWss)try{install(m.getAsJsonObject("grant"));}catch(java.io.IOException unavailable){if(udp!=null)udp.close();udp=null;udpFailure="UDP setup failed"+(requestedUdpPort==0?"":" for local port "+requestedUdpPort)+" ("+unavailable.getClass().getSimpleName()+")";}return;}
+        if(type.equals("udp")&&!datagram){if(!forceWss)install(m.getAsJsonObject("grant"));return;}
         if(type.equals("record"))acceptRecord(m,Math.max(0,(datagram?route.udpMs():route.wssMs())/2),datagram?RealtimeConnections.Path.UDP:RealtimeConnections.Path.TCP);
     }
     private void acceptRecord(JsonObject m,double latency,RealtimeConnections.Path path)throws Exception{
@@ -274,18 +315,58 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         String id=grant.get("id").getAsString();if(id.equals(grantId))return;
         if(grant.get("version").getAsInt()!=3||!id.matches("[a-f0-9]{32}")||!grant.get("key").getAsString().matches("[a-f0-9]{64}"))throw new IllegalArgumentException("Invalid realtime grant");
         String host=SyncEndpoint.normalizeHost(grant.get("host").getAsString());int port=grant.get("port").getAsInt();if(host==null||host.isBlank()||port<1||port>65535)throw new IllegalArgumentException("Invalid realtime address");
-        peers.close();peerCookie="";if(udp!=null)udp.close();relayAddress=new InetSocketAddress(InetAddress.getByName(host),port);var socket=datagrams.open();
-        try{
-            socket.connect(relayAddress);socket.setSoTimeout(1000);
-            localCandidate=new JsonObject();localCandidate.addProperty("host",socket.getLocalAddress().getHostAddress());localCandidate.addProperty("port",socket.getLocalPort());socket.disconnect();
-        }catch(Exception failure){socket.close();throw failure;}
-        udpFailure="";
-        cipher=new UdpPacket(HexFormat.of().parseHex(id),HexFormat.of().parseHex(grant.get("key").getAsString()),true,3);grantId=id;outgoing=new long[3];incoming=new long[3];udp=socket;nextUdpProbe=0;
-        var reader=new Thread(()->readUdp(socket),"CustomSkyBlock-Realtime-UDP");reader.setDaemon(true);reader.start();
+        byte[] key = HexFormat.of().parseHex(grant.get("key").getAsString());
+        grantId = id;
+        peers.close();
+        peerCookie = "";
+        if (udp != null) udp.close();
+        udp = null;
+        route.resetUdp();
+        udpSetup.execute(() -> openUdp(id, key, host, port));
+    }
+
+    // DNS and binding can block. Publish the socket only while its grant still owns this connection.
+    private void openUdp(String id, byte[] key, String host, int port) {
+        DatagramSocket candidate = null;
+        try {
+            synchronized (this) { if (closed || !id.equals(grantId)) return; }
+            var relay = new InetSocketAddress(InetAddress.getByName(host), port);
+            candidate = datagrams.open();
+            candidate.connect(relay);
+            candidate.setSoTimeout(1000);
+            var local = new JsonObject();
+            local.addProperty("host", candidate.getLocalAddress().getHostAddress());
+            local.addProperty("port", candidate.getLocalPort());
+            candidate.disconnect();
+            synchronized (this) {
+                if (closed || !id.equals(grantId)) return;
+                localCandidate = local;
+                relayAddress = relay;
+                cipher = new UdpPacket(HexFormat.of().parseHex(id), key, true, 3);
+                outgoing = new long[3];
+                incoming = new long[3];
+                nextUdpProbe = 0;
+                udpFailure = "";
+                var source = candidate;
+                udp = source;
+                Thread.ofPlatform().daemon().name("CustomSkyBlock-Realtime-UDP").start(() -> readUdp(source));
+                candidate = null;
+            }
+        } catch (java.io.IOException | java.security.GeneralSecurityException | RuntimeException failure) {
+            synchronized (this) {
+                if (!closed && id.equals(grantId)) udpFailure = "UDP setup failed"
+                    + (requestedUdpPort == 0 ? "" : " for local port " + requestedUdpPort)
+                    + " (" + failure.getClass().getSimpleName() + ")";
+            }
+        } finally {
+            if (candidate != null) candidate.close();
+        }
     }
     private void readUdp(DatagramSocket source){
+        byte[] data = new byte[1201];
+        var packet = new DatagramPacket(data, data.length);
         while(!closed&&!source.isClosed()){
-            try{byte[] data=new byte[1201];var packet=new DatagramPacket(data,data.length);source.receive(packet);if(packet.getLength()>1200)continue;
+            try{packet.setLength(data.length);source.receive(packet);if(packet.getLength()>1200)continue;
                 synchronized(this){if(source!=udp)return;byte[] bytes=Arrays.copyOf(data,packet.getLength());var address=(InetSocketAddress)packet.getSocketAddress();
                     if(peers.receive(bytes,address,clock()))continue;if(!address.equals(relayAddress))continue;
                     var decoded=cipher.decode(bytes);if(decoded.flow()==2&&decoded.sequence()<=incoming[2])continue;incoming[decoded.flow()]=Math.max(incoming[decoded.flow()],decoded.sequence());receive(JsonParser.parseString(new String(decoded.body(),StandardCharsets.UTF_8)).getAsJsonObject(),true);}
@@ -296,5 +377,5 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
     @Override public CompletionStage<?> onPong(WebSocket ws,java.nio.ByteBuffer data){ws.request(1);return null;}
     @Override public CompletionStage<?> onClose(WebSocket ws,int code,String reason){fail("WSS closed (code "+code+")");return null;}
     @Override public void onError(WebSocket ws,Throwable error){fail("WSS error ("+error.getClass().getSimpleName()+")");}
-    @Override public synchronized void close(){if(closed)return;closed=true;ready=false;token=null;peers.close();pendingStates.clear();blocks=Map.of();teammates=Map.of();directSnapshot=Set.of();appearanceSnapshot=Map.of();statusSnapshot="Connecting";if(udp!=null)udp.close();if(socket!=null)socket.abort();if(connecting!=null)connecting.cancel(true);worker.shutdownNow();http.shutdownNow();RemoteAccess.release(this);}
+    @Override public synchronized void close(){if(closed)return;closed=true;ready=false;token=null;peers.close();pendingStates.clear();blocks=Map.of();teammates=Map.of();directSnapshot=Set.of();appearanceSnapshot=Map.of();statusSnapshot=closeReason;udpSetup.shutdownNow();if(udp!=null)udp.close();if(socket!=null)socket.abort();if(connecting!=null)connecting.cancel(true);worker.shutdownNow();http.shutdownNow();RemoteAccess.release(this);}
 }

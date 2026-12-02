@@ -1861,5 +1861,10 @@
   "customcosmetics.ui.bf340be0d616": "5 像素网格",
   "customcosmetics.ui.71eee46a40bb": "显示网格，调整位置时自动吸附。",
   "customcosmetics.ui.5be6586232be": "配装快捷键",
-  "customcosmetics.ui.568e26a4d0c1": "使用后自动关闭"
+  "customcosmetics.ui.568e26a4d0c1": "使用后自动关闭",
+  "customcosmetics.ui.12df22a3e3e5": "静态彩虹",
+  "customcosmetics.ui.7de37e2e679a": "让彩虹颜色保持静止。",
+  "customcosmetics.ui.be732c6d080a": "起始色相",
+  "customcosmetics.ui.d89f7a0a7e74": "静态彩虹的起始颜色。",
+  "customcosmetics.ui.d187a70e8c06": "启用静态彩虹后可设置起始颜色。"
 }

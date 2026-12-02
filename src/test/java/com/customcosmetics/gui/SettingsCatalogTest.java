@@ -14,7 +14,7 @@ class SettingsCatalogTest {
     }
     @Test void hiddenConditionalSettingsRemainDiscoverableWithGuidance() {
         for (String title : new String[]{"Shimmer Size", "Edit Gradient Segments", "Terminator Only", "Swing Speed",
-            "Rainbow Speed", "Gradient Start"}) {
+            "Rainbow Speed", "Gradient Start", "Start Hue"}) {
             assertTrue(SettingsCatalog.find(title).stream().anyMatch(entry -> entry.title().equals(title)
                 && entry.description().startsWith("Requires ")), title);
         }
@@ -46,6 +46,8 @@ class SettingsCatalogTest {
     }
     @Test void nativeSearchQueriesKeepTheirSpecificPageDestinations() {
         String[][] cases = {
+            {"静态彩虹", "Static Chroma", "CHROMA"},
+            {"起始色相", "Start Hue", "CHROMA"},
             {"location tracer", "Location Tracers", "LOCATION_SHARING"},
             {"伤害 大小", "Size", "DAMAGE"},
             {"鎏金大小", "Shimmer Size", "COLOR"},

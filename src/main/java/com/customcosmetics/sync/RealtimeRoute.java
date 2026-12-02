@@ -12,6 +12,13 @@ public final class RealtimeRoute {
         boolean better=healthy&&(wssMs<0||udpMs<=Math.max(180,wssMs*1.1));
         good=better?good+1:0;bad=healthy&&wssMs>=0&&udpMs>Math.max(180,wssMs*1.4+40)?bad+1:0;
     }
+    void resetUdp() {
+        udp = healthy = false;
+        good = bad = healthyReplies = 0;
+        udpSeen = Long.MIN_VALUE / 2;
+        changed = 0;
+        udpMs = -1;
+    }
     public boolean reachable(long now){return healthyReplies>=3&&now-udpSeen<=2500;}
     public boolean select(long now){
         boolean before=udp;

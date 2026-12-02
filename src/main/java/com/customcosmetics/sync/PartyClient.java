@@ -10,7 +10,7 @@ import java.util.concurrent.*;
 import java.util.function.Consumer;
 
 /** Independent WSS party relay; no messages are sent to Minecraft's chat connection. */
-public final class PartyClient implements WebSocket.Listener,AutoCloseable{
+public final class PartyClient implements WebSocket.Listener,RemoteAccess.Channel{
     public record Scope(PartyRoster roster,String world,int environment,boolean esp,boolean chat){}
     public record Position(double x,double y,double z,double width,double height){}
     public record Teammate(UUID uuid,String name,Position position,long expiresAt,long sampledAt,long receivedAt,long epoch,long scope){

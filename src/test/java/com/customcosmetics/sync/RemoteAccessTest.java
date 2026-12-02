@@ -7,6 +7,21 @@ import java.net.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 class RemoteAccessTest {
+    @Test void channelThatClosedDuringConstructionIsNotRegisteredForOfflineCleanup() throws Exception {
+        RemoteAccess.offline(false);
+        var closes = new AtomicInteger();
+        var connection = new RemoteAccess.Channel() {
+            public boolean closed() { return closes.get() > 0; }
+            public void close() { closes.incrementAndGet(); RemoteAccess.release(this); }
+        };
+        RemoteAccess.channel(() -> { connection.close(); return connection; });
+        var field = RemoteAccess.class.getDeclaredField("resources");
+        field.setAccessible(true);
+        synchronized (RemoteAccess.class) {
+            assertFalse(((java.util.Set<?>)field.get(null)).contains(connection));
+        }
+    }
+
     @Test void slowChannelConstructionDoesNotHoldTheGlobalLockAndCannotSurviveModeChanges() throws Exception {
         RemoteAccess.offline(false);
         var entered=new java.util.concurrent.CountDownLatch(1);var release=new java.util.concurrent.CountDownLatch(1);
@@ -50,6 +65,27 @@ class RemoteAccessTest {
         assertEquals(2500,raw.getReadTimeout());assertFalse(raw.getInstanceFollowRedirects());
         assertEquals("body",raw.body.toString());connection.disconnect();assertEquals(0,raw.closed.getCount());
     }
+    @Test void rejectingOfflineHttpDoesNotHoldTheResourceLockWhileDisconnecting() throws Exception {
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var raw = new Fake() {
+            @Override public void disconnect() {
+                entered.countDown();
+                try { release.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                super.disconnect();
+            }
+        };
+        RemoteAccess.offline(true);
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var rejecting = executor.submit(() -> assertThrows(IOException.class, () -> RemoteAccess.manage(raw)));
+            try {
+                assertTrue(entered.await(2, java.util.concurrent.TimeUnit.SECONDS));
+                executor.submit(() -> RemoteAccess.offline(false)).get(2, java.util.concurrent.TimeUnit.SECONDS);
+            } finally { release.countDown(); }
+            rejecting.get(2, java.util.concurrent.TimeUnit.SECONDS);
+        } finally { RemoteAccess.offline(false); }
+    }
+
     @Test void switchingOfflineInvalidatesRequestsWithoutWaitingForABlockedDisconnect()throws Exception{
         var entered=new java.util.concurrent.CountDownLatch(1);var release=new java.util.concurrent.CountDownLatch(1);
         var raw=new Fake(){@Override public void disconnect(){entered.countDown();try{release.await();}catch(InterruptedException e){Thread.currentThread().interrupt();}super.disconnect();}};

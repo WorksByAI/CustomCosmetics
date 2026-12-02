@@ -30,22 +30,34 @@ public final class RemoteAccess {
             try { resource.close(); } catch (Exception ignored) {}
         });
     }
+    /** closed() is a lock-free snapshot, including during asynchronous connection setup. */
+    interface Channel extends AutoCloseable { boolean closed(); }
     @FunctionalInterface public interface Factory<T> { T create() throws Exception; }
     public static <T extends AutoCloseable> T channel(Factory<T> factory) throws Exception {
         long version;
         synchronized(RemoteAccess.class) { requireOnline(); version=generation; }
         T channel = factory.create();
         synchronized(RemoteAccess.class) {
-            if(online()&&version==generation) { resources.add(channel); return channel; }
+            if (online() && version == generation) {
+                if (!(channel instanceof Channel live) || !live.closed()) resources.add(channel);
+                return channel;
+            }
         }
         try { channel.close(); } catch(Exception ignored) {}
         throw new IOException("Remote request cancelled.");
     }
     public static synchronized void release(AutoCloseable resource) { resources.remove(resource); }
-    public static synchronized HttpURLConnection manage(HttpURLConnection connection) throws IOException {
+    public static HttpURLConnection manage(HttpURLConnection connection) throws IOException {
         if (connection instanceof Managed) return connection;
-        try { requireOnline(); } catch (IOException offline) { connection.disconnect(); throw offline; }
-        var managed = new Managed(connection, generation); resources.add(managed); return managed;
+        synchronized (RemoteAccess.class) {
+            if (online()) {
+                var managed = new Managed(connection, generation);
+                resources.add(managed);
+                return managed;
+            }
+        }
+        connection.disconnect();
+        throw new IOException("Offline mode is enabled.");
     }
     private static final class Managed extends HttpURLConnection implements AutoCloseable {
         private final HttpURLConnection delegate;
