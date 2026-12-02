@@ -14,7 +14,7 @@ public final class RealtimeSync {
     private static long nextAppearance;
     private static SyncFailure lastAuthFailure;
     private static String lastConnectFailure="";
-    private static long generation,nextAttempt;private static boolean authenticating;private static BlockHand hand=BlockHand.NONE;private static String item="";
+    private static long generation,nextAttempt;private static boolean authenticating;private static BlockHand hand=BlockHand.NONE;private static String item="";private static boolean attack;
     private RealtimeSync(){}
     private static final int APPEARANCE_MODULES=com.customcosmetics.config.FeatureModules.Feature.NICK.bit()|com.customcosmetics.config.FeatureModules.Feature.PLAYER_SIZE.bit()|com.customcosmetics.config.FeatureModules.Feature.SMOL.bit()|com.customcosmetics.config.FeatureModules.Feature.EQUIPMENT.bit()|com.customcosmetics.config.FeatureModules.Feature.CREATURE_MODEL.bit()|com.customcosmetics.config.FeatureModules.Feature.SKINS.bit()|com.customcosmetics.config.FeatureModules.Feature.ITEMS.bit();
     private static boolean appearanceEnabled(){
@@ -22,9 +22,9 @@ public final class RealtimeSync {
             &&(ConfigManager.skyBlockLevelEnabled||(ConfigManager.disabledModules&APPEARANCE_MODULES)!=APPEARANCE_MODULES);
     }
     public static boolean enabled(){return !"udp".equals(ConfigManager.syncBlockingTransport)||PositionSharing.enabled()||appearanceEnabled();}
-    public static void block(BlockHand value,String id){
+    public static void block(BlockHand value,String id,boolean attacking){
         boolean share=(ConfigManager.swordBlockingEnabled && com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.ANIMATIONS))&&ConfigManager.swordBlockingSyncEnabled&&ConfigManager.syncEnabled;
-        hand=share?value:BlockHand.NONE;item=share?id:"";if(live!=null)live.block(hand,item);
+        hand=share?value:BlockHand.NONE;item=share?id:"";attack=share&&attacking;if(live!=null)live.block(hand,item,attack);
     }
     public static BlockingTransport.Pose pose(UUID id){if(!RemoteAccess.online()||live==null)return null;var pose=live.blocks().get(id);return pose!=null&&pose.expiresAt()>System.nanoTime()/1000000?pose:null;}
     public static Map<UUID,PartyClient.Teammate> teammates(){return RemoteAccess.online()&&live!=null?live.teammates():Map.of();}
@@ -55,7 +55,7 @@ public final class RealtimeSync {
             if (noticesOnly) return;
             var world=PresenceWorld.read(client);var player=client.player;var roster=PartyFeatures.roster();
             live.update(new RealtimeClient.View(world.world(),blocking?world.players():Set.of(),roster,PresenceWorld.environment(client),party,party||locations||appearance,audience,appearance?world.players():Set.of()),
-                blocking?hand:BlockHand.NONE,blocking?item:"",audience.publishes(roster,party)?new PartyClient.Position(player.getX(),player.getY(),player.getZ(),player.getBbWidth(),player.getBbHeight()):null);
+                blocking?hand:BlockHand.NONE,blocking?item:"",attack,audience.publishes(roster,party)?new PartyClient.Position(player.getX(),player.getY(),player.getZ(),player.getBbWidth(),player.getBbHeight()):null);
             long now=System.nanoTime()/1_000_000;
             if(appearance&&now>=nextAppearance){nextAppearance=now+5000;live.appearance(PresenceSync.capturePeerAppearance());}
             else if(!appearance){nextAppearance=0;live.appearance(null);}

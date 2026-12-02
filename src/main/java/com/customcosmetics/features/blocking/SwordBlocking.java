@@ -4,6 +4,7 @@ package com.customcosmetics.features.blocking;
 
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.features.animations.ViewModelAnimations;
 import com.customcosmetics.sync.BlockingSync;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
@@ -14,11 +15,13 @@ import net.minecraft.world.item.ShieldItem;
 public final class SwordBlocking {
     private static volatile BlockHand localHand = BlockHand.NONE;
     private static String localItemId = "";
+    private static Player attackPlayer;
+    private static int attackUntilTick;
     private SwordBlocking() {}
 
     public static void tick(Minecraft client) {
         sample(client);
-        BlockingSync.tick(localHand, localItemId, client.level);
+        BlockingSync.tick(localHand, localItemId, attacking(client), client.level);
     }
     private static void sample(Minecraft client) {
         if(!ConfigManager.swordBlockingEnabled||!com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.ANIMATIONS)){clearLocal();return;}
@@ -37,10 +40,31 @@ public final class SwordBlocking {
             world && BlockingItems.allowed(player.getOffhandItem()));
         localItemId = localHand == BlockHand.NONE ? "" : BlockingItems.identity(
             localHand == BlockHand.MAIN ? player.getMainHandItem() : player.getOffhandItem());
-        if (previous != localHand || !previousId.equals(localItemId)) BlockingSync.localHandChanged(localHand, localItemId);
+        if (previous != localHand || !previousId.equals(localItemId)) BlockingSync.localHandChanged(localHand, localItemId, attacking(client));
     }
     private static void clearLocal(){
-        if(localHand!=BlockHand.NONE||!localItemId.isEmpty()){localHand=BlockHand.NONE;localItemId="";BlockingSync.localHandChanged(localHand,localItemId);}
+        attackPlayer = null;
+        if(localHand!=BlockHand.NONE||!localItemId.isEmpty()){localHand=BlockHand.NONE;localItemId="";BlockingSync.localHandChanged(localHand,localItemId,false);}
+    }
+
+    /** Retain quick attack taps long enough for the cosmetic relay and the swing animation. */
+    public static void attackPressed(Minecraft client) {
+        if (client.player != null && localHand() != BlockHand.NONE) {
+            attackPlayer = client.player;
+            attackUntilTick = attackPlayer.tickCount + Math.clamp(ViewModelAnimations.swingDuration(client), 6, 20);
+        }
+    }
+
+    private static boolean attacking(Minecraft client) {
+        return localHand != BlockHand.NONE && (client.options.keyAttack.isDown()
+            || (attackPlayer != null && attackPlayer == client.player && attackPlayer.tickCount < attackUntilTick));
+    }
+
+    public static boolean suppressGuardSwing(Player player) {
+        var client = Minecraft.getInstance();
+        if (player == client.player) return !attacking(client);
+        var pose = BlockingSync.pose(player.getUUID());
+        return pose != null && Boolean.FALSE.equals(pose.attack());
     }
 
     public static boolean isSword(ItemStack stack) { return SwordItems.isSword(stack); }

@@ -35,16 +35,16 @@ public final class SwingAccess {
             } catch (ReflectiveOperationException missing) { throw new IllegalStateException("Unsupported swing snapshot", missing); }
         }
     };
-    private record RenderHand(Field field, Constructor<?> description, Method animation, Method duration) {}
+    private record RenderHand(Field field, Field progress, Constructor<?> description, Method animation, Method duration) {}
     private static final ClassValue<RenderHand> RENDER_HAND = new ClassValue<>() {
         @Override protected RenderHand computeValue(Class<?> type) {
             try {
-                try { return new RenderHand(type.getField("attackArm"), null, null, null); }
+                try { return new RenderHand(type.getField("attackArm"), type.getField("attackTime"), null, null, null); }
                 catch (NoSuchFieldException modern) {
                     var field = type.getField("currentSwing");
                     var description = field.getType();
                     var animation = description.getMethod("animation");
-                    return new RenderHand(field, description.getConstructor(InteractionHand.class, animation.getReturnType(), int.class),
+                    return new RenderHand(field, type.getField("swingAnimation"), description.getConstructor(InteractionHand.class, animation.getReturnType(), int.class),
                         animation, description.getMethod("durationTicks"));
                 }
             } catch (ReflectiveOperationException error) { throw new IllegalStateException("Unsupported render swing snapshot", error); }
@@ -114,5 +114,13 @@ public final class SwingAccess {
                     access.animation().invoke(swing), access.duration().invoke(swing)));
             }
         } catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot change the rendered swing hand", error); }
+    }
+
+    public static void clearRenderSwing(Object state) {
+        var access = RENDER_HAND.get(state.getClass());
+        try {
+            access.progress().setFloat(state, 0);
+            if (access.description() != null) access.field().set(state, null);
+        } catch (ReflectiveOperationException error) { throw new IllegalStateException("Cannot clear the rendered swing", error); }
     }
 }

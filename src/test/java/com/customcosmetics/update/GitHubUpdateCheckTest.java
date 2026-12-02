@@ -20,6 +20,7 @@ class GitHubUpdateCheckTest {
         assertTrue(GitHubUpdateCheck.newerRelease(release("v1.5.4.1"),"1.5.4.1").isEmpty());
         assertTrue(GitHubUpdateCheck.newerRelease(release("v1.5.4"),"1.5.4.1").isEmpty());
         assertEquals(Optional.of("1.5.5"),GitHubUpdateCheck.newerRelease(release("v1.5.5"),"1.5.4.1"));
+        assertEquals(Optional.of("3.2.1.1"),GitHubUpdateCheck.newerRelease(release("v3.2.1.1"),"3.2.1"));
     }
     @Test void disabledChecksDoNotQueueFetchAndQueuedWorkHonorsTheSwitch(){
         var enabled=new java.util.concurrent.atomic.AtomicBoolean(false);var check=new GitHubUpdateCheck("1.0.0",ClientEdition.LEGIT,enabled::get);var tasks=new ArrayList<Runnable>();

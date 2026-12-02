@@ -162,6 +162,7 @@
     "ItemModelVisibilityMixin$Modern",
     "LegacyHeldSkullMixin",
     "SwingAnimationMixin$Legacy",
+    "SwordBlockingMixin$AttackInput",
     "SwingAnimationMixin$Modern",
     "FirstPersonSwing263Mixin",
     "SwordBlockingMixin$FirstPerson",

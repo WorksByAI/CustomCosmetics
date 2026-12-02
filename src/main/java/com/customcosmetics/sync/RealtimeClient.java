@@ -20,7 +20,11 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         public View(String world,Set<UUID> players,PartyRoster roster,int environment,boolean esp,boolean p2p){this(world,players,roster,environment,esp,p2p,PositionAudience.PARTY);}
         public View(String world,Set<UUID> players,PartyRoster roster,int environment,boolean esp){this(world,players,roster,environment,esp,false);}
     }
-    private record Block(BlockHand hand,String itemId){}
+    private record Block(BlockHand hand,String itemId,Boolean attack){
+        Block {
+            if(hand==BlockHand.NONE){itemId="";attack=null;}
+        }
+    }
     private record Stamp(long epoch,long sequence){}
     private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(r->{var t=new Thread(r,"CustomSkyBlock-Realtime");t.setDaemon(true);return t;});
     private final HttpClient http=WebSocketPresenceClient.createHttpClient();
@@ -31,7 +35,7 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
     private String udpFailure="";
     private final Map<String,JsonObject> pendingStates=new LinkedHashMap<>();private long nextRelayPosition;
     private volatile boolean closed,ready,udpSelected;private volatile View desired=new View("",Set.of(),PartyRoster.EMPTY,0,false);
-    private volatile Block block=new Block(BlockHand.NONE,"");private volatile PartyClient.Position position;
+    private volatile Block block=new Block(BlockHand.NONE,"",null);private volatile PartyClient.Position position;
     private volatile Map<UUID,BlockingTransport.Pose> blocks=Map.of();private volatile Map<UUID,PartyClient.Teammate> teammates=Map.of();
     private volatile Map<UUID,PresenceSync.PeerAppearance> appearanceSnapshot=Map.of();
     private volatile java.util.function.Supplier<JsonObject> appearanceSource;private java.util.function.Supplier<JsonObject> encodedSource;private String encodedAppearance;
@@ -71,25 +75,33 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
     private static long clock(){return System.nanoTime()/1000000;}
     /** Called by the client tick. Ordinary movement only publishes volatile channel values. */
     public void update(View view,BlockHand hand,String itemId,PartyClient.Position position){
-        if(view.equals(desired)) { block(hand,itemId);this.position=position;return; }
-        updateView(view,hand,itemId,position);
+        update(view,hand,itemId,null,position);
     }
-    private synchronized void updateView(View view,BlockHand hand,String itemId,PartyClient.Position position){
+    public void update(View view,BlockHand hand,String itemId,Boolean attack,PartyClient.Position position){
+        if(view.equals(desired)) { block(hand,itemId,attack);this.position=position;return; }
+        updateView(view,hand,itemId,attack,position);
+    }
+    private synchronized void updateView(View view,BlockHand hand,String itemId,Boolean attack,PartyClient.Position position){
         if(!sameScope(view,desired)){blocks=Map.of();teammates=Map.of();directSnapshot=Set.of();appearanceSnapshot=Map.of();peers.close();connections.clear();}
         else if(!view.players().equals(desired.players())){var kept=new HashMap<>(blocks);kept.keySet().retainAll(view.players());blocks=Map.copyOf(kept);connections.retainBlocking(view.players());}
         if(!view.appearancePlayers().equals(desired.appearancePlayers())){
             peers.restrictAppearancePlayers(view.appearancePlayers());
             var kept=new HashMap<>(appearanceSnapshot);kept.keySet().retainAll(view.appearancePlayers());appearanceSnapshot=Map.copyOf(kept);
         }
-        desired=view;block=new Block(hand,hand==BlockHand.NONE?"":itemId);this.position=position;
+        desired=view;block=new Block(hand,itemId,attack);this.position=position;
         if(sent==null||!sameScope(view,sent)){statusSnapshot="Connecting";nextStatusSnapshot=0;}
     }
     static boolean sameScope(View a,View b){return a.world().equals(b.world())&&a.roster().equals(b.roster())&&a.environment()==b.environment()&&a.esp()==b.esp()&&a.p2p()==b.p2p()&&a.audience().equals(b.audience());}
     static int positionInterval(boolean udp,int recommendation){return Math.clamp(recommendation,udp?200:500,1000);}
     static int sampleInterval(boolean direct,boolean udp,int recommendation){return direct?200:positionInterval(udp,recommendation);}
     public void block(BlockHand hand,String itemId){
-        String value=hand==BlockHand.NONE?"":itemId;var previous=block;
-        if(previous.hand()!=hand||!previous.itemId().equals(value))block=new Block(hand,value);
+        block(hand,itemId,null);
+    }
+    public void block(BlockHand hand,String itemId,Boolean attack){
+        if(hand==BlockHand.NONE) {itemId="";attack=null;}
+        var previous=block;
+        if(previous.hand()!=hand||!previous.itemId().equals(itemId)||!Objects.equals(previous.attack(),attack))
+            block=new Block(hand,itemId,attack);
     }
     public boolean closed(){return closed;}
     public synchronized boolean ready(){return ready&&!closed&&sent!=null&&sameScope(desired,sent)&&acknowledged==scope;}
@@ -171,7 +183,9 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         var value=block;
         if(!value.equals(sentBlock)||now>=nextBlock&&(value.hand()!=BlockHand.NONE||stopCopies>0)){
             if(!value.equals(sentBlock))stopCopies=value.hand()==BlockHand.NONE&&(selected||peers.size()>0)?3:0;
-            var m=new JsonObject();m.addProperty("hand",value.hand().wire);m.addProperty("itemId",value.itemId());state("blocking",++blockSequence,m);sentBlock=value;nextBlock=now+100;if(stopCopies>0)stopCopies--;
+            var m=new JsonObject();m.addProperty("hand",value.hand().wire);m.addProperty("itemId",value.itemId());
+            if(value.attack()!=null)m.addProperty("attack",value.attack());
+            state("blocking",++blockSequence,m);sentBlock=value;nextBlock=now+100;if(stopCopies>0)stopCopies--;
         }
         var pos=position;if(sent.audience().publishes(sent.roster(),sent.esp())&&!sent.world().isEmpty()&&pos!=null&&now>=nextPosition&&PartyClient.validPosition(pos)){
             nextPosition=now+sampleInterval(peers.sendingDirect(),selected,selected?udpPositionInterval:wssPositionInterval);var m=new JsonObject();m.addProperty("x",pos.x());m.addProperty("y",pos.y());m.addProperty("z",pos.z());m.addProperty("width",pos.width());m.addProperty("height",pos.height());state("position",++positionSequence,m);
@@ -236,7 +250,11 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         if(channel.equals("blocking")){
             var result=new HashMap<>(blocks);BlockHand hand=BlockHand.fromWire(value.get("hand").getAsString());String item=value.get("itemId").getAsString();
             if(hand==BlockHand.NONE||remaining<=0){result.remove(id);connections.remove(id,channel);}
-            else if(item.matches("(minecraft:[a-z0-9_./-]{1,128}|skyblock:[A-Z0-9_]{1,128})")){result.put(id,new BlockingTransport.Pose(hand,now+remaining,item));connections.received(id,channel,path,now+remaining);}
+            else if(item.matches("(minecraft:[a-z0-9_./-]{1,128}|skyblock:[A-Z0-9_]{1,128})")){
+                var attack=value.get("attack");
+                Boolean attacking=attack instanceof JsonPrimitive flag&&flag.isBoolean()?flag.getAsBoolean():null;
+                result.put(id,new BlockingTransport.Pose(hand,now+remaining,item,attacking));connections.received(id,channel,path,now+remaining);
+            }
             blocks=Map.copyOf(result);
         }else{
             var result=new HashMap<>(teammates);var pos=new PartyClient.Position(value.get("x").getAsDouble(),value.get("y").getAsDouble(),value.get("z").getAsDouble(),value.get("width").getAsDouble(),value.get("height").getAsDouble());

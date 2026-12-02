@@ -19,8 +19,8 @@ class SwingAccessTest {
         public Description getCurrentSwing() { return current; }
         public float getSwingAnimation(float partial) { return .7f * partial; }
     }
-    public static class OldRenderState { public HumanoidArm attackArm = HumanoidArm.LEFT; }
-    public static class ModernRenderState { public Description currentSwing; }
+    public static class OldRenderState { public HumanoidArm attackArm = HumanoidArm.LEFT; public float attackTime = .4f; }
+    public static class ModernRenderState { public Description currentSwing; public float swingAnimation = .4f; }
 
     @Test void changesOnlyTheRenderHandAndKeepsTheSwingTiming() {
         var old = new OldRenderState();
@@ -47,6 +47,20 @@ class SwingAccessTest {
         assertEquals(InteractionHand.OFF_HAND, old.swingingArm); assertEquals(InteractionHand.OFF_HAND, modern.current.hand());
         old.swingingArm = null; assertEquals(InteractionHand.MAIN_HAND, SwingAccess.hand(old));
         modern.current = null; assertEquals(InteractionHand.MAIN_HAND, SwingAccess.hand(modern));
+    }
+    @Test void clearingAnInteractionSwingOnlyAffectsTheRenderSnapshot() {
+        var old = new OldRenderState();
+        SwingAccess.clearRenderSwing(old);
+        assertEquals(0, old.attackTime);
+        assertEquals(HumanoidArm.LEFT, old.attackArm);
+
+        var player = new ModernPlayer();
+        var render = new ModernRenderState();
+        render.currentSwing = player.current;
+        SwingAccess.clearRenderSwing(render);
+        assertEquals(0, render.swingAnimation);
+        assertNull(render.currentSwing);
+        assertEquals(InteractionHand.OFF_HAND, player.current.hand());
     }
     @Test void baseDurationUsesItemTimingAndModernObservedInteractionAnimation() {
         var old = new OldPlayer(); var modern = new ModernPlayer();

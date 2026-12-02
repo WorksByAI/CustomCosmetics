@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.2.1.1
+
+- bug fix: Keep the remote sword guard steady during right-click interactions while preserving real attack swings.
+
 ## 3.2.1
 
 - new feat: Add box selection and group dragging to the Cheating HUD Editor.

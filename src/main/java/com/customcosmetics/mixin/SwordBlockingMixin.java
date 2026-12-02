@@ -42,8 +42,17 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Exclusively renderer hooks: no item-use changes, fake shields, game packets or combat mechanics. */
+/** Read-only attack input observation and renderer hooks for the cosmetic guard. */
 public final class SwordBlockingMixin {
+    @Mixin(Minecraft.class)
+    public static class AttackInput {
+        @Inject(method = "handleKeybinds", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/Minecraft;startAttack()Z"))
+        private void customcosmetics$recordAttackPress(CallbackInfo ci) {
+            SwordBlocking.attackPressed((Minecraft) (Object) this);
+        }
+    }
+
     @Pseudo
     @Mixin(targets = "net.minecraft.client.renderer.ItemInHandRenderer")
     public static abstract class FirstPerson {
@@ -193,14 +202,16 @@ public final class SwordBlockingMixin {
     @Mixin(ArmedEntityRenderState.class)
     public static class ThirdPersonSwing {
         @Inject(method = "extractArmedEntityRenderState", at = @At("TAIL"))
-        private static void customcosmetics$redirectEmptyHandSwing(LivingEntity entity, ArmedEntityRenderState state,
+        private static void customcosmetics$filterGuardSwing(LivingEntity entity, ArmedEntityRenderState state,
                 ItemModelResolver resolver, float partialTick, CallbackInfo ci) {
             if (!(entity instanceof Player player)) return;
             BlockHand blocking = SwordBlocking.hand(player);
             if (blocking == BlockHand.NONE) return;
             InteractionHand guard = blocking == BlockHand.MAIN ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
             InteractionHand swing = SwingAccess.hand(player);
-            if (swing != guard && player.getItemInHand(swing).isEmpty()) SwingAccess.replaceRenderHand(state, guard, state.mainArm);
+            boolean emptyOtherHand = swing != guard && player.getItemInHand(swing).isEmpty();
+            if ((swing == guard || emptyOtherHand) && SwordBlocking.suppressGuardSwing(player)) SwingAccess.clearRenderSwing(state);
+            else if (emptyOtherHand) SwingAccess.replaceRenderHand(state, guard, state.mainArm);
         }
     }
 

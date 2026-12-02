@@ -14,7 +14,8 @@ import java.util.UUID;
 /** HTTP only to the configured cosmetics endpoint; never uses a Minecraft game connection. */
 public final class BlockingTransport {
     public static final int MAX_TTL_MS = 2500;
-    public record Pose(BlockHand hand, long expiresAt, String itemId) {
+    public record Pose(BlockHand hand, long expiresAt, String itemId, Boolean attack) {
+        public Pose(BlockHand hand, long expiresAt, String itemId) { this(hand, expiresAt, itemId, null); }
         public Pose(BlockHand hand, long expiresAt) { this(hand, expiresAt, ""); }
     }
     private final PresenceAuthClient.ConnectionFactory connections;

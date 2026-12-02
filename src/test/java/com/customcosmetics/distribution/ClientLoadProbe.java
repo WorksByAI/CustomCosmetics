@@ -23,7 +23,8 @@ public final class ClientLoadProbe {
             "net.fabricmc.fabric.impl.client.indigo.renderer.aocalc.AoCalculator",
             "net.minecraft.client.gui.Font$PreparedTextBuilder", "net.minecraft.network.chat.Style",
             "com.customcosmetics.features.nickname.GradientGlyph", "com.customcosmetics.features.nickname.NicknameGlyphEffect",
-            "net.minecraft.client.model.player.PlayerModel", "net.minecraft.client.gui.components.AbstractWidget",
+            "net.minecraft.client.model.HumanoidModel", "net.minecraft.client.model.player.PlayerModel",
+            "net.minecraft.client.renderer.entity.state.ArmedEntityRenderState", "net.minecraft.client.gui.components.AbstractWidget",
             "net.minecraft.client.renderer.entity.player.AvatarRenderer",
             "com.customcosmetics.features.playersize.PlayerSize", "com.customcosmetics.features.playersize.PlayerSizeSettings",
             "net.minecraft.world.entity.LivingEntity",
@@ -84,11 +85,17 @@ public final class ClientLoadProbe {
             if (type.equals("net.minecraft.client.renderer.item.ItemModelResolver") && java.util.Arrays.stream(loaded.getDeclaredMethods()).noneMatch(method -> method.getName().contains("customcosmetics$itemModel")))
                 throw new AssertionError("Local item model rendering was not applied");
             if (type.equals(firstPersonRenderer) ||
-                    type.equals("net.minecraft.client.model.player.PlayerModel")) {
+                    type.equals("net.minecraft.client.model.HumanoidModel")) {
                 if (java.util.Arrays.stream(loaded.getDeclaredMethods())
                         .noneMatch(method -> method.getName().contains("customcosmetics$blockPose")))
                     throw new AssertionError("Blocking Mixin not applied to " + type);
             }
+            if (type.equals("net.minecraft.client.Minecraft") && java.util.Arrays.stream(loaded.getDeclaredMethods())
+                    .noneMatch(method -> method.getName().contains("customcosmetics$recordAttackPress")))
+                throw new AssertionError("Blocking attack input observer was not applied");
+            if (type.equals("net.minecraft.client.renderer.entity.state.ArmedEntityRenderState") && java.util.Arrays.stream(loaded.getDeclaredMethods())
+                    .noneMatch(method -> method.getName().contains("customcosmetics$filterGuardSwing")))
+                throw new AssertionError("Guard swing rendering filter was not applied");
         }
         checkAllGameReferences(loader);
         checkGameReferences(loader,"com/customcosmetics/features/playersize/PlayerSize");
