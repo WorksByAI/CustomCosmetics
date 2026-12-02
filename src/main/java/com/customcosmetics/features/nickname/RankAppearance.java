@@ -44,9 +44,9 @@ public final class RankAppearance {
             &&id.equals(self)&&blocked==ConfigManager.nickTweaksBlockedPlayers)return cached;
         var state=local();
         var targets=new LinkedHashMap<UUID,RankText.Target>();
-        if(state.enabled())targets.put(id,new RankText.Target(client.getUser().getName(),state.prefix()));
+        if(state.enabled() && !PresenceSync.managedAppearance(id))targets.put(id,new RankText.Target(client.getUser().getName(),state.prefix()));
         for(var rank:remote){
-            if(!rank.administrator()&&rank.uuid().equals(id))continue;
+            if(!rank.administrator()&&rank.uuid().equals(id)&&!PresenceSync.managedAppearance(id))continue;
             if(!rank.uuid().equals(id)&&PlayerBlocklist.contains(ConfigManager.nickTweaksBlockedPlayers,rank.uuid(),rank.name()))continue;
             targets.put(rank.uuid(),new RankText.Target(rank.name(),rank.prefix()));
         }

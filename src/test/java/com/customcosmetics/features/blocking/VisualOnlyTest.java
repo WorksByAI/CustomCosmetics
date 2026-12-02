@@ -46,8 +46,9 @@ class VisualOnlyTest {
                             assertTrue(!owner.startsWith("net/minecraft/client/multiplayer/") ||
                                 owner.equals("net/minecraft/client/multiplayer/ClientLevel") && name.equals("getEntity"), owner + " " + name);
                             assertFalse(Set.of("startUsingItem", "stopUsingItem", "releaseUsingItem", "useItem", "useItemOn",
-                                "attack", "startDestroyBlock", "continueDestroyBlock", "stopDestroyBlock",
+                                "startDestroyBlock", "continueDestroyBlock", "stopDestroyBlock",
                                 "sendPacket", "getConnection", "setDown", "setKey", "setItemInHand").contains(name)
+                                || name.equals("attack") && !Set.of("com/customcosmetics/sync/BlockingTransport$Pose", "com/customcosmetics/sync/RealtimeClient$Block").contains(owner)
                                 || name.equals("send") && !owner.equals("java/net/DatagramSocket")
                                     && !owner.equals("com/customcosmetics/sync/UdpPresenceClient")
                                     && !owner.equals("com/customcosmetics/sync/RealtimeClient"), owner + " " + name);

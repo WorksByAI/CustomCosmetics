@@ -20,6 +20,7 @@ public final class UiMotion {
     public void snap(float value){from=target=value;travel=0;running=false;}
     /** Signed distance over a fixed exposure, independent of frame rate. */
     float travel(){return travel;}
+    boolean running(){return running;}
     public float value(float next,boolean animate){
         if(!animate){snap(next);return next;}
         if(!running&&next==target)return target;

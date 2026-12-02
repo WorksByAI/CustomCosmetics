@@ -165,7 +165,7 @@ public final class CreatureModels {
     public static Choice choiceFor(AbstractClientPlayer player) {
         if (!FeatureModules.enabled(FeatureModules.Feature.CREATURE_MODEL)) return Choice.PLAYER;
         Minecraft client = Minecraft.getInstance();
-        if (player == client.player) return parse(ConfigManager.creatureModel);
+        if (player == client.player && !PresenceSync.managedAppearance(player.getUUID())) return parse(ConfigManager.creatureModel);
         return parse(PresenceSync.getRemoteCreatureModel(player.getUUID()));
     }
 

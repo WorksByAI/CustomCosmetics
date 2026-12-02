@@ -55,7 +55,14 @@ public final class SmolPlayers {
     private static final it.unimi.dsi.fastutil.ints.Int2ByteOpenHashMap MIRRORS=new it.unimi.dsi.fastutil.ints.Int2ByteOpenHashMap(),NAMETAGS=new it.unimi.dsi.fastutil.ints.Int2ByteOpenHashMap();
     private static final Map<UUID,String[]> VISIBLE_NAMES = new java.util.IdentityHashMap<>();
     public static void clearCache(){cachedLevel=cachedConnection=cachedPlayer=cachedAppearance=null;cachedTick=Long.MIN_VALUE;mirrorSources=null;VISIBLE_NAMES.clear();PROFILE_ID_CACHE.clear();MIRRORS.clear();NAMETAGS.clear();}
-    public static void tick(Minecraft client){if(client.player==null||!com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.SMOL)){if(cachedLevel!=null)clearCache();}else refreshMirrorCache(client);}
+    public static void tick(Minecraft client) {
+        if (client.player == null || !com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.SMOL)
+                || !ConfigManager.smolpeopleMode && !PresenceSync.hasRemoteSmolUser()) {
+            if (cachedPlayer != null) clearCache();
+            return;
+        }
+        refreshMirrorCache(client);
+    }
 
     /** Mirror discovery is shared by all player/model/nametag hooks during this client tick. */
     private static void refreshMirrorCache(Minecraft mc) {
@@ -79,7 +86,7 @@ public final class SmolPlayers {
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && entityId == mc.player.getId()) {
+        if (mc.player != null && entityId == mc.player.getId() && !PresenceSync.managedAppearance(mc.player.getUUID())) {
             return (ConfigManager.smolpeopleMode && com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.SMOL));
         }
 
@@ -101,7 +108,7 @@ public final class SmolPlayers {
     public static float getLimbSwingSpeed(int entityId) {
         Minecraft mc = Minecraft.getInstance();
         Player player = getPlayerByEntityId(entityId);
-        if (player == null || player == mc.player) return (float) ConfigManager.smolLimbSwingSpeed;
+        if (player == null || (player == mc.player && !PresenceSync.managedAppearance(player.getUUID()))) return (float) ConfigManager.smolLimbSwingSpeed;
         Double remoteSpeed = PresenceSync.getRemoteSmolLimbSwingSpeed(player.getUUID());
         if (remoteSpeed != null) return remoteSpeed.floatValue();
         // Mirrors inherit their source's animation. Real tab players keep their own identity.
@@ -213,7 +220,7 @@ public final class SmolPlayers {
     }
 
     private static boolean shouldSmolifySourcePlayer(Minecraft mc, UUID uuid) {
-        if (mc.player != null && uuid.equals(mc.player.getUUID())) {
+        if (mc.player != null && uuid.equals(mc.player.getUUID()) && !PresenceSync.managedAppearance(uuid)) {
             return (ConfigManager.smolpeopleMode && com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.SMOL));
         }
         Boolean remotePreference = PresenceSync.getRemoteSmolPreference(uuid);

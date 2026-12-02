@@ -2,7 +2,6 @@
 package com.customcosmetics.gametest;
 
 import com.customcosmetics.config.ConfigManager;
-import com.customcosmetics.features.sky.Skyboxify;
 import com.customcosmetics.features.smolpeople.SmolPlayers;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -25,13 +24,13 @@ public final class SmolCameraGameTest implements FabricClientGameTest {
             world.getServer().runCommand("tp @p 0.5 100 0.5 0 0");
             context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
             context.waitTicks(8);
-            var original = context.computeOnClient(client -> Skyboxify.camera().position());
+            var original = context.computeOnClient(client -> net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera().position());
             context.runOnClient(client -> ConfigManager.smolpeopleMode = true);
             context.waitTicks(8);
             context.runOnClient(client -> {
                 if (!SmolPlayers.shouldApplySmolTo(client.player.getId()))
                     throw new AssertionError("SmolPeople did not enable the miniature model");
-                var camera = Skyboxify.camera();
+                var camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera();
                 var pivot = miniaturePivot(client.player.position(), client.player.getEyePosition());
                 if (Math.abs(camera.position().y - original.y) < 0.5)
                     throw new AssertionError("The front camera still frames the full-size eye height");
@@ -42,7 +41,7 @@ public final class SmolCameraGameTest implements FabricClientGameTest {
             context.waitTicks(8);
             context.runOnClient(client -> {
                 var pivot = miniaturePivot(client.player.position(), client.player.getEyePosition());
-                var position = Skyboxify.camera().position();
+                var position = net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera().position();
                 if (position.z >= 2 || position.distanceTo(pivot) >= 3.9)
                     throw new AssertionError("The camera went through the wall: " + position);
                 assertFramed(pivot);
@@ -66,7 +65,7 @@ public final class SmolCameraGameTest implements FabricClientGameTest {
             context.waitTicks(8);
             context.runOnClient(client -> {
                 var pivot = miniaturePivot(client.player.position(), client.player.getEyePosition());
-                var position = Skyboxify.camera().position();
+                var position = net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera().position();
                 if (position.y < 100 || position.distanceTo(pivot) >= 3.9)
                     throw new AssertionError("The camera went through the floor: " + position);
                 assertFramed(pivot);
@@ -75,7 +74,7 @@ public final class SmolCameraGameTest implements FabricClientGameTest {
             context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
             context.waitTicks(8);
             context.runOnClient(client -> {
-                if (Skyboxify.camera().position().distanceTo(client.player.getEyePosition()) > 1.0E-4)
+                if (net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera().position().distanceTo(client.player.getEyePosition()) > 1.0E-4)
                     throw new AssertionError("SmolPeople changed the first-person camera");
                 ConfigManager.smolpeopleMode = false;
             });
@@ -88,7 +87,7 @@ public final class SmolCameraGameTest implements FabricClientGameTest {
     }
 
     private static void assertFramed(Vec3 pivot) {
-        var camera = Skyboxify.camera();
+        var camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera();
         var toFace = pivot.subtract(camera.position());
         var forward = new Vec3(camera.forwardVector());
         if (toFace.dot(forward) <= 0 || toFace.cross(forward).length() > 1.0E-4)

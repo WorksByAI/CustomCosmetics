@@ -189,7 +189,7 @@ final class SettingsGuiGameTest {
         context.runOnClient(client -> ClientUiAccess.setScreen(client,new CosmeticsScreen(null,CosmeticsScreen.Page.SIZE)));
         context.waitTicks(3);
         context.runOnClient(client -> {
-            if ((Integer)read(ClientUiAccess.screen(client),"panelWidth") != StudioLayout.of(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()).width()) throw new AssertionError("Preview panel was not widened");
+            if ((Integer)read(ClientUiAccess.screen(client),"panelWidth") != StudioLayout.of(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight(), ConfigManager.uiGlassTheme).width()) throw new AssertionError("Preview panel was not widened");
             for (var child : ClientUiAccess.screen(client).children())
                 if (child instanceof AbstractWidget widget && widget.getMessage().getString().contains("Friends"))
                     throw new AssertionError("Removed Friends control is still visible");

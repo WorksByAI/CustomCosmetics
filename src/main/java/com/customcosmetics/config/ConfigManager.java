@@ -12,6 +12,7 @@ import java.util.Set;
 import com.customcosmetics.client.ClientEdition;
 import com.customcosmetics.features.gameplay.dungeonapi.DeviceConfig;
 import com.customcosmetics.features.nickname.SkyBlockLevelColors;
+import com.customcosmetics.gui.FontCoverage;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -41,6 +42,7 @@ public final class ConfigManager {
     public static String uiThemeMode = "light";
     public static String uiLanguage="auto";
     public static String uiFontPath = "";
+    public static String uiFontCoverage = "all", uiFontCharacters = "";
     public static Boolean uiFontBold;
     public static float uiFontSize = 9, uiFontSpacing = 0;
     public static boolean droppedItems2dEnabled=false;
@@ -179,8 +181,6 @@ public final class ConfigManager {
     public static float motionBlurStrength = 1;
     public static boolean spinHeadEnabled, spinBodyEnabled;
     public static float spinHeadSpeed = 1, spinBodySpeed = 1;
-    public static boolean lobbyMarkerEnabled, lobbyMarkerCrystalOnly;
-    public static int lobbyMarkerMinutes = 5;
     public static boolean missingEnchantsEnabled, missingEnchantsRequireShift = true;
     public static boolean enabledModulesHud = true, enabledModulesShadow = true, enabledModulesBackground = true;
     public static float enabledModulesX = .8f, enabledModulesY = .05f, enabledModulesScale = 1f;
@@ -482,6 +482,8 @@ public final class ConfigManager {
             try { if (uiFontPath == null || uiFontPath.length() > 4096 || !uiFontPath.isEmpty()
                     && java.nio.file.Path.of(uiFontPath).getFileName() == null) uiFontPath = ""; }
             catch (java.nio.file.InvalidPathException invalid) { uiFontPath = ""; }
+            uiFontCoverage = FontCoverage.normalizeMode(uiFontCoverage);
+            uiFontCharacters = FontCoverage.normalizeCharacters(uiFontCharacters);
             fullscreenStyle = "borderless".equals(fullscreenStyle) ? "borderless" : "vanilla";
             windowTitle = com.customcosmetics.features.window.WindowAppearance.normalizeTitle(windowTitle);
             freecamSpeed = com.customcosmetics.features.map.Freecam.validSpeed(freecamSpeed);
@@ -609,7 +611,6 @@ public final class ConfigManager {
             experimentSerums = Math.clamp(experimentSerums, 0, 3);
             harpClickDelay = Math.clamp(harpClickDelay, 0, 5);
             hideNearbyPlayersRadius = Math.clamp(hideNearbyPlayersRadius, 0, 32);
-            lobbyMarkerMinutes = Math.clamp(lobbyMarkerMinutes, 1, 60);
             motionBlurStrength = Float.isFinite(motionBlurStrength) ? Math.clamp(motionBlurStrength, 0, 2) : 1;
             zoomFactor = Double.isFinite(zoomFactor) ? Math.clamp(zoomFactor, 1.25, 16) : 4;
             if (settings.has("zoomSmoothing") && !settings.has("zoomInSeconds") && !settings.has("zoomOutSeconds")) {

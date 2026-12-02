@@ -711,7 +711,7 @@ public final class NickRenderUtils {
         boolean localNickTweaksEnabled = module != null && module.isEnabled();
 
         List<Target> targets = buildTargets(selfUuid, selfName,
-            localNickTweaksEnabled, PresenceSync.remoteNicknames());
+            localNickTweaksEnabled, PresenceSync.remoteNicknames(), PresenceSync.managedAppearance(selfUuid));
 
         targets.removeIf(target -> target.name().isBlank() || aliases.containsKey(target.nameLower()));
         cachedAliases = aliases;
@@ -727,12 +727,16 @@ public final class NickRenderUtils {
 
     static List<Target> buildTargets(UUID selfUuid, String selfName, boolean localEnabled,
                                      List<PresenceSync.RemoteNickname> remote) {
+        return buildTargets(selfUuid, selfName, localEnabled, remote, false);
+    }
+
+    private static List<Target> buildTargets(UUID selfUuid, String selfName, boolean localEnabled,
+                                             List<PresenceSync.RemoteNickname> remote, boolean managedSelf) {
         List<Target> targets = new ArrayList<>();
-        if (localEnabled && selfName != null && !selfName.isBlank()) targets.add(Target.local(selfName));
+        if (!managedSelf && localEnabled && selfName != null && !selfName.isBlank()) targets.add(Target.local(selfName));
         Set<String> seen = new HashSet<>();
         for (PresenceSync.RemoteNickname entry : remote) {
-            // A local player never uses a remote record, including their own stale server-side settings.
-            if (entry.uuid().equals(selfUuid) || entry.name().equalsIgnoreCase(selfName)) continue;
+            if (!managedSelf && (entry.uuid().equals(selfUuid) || entry.name().equalsIgnoreCase(selfName))) continue;
             if (com.customcosmetics.config.PlayerBlocklist.contains(ConfigManager.nickTweaksBlockedPlayers, entry.uuid(), entry.name())) continue;
             if (entry.name().isBlank() || !seen.add(entry.name().toLowerCase(Locale.ROOT))) continue;
             targets.add(Target.remote(entry.name(), entry.profile()));

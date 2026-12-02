@@ -105,13 +105,19 @@ public final class PresenceSync {
     public record RemoteNickname(UUID uuid, String name, ChromaProfile profile) {}
     public record RemoteRank(UUID uuid,String name,String prefix,boolean administrator) {}
     private record RemoteSnapshot(Map<UUID, RemoteUserState> users, Map<String, ChromaProfile> profiles,
-                                  List<RemoteNickname> nicknames, boolean hasSmol, Map<UUID,RankSettings> ranks, List<RemoteRank> rankProfiles, java.util.Set<UUID> omitted) {}
-    private static volatile RemoteSnapshot remoteSnapshot = new RemoteSnapshot(Map.of(), Map.of(), List.of(), false, Map.of(), List.of(), java.util.Set.of());
+                                  List<RemoteNickname> nicknames, boolean hasSmol, Map<UUID,RankSettings> ranks, List<RemoteRank> rankProfiles, java.util.Set<UUID> omitted, java.util.Set<UUID> managed) {}
+    public static boolean managedAppearance(UUID id) {
+        return id != null && RemoteAccess.online() && remoteSnapshot.managed().contains(id);
+    }
+    private static volatile RemoteSnapshot remoteSnapshot = new RemoteSnapshot(Map.of(), Map.of(), List.of(), false, Map.of(), List.of(), java.util.Set.of(), java.util.Set.of());
     private static RemoteSnapshot relaySnapshot=remoteSnapshot;
     private static volatile Map<UUID,PeerAppearance> peerSnapshots=Map.of();
     private static volatile long lastFetchStarted;
     private static boolean lastFetchAuthenticated;
     private static boolean snapshotRefreshPending;
+    private static volatile long homeRevision;
+    private static long appliedHomeRevision;
+    static void homeChanged(){homeRevision++;}
     /** Only decoded, authenticated peer appearance; server authority is deliberately absent. */
     public record PeerAppearance(UUID uuid,RemoteUserState user,ChromaProfile profile,RankSettings rank,String signature){}
 
@@ -119,6 +125,10 @@ public final class PresenceSync {
     public static Object appearanceSnapshot() { return remoteSnapshot; }
     public static List<RemoteRank> remoteRanks() { return RemoteAccess.online()?remoteSnapshot.rankProfiles():List.of(); }
 
+    public static SkyBlockLevel managedLevel(UUID id) {
+        var user = remoteSnapshot.users().get(id);
+        return managedAppearance(id) && user != null ? user.skyBlockLevel() : null;
+    }
     public record RemoteLevel(UUID uuid, String name, SkyBlockLevel level) {}
     public static List<RemoteLevel> remoteLevels() {
         if (!RemoteAccess.online()) return List.of();
@@ -140,7 +150,7 @@ public final class PresenceSync {
         var values = new HashMap<String, Appearance>();
         var duplicates = new java.util.HashSet<String>();
         for (var user : snapshot.users().values()) {
-            if (user.stale() || user.uuid().equals(self) || PlayerBlocklist.contains(blocked, user.uuid(), user.name())) continue;
+            if (user.stale() || (user.uuid().equals(self) && !snapshot.managed().contains(self)) || PlayerBlocklist.contains(blocked, user.uuid(), user.name())) continue;
             user.itemAppearances().entrySet().stream().sorted(Map.Entry.comparingByKey()).limit(limit).forEach(entry -> {
                 if (values.putIfAbsent(entry.getKey(), entry.getValue()) != null) duplicates.add(entry.getKey());
             });
@@ -226,7 +236,7 @@ public final class PresenceSync {
     }
 
     public static void tick() {
-        if (!RemoteAccess.online()||!com.customcosmetics.config.FeatureModules.remoteConsumers()) return;
+        if (!RemoteAccess.online()) return;
         if (RemoteServerConfig.reload(false)) onServerAddressChanged();
         handleImmediateSyncTriggers();
     }
@@ -290,7 +300,7 @@ public final class PresenceSync {
         SESSIONS.reset();
         lastReportedSignature = "";
         nextReportAllowedAt = 0;
-        remoteSnapshot = new RemoteSnapshot(Map.of(), Map.of(), List.of(), false, Map.of(), List.of(), java.util.Set.of());
+        remoteSnapshot = new RemoteSnapshot(Map.of(), Map.of(), List.of(), false, Map.of(), List.of(), java.util.Set.of(), java.util.Set.of());
         relaySnapshot=remoteSnapshot;peerSnapshots=Map.of();snapshotRefreshPending=false;lastFetchAuthenticated=false;lastFetchStarted=0L;
         NickRenderUtils.invalidateLocalTargetsCache();
         STARTUP_NOTICE.addressChanged();
@@ -303,6 +313,10 @@ public final class PresenceSync {
         if (base.isBlank()) {
             if (forceRemoteSync) completeManualResult(ENDPOINT_VERSION.get(), StartupSyncNotice.Operation.WRITE, false,
                 SyncFailure.of(SyncFailure.Reason.NO_SERVER_ADDRESS, SyncFailure.Stage.UPLOAD));
+            return;
+        }
+        if (managedAppearance(Minecraft.getInstance().getUser().getProfileId())) {
+            if (forceRemoteSync) completeManualResult(ENDPOINT_VERSION.get(), StartupSyncNotice.Operation.WRITE, true, null);
             return;
         }
         if (!REPORTING.compareAndSet(false, true)) return;
@@ -389,7 +403,9 @@ public final class PresenceSync {
             JsonObject usersObj = new JsonObject();
 
             for (RemoteUserState rs : snapshot.values()) {
-                usersObj.add(rs.uuid().toString(), buildUserJsonFromRemote(rs, nowIso, captured.ranks()));
+                var entry = buildUserJsonFromRemote(rs, nowIso, captured.ranks());
+                if (captured.managed().contains(rs.uuid())) entry.addProperty("managed", true);
+                usersObj.add(rs.uuid().toString(), entry);
             }
 
             var own=usersObj.getAsJsonObject(local.uuid().toString());
@@ -520,18 +536,18 @@ public final class PresenceSync {
             lastSeenLocalPlayerUuid = currentUuid;
         }
 
-        boolean active = inWorld && ConfigManager.syncEnabled && !serviceBaseUrl().isBlank();
+        boolean active = inWorld && !serviceBaseUrl().isBlank();
         if (!active && wasAutoSyncActive) {
             lastReportedSignature = "";
             RATE_LIMIT_NOTICE.reset();
         }
         wasAutoSyncActive = active;
         long pollMs = ConfigManager.getSyncRefreshIntervalSeconds() * 1000L;
-        if (active && (pollMs > SyncCadence.HEARTBEAT_MS) && needsItemAppearanceFallback()) pollMs = SyncCadence.HEARTBEAT_MS;
+        if (active && (pollMs > SyncCadence.HEARTBEAT_MS) && (!lastFetchAuthenticated || needsItemAppearanceFallback())) pollMs = SyncCadence.HEARTBEAT_MS;
         long now = System.currentTimeMillis();
         SyncCadence.Due due = CADENCE.tick(now, active, pollMs);
         boolean needsAuthenticatedRead = active && snapshotRefreshPending && actionSession() != null;
-        if ((due.read() || needsAuthenticatedRead) && now - lastFetchStarted >= 15_250) requestRemoteRefresh(false);
+        if ((due.read() || needsAuthenticatedRead || active && homeRevision != appliedHomeRevision) && now - lastFetchStarted >= 15_250) requestRemoteRefresh(false);
         if (due.read()) attemptReport(now, true, false);
         if (inWorld) {
             long version = ENDPOINT_VERSION.get();
@@ -591,7 +607,6 @@ public final class PresenceSync {
 
     private static void requestRemoteRefresh(boolean forceRemoteSync) {
         if (!RemoteAccess.online()) return;
-        if (!forceRemoteSync && !ConfigManager.syncEnabled) return;
         String url = resolveFetchUrl();
         if (url.isBlank()) {
             if (forceRemoteSync) completeManualResult(ENDPOINT_VERSION.get(), StartupSyncNotice.Operation.READ, false,
@@ -704,6 +719,7 @@ public final class PresenceSync {
         for (int attempt = 0; attempt <= NETWORK_RETRY_COUNT; attempt++) {
             HttpURLConnection connection = null;
             try {
+                long requestedHomeRevision=homeRevision;
                 lastFetchStarted=System.currentTimeMillis();
                 connection = openHttpConnection(peerFetchUrl(url, httpAppearanceExclusions(peerSnapshots)), attempt);
                 connection.setRequestMethod("GET");
@@ -745,6 +761,7 @@ public final class PresenceSync {
                             if (endpointVersion != ENDPOINT_VERSION.get() || !RemoteAccess.online() || !url.equals(resolveFetchUrl())) return;
                             SharedItemAppearances.readLimit(payload);
                             publishSnapshot(decoded);
+                            appliedHomeRevision=requestedHomeRevision;
                             lastFetchAuthenticated = identity != null;
                             if (lastFetchAuthenticated && peerSnapshots.keySet().containsAll(decoded.omitted()))
                                 snapshotRefreshPending = false;
@@ -837,6 +854,7 @@ public final class PresenceSync {
 
     /** Capture immutable settings on the client thread; JSON/compression run on the network worker. */
     static java.util.function.Supplier<JsonObject> capturePeerAppearance(){
+        if (managedAppearance(Minecraft.getInstance().getUser().getProfileId())) return null;
         var state=snapshotLocalState();return state==null?null:()->encodeAppearance(state, false);
     }
     private static JsonObject encodeAppearance(LocalUserState state, boolean includePreviews){
@@ -941,9 +959,8 @@ public final class PresenceSync {
                     return true;
                 }
                 LOGGER.warn("[PresenceSync] report failed, code={}, uuid={}, attempt={}", code, state.uuid(), attempt + 1);
-                if (code == 401 || code == 403) {
+                if (code == 401) {
                     SESSIONS.invalidate(session);
-                    ConfigManager.requestSave();
                     throw new SyncRequestException(SyncFailure.fromResponse(connection, SyncFailure.Stage.UPLOAD, code));
                 }
                 if (attempt < NETWORK_RETRY_COUNT && (code == 429 || code >= 500)) {
@@ -1043,6 +1060,7 @@ public final class PresenceSync {
         if (users == null) return null;
         long now = System.currentTimeMillis();
 
+        var managed = new java.util.HashSet<UUID>();
         Map<UUID, RemoteUserState> newUsers = new HashMap<>();
         Map<String, ChromaProfile> newChromaByName = new HashMap<>();
         List<RemoteNickname> newNicknames = new ArrayList<>();
@@ -1128,8 +1146,10 @@ public final class PresenceSync {
             if (lastSeenEpochMs <= 0L) {
                 lastSeenEpochMs = parseIsoEpochMs(getAsString(metaObj, "reportedAt", ""));
             }
-            boolean stale = lastSeenEpochMs > 0L && (now - lastSeenEpochMs) > SOFT_STALE_AFTER_MS;
-            if (lastSeenEpochMs > 0L && (now - lastSeenEpochMs) > HARD_EXPIRE_AFTER_MS) {
+            boolean locked = getAsBoolean(userObj, "managed", false);
+            if (locked) managed.add(uuid);
+            boolean stale = !locked && lastSeenEpochMs > 0L && (now - lastSeenEpochMs) > SOFT_STALE_AFTER_MS;
+            if (!locked && lastSeenEpochMs > 0L && (now - lastSeenEpochMs) > HARD_EXPIRE_AFTER_MS) {
                 continue;
             }
 
@@ -1183,7 +1203,7 @@ public final class PresenceSync {
             }catch(RuntimeException ignored){}
         }
         return new RemoteSnapshot(Map.copyOf(newUsers), Map.copyOf(newChromaByName),
-            List.copyOf(newNicknames), newUsers.values().stream().anyMatch(RemoteUserState::smolPeopleEnabled),Map.copyOf(newRanks),List.copyOf(newRankProfiles),parsePeerExclusions(root));
+            List.copyOf(newNicknames), newUsers.values().stream().anyMatch(RemoteUserState::smolPeopleEnabled),Map.copyOf(newRanks),List.copyOf(newRankProfiles),parsePeerExclusions(root), java.util.Set.copyOf(managed));
     }
 
     static String peerFetchUrl(String url,java.util.Set<UUID> peers){
@@ -1241,9 +1261,16 @@ public final class PresenceSync {
         NickRenderUtils.invalidateLocalTargetsCache();
     }
     private static RemoteSnapshot combine(RemoteSnapshot base,Map<UUID,PeerAppearance> peers){
+        if (!base.managed().isEmpty()) {
+            var allowed = new HashMap<>(peers);
+            allowed.keySet().removeAll(base.managed());
+            if (allowed.isEmpty()) return base;
+            peers = allowed;
+        }
         var users=new HashMap<>(base.users());var profiles=new HashMap<>(base.profiles());var ranks=new HashMap<>(base.ranks());
-        var nicknames=new ArrayList<>(base.nicknames());nicknames.removeIf(nick->peers.containsKey(nick.uuid()));
-        var rankProfiles=new ArrayList<>(base.rankProfiles());rankProfiles.removeIf(rank->rank.administrator()||peers.containsKey(rank.uuid()));
+        var replaced = peers.keySet();
+        var nicknames=new ArrayList<>(base.nicknames());nicknames.removeIf(nick->replaced.contains(nick.uuid()));
+        var rankProfiles=new ArrayList<>(base.rankProfiles());rankProfiles.removeIf(rank->rank.administrator()||replaced.contains(rank.uuid()));
         for(var peer:peers.values()){
             var previous=users.put(peer.uuid(),peer.user());if(previous!=null)profiles.remove(previous.name().toLowerCase(Locale.ROOT));
             ranks.put(peer.uuid(),peer.rank());if(peer.profile()!=null){profiles.put(peer.user().name().toLowerCase(Locale.ROOT),peer.profile());nicknames.add(new RemoteNickname(peer.uuid(),peer.user().name(),peer.profile()));}
@@ -1251,7 +1278,7 @@ public final class PresenceSync {
         }
         // RankAppearance resolves duplicate targets in order: authoritative prefixes must be last.
         for(var rank:base.rankProfiles())if(rank.administrator())rankProfiles.add(rank);
-        return new RemoteSnapshot(Map.copyOf(users),Map.copyOf(profiles),List.copyOf(nicknames),users.values().stream().anyMatch(RemoteUserState::smolPeopleEnabled),Map.copyOf(ranks),List.copyOf(rankProfiles),base.omitted());
+        return new RemoteSnapshot(Map.copyOf(users),Map.copyOf(profiles),List.copyOf(nicknames),users.values().stream().anyMatch(RemoteUserState::smolPeopleEnabled),Map.copyOf(ranks),List.copyOf(rankProfiles),base.omitted(),base.managed());
     }
 
     private static void applyPayload(String json, boolean overrideOwnState) {

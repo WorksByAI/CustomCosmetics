@@ -26,7 +26,7 @@ public final class AccessoriesGameTest implements FabricClientGameTest {
             if("true".equals(System.getenv("CUSTOMCOSMETICS_FIT_QUICK"))){fitting(context);motions(context);return;}
             var self=new AtomicReference<Integer>();context.runOnClient(client->{client.options.guiScale().set(2);self.set(client.player.getId());ClientUiAccess.setScreen(client,new CosmeticsScreen(null,CosmeticsScreen.Page.ACCESSORIES));});context.waitTicks(3);
             check(self.get(),0);
-            NicknamePresetGameTest.click(context,"Open Wardrobe",PinkUi.Action.class);click(context,"Feather Wings");context.waitTicks(3);check(self.get(),4);context.takeScreenshot("accessories-original-feather-wings");
+            click(context,"Feather Wings");context.waitTicks(3);check(self.get(),4);context.takeScreenshot("accessories-original-feather-wings");
             click(context,"Halo");click(context,"Golden Halo");context.waitTicks(3);check(self.get(),6);
             click(context,"Ears");click(context,"Cat Ears");context.waitTicks(3);check(self.get(),10);
             context.runOnClient(client->{if(!ConfigManager.accessories.wings().enabled()||!ConfigManager.accessories.halo().enabled()||!ConfigManager.accessories.ears().enabled())throw new AssertionError("GUI did not enable independent parts");ClientUiAccess.setScreen(client,new WardrobeScreen(null));});context.waitTicks(3);visibleHalo(context);context.takeScreenshot("accessories-original-full-outfit");

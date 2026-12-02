@@ -4,11 +4,13 @@ package com.customcosmetics.gametest;
 import com.customcosmetics.client.ClientEdition;
 import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
+import com.customcosmetics.compatibility.UiFontAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.nickname.NickHider;
 import com.customcosmetics.features.text.TextReplacements;
 import com.customcosmetics.gui.CosmeticsScreen;
 import com.customcosmetics.gui.PinkUi;
+import com.customcosmetics.gui.UiFonts;
 import com.customcosmetics.sync.SyncCommands;
 import com.customcosmetics.utils.NickRenderUtils;
 import com.mojang.brigadier.CommandDispatcher;
@@ -22,6 +24,11 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
 
 public final class LegitEditionGameTest implements FabricClientGameTest {
     @Override public void runTest(ClientGameTestContext context) {
@@ -114,8 +121,96 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
                 verify("background".equals(ConfigManager.itemCooldownDisplay), "Display mode did not switch to background only");
             });
             verifyModuleReset(context);
+            verifyVanillaFix(context);
+            verifyFontCoverage(context);
         }
         System.out.println("CSB_LEGIT_EDITION_OK");
+    }
+
+    private static void verifyVanillaFix(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.EXPERIMENTAL));
+            button(ClientUiAccess.screen(client), "Vanilla Fix");
+        });
+        context.waitTicks(10);
+        context.runOnClient(client -> clickButton(ClientUiAccess.screen(client), "Vanilla Fix"));
+        context.waitTicks(10);
+        context.runOnClient(client -> {
+            var screen = ClientUiAccess.screen(client);
+            for (String label : new String[]{"Command Tooltips", "Fast Ping", "Hit Color", "HUD Manager",
+                    "Inventory Blur", "Long Sign Text"}) button(screen, label);
+            clickButton(screen, "Hit Color");
+            verify(ConfigManager.hitOpacity == .73f, "Vanilla Fix entry changed a saved setting");
+            button(screen, "Reset Settings");
+        });
+        context.waitTicks(10);
+        context.runOnClient(client -> {
+            var screen = ClientUiAccess.screen(client);
+            clickButton(screen, "Back to Vanilla Fix");
+            button(screen, "Long Sign Text");
+            ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.FONTS));
+        });
+        context.waitTicks(10);
+        context.runOnClient(client -> {
+            var dropdown = button(ClientUiAccess.screen(client), "Character Scope: All Characters  ▾");
+            dropdown.keyPressed(new net.minecraft.client.input.KeyEvent(ClientInput.ENTER, 0, 0));
+            dropdown.keyPressed(new net.minecraft.client.input.KeyEvent(ClientInput.DOWN, 0, 0));
+            dropdown.keyPressed(new net.minecraft.client.input.KeyEvent(ClientInput.ENTER, 0, 0));
+            verify("chinese".equals(ConfigManager.uiFontCoverage), "Character Scope did not switch to Chinese Only");
+            ClientUiAccess.setScreen(client, null);
+        });
+    }
+
+    private static void verifyFontCoverage(ClientGameTestContext context) {
+        String windows = System.getenv("WINDIR");
+        if (windows == null) return;
+        Path font = Path.of(windows, "Fonts", "msyh.ttc");
+        if (!Files.isRegularFile(font)) return;
+        var loaded = new CompletableFuture<Boolean>();
+        context.runOnClient(client -> {
+            ConfigManager.useFontInGame = false;
+            UiFonts.load(client, font, new UiFonts.Style(12, 2, 3, 0, 1), loaded::complete);
+        });
+        context.waitFor(client -> loaded.isDone(), 100);
+        context.runOnClient(client -> {
+            try {
+                verify(loaded.getNow(false), "Could not load the CJK font fixture");
+                String english = "English 123";
+                String mixed = english + " 中文";
+                int englishWidth = client.font.width(english);
+                int mixedWidth = client.font.width(mixed);
+                var uiFont = UiFonts.get(client.font);
+                verify(uiFont.width(english) == englishWidth, "Chinese Only changed the GUI width of English text");
+                int localWidth = uiFont.width(mixed);
+                verify(localWidth != mixedWidth, "Chinese Only did not use the CJK font in mixed GUI text");
+                int wrapWidth = Math.min(mixedWidth, localWidth);
+                var mixedText = Component.literal(mixed);
+                int vanillaLines = client.font.split(mixedText, wrapWidth).size();
+                int localLines = uiFont.split(mixedText, wrapWidth).size();
+                verify(vanillaLines != localLines, "Mixed GUI text wrapped using the wrong font metrics");
+                var boldEnglish = Component.literal(english).withStyle(net.minecraft.ChatFormatting.BOLD);
+                verify(uiFont.width(boldEnglish) == client.font.width(boldEnglish), "Chinese Only changed bold English");
+                ConfigManager.useFontInGame = true;
+                var fallback = ((UiFontAccess) (Object) client.font).customcosmetics$provider().glyphs(FontDescription.DEFAULT);
+                var local = UiFonts.gameSource(FontDescription.DEFAULT, fallback);
+                verify(local.getGlyph('A') == fallback.getGlyph('A'), "English did not use the vanilla game glyph");
+                verify(local.getGlyph('中') != fallback.getGlyph('中'), "Chinese did not use the selected game glyph");
+                verify(client.font.width(english) == englishWidth && client.font.width(mixed) == uiFont.width(mixed),
+                    "Global font metrics did not match the GUI font");
+                verify(client.font.split(mixedText, wrapWidth).size() == localLines, "Global wrap ignored the font scope");
+                ConfigManager.uiFontCoverage = "custom";
+                ConfigManager.uiFontCharacters = "文";
+                verify(local.getGlyph('中') == fallback.getGlyph('中') && local.getGlyph('文') != fallback.getGlyph('文'),
+                    "Changing the scope did not update the active font");
+                verify(local.getGlyph(0xE000) == fallback.getGlyph(0xE000), "A resource-pack icon was replaced");
+            } finally {
+                UiFonts.clear();
+                ConfigManager.useFontInGame = false;
+                ConfigManager.uiFontCoverage = "all";
+                ConfigManager.uiFontCharacters = "";
+            }
+        });
+        System.out.println("CSB_FONT_COVERAGE_OK");
     }
 
     private static void verifyModuleReset(ClientGameTestContext context) {
@@ -130,6 +225,7 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
             var screen = ClientUiAccess.screen(client);
             clickButton(screen, "Reset Settings");
             verify(ConfigManager.zoomFactor == 9 && ConfigManager.zoomEnabled, "First click reset the Zoom module");
+            verify(button(screen, "QOL").visible, "Clicking the header left sidebar controls hidden");
         });
         context.waitTicks(10);
         context.runOnClient(client -> {
@@ -146,7 +242,9 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
     }
 
     private static void clickButton(Screen screen, String label) {
-        var button = button(screen, label);
+        var button = screen.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
+            .filter(widget -> widget.visible && widget.active && widget.getMessage().getString().equals(label))
+            .reduce((first, last) -> last).orElseThrow(() -> new AssertionError("No visible button " + label));
         var click = new MouseButtonEvent(button.getX() + 4, button.getY() + 4, new MouseButtonInfo(ClientInput.MOUSE_LEFT, 0));
         verify(screen.mouseClicked(click, false), "Could not click " + label);
         screen.mouseReleased(click);

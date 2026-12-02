@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Compile only the classes that depend on different Minecraft renderer signatures.
+// Keep crash-report source locations in distributed classes; full local-variable
+// tables are useful when stepping through a development client.
+tasks.withType(JavaCompile).configureEach {
+    if (name in ['compileJava', 'compileCompat261', 'compileCompat263']
+            && !providers.gradleProperty('client_debug_locals').getOrElse('false').toBoolean()) {
+        options.debugOptions.debugLevel = 'source,lines'
+    }
+}
 repositories {
     maven { url = 'https://api.modrinth.com/maven'; content { includeModule('maven.modrinth', 'sodium') } }
 }

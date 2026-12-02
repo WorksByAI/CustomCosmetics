@@ -22,7 +22,7 @@ final class PresenceCache {
             if (!entry.getValue().isJsonObject()) continue;
             JsonObject input = entry.getValue().getAsJsonObject();
             JsonObject user = new JsonObject();
-            for (String key : new String[] {"name", "features", "meta"})
+            for (String key : new String[] {"name", "features", "meta", "managed"})
                 if (input.has(key)) user.add(key, input.get(key));
             entry.setValue(user);
         }

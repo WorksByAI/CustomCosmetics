@@ -60,8 +60,22 @@ public final class UiFonts {
     private static long request;
     private static Font base, view;
     private static Loaded loaded;
+    private static CoverageSelection fontCoverage;
+
+    private record CoverageSelection(String mode, String characters, FontCoverage coverage) {}
 
     private UiFonts() {}
+
+    private static boolean useLocalGlyph(int codepoint) {
+        String mode = ConfigManager.uiFontCoverage;
+        String characters = ConfigManager.uiFontCharacters;
+        var selection = fontCoverage;
+        if (selection == null || selection.mode != mode || selection.characters != characters) {
+            selection = new CoverageSelection(mode, characters, new FontCoverage(mode, characters));
+            fontCoverage = selection;
+        }
+        return selection.coverage.includes(codepoint);
+    }
 
     public static boolean boldAvailable() { return loaded != null && loaded.family.canSwitch(); }
     public static boolean boldActive() { return loaded != null && loaded.bold; }
@@ -272,7 +286,6 @@ public final class UiFonts {
 
         private BakedGlyph bake(int codepoint, boolean formattedBold) {
             // SkyBlock icons and Devonian's symbol replacements use private-use glyphs.
-            if (Character.getType(codepoint) == Character.PRIVATE_USE) return MISSING;
             try {
                 var provider = formattedBold ? fonts.inlineBold() : fonts.provider();
                 var unbaked = provider == null ? null : provider.getGlyph(codepoint);
@@ -317,6 +330,7 @@ public final class UiFonts {
             }
 
             @Override public BakedGlyph getGlyph(int codepoint) {
+                if (!useLocalGlyph(codepoint)) return fallback.getGlyph(codepoint);
                 if (formattedBold) {
                     var thick = boldGlyphs.computeIfAbsent(codepoint, bakeBold);
                     if (thick != MISSING) return thick;

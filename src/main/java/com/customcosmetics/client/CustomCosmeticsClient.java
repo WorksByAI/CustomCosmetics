@@ -68,7 +68,6 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
         var steps = new java.util.ArrayList<>(java.util.List.of(
             new TickStep(ModErrors.Key.CREATURE,com.customcosmetics.features.creature.CreatureModels::tick),
             new TickStep(ModErrors.Key.CONFIG,c->ConfigManager.flushPendingSave()),
-            new TickStep(ModErrors.Key.GAMEPLAY,com.customcosmetics.features.gameplay.LobbyMarker::tick),
             new TickStep(ModErrors.Key.SIZE,com.customcosmetics.features.smolpeople.SmolPlayers::tick),
             new TickStep(ModErrors.Key.MAP,com.customcosmetics.features.map.MapEditor::tick),
             new TickStep(ModErrors.Key.FREECAM,com.customcosmetics.features.map.Freecam::tick),
@@ -89,7 +88,7 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
             new TickStep(ModErrors.Key.BLOCKHIT,com.customcosmetics.features.blocking.VisualBlockhit::tick),
             new TickStep(ModErrors.Key.PACK,com.customcosmetics.features.pack.HypixelPackDisabler::tick)
         ));
-        if (ClientEdition.hasCheating()) steps.add(3, new TickStep(ModErrors.Key.GAMEPLAY,com.customcosmetics.features.gameplay.GameplayFeatures::tick));
+        if (ClientEdition.hasCheating()) steps.add(2, new TickStep(ModErrors.Key.GAMEPLAY,com.customcosmetics.features.gameplay.GameplayFeatures::tick));
         ClientTickEvents.END_CLIENT_TICK.register(client->{
             for(var step:steps)ModErrors.tick(step.key(),client,step.action());
             if(openGuiNextTick){

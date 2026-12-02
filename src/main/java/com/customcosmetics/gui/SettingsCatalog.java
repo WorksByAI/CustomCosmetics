@@ -68,6 +68,7 @@ public final class SettingsCatalog {
             "Freecam|Freecam Speed (blocks/s)|Map Editor|Dungeon Only|Force Dungeon|Force Kuudra|Edit Mode|Import FME Config|Choose Block / Favorites|Replace Materials|Editor HUD|Reset This Room|Block Material|Undo|Clear Current Edits|Automatically Restore Rooms|Preset Manager");
         add(entries, "Settings", "SYNC", "General preferences",
             "Language|Interface|Module Manager|Check for Updates");
+        add(entries, "QOL", "VANILLA_FIX", "", "Vanilla Fix");
         add(entries, "Inventory Blur", "INVENTORY_BLUR", "Inventory and container background blur", "Inventory Blur");
         add(entries, "Zoom", "ZOOM", "Camera zoom", "Zoom|Toggle Zoom|Scroll to Zoom|Scroll Below Initial Zoom|Zoom Factor|Zoom Animation|Zoom In|Zoom Out");
         add(entries, "Bobby", "BOBBY", "Client chunk cache", "Bobby|Dynamic Multi World");
@@ -81,7 +82,6 @@ public final class SettingsCatalog {
         add(entries, "Snaplook", "SNAPLOOK", "Camera perspective", "Snaplook|Snaplook View|Snaplook Keybind…");
         add(entries, "Motion Blur", "MOTION_BLUR", "Camera frame blending", "Motion Blur|Blur Strength");
         add(entries, "Player Spin", "PLAYER_SPIN", "Local model rotation", "Player Spin|Rotate Head|Rotate Body");
-        add(entries, "Lobby Marker", "LOBBY_MARKER", "Visited SkyBlock lobbies", "Lobby Marker");
         add(entries, "Nick Hider", "NICK_HIDER", "SkyBlock privacy player names aliases dungeon classes skins",
             "Hide Server Player Names|Hide My Name|Use Dungeon Classes|Alias Prefix|Hide My Skin|Mask Skin|Import Mask Skin|Slim Mask Skin|Other Players|Import Global Skin|Slim Global Skin");
         add(entries, "Tooltip Tweaks", "TOOLTIP_TWEAKS", "SkyBlock item enchantment tooltip", "Missing Enchants|Require Shift");
@@ -96,7 +96,7 @@ public final class SettingsCatalog {
         add(entries, "Pack Disabler", "PACK_DISABLER", "Official server resource pack", "Reload Hypixel Pack");
         add(entries, "Hit Color", "HIT_COLOR", "Hurt color palette hex", "Hit Color|Hurt Flash Color|Opacity");
         add(entries, "Fonts", "FONTS", "Game text and system fonts",
-            "Find System Fonts|Choose System Font|Use Font Throughout the Game|Font Size|Letter Spacing|Font Sampling|Baseline Offset|Text Shadow Offset");
+            "Find System Fonts|Choose System Font|Character Scope|Custom Characters|Use Font Throughout the Game|Font Size|Letter Spacing|Font Sampling|Baseline Offset|Text Shadow Offset");
         add(entries,"Interface","THEME","Local theme colors and finite screen animations","Mode|Accent Color|Interface Animations|Background Blur|Reset Theme");
         add(entries, "Settings", "SYNC", "Connections automatic sync online offline",
             "Mode|Automatic Sync|Refresh Interval (seconds)|Notifications|Sync Now");

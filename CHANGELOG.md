@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.3.0
+
+- new feat: Prefer direct peer connections for sword blocking, with UDP and WebSocket fallback.
+- new feat: Assign player skins from the administration page across all sync routes.
+- new feat: Edit the full shared appearance document from the player administration page.
+- bug fix: Keep home-server appearance settings synchronized across direct and relayed connections.
+- bug fix: Preserve shared equipment when editing unrelated appearance fields.
+- bug fix: Reduce repeated head catalog decoding, idle server wakeups and client download size.
+
 ## 3.2.1.1
 
 - bug fix: Keep the remote sword guard steady during right-click interactions while preserving real attack swings.

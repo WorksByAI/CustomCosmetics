@@ -20,7 +20,7 @@ class ItemVisualOnlyTest {
                     if(instruction instanceof InvokeInstruction call){
                         String owner=call.owner().name().stringValue(),name=call.name().stringValue();
                         boolean cachedAppearance = owner.equals("com/customcosmetics/sync/RemoteAccess") && name.equals("online")
-                            || owner.equals("com/customcosmetics/sync/PresenceSync") && Set.of("remoteItemAppearances", "remoteEquipment").contains(name);
+                            || owner.equals("com/customcosmetics/sync/PresenceSync") && Set.of("remoteItemAppearances", "remoteEquipment", "managedAppearance").contains(name);
                         boolean sharingLimit = type.equals("gui/ItemAppearanceScreen")
                             && owner.equals("com/customcosmetics/sync/PresenceSync") && name.equals("refreshItemShareLimit");
                         assertFalse(owner.startsWith("java/net/")||owner.startsWith("com/customcosmetics/sync/")&&!cachedAppearance&&!sharingLimit

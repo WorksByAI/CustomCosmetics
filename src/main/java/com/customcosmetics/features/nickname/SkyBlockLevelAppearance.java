@@ -50,8 +50,8 @@ public final class SkyBlockLevelAppearance {
     public static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(SkyBlockLevelAppearance::refresh);
         ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
-            var own = SkyBlockLevel.local();
             var client = Minecraft.getInstance();
+            var own = localLevel(client);
             if (own == null || !inSkyBlock || client.player == null
                     || !(ClientUiAccess.screen(client) instanceof AbstractContainerScreen<?> screen)) return;
             String title = screen.getTitle().getString();
@@ -64,9 +64,14 @@ public final class SkyBlockLevelAppearance {
         });
     }
 
+    private static SkyBlockLevel localLevel(Minecraft client) {
+        var player = client.player;
+        return player != null && PresenceSync.managedAppearance(player.getUUID())
+            ? PresenceSync.managedLevel(player.getUUID()) : SkyBlockLevel.local();
+    }
     private static SkyBlockLevel previousLocal;
     private static void refresh(Minecraft client) {
-        var local = SkyBlockLevel.local();
+        var local = localLevel(client);
         boolean nextOnline = RemoteAccess.online();
         var nextSnapshot = PresenceSync.appearanceSnapshot();
         var nextBlocked = ConfigManager.nickTweaksBlockedPlayers;

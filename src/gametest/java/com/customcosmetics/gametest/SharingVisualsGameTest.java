@@ -58,11 +58,11 @@ final class SharingVisualsGameTest {
             var shared=SharingModelFixture.player(client,SHARED,"NativeMate");shared.setId(-24102);shared.setPos(1.2,-60,4.5);client.level.addEntity(shared);
             var outsider=new RemotePlayer(client.level,new GameProfile(OUTSIDE,"Unshared"));outsider.setId(-24103);outsider.setPos(3.5,-60,4.5);client.level.addEntity(outsider);
             PartyGameTest.remote=Map.of(SHARED,new PartyClient.Teammate(SHARED,"NativeMate",new PartyClient.Position(1.2,-60,4.5,.6,1.8),Long.MAX_VALUE));
-            ConfigManager.partyNametagStyle="simple";ConfigManager.partyFarMarkers=false;ConfigManager.sharingChamsEnabled=false;
+            ConfigManager.partyNametagStyle="simple";ConfigManager.partyFarMarkers=false;ConfigManager.sharingChamsEnabled=false;ConfigManager.locationChamsEnabled=false;
         });
         context.waitTicks(3);int disabled=pixels(context,0);context.takeScreenshot("sharing-chams-disabled-wall");
         context.runOnClient(client->{
-            ConfigManager.sharingChamsEnabled=true;
+            ConfigManager.sharingChamsEnabled=true;ConfigManager.locationChamsEnabled=true;
             if(!SharingChams.applies(-24101)||!SharingChams.applies(-24102)||SharingChams.applies(-24103)||SharingChams.applies(client.player.getId()))throw new AssertionError("Chams scope included an unshared player or excluded a shared player");
             ConfigManager.partyMaxDisplayDistance=3;if(SharingChams.applies(-24101))throw new AssertionError("Chams ignored maximum distance");ConfigManager.partyMaxDisplayDistance=0;
             ConfigManager.offlineMode=true;if(SharingChams.applies(-24101))throw new AssertionError("Offline mode retained other players' chams");ConfigManager.offlineMode=false;

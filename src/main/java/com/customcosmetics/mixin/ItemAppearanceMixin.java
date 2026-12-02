@@ -29,7 +29,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 public final class ItemAppearanceMixin {
     @Mixin(net.minecraft.client.renderer.texture.SpriteContents.class)
-    public interface SpritePixels {
+    public interface SpritePixels extends com.customcosmetics.features.items.ItemSharingPreview.SpritePixels {
         @org.spongepowered.asm.mixin.gen.Accessor("originalImage")
         com.mojang.blaze3d.platform.NativeImage customcosmetics$originalImage();
     }

@@ -2,7 +2,6 @@
 package com.customcosmetics.features.items;
 
 import com.customcosmetics.features.items.ItemAppearanceStore.Appearance;
-import com.customcosmetics.mixin.ItemAppearanceMixin.SpritePixels;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Base64;
@@ -18,6 +17,9 @@ import net.minecraft.world.item.ItemStack;
 
 /** Admin-only thumbnail made from the baked item sprite, with name and base item metadata. */
 public record ItemSharingPreview(String originalName, String itemId, String rgba, String head) {
+    public interface SpritePixels {
+        com.mojang.blaze3d.platform.NativeImage customcosmetics$originalImage();
+    }
     private static final int SIZE = 16;
 
     public static ItemSharingPreview capture(Minecraft client, ItemStack source, Appearance appearance) {

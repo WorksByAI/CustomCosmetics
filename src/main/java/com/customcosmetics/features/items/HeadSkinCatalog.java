@@ -86,7 +86,10 @@ public final class HeadSkinCatalog {
         return new Data(List.copyOf(items.values()), animations);
     }
     public static Map<String, Animation> parseAnimations(String json) {
-        var skins = JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("skins");
+        return parseAnimations(JsonParser.parseString(json).getAsJsonObject());
+    }
+    private static Map<String, Animation> parseAnimations(JsonObject root) {
+        var skins = root.getAsJsonObject("skins");
         if (skins == null || skins.size() > 10000) throw new IllegalArgumentException("Invalid animated head feed.");
         var animations = new TreeMap<String, Animation>();
         int total = 0;
@@ -136,6 +139,9 @@ public final class HeadSkinCatalog {
     }
     /** Compact validated cache, fetched again each process launch with conditional HTTP requests. */
     public static String cache(Data data) {
+        return cacheObject(data).toString();
+    }
+    static JsonObject cacheObject(Data data) {
         var root = new JsonObject(); root.addProperty("version", 1);
         var items = new com.google.gson.JsonArray();
         for (var entry : data.entries()) {
@@ -148,15 +154,17 @@ public final class HeadSkinCatalog {
             var frames = new com.google.gson.JsonArray(); entry.getValue().frames().forEach(frames::add);
             value.add("textures", frames); skins.add(entry.getKey(), value);
         }
-        root.add("skins", skins); return root.toString();
+        root.add("skins", skins); return root;
     }
     public static Data cached(String json) {
-        var root = JsonParser.parseString(json).getAsJsonObject();
+        return cached(JsonParser.parseString(json).getAsJsonObject());
+    }
+    static Data cached(JsonObject root) {
         if (root.get("version").getAsInt() != 1 || root.getAsJsonArray("items").size() > 30000) throw new IllegalArgumentException("Invalid cached head catalog.");
         var items = new TreeMap<String, Entry>();
         for (var item : root.getAsJsonArray("items")) try {
             var value = item.getAsJsonObject(); add(items, value.get("id").getAsString(), value.get("name").getAsString(), HeadTexture.normalize(value.get("texture").getAsString()));
         } catch (RuntimeException invalidItem) { /* Skip malformed cached entries. */ }
-        return new Data(List.copyOf(items.values()), parseAnimations(json));
+        return new Data(List.copyOf(items.values()), parseAnimations(root));
     }
 }

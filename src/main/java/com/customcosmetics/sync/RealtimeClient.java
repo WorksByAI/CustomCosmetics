@@ -34,6 +34,8 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
     private final DatagramFactory datagrams;private final int requestedUdpPort;
     private String udpFailure="";
     private final Map<String,JsonObject> pendingStates=new LinkedHashMap<>();private long nextRelayPosition;
+    private final java.util.concurrent.atomic.AtomicBoolean homeChanged=new java.util.concurrent.atomic.AtomicBoolean();
+    boolean takeHomeChange(){ return homeChanged.getAndSet(false); }
     private volatile boolean closed,ready,udpSelected;private volatile View desired=new View("",Set.of(),PartyRoster.EMPTY,0,false);
     private volatile Block block=new Block(BlockHand.NONE,"",null);private volatile PartyClient.Position position;
     private volatile Map<UUID,BlockingTransport.Pose> blocks=Map.of();private volatile Map<UUID,PartyClient.Teammate> teammates=Map.of();
@@ -132,7 +134,7 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
     public Map<UUID,PartyClient.Teammate> teammates(){return teammates;}
     private void send(JsonObject m){sending=socket.sendText(m.toString(),true);}
     private void datagram(int flow,JsonObject m)throws Exception{if(udp!=null){byte[] data=cipher.encode(flow,++outgoing[flow],m.toString().getBytes(StandardCharsets.UTF_8));udp.send(new DatagramPacket(data,data.length,relayAddress));}}
-    private void direct(JsonObject m){var ids=new JsonArray();peers.direct().stream().sorted().forEach(id->ids.add(id.toString()));m.add("direct",ids);}
+    private void direct(JsonObject m){var ids=new JsonArray();peers.direct().stream().sorted().forEach(id->ids.add(id.toString()));m.add("direct",ids);var blocks=new JsonArray();peers.directBlocking().forEach(id->blocks.add(id.toString()));m.add("directBlocking",blocks);}
     private void state(String channel,long sequence,JsonObject value)throws Exception{
         var m=new JsonObject();m.addProperty("type","state");m.addProperty("channel",channel);m.addProperty("sequence",sequence);m.addProperty("scope",scope);m.addProperty("world",sent.world());m.add("value",value);
         long now=clock();m.addProperty("sampleTime",now);peers.publish(m,now);
@@ -146,9 +148,9 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         if(!ready){if(now-started>10000)fail("WSS authentication timed out");return;}
         if(System.currentTimeMillis()>=expires){fail("Realtime authentication lease expired");return;}
         if(now-lastWs>10000){fail("WSS control replies timed out");return;}
-        boolean selected=!forceWss&&udp!=null&&route.select(now);udpSelected=selected;
+        boolean selected=!forceWss&&udp!=null&&(desired.players().isEmpty()?route.select(now):route.reachable(now));udpSelected=selected;
         if(selected!=lastRoute){lastRoute=selected;pendingStates.clear();sentBlock=null;nextBlock=nextPosition=nextRelayPosition=nextProbe=nextUdpProbe=0;}
-        if(ready())peers.context(new PartyPeerClient.Context(self,epoch,scope,desired.world(),desired.roster(),desired.p2p()&&!forceWss&&udp!=null,desired.audience(),desired.esp(),desired.appearancePlayers()));
+        if(ready())peers.context(new PartyPeerClient.Context(self,epoch,scope,desired.world(),desired.roster(),desired.p2p()&&!forceWss&&udp!=null,desired.audience(),desired.esp(),desired.appearancePlayers(),desired.players()));
         var source=appearanceSource;
         if(source!=encodedSource&&peers.size()>0){
             encodedSource=source;
@@ -171,6 +173,7 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
             sent=desired;nextView=now+10000;var m=new JsonObject();m.addProperty("type","view");m.addProperty("scope",scope);m.addProperty("world",sent.world());m.addProperty("rosterSequence",++rosterSequence);
             m.addProperty("p2p",sent.p2p()&&!forceWss);
             m.addProperty("appearanceVersion",sent.appearancePlayers().isEmpty()?0:1);
+            m.addProperty("blockingVersion",1);
             m.addProperty("itemSharingPolicy",1);
             var appearancePlayers=new JsonArray();sent.appearancePlayers().stream().sorted().limit(2048).forEach(id->appearancePlayers.add(id.toString()));m.add("appearancePlayers",appearancePlayers);
             var players=new JsonArray();sent.players().stream().sorted().limit(2048).forEach(id->players.add(id.toString()));m.add("players",players);
@@ -212,7 +215,7 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         }
         return source;
     }
-    @Override public void onOpen(WebSocket ws){synchronized(this){socket=ws;if(closed){ws.abort();return;}var m=new JsonObject();m.addProperty("type","hello");m.addProperty("client",clientId);m.addProperty("token",token);m.addProperty("announcements",1);m.addProperty("removalNotices",1);send(m);token=null;}ws.request(1);}
+    @Override public void onOpen(WebSocket ws){synchronized(this){socket=ws;if(closed){ws.abort();return;}var m=new JsonObject();m.addProperty("type","hello");m.addProperty("client",clientId);m.addProperty("token",token);m.addProperty("announcements",1);m.addProperty("appearanceUpdates",1);m.addProperty("removalNotices",1);send(m);token=null;}ws.request(1);}
     @Override public CompletionStage<?> onText(WebSocket ws,CharSequence part,boolean last){
         if(closed)return null;if(fragments.length()+part.length()>262144){close();return null;}fragments.append(part);
         if(last){String message=fragments.toString();fragments.setLength(0);try{worker.execute(()->{try{receive(JsonParser.parseString(message).getAsJsonObject(),false);}catch(Exception invalid){close();}});}catch(RejectedExecutionException ignored){}}
@@ -220,8 +223,9 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
     }
     private synchronized void receive(JsonObject m,boolean datagram)throws Exception{
         if(closed)return;String type=m.get("type").getAsString();long now=clock();if(!datagram)lastWs=now;
-        if(type.equals("hello")&&!datagram){if(ready||m.get("version").getAsInt()!=1)throw new IllegalArgumentException();expires=m.get("expiresAt").getAsLong();epoch=m.get("epoch").getAsLong();com.customcosmetics.features.items.SharedItemAppearances.readLimit(m);ready=true;return;}
+        if(type.equals("hello")&&!datagram){if(ready||m.get("version").getAsInt()!=1)throw new IllegalArgumentException();expires=m.get("expiresAt").getAsLong();epoch=m.get("epoch").getAsLong();com.customcosmetics.features.items.SharedItemAppearances.readLimit(m);homeChanged.set(true);ready=true;return;}
         if(!ready)return;
+        if(type.equals("appearance-changed")&&!datagram){homeChanged.set(true);return;}
         if(type.equals("announcement")&&!datagram){ServerAnnouncements.accept(m);return;}
         if (type.equals("player-removed") && !datagram) {
             ModModeration.acceptRemoval(m, serviceBase);
@@ -243,7 +247,6 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
         if(!name.matches("[A-Za-z0-9_]{3,16}")||!(channel.equals("blocking")&&desired.players().contains(id)||channel.equals("position")&&desired.audience().accepts(id,name,desired.roster(),desired.esp())))return;
         var stamp=new Stamp(m.get("epoch").getAsLong(),m.get("sequence").getAsLong());String key=channel+id;var previous=seen.get(key);
         if(stamp.epoch()<1||stamp.sequence()<1||previous!=null&&(stamp.epoch()<previous.epoch()||stamp.epoch()==previous.epoch()&&stamp.sequence()<=previous.sequence()))return;
-        seen.put(key,stamp);if(seen.size()>4096){close();return;}
         long maximum=channel.equals("blocking")?1250:3000;
         long remaining=Math.min(maximum,m.get("expiresAt").getAsLong()-m.get("serverTime").getAsLong()-(long)latency);
         var value=m.getAsJsonObject("value");
@@ -255,6 +258,7 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
                 Boolean attacking=attack instanceof JsonPrimitive flag&&flag.isBoolean()?flag.getAsBoolean():null;
                 result.put(id,new BlockingTransport.Pose(hand,now+remaining,item,attacking));connections.received(id,channel,path,now+remaining);
             }
+            else return;
             blocks=Map.copyOf(result);
         }else{
             var result=new HashMap<>(teammates);var pos=new PartyClient.Position(value.get("x").getAsDouble(),value.get("y").getAsDouble(),value.get("z").getAsDouble(),value.get("width").getAsDouble(),value.get("height").getAsDouble());
@@ -264,6 +268,7 @@ public final class RealtimeClient implements WebSocket.Listener,AutoCloseable {
                 connections.received(id,channel,path,now+remaining);
             }teammates=Map.copyOf(result);
         }
+        seen.put(key,stamp);if(seen.size()>4096)close();
     }
     private void install(JsonObject grant)throws Exception{
         String id=grant.get("id").getAsString();if(id.equals(grantId))return;

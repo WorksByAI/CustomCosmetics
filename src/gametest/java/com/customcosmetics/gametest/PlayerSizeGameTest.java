@@ -28,14 +28,14 @@ public final class PlayerSizeGameTest implements FabricClientGameTest {
             context.runOnClient(client->{client.options.guiScale().set(2);self.set(client.player.getId());physical.set(new float[]{client.player.getBbWidth(),client.player.getBbHeight()});ClientUiAccess.setScreen(client,new CosmeticsScreen(null,CosmeticsScreen.Page.SIZE));});
             context.waitTicks(4);normal.set(observed.get(self.get()));if(normal.get()==null)throw new AssertionError("Player Size preview did not reach the real model renderer");
             NicknamePresetGameTest.click(context,"Enabled",PinkUi.Toggle.class);
-            type(context,"Size X value","0.5");type(context,"Size Y value","0.75");type(context,"Size Z value","1.25");context.waitTicks(3);
-            ratio(observed.get(self.get()),normal.get(),.5,.75,1.25);
+            type(context,"X value","0.5");type(context,"Y value","0.75");type(context,"Z value","1.25");context.waitTicks(3);
+            previewRatio(observed.get(self.get()),normal.get(),.5,.75,1.25);
             context.runOnClient(client->{
                 if(!ConfigManager.playerSizeEnabled||ConfigManager.playerSizeX!=.5||ConfigManager.playerSizeY!=.75||ConfigManager.playerSizeZ!=1.25)throw new AssertionError("Real GUI controls did not update each axis");
                 if(client.player.getBbWidth()!=physical.get()[0]||client.player.getBbHeight()!=physical.get()[1])throw new AssertionError("Visual player scaling altered the physical entity");
                 double offset=SmolPeopleNametag.getVerticalOffset(self.get());if(Math.abs(offset-physical.get()[1]*(-.25))>1e-5)throw new AssertionError("Name tag did not follow scaled model height");
             });context.takeScreenshot("player-size-local-xyz");
-            context.runOnClient(client->ConfigManager.smolpeopleMode=true);context.waitTicks(3);ratio(observed.get(self.get()),normal.get(),.25,.375,.625);
+            context.runOnClient(client->ConfigManager.smolpeopleMode=true);context.waitTicks(3);previewRatio(observed.get(self.get()),normal.get(),.25,.375,.625);
             context.takeScreenshot("player-size-composed-with-smolpeople");
             NicknamePresetGameTest.click(context,"Reset Player Size",PinkUi.Action.class);context.waitTicks(2);
             context.runOnClient(client->{if(ConfigManager.playerSizeX!=1||ConfigManager.playerSizeY!=1||ConfigManager.playerSizeZ!=1)throw new AssertionError("Reset did not restore neutral XYZ values");ConfigManager.smolpeopleMode=false;ConfigManager.playerSizeEnabled=false;
@@ -53,6 +53,13 @@ public final class PlayerSizeGameTest implements FabricClientGameTest {
         NicknamePresetGameTest.click(context,name,PinkUi.Field.class);
         context.runOnClient(client->{var field=ClientUiAccess.screen(client).children().stream().filter(PinkUi.Field.class::isInstance).map(PinkUi.Field.class::cast).filter(widget->widget.getMessage().getString().equals(name)).findFirst().orElseThrow();if(!field.isFocused())throw new AssertionError("Size field did not receive focus");field.setValue("");});
         context.getInput().typeChars(value);context.waitTicks(2);
+    }
+    private static void previewRatio(float[] measured,float[] baseline,double x,double y,double z){
+        if(measured==null||baseline==null)throw new AssertionError("Missing fitted player preview");
+        // The preview fits the model into its panel with one uniform zoom. World-space probes below use absolute scales.
+        float zoom=(float)(measured[0]/baseline[0]/x);
+        if(!Float.isFinite(zoom)||zoom<=0)throw new AssertionError("Invalid preview zoom");
+        ratio(measured,baseline,x*zoom,y*zoom,z*zoom);
     }
     private static void ratio(float[] measured,float[] baseline,double x,double y,double z){
         if(measured==null||baseline==null)throw new AssertionError("Missing native player scale measurement");

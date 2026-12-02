@@ -16,6 +16,7 @@ public final class CapeCosmetics {
     private static LocalCapeStore local;
     private static final LinkedHashMap<String,Identifier> textures=new LinkedHashMap<>(16,.75f,true);
     private static volatile Map<UUID,String> approved=Map.of();
+    private static java.util.Set<UUID> managed=java.util.Set.of();
     private static int previewDepth;
     private static long textureRetry;
     private static final com.customcosmetics.features.skins.PlayerSkinCache skinCache=new com.customcosmetics.features.skins.PlayerSkinCache();
@@ -30,8 +31,9 @@ public final class CapeCosmetics {
     }
     public static void saveLocal(byte[] png)throws IOException{local.save(png);texture(local.copy());}
     public static void clearLocal()throws IOException{local.clear();}
-    public static void approved(Map<UUID,String> state){approved=Map.copyOf(state);}
-    public static void clearRemote(){approved=Map.of();}
+    public static void approved(Map<UUID,String> state){approved(state,java.util.Set.of());}
+    public static void approved(Map<UUID,String> state,java.util.Set<UUID> managedIds){approved=Map.copyOf(state);managed=java.util.Set.copyOf(managedIds);}
+    public static void clearRemote(){approved=Map.of();managed=java.util.Set.of();}
     public static synchronized boolean loaded(String hash){return textures.containsKey(hash);}
     public static synchronized Identifier texture(byte[] png)throws IOException{
         String hash=CapeImages.hash(png);Identifier existing=textures.get(hash);if(existing!=null)return existing;
@@ -45,7 +47,7 @@ public final class CapeCosmetics {
         if(!(ConfigManager.capeEnabled && com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.CAPE)))return original;
         var client=Minecraft.getInstance();UUID self=client.player==null?null:client.player.getUUID();
         if(!Objects.equals(uuid,self)&&com.customcosmetics.sync.PlayerBlocks.blocked(com.customcosmetics.sync.PlayerBlocks.Kind.CAPE,uuid,com.customcosmetics.sync.PresenceSync.cachedPlayerName(uuid)))return original;
-        String hash=CapeVisibility.hash(uuid,self,RemoteAccess.online(),true,ConfigManager.showLocalCape||previewDepth>0,
+        String hash=CapeVisibility.hash(uuid,self,RemoteAccess.online(),true,previewDepth>0 || ConfigManager.showLocalCape && (!RemoteAccess.online() || !managed.contains(uuid)),
             local==null?null:local.hash(),approved);
         Identifier id=hash==null?null:textures.get(hash);
         if(id==null)return original;

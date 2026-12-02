@@ -33,7 +33,7 @@ public final class AccessoriesMixin {
             if(!com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.EQUIPMENT)){target.customcosmetics$accessories(AccessoriesSettings.NONE);return;}
             var player=Minecraft.getInstance().player;var uuid=entity.getUUID();
             target.customcosmetics$hideAccessories(false);
-            target.customcosmetics$accessories(AccessoriesSettings.chooseForRendering(player==null?null:player.getUUID(),uuid,ConfigManager.offlineMode,ConfigManager.accessories,player==entity?AccessoriesSettings.NONE:PresenceSync.getRemoteAccessories(uuid)));
+            target.customcosmetics$accessories(AccessoriesSettings.chooseForRendering(player==null?null:player.getUUID(),uuid,ConfigManager.offlineMode,PresenceSync.managedAppearance(uuid) ? PresenceSync.getRemoteAccessories(uuid) : ConfigManager.accessories,player==entity?AccessoriesSettings.NONE:PresenceSync.getRemoteAccessories(uuid)));
         }
     }
     @Mixin(AvatarRenderer.class)
@@ -56,7 +56,7 @@ public final class AccessoriesMixin {
         }
         @Unique private static net.minecraft.world.phys.AABB customcosmetics$expandCosmeticBounds(net.minecraft.world.entity.LivingEntity entity,net.minecraft.world.phys.AABB original){
             if(!com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.EQUIPMENT)||!(entity instanceof net.minecraft.world.entity.player.Player)||entity.isInvisible())return original;
-            var self=Minecraft.getInstance().player;var settings=AccessoriesSettings.chooseForRendering(self==null?null:self.getUUID(),entity.getUUID(),ConfigManager.offlineMode,ConfigManager.accessories,self==entity?AccessoriesSettings.NONE:PresenceSync.getRemoteAccessories(entity.getUUID()));
+            var self=Minecraft.getInstance().player;var settings=AccessoriesSettings.chooseForRendering(self==null?null:self.getUUID(),entity.getUUID(),ConfigManager.offlineMode,PresenceSync.managedAppearance(entity.getUUID()) ? PresenceSync.getRemoteAccessories(entity.getUUID()) : ConfigManager.accessories,self==entity?AccessoriesSettings.NONE:PresenceSync.getRemoteAccessories(entity.getUUID()));
             if(!settings.any())return original;double size=1,offset=0;
             for(var slot:AccessoryCatalog.slots()){var part=settings.part(slot.id());if(part.enabled()){size=Math.max(size,part.scale());var o=part.offset();offset=Math.max(offset,Math.max(Math.abs(o.x()),Math.max(Math.abs(o.y()),Math.abs(o.z()))));}}
             var proportions=com.customcosmetics.features.playersize.PlayerSize.settings(entity.getId());double radius=Math.min(8,(2*size+offset)*Math.max(1,Math.max(proportions.x(),Math.max(proportions.y(),proportions.z()))));

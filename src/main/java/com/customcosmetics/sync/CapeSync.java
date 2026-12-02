@@ -2,6 +2,8 @@
 package com.customcosmetics.sync;
 
 import com.customcosmetics.features.cape.*;
+import com.customcosmetics.features.skins.LocalSkins;
+import com.customcosmetics.features.skins.SkinImages;
 import com.customcosmetics.config.CosmeticsConfigDir;
 import com.google.gson.*;
 import net.minecraft.client.Minecraft;
@@ -24,19 +26,30 @@ public final class CapeSync {
     public static String status(){return status;}
     public static long cooldownSeconds(){return Math.max(0,(nextSubmissionAt-System.currentTimeMillis()+999)/1000);}
     public static boolean canSubmit(){return RemoteAccess.online()&&CapeCosmetics.localPng()!=null&&!submitting.get()&&cooldownSeconds()==0;}
-    public static void modeChanged(){CapeCosmetics.clearRemote();}
-    record Snapshot(Map<UUID,String> hashes,int pending,long revision) {}
+    public static void modeChanged(){CapeCosmetics.clearRemote();LocalSkins.managed(Map.of());}
+    record Snapshot(Map<UUID,String> hashes,Map<UUID,LocalSkins.ManagedSkin> skins,Set<UUID> managedCapes,int pending,long revision) {}
     static Snapshot prepareSnapshot(JsonObject snapshot){
         var hashes=new HashMap<UUID,String>();
         if(snapshot.has("capes")&&snapshot.get("capes").isJsonObject())for(var entry:snapshot.getAsJsonObject("capes").entrySet()){
             try{String hash=entry.getValue().getAsString();if(hash.matches("[0-9a-f]{64}"))hashes.put(UUID.fromString(entry.getKey()),hash);}catch(RuntimeException ignored){}
+        }
+        var skins=new HashMap<UUID,LocalSkins.ManagedSkin>();
+        if(snapshot.get("managedSkins") instanceof JsonObject entries)for(var entry:entries.entrySet()){
+            try {
+                var value=entry.getValue().getAsJsonObject();String hash=value.get("hash").getAsString();
+                if(hash.matches("[0-9a-f]{64}"))skins.put(UUID.fromString(entry.getKey()),new LocalSkins.ManagedSkin(hash,value.get("slim").getAsBoolean()));
+            } catch(RuntimeException ignored) {}
+        }
+        var managedCapes=new HashSet<UUID>();
+        if(snapshot.get("managedCapes") instanceof JsonArray entries)for(var entry:entries){
+            try{var id=UUID.fromString(entry.getAsString());if(hashes.containsKey(id))managedCapes.add(id);}catch(RuntimeException ignored){}
         }
         int pending=0;long revision=0;
         if(snapshot.has("capeReview")&&snapshot.get("capeReview").isJsonObject()){
             try{var review=snapshot.getAsJsonObject("capeReview");pending=review.get("pending").getAsInt();revision=review.get("revision").getAsLong();}
             catch(RuntimeException ignored){pending=0;revision=0;}
         }
-        return new Snapshot(Map.copyOf(hashes),pending,revision);
+        return new Snapshot(Map.copyOf(hashes),Map.copyOf(skins),Set.copyOf(managedCapes),pending,revision);
     }
     public static void acceptSnapshot(JsonObject snapshot,String base){
         if(!RemoteAccess.online())return;
@@ -45,7 +58,7 @@ public final class CapeSync {
     static void acceptSnapshot(Snapshot snapshot,String base){
         if(!RemoteAccess.online())return;
         var hashes=snapshot.hashes();
-        CapeCosmetics.approved(hashes);
+        CapeCosmetics.approved(hashes,snapshot.managedCapes());
         var client=Minecraft.getInstance();var identity=PresenceSync.actionSession();
         if(identity!=null){
             int pending=snapshot.pending();long revision=snapshot.revision();
@@ -53,12 +66,33 @@ public final class CapeSync {
         }
         var wanted=new LinkedHashSet<String>();if(client.player!=null&&hashes.containsKey(client.player.getUUID()))wanted.add(hashes.get(client.player.getUUID()));
         if(client.level!=null)for(var player:client.level.players())if(hashes.containsKey(player.getUUID())&&wanted.size()<32)wanted.add(hashes.get(player.getUUID()));
+        LocalSkins.managed(snapshot.skins());
+        var wantedSkins=new LinkedHashSet<String>();
+        if(!snapshot.skins().isEmpty() && client.level!=null && com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.SKINS)){
+            for(var player:client.level.players()){
+                var asset=snapshot.skins().get(player.getUUID());
+                if(asset!=null && !LocalSkins.loaded(asset.hash()) && !LocalSkins.blocked(player.getUUID(),player.getGameProfile().name()))wantedSkins.add(asset.hash());
+                if(wantedSkins.size()>=16)break;
+            }
+        }
         long generation=RemoteAccess.generation();
         if(!downloading.compareAndSet(false,true))return;
         CompletableFuture.runAsync(()->{
             try{
                 if(identity!=null&&CapeCosmetics.localPng()!=null&&RemoteAccess.current(generation)){
                     try{JsonObject response=requestJson(base+"/capes/status","GET",null,identity.token());if(RemoteAccess.current(generation)&&!submitting.get())updateStatus(response);}catch(Exception ignored){}
+                }
+                for(String hash:wantedSkins){
+                    if(!RemoteAccess.current(generation)||!PresenceSync.serviceBaseUrl().equals(base))return;
+                    try {
+                        byte[] bytes=download(base+"/skin/"+hash+".png");
+                        if(!CapeImages.hash(bytes).equals(hash))continue;
+                        byte[] normalized=SkinImages.normalize(bytes);
+                        client.submit(()->{
+                            if(RemoteAccess.current(generation)&&PresenceSync.serviceBaseUrl().equals(base))
+                                try{LocalSkins.registerManaged(hash,normalized);}catch(IOException ignored){}
+                        }).join();
+                    }catch(Exception ignored){/* Retry missing assets on the next snapshot. */}
                 }
                 for(String hash:wanted){
                     if(!RemoteAccess.current(generation)||!PresenceSync.serviceBaseUrl().equals(base))return;

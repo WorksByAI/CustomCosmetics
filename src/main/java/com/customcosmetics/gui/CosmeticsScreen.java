@@ -43,14 +43,15 @@ import static com.customcosmetics.gui.PinkUi.*;
 public final class CosmeticsScreen extends ThemedScreen {
     public enum Page {
         MAIN, SIZE, NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS, ANIMATIONS, DAMAGE, ITEMS, ACCESSORIES, MAP, PARTY, LOCATION_SHARING, SKINS, SYNC, THEME, MODULES, SEARCH, EXPERIMENTAL,
-        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, TEXT_COLORS, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, LOBBY_MARKER, BOBBY, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN;
+        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, TEXT_COLORS, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, BOBBY, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX;
 
         boolean qolOption() { return switch (this) {
-            case HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, INVENTORY_BLUR,
-                 TEXT_COLORS, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT -> true;
+            case SKYBOX, FONTS, FREECAM, WINDOW, TEXT_COLORS, DROP_2D, TEXT_REPLACEMENTS -> true;
             default -> false;
         }; }
     }
+    private static final List<Page> VANILLA_FIX_OPTIONS = List.of(Page.COMMAND_TOOLTIPS, Page.FAST_PING, Page.HIT_COLOR,
+        Page.HUD_LAYOUT, Page.INVENTORY_BLUR, Page.SIGN_TEXT);
     private static final net.minecraft.resources.Identifier MOD_LOGO=net.minecraft.resources.Identifier.fromNamespaceAndPath("customcosmetics","textures/gui/mod-logo.png");
     private static final String INSTALLED_VERSION = com.customcosmetics.client.CustomCosmeticsClient.version();
     private static final String DISPLAY_VERSION = "v" + INSTALLED_VERSION.split("[+-]", 2)[0];
@@ -73,6 +74,9 @@ public final class CosmeticsScreen extends ThemedScreen {
     private float[] navTravel = new float[0];
     private Section expanded, navBuilding;
     private boolean navInitialized;
+    private boolean navAnimating;
+    private boolean gameFontCoverageEdited;
+    private int positionedNavScroll = Integer.MIN_VALUE;
     private final List<Placement> controls = new ArrayList<>();
     private final List<Consumer<GuiGraphicsExtractor>> art = new ArrayList<>();
     private final List<Consumer<GuiGraphicsExtractor>> pinnedArt = new ArrayList<>();
@@ -183,6 +187,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             controls.clear();
             viewTop = rowY;
         }
+        if (VANILLA_FIX_OPTIONS.contains(page)) fullButton("Back to Vanilla Fix", () -> open(Page.VANILLA_FIX), false);
         switch (page) {
             case MAIN -> overview();
             case SIZE -> playerSize();
@@ -198,6 +203,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case ANIMATIONS -> animations();
             case DAMAGE -> damageSplash();
             case EXPERIMENTAL -> experimental();
+            case VANILLA_FIX -> vanillaFix();
             case PACK_DISABLER -> packDisabler();
             case TEXT_COLORS -> textColors();
             case TEXT_REPLACEMENTS -> textReplacement();
@@ -217,7 +223,6 @@ public final class CosmeticsScreen extends ThemedScreen {
             case SNAPLOOK -> snaplook();
             case MOTION_BLUR -> motionBlur();
             case PLAYER_SPIN -> playerSpin();
-            case LOBBY_MARKER -> lobbyMarker();
             case TOOLTIP_TWEAKS -> tooltipTweaks();
             case ITEM_COOLDOWN -> itemCooldown();
             case DROP_2D -> {toggleRow("2D Drop","Render dropped items as flat sprites facing the camera.",()->ConfigManager.droppedItems2dEnabled,v->ConfigManager.droppedItems2dEnabled=v);}
@@ -240,7 +245,7 @@ public final class CosmeticsScreen extends ThemedScreen {
 
     private boolean canResetPage() {
         return switch (page) {
-            case MAIN, SEARCH, EXPERIMENTAL, ACCESSORIES -> false;
+            case MAIN, SEARCH, EXPERIMENTAL, ACCESSORIES, VANILLA_FIX -> false;
             case FREECAM -> com.customcosmetics.features.map.Freecam.available();
             case MOTION_BLUR -> com.customcosmetics.features.motionblur.MotionBlurPort.integrated();
             case PACK_DISABLER -> HypixelPackDisabler.available();
@@ -342,7 +347,6 @@ public final class CosmeticsScreen extends ThemedScreen {
                 resetKeys("Toggle Motion Blur");
             }
             case PLAYER_SPIN -> ConfigManager.resetSettings("spinHead*", "spinBody*");
-            case LOBBY_MARKER -> ConfigManager.resetSettings("lobbyMarker*");
             case BOBBY -> {
                 bobbySettings = com.customcosmetics.features.gameplay.BobbyIntegration.resetSettings();
                 bobbyStatus = "";
@@ -357,7 +361,7 @@ public final class CosmeticsScreen extends ThemedScreen {
                 ConfigManager.resetSettings("tooltip*", "missingEnchants*");
                 resetKeys("key.customcosmetics.tooltip_hex");
             }
-            case MAIN, SEARCH, EXPERIMENTAL, ACCESSORIES -> { return; }
+            case MAIN, SEARCH, EXPERIMENTAL, ACCESSORIES, VANILLA_FIX -> { return; }
         }
         changed();
         toast("Default settings restored.");
@@ -374,7 +378,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         pendingFontShadow = ConfigManager.uiFontShadow;
     }
 
-    private String pageTitle() {
+    private static String pageTitle(Page page) {
         return switch (page) {
             case MAIN -> "Home";
             case THEME -> "Interface";
@@ -386,6 +390,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case ANIMATIONS -> "Animations";
             case DAMAGE -> "Damage Splash";
             case EXPERIMENTAL -> "QOL";
+            case VANILLA_FIX -> "Vanilla Fix";
             case PACK_DISABLER -> "Pack Disabler";
             case TEXT_COLORS -> "Customize Text Colors";
             case TEXT_REPLACEMENTS -> "Text Replacement";
@@ -405,7 +410,6 @@ public final class CosmeticsScreen extends ThemedScreen {
             case SNAPLOOK -> "Snaplook";
             case MOTION_BLUR -> "Motion Blur";
             case PLAYER_SPIN -> "Player Spin";
-            case LOBBY_MARKER -> "Lobby Marker";
             case TOOLTIP_TWEAKS -> "Tooltip Tweaks";
             case ITEM_COOLDOWN -> "Item Cooldown";
             case DROP_2D -> "2D Drop";
@@ -423,6 +427,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void buildNavigation() {
+        positionedNavScroll = Integer.MIN_VALUE;
         java.util.Arrays.fill(navChildCounts, 0);
         navBuilding = null;
         if (!navInitialized) {
@@ -442,20 +447,15 @@ public final class CosmeticsScreen extends ThemedScreen {
         navSection(Section.QOL);
         navItem("2D Drop", Page.DROP_2D);
         navItem("Bobby", Page.BOBBY);
-        navItem("Command Tooltips", Page.COMMAND_TOOLTIPS);
         navItem("Customize Text Colors", Page.TEXT_COLORS);
-        navItem("Fast Ping", Page.FAST_PING);
         navItem("Fonts", Page.FONTS);
         navItem("Freecam", Page.FREECAM);
-        navItem("Hit Color", Page.HIT_COLOR);
-        navItem("HUD Manager", Page.HUD_LAYOUT);
-        navItem("Inventory Blur", Page.INVENTORY_BLUR);
-        navItem("Long Sign Text", Page.SIGN_TEXT);
         navItem("Motion Blur", Page.MOTION_BLUR);
         navItem("Optifine Skies", Page.SKYBOX);
         navItem("Player Spin", Page.PLAYER_SPIN);
         navItem("Snaplook", Page.SNAPLOOK);
         navItem("Text Replacement", Page.TEXT_REPLACEMENTS);
+        navItem("Vanilla Fix", Page.VANILLA_FIX);
         navItem("Windowed Fullscreen", Page.WINDOW);
         navItem("Zoom", Page.ZOOM);
         navSection(Section.SKYBLOCK);
@@ -463,7 +463,6 @@ public final class CosmeticsScreen extends ThemedScreen {
         navItem("Damage Splash", Page.DAMAGE);
         navItem("Item Cooldown", Page.ITEM_COOLDOWN);
         navItem("Item Customization", Page.ITEMS);
-        navItem("Lobby Marker", Page.LOBBY_MARKER);
         navItem("Map Editor", Page.MAP);
         navItem("Nick Hider", Page.NICK_HIDER);
         navItem("Purse Display", Page.PURSE_DISPLAY);
@@ -477,19 +476,20 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private static Section sectionFor(Page page) {
-        if (page.qolOption()) return Section.QOL;
+        if (page.qolOption() || VANILLA_FIX_OPTIONS.contains(page)) return Section.QOL;
         return switch (page) {
             case NICK, SIZE, COLOR, CHROMA, PRESETS, RANK, SKINS, ACCESSORIES,
                  BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS -> Section.APPEARANCE;
             case PARTY, LOCATION_SHARING, POSITION_RECIPIENTS -> Section.CONNECTIONS;
-            case EXPERIMENTAL, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, BOBBY, ZOOM -> Section.QOL;
-            case ANIMATIONS, DAMAGE, ITEMS, MAP, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, PACK_DISABLER, LOBBY_MARKER, SEYMOUR, TOOLTIP_TWEAKS, ITEM_COOLDOWN -> Section.SKYBLOCK;
+            case EXPERIMENTAL, VANILLA_FIX, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, BOBBY, ZOOM -> Section.QOL;
+            case ANIMATIONS, DAMAGE, ITEMS, MAP, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, PACK_DISABLER, SEYMOUR, TOOLTIP_TWEAKS, ITEM_COOLDOWN -> Section.SKYBLOCK;
             default -> null;
         };
     }
 
     private void selectSection(Section section, boolean animate) {
         expanded = section;
+        positionedNavScroll = Integer.MIN_VALUE;
         for (Section candidate : Section.values()) {
             navTransitions[candidate.ordinal()].value(candidate == section ? 1 : 0, animate);
         }
@@ -505,6 +505,7 @@ public final class CosmeticsScreen extends ThemedScreen {
 
     private void navItem(String name, Page target) {
         navAction(name, () -> open(target), () -> target == page
+            || target == Page.VANILLA_FIX && VANILLA_FIX_OPTIONS.contains(page)
             || target == Page.ACCESSORIES && page == Page.BLOCKED_ACCESSORIES
             || target == Page.SKINS && page == Page.BLOCKED_SKINS
             || target == Page.LOCATION_SHARING && page == Page.POSITION_RECIPIENTS
@@ -523,6 +524,8 @@ public final class CosmeticsScreen extends ThemedScreen {
     private int maxNavScroll() { return Math.max(0, navContentBottom - navBottom); }
 
     private void positionNavigation() {
+        if (!navAnimating && positionedNavScroll == navScroll) return;
+        navAnimating = false;
         int y = navTop, clip = navBottom, endOfSection = y;
         float groupTravel = 0, nextSectionTravel = 0;
         boolean animate = ConfigManager.uiAnimationsEnabled;
@@ -536,6 +539,7 @@ public final class CosmeticsScreen extends ThemedScreen {
                 y += 28;
                 int index = entry.header().ordinal();
                 float progress = navTransitions[index].value(expanded == entry.header() ? 1 : 0, animate);
+                navAnimating |= navTransitions[index].running();
                 nextSectionTravel = groupTravel + navTransitions[index].travel() * navChildCounts[index] * 23;
                 endOfSection = y + Math.round(progress * navChildCounts[index] * 23);
                 clip = endOfSection - navScroll;
@@ -557,26 +561,25 @@ public final class CosmeticsScreen extends ThemedScreen {
             widget.visible = navClipBottom[i] > navTop && widget.getBottom() > navTop && widget.getY() < navClipBottom[i];
             widget.active = entry.parent() == null || entry.parent() == expanded && widget.getBottom() <= navClipBottom[i];
         }
-        navScroll = clamped;
+        navScroll = positionedNavScroll = clamped;
     }
 
     private void experimental() {
-        fullButton("Command Tooltips", () -> open(Page.COMMAND_TOOLTIPS), false);
+        fullButton("Vanilla Fix", () -> open(Page.VANILLA_FIX), false);
         fullButton("Snaplook", () -> open(Page.SNAPLOOK), false);
         fullButton("Motion Blur", () -> open(Page.MOTION_BLUR), false);
         fullButton("Player Spin", () -> open(Page.PLAYER_SPIN), false);
         fullButton("Optifine Skies", () -> open(Page.SKYBOX), false);
-        fullButton("HUD Manager", () -> open(Page.HUD_LAYOUT), false);
-        fullButton("Fast Ping", () -> open(Page.FAST_PING), false);
         fullButton("Freecam", () -> open(Page.FREECAM), false);
         fullButton("Windowed Fullscreen", () -> open(Page.WINDOW), false);
-        fullButton("Hit Color", () -> open(Page.HIT_COLOR), false);
         fullButton("Customize Text Colors", () -> open(Page.TEXT_COLORS), false);
         fullButton("Text Replacement", () -> open(Page.TEXT_REPLACEMENTS), false);
-        fullButton("Long Sign Text", () -> open(Page.SIGN_TEXT), false);
-        fullButton("Inventory Blur", () -> open(Page.INVENTORY_BLUR), false);
         fullButton("2D Drop", () -> open(Page.DROP_2D), false);
         fullButton("Fonts", () -> open(Page.FONTS), false);
+    }
+
+    private void vanillaFix() {
+        for (Page option : VANILLA_FIX_OPTIONS) fullButton(pageTitle(option), () -> open(option), false);
     }
 
     private void longSignText() {
@@ -917,7 +920,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         }
         rowY += 5;
     }
-    private void indexOption(String title,String description,int y){searchOptions.add(new SettingsSearch.Entry(pageTitle(),title,description,page.name(),Math.max(0,y-viewTop)));}
+    private void indexOption(String title,String description,int y){searchOptions.add(new SettingsSearch.Entry(pageTitle(page),title,description,page.name(),Math.max(0,y-viewTop)));}
     private void searchResults(){
         var results=SettingsCatalog.find(searchQuery);
         label(searchQuery.isBlank()?"Type a setting name to search.":results.size()+" results",contentX,rowY+4,MUTED,contentWidth);rowY+=24;
@@ -1877,6 +1880,21 @@ public final class CosmeticsScreen extends ThemedScreen {
         } else {
             label("No system fonts found", contentX + 6, row(20) + 4, DIM, contentWidth - 12);
         }
+        dropdown("Character Scope", List.of("all", "chinese", "latin", "custom"),
+            List.of("All Characters", "Chinese Only", "Latin Only", "Custom Characters"),
+            () -> ConfigManager.uiFontCoverage, value -> {
+                ConfigManager.uiFontCoverage = value;
+                gameFontCoverageEdited = true;
+            });
+        if ("custom".equals(ConfigManager.uiFontCoverage)) {
+            fieldRow("Custom Characters", "Custom Characters", ConfigManager.uiFontCharacters,
+                FontCoverage.MAX_CUSTOM_LENGTH, "Paste the characters to render with the selected font.", 260,
+                value -> {
+                    ConfigManager.uiFontCharacters = value;
+                    gameFontCoverageEdited = true;
+                    changed();
+                });
+        }
         toggleRow("Use Font Throughout the Game", "Also applies to chat, HUD, tooltips and world text.",
             () -> ConfigManager.useFontInGame, value -> {
                 ConfigManager.useFontInGame = value;
@@ -1992,13 +2010,6 @@ public final class CosmeticsScreen extends ThemedScreen {
             () -> ConfigManager.spinHeadSpeed, -10, 10, .1, 1, value -> ConfigManager.spinHeadSpeed = (float) value);
         sliderRow("Body Rotations per Second", "Negative values turn counterclockwise.",
             () -> ConfigManager.spinBodySpeed, -10, 10, .1, 1, value -> ConfigManager.spinBodySpeed = (float) value);
-    }
-
-    private void lobbyMarker() {
-        toggleRow("Lobby Marker", "", () -> ConfigManager.lobbyMarkerEnabled, value -> ConfigManager.lobbyMarkerEnabled = value);
-        toggleRow("Only in Crystal Hollows", "", () -> ConfigManager.lobbyMarkerCrystalOnly, value -> ConfigManager.lobbyMarkerCrystalOnly = value);
-        sliderRow("Remember Lobbies (minutes)", "", () -> ConfigManager.lobbyMarkerMinutes, 1, 60, 1, 5,
-            value -> ConfigManager.lobbyMarkerMinutes = (int) value);
     }
 
     private void sync() {
@@ -2557,6 +2568,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             for (Placement placement : controls) placement.widget().visible = false;
         }
         if (event.y() < navTop || event.y() >= navBottom) {
+            positionedNavScroll = Integer.MIN_VALUE;
             for (NavEntry entry : sidebarControls) entry.widget().visible = false;
         }
         try { return super.mouseClicked(event, doubleClick); }
@@ -2650,7 +2662,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             String brand = getTitle().getString();
             g.pose().pushMatrix();g.pose().translate(panelX+44,panelY+18);float brandScale=Math.min(1,(sideWidth-50)/(float)Math.max(1,font.width(brand)));g.pose().scale(brandScale,brandScale);g.text(font,brand,0,0,TEXT,false);g.pose().popMatrix();
             text(g,font,DISPLAY_VERSION,panelX+44,panelY+34,DIM,sideWidth-50);
-            UiFonts.drawTitle(g,UiText.tr(pageTitle()),contentX,panelY+21,TEXT,
+            UiFonts.drawTitle(g,UiText.tr(pageTitle(page)),contentX,panelY+21,TEXT,
                 Math.max(1,contentWidth-28-(resetAvailable?SettingsResetButton.WIDTH+7:0)));
             g.fill(contentX, panelY + 83, contentX + contentWidth, panelY + 84, BORDER);
             // Separate disjoint UI regions from the full-panel background. Native GUI
@@ -2720,6 +2732,15 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void removed() { SESSION.remember(page.name(),scroll); ConfigManager.saveConfig(); com.customcosmetics.sync.RealtimeSync.onSettingsClosed(); PresenceSync.onClickGuiClosed(); }
+    @Override public void removed() {
+        SESSION.remember(page.name(), scroll);
+        ConfigManager.saveConfig();
+        if (gameFontCoverageEdited && ConfigManager.useFontInGame && !ConfigManager.uiFontPath.isBlank()) {
+            ClientUiAccess.chat(minecraft).rescaleChat();
+        }
+        gameFontCoverageEdited = false;
+        com.customcosmetics.sync.RealtimeSync.onSettingsClosed();
+        PresenceSync.onClickGuiClosed();
+    }
     @Override public void onClose() { com.customcosmetics.compatibility.ClientUiAccess.setScreen(minecraft, parent); }
 }

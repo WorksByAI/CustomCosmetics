@@ -14,7 +14,8 @@ import java.io.IOException;
 public final class PartyPeerClient implements AutoCloseable {
     public interface Sender {void send(byte[] bytes,InetSocketAddress address)throws IOException;}
     public interface Receiver {void record(JsonObject record)throws Exception;}
-    public record Context(UUID self,long epoch,long scope,String world,PartyRoster roster,boolean enabled,PositionAudience audience,boolean partyConsent,Set<UUID> appearancePlayers){
+    public record Context(UUID self,long epoch,long scope,String world,PartyRoster roster,boolean enabled,PositionAudience audience,boolean partyConsent,Set<UUID> appearancePlayers, Set<UUID> blockingPlayers){
+        public Context(UUID self,long epoch,long scope,String world,PartyRoster roster,boolean enabled,PositionAudience audience,boolean partyConsent,Set<UUID> appearancePlayers){this(self,epoch,scope,world,roster,enabled,audience,partyConsent,appearancePlayers,Set.of());}
         public Context(UUID self,long epoch,long scope,String world,PartyRoster roster,boolean enabled,PositionAudience audience,boolean partyConsent){this(self,epoch,scope,world,roster,enabled,audience,partyConsent,Set.of());}
         public Context(UUID self,long epoch,long scope,String world,PartyRoster roster,boolean enabled){this(self,epoch,scope,world,roster,enabled,PositionAudience.PARTY,true);}
     }
@@ -29,7 +30,8 @@ public final class PartyPeerClient implements AutoCloseable {
     private static final class Peer {
         String id,key;UUID uuid;String name;long epoch,scope,deadline,nextProbe,nextShadow,lastData=Long.MIN_VALUE/2,window,remoteWantUntil,probingSince;double relayRtt=500;
         int count,packets;boolean want,remoteWant;UdpPacket cipher;Counters counters;
-        boolean sendPosition,receivePosition,appearance;int appearanceVersion;
+        boolean sendPosition,receivePosition,appearance,blocking;
+        long lastBlock=Long.MIN_VALUE/2;int appearanceVersion;
         long appearanceUntil,appearanceNow;PresenceSync.PeerAppearance appearanceState;AppearanceTransfer appearanceTransfer;
         long probesSent,probesReceived,pongsReceived,statesReceived,replays,invalidPackets,blockedSources,expiredStates,sendFailures,budgetDrops;
         List<InetSocketAddress> candidates=List.of();final Map<InetSocketAddress,PeerPath> paths=new HashMap<>();final Map<Long,Pending> pending=new HashMap<>();
@@ -42,7 +44,8 @@ public final class PartyPeerClient implements AutoCloseable {
     // Re-authorizing an unchanged pair ID must never restart AES-GCM nonces.
     private final Map<String,Counters> counters=new HashMap<>();
     private AppearanceTransfer.Document appearanceDocument;private Map<UUID,PresenceSync.PeerAppearance> appearanceSnapshot=Map.of();
-    private Set<UUID> connected=Set.of();
+    private Set<UUID> connected=Set.of(), directBlocking=Set.of();
+    public Set<UUID> directBlocking(){return directBlocking;}
     private Context context;private Set<String> permitted=Set.of();private Set<UUID> selected=Set.of();private boolean changed;
     private long permittedUntil;
     private double tokens=25000;private long budgetTime;
@@ -54,12 +57,12 @@ public final class PartyPeerClient implements AutoCloseable {
         if(Objects.equals(context,next))return;
         if(context!=null&&context.self().equals(next.self())&&context.epoch()==next.epoch()&&context.scope()==next.scope()&&context.world().equals(next.world())&&context.roster().equals(next.roster())&&context.enabled()==next.enabled()&&context.audience().equals(next.audience())&&context.partyConsent()==next.partyConsent()){
             context=next;
-            peers.values().removeIf(peer->{if(!next.appearancePlayers().contains(peer.uuid)){peer.appearance=false;peer.appearanceState=null;}return !peer.appearance&&!peer.sendPosition&&!peer.receivePosition;});
+            peers.values().removeIf(peer->{if(!next.appearancePlayers().contains(peer.uuid)){peer.appearance=false;peer.appearanceState=null;}if(!next.blockingPlayers().contains(peer.uuid))peer.blocking=false;return !peer.blocking&&!peer.appearance&&!peer.sendPosition&&!peer.receivePosition;});
             publishAppearances(Long.MIN_VALUE);return;
         }
         close();context=next;
     }
-    public void restrictAppearancePlayers(Set<UUID> allowed){if(context!=null)context(new Context(context.self(),context.epoch(),context.scope(),context.world(),context.roster(),context.enabled(),context.audience(),context.partyConsent(),allowed));}
+    public void restrictAppearancePlayers(Set<UUID> allowed){if(context!=null)context(new Context(context.self(),context.epoch(),context.scope(),context.world(),context.roster(),context.enabled(),context.audience(),context.partyConsent(),allowed,context.blockingPlayers()));}
     public void appearance(AppearanceTransfer.Document document){appearanceDocument=document;}
     public Map<UUID,PresenceSync.PeerAppearance> appearances(){return appearanceSnapshot;}
     private void publishAppearances(long now){
@@ -84,7 +87,7 @@ public final class PartyPeerClient implements AutoCloseable {
         for(var p:peers.values().stream().sorted(Comparator.comparing(peer->peer.name)).toList()){
             double relay=(relayRtt>=0?relayRtt:500)+p.relayRtt;
             var best=p.paths.entrySet().stream().min(Comparator.comparingDouble(e->e.getValue().rtt<0?Double.MAX_VALUE:e.getValue().rtt)).orElse(null);
-            var usable=p.paths.entrySet().stream().filter(e->e.getValue().viable(now,relay)).min(Comparator.comparingDouble(e->e.getValue().rtt)).orElse(null);
+            var usable=p.paths.entrySet().stream().filter(e->e.getValue().viable(now,p.blocking?Double.POSITIVE_INFINITY:relay)).min(Comparator.comparingDouble(e->e.getValue().rtt)).orElse(null);
             var path=usable!=null?usable.getValue():best==null?null:best.getValue();
             String reason=selected.contains(p.uuid)?"P2P selected":p.pongsReceived==0?(p.probesReceived==0?"No authenticated probe reply; UDP reachability is unconfirmed":"Inbound probes arrive, but no replies to our probes; reachability may be asymmetric"):path==null?"No authenticated probe reply":switch(path.decision(now,relay)){
                 case COOLDOWN->"Recovering after packet loss ("+Math.max(0,path.holdUntil-now)+"ms remaining)";
@@ -121,7 +124,8 @@ public final class PartyPeerClient implements AutoCloseable {
         boolean sendPosition=(grant.has("sendPosition")?grant.get("sendPosition").getAsBoolean():party)&&context.audience().sendsTo(uuid,name,context.roster(),context.partyConsent());
         boolean receivePosition=(grant.has("receivePosition")?grant.get("receivePosition").getAsBoolean():party)&&context.audience().accepts(uuid,name,context.roster(),context.partyConsent());
         boolean appearance=grant.has("appearance")&&grant.get("appearance").getAsBoolean()&&context.appearancePlayers().contains(uuid);
-        if(uuid.equals(context.self())||!sendPosition&&!receivePosition&&!appearance){reject("Peer has no permitted position sharing direction");return;}
+        boolean blocking=grant.has("blocking")&&grant.get("blocking").getAsBoolean()&&context.blockingPlayers().contains(uuid);
+        if(uuid.equals(context.self())||!sendPosition&&!receivePosition&&!appearance&&!blocking){reject("Peer has no permitted position sharing direction");return;}
         if(grant.get("selfEpoch").getAsLong()!=context.epoch()||grant.get("selfScope").getAsLong()!=context.scope()){reject("Offer belongs to another local session or scope");return;}
         if(!grant.get("world").getAsString().equals(context.world())){reject("Peer world does not match");return;}
         if(remaining<=0||remaining>10000){reject("Offer is expired or has an invalid lifetime");return;}
@@ -145,7 +149,7 @@ public final class PartyPeerClient implements AutoCloseable {
             peer.cipher=new UdpPacket(HexFormat.of().parseHex(id),HexFormat.of().parseHex(key),context.self().toString().compareTo(uuid.toString())<0,4);peers.put(id,peer);
         }else if(!peer.key.equals(key)||peer.epoch!=epoch||peer.scope!=scope||!peer.uuid.equals(uuid)){reject("Conflicting pair session");return;}
         peer.deadline=now+remaining;peer.candidates=List.copyOf(candidates);peer.relayRtt=Math.clamp(grant.get("relayRttMs").getAsDouble(),0,10000);
-        peer.sendPosition=sendPosition;peer.receivePosition=receivePosition;peer.appearance=appearance;if(!appearance)peer.appearanceState=null;
+        peer.blocking=blocking;peer.sendPosition=sendPosition;peer.receivePosition=receivePosition;peer.appearance=appearance;if(!appearance)peer.appearanceState=null;
         peer.paths.keySet().removeIf(a->!allowed(candidates,a));
         if(peer.observedAddress!=null&&!allowed(candidates,peer.observedAddress))peer.observedAddress=null;
         offersAccepted++;lastRejection="";
@@ -159,11 +163,12 @@ public final class PartyPeerClient implements AutoCloseable {
         if(now>=permittedUntil){permitted=Set.of();peers.clear();}
         peers.values().removeIf(p->p.deadline<=now);
         var next=new HashSet<UUID>();
+        var blocks=new HashSet<UUID>();
         for(var p:peers.values()){
             if(p.remoteWant&&now>=p.remoteWantUntil){p.remoteWant=false;changed=true;}
             for(var iterator=p.pending.entrySet().iterator();iterator.hasNext();){var pending=iterator.next().getValue();var path=p.paths.computeIfAbsent(pending.address(),ignored->new PeerPath());if(now-pending.sent()>path.probeTimeout()){path.lost(now);iterator.remove();}}
             double relay=(relayRtt>=0?relayRtt:500)+p.relayRtt;
-            var best=p.paths.entrySet().stream().filter(e->e.getValue().viable(now,relay)).min(Comparator.comparingDouble(e->e.getValue().rtt)).orElse(null);
+            var best=p.paths.entrySet().stream().filter(e->e.getValue().viable(now,p.blocking?Double.POSITIVE_INFINITY:relay)).min(Comparator.comparingDouble(e->e.getValue().rtt)).orElse(null);
             // Warm the recovered path before requiring fresh direct state to suppress the relay.
             if(best!=null)p.address=best.getKey();
             boolean appearanceReady=best!=null&&p.appearance&&p.appearanceVersion==1;
@@ -172,6 +177,7 @@ public final class PartyPeerClient implements AutoCloseable {
 
             p.want=best!=null&&now-p.lastData<=Math.max(1200,best.getValue().freshness());
             if(p.want)next.add(p.uuid);
+            if(p.blocking&&best!=null&&now-p.lastBlock<500)blocks.add(p.uuid);
             if(now>=p.nextProbe){p.nextProbe=now+probeInterval(p,now);
                 var addresses=new LinkedHashSet<InetSocketAddress>();
                 if(p.observedAddress!=null&&allowed(p.candidates,p.observedAddress))addresses.add(p.observedAddress);
@@ -181,7 +187,8 @@ public final class PartyPeerClient implements AutoCloseable {
                     if(send(p,2,m,address,now)){p.probesSent++;p.pending.put(ping,new Pending(now,address));}}
             }
         }
-        var all=new HashSet<>(next);for(var peer:peers.values())if(peer.appearance&&peer.appearanceVersion==1&&appearancePath(peer,now))all.add(peer.uuid);
+        if(!directBlocking.equals(blocks)){directBlocking=Set.copyOf(blocks);changed=true;}
+        var all=new HashSet<>(next);all.addAll(blocks);for(var peer:peers.values())if(peer.appearance&&peer.appearanceVersion==1&&appearancePath(peer,now))all.add(peer.uuid);
         if(!all.equals(connected))connected=Set.copyOf(all);
         var result=Set.copyOf(next);if(!result.equals(selected)){for(var p:peers.values())if(result.contains(p.uuid)!=selected.contains(p.uuid))p.nextProbe=0;selected=result;changed=true;}
         publishAppearances(now);
@@ -204,8 +211,13 @@ public final class PartyPeerClient implements AutoCloseable {
         for(var p:peers.values()){
             if("position".equals(state.get("channel").getAsString())&&!p.sendPosition)continue;
             if(p.deadline<=now||p.address==null||!allowed(p.candidates,p.address))continue;
-            if(!p.remoteWant&&now<p.nextShadow)continue;
-            p.nextShadow=now+500;var m=state.deepCopy();m.addProperty("sentAt",now);send(p,1,m,p.address,now);
+            if("blocking".equals(state.get("channel").getAsString())){
+                if(!context.blockingPlayers().contains(p.uuid)||p.address==null||!p.paths.containsKey(p.address)||!p.paths.get(p.address).viable(now,Double.POSITIVE_INFINITY))continue;
+            }else{
+                if(!p.remoteWant&&now<p.nextShadow)continue;
+                p.nextShadow=now+500;
+            }
+            var m=state.deepCopy();m.addProperty("sentAt",now);send(p,1,m,p.address,now);
         }
     }
     private boolean send(Peer p,int flow,JsonObject m,InetSocketAddress address,long now){
@@ -261,11 +273,13 @@ public final class PartyPeerClient implements AutoCloseable {
             if(ttl==0||m.get("sequence").getAsLong()<1)return true;
             var path=p.paths.get(source);if(path==null||path.rtt<0)return true;
             long age=(long)Math.max(0,now-(m.get("sentAt").getAsLong()-path.offset));if(age>=ttl){p.expiredStates++;return true;}
-            p.lastData=now;p.statesReceived++;
+            if(channel.equals("blocking")){if(!context.blockingPlayers().contains(p.uuid))return true;p.lastBlock=now;}
+            else p.lastData=now;
+            p.statesReceived++;
             var record=m.deepCopy();record.addProperty("type","record");record.addProperty("uuid",p.uuid.toString());record.addProperty("name",p.name);record.addProperty("epoch",p.epoch);
             record.addProperty("actorScope",p.scope);record.addProperty("scope",context.scope());record.addProperty("serverTime",0);record.addProperty("expiresAt",ttl-age);
             receiver.record(record);return true;
         }catch(Exception malformed){p.invalidPackets++;return true;}
     }
-    @Override public void close(){peers.clear();appearanceSnapshot=Map.of();connected=Set.of();permitted=Set.of();if(!selected.isEmpty())changed=true;selected=Set.of();context=null;}
+    @Override public void close(){peers.clear();appearanceSnapshot=Map.of();connected=Set.of();directBlocking=Set.of();permitted=Set.of();if(!selected.isEmpty())changed=true;selected=Set.of();context=null;}
 }

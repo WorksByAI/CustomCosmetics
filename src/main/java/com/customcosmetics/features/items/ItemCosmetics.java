@@ -56,7 +56,15 @@ public final class ItemCosmetics {
     static ItemAppearanceStore.Appearance appearance(ItemStack stack) {
         if (!active() || stack.isEmpty()) return ItemAppearanceStore.ORIGINAL;
         var local = store.size() == 0 ? ItemAppearanceStore.ORIGINAL : store.getCanonical(appearanceKey(stack));
-        if (!local.empty()) return local;
+        if (!local.empty()) {
+            var client = Minecraft.getInstance();
+            if (local.shared() && client != null && client.player != null && client.isSameThread()
+                    && com.customcosmetics.sync.PresenceSync.managedAppearance(client.player.getUUID())
+                    && com.customcosmetics.features.animations.PresenceWorld.isSkyblock(client)) {
+                return remote().getOrDefault(uuid(stack), ItemAppearanceStore.ORIGINAL);
+            }
+            return local;
+        }
         var remote = remote();
         return remote.isEmpty() ? local : remote.getOrDefault(uuid(stack), local);
     }

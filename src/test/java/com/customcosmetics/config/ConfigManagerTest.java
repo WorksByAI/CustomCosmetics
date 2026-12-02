@@ -9,6 +9,31 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConfigManagerTest {
+    @Test void fontScopeRoundTripsAndDefaultsToAllForOldSettings() throws Exception {
+        var file = directory.resolve("font-scope.json");
+        String previousCoverage = ConfigManager.uiFontCoverage;
+        String previousCharacters = ConfigManager.uiFontCharacters;
+        try {
+            ConfigManager.uiFontCoverage = "custom";
+            ConfigManager.uiFontCharacters = "中𠮷A";
+            ConfigManager.save(file);
+            ConfigManager.resetSettings("uiFontCoverage", "uiFontCharacters");
+            assertEquals("all", ConfigManager.uiFontCoverage);
+            assertEquals("", ConfigManager.uiFontCharacters);
+            ConfigManager.load(file);
+            assertEquals("custom", ConfigManager.uiFontCoverage);
+            assertEquals("中𠮷A", ConfigManager.uiFontCharacters);
+            Files.writeString(file, """
+                {"settings":{"uiFontSize":9,"uiFontCoverage":"unknown","lobbyMarker":true}}
+                """);
+            ConfigManager.load(file);
+            assertEquals("all", ConfigManager.uiFontCoverage);
+        } finally {
+            ConfigManager.uiFontCoverage = previousCoverage;
+            ConfigManager.uiFontCharacters = previousCharacters;
+        }
+    }
+
     @Test void cooldownDisplayModeAndBackgroundColorMigrateIndependently() throws Exception {
         var file = directory.resolve("cooldown-display.json");
         String display = ConfigManager.itemCooldownDisplay;

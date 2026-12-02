@@ -222,7 +222,7 @@ public final class PartyGameTest implements FabricClientGameTest{
             var screen=(CosmeticsScreen)ClientUiAccess.screen(client);
             var field=(com.customcosmetics.gui.PinkUi.Field)screen.children().stream().filter(child->child instanceof com.customcosmetics.gui.PinkUi.Field f&&f.getMessage().getString().equals("Recipient Account Name")).findFirst().orElseThrow();field.setValue("NativeMate");
         }catch(RuntimeException error){throw new AssertionError(error);}});
-        clickSetting(context,"Select");
+        clickSetting(context,"Select",true);
         context.runOnClient(client->{if(ConfigManager.positionSharingTargets.size()!=1||!ConfigManager.positionSharingTargets.getFirst().account().equals("NativeMate"))throw new AssertionError("Manual recipient was not saved");});
         context.takeScreenshot("selected-location-recipients-saved");clickSetting(context,"Remove");
         context.runOnClient(client->{try{
@@ -234,10 +234,11 @@ public final class PartyGameTest implements FabricClientGameTest{
         }catch(ReflectiveOperationException error){throw new AssertionError(error);}});
         System.out.println("LOCATION_SHARING_DEFAULT_OFF_HYPIXEL_ONLY_NEAR_FAR_NAMES_DISTANCE_CONSENT_AND_NATIVE_RECIPIENT_EDITOR_OK");
     }
-    static void clickSetting(ClientGameTestContext context,String label){
+    static void clickSetting(ClientGameTestContext context,String label){clickSetting(context,label,false);}
+    private static void clickSetting(ClientGameTestContext context,String label,boolean last){
         var location=new java.util.concurrent.atomic.AtomicReference<double[]>();
         context.runOnClient(client->{try{
-            var screen=(CosmeticsScreen)ClientUiAccess.screen(client);var widget=(net.minecraft.client.gui.components.AbstractWidget)screen.children().stream().filter(child->child instanceof net.minecraft.client.gui.components.AbstractWidget w&&(w.getMessage().getString().equals(label)||w.getMessage().getString().replaceAll(": (On|Off)$","").equals(label))).findFirst().orElseThrow(()->new AssertionError("Missing setting: "+label));
+            var screen=(CosmeticsScreen)ClientUiAccess.screen(client);var widget=(net.minecraft.client.gui.components.AbstractWidget)screen.children().stream().filter(child->child instanceof net.minecraft.client.gui.components.AbstractWidget w&&(w.getMessage().getString().equals(label)||w.getMessage().getString().replaceAll(": (On|Off)$","").equals(label))).reduce((first,next)->last?next:first).orElseThrow(()->new AssertionError("Missing setting: "+label));
             var scroll=CosmeticsScreen.class.getDeclaredField("scroll");scroll.setAccessible(true);var top=CosmeticsScreen.class.getDeclaredField("viewTop");top.setAccessible(true);var max=CosmeticsScreen.class.getDeclaredMethod("maxScroll");max.setAccessible(true);
             scroll.setDouble(screen,Math.clamp(scroll.getDouble(screen)+widget.getY()-top.getInt(screen)-52,0,(Double)max.invoke(screen)));var apply=CosmeticsScreen.class.getDeclaredMethod("positionControls");apply.setAccessible(true);apply.invoke(screen);
             double scale=client.getWindow().getGuiScale();location.set(new double[]{(widget.getX()+widget.getWidth()/2.0)*scale,(widget.getY()+widget.getHeight()/2.0)*scale});

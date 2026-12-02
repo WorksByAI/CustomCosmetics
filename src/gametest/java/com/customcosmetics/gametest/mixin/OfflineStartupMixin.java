@@ -7,6 +7,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Keep an isolated game test from probing the production cosmetics backend. */
 @Mixin(PresenceSync.class)
 public abstract class OfflineStartupMixin {
+    @Inject(method="serviceBaseUrl",at=@At("HEAD"),cancellable=true)
+    private static void localFixturesOnly(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<String> result){
+        String host=com.customcosmetics.config.ConfigManager.syncServerIp;
+        if(!"localhost".equals(host) && !"127.0.0.1".equals(host) && !"::1".equals(host))result.setReturnValue("");
+    }
     @Inject(method="runPresenceConnectivityProbe",at=@At("HEAD"),cancellable=true)
     private static void disableProbe(CallbackInfo callback){callback.cancel();}
 }

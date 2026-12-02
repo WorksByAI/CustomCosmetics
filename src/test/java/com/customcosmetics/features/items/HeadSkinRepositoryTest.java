@@ -60,10 +60,12 @@ class HeadSkinRepositoryTest {
             return new HeadSkinRepository.Response(304, "", InputStream.nullInputStream());
         }).load(false, publications::add);
         assertEquals(4, requests.get()); assertEquals(first.data(), second.data());
-        assertEquals(first.data(), publications.getFirst()); assertTrue(second.failures().isEmpty());
+        assertEquals(List.of(first.data()), publications); assertTrue(second.failures().isEmpty());
         var failed = new HeadSkinRepository(directory, (uri, etag) -> { throw new IOException("offline"); }).load(false, ignored -> {});
         assertEquals(second.data(), failed.data()); assertEquals(2, failed.failures().size());
-        var offline = new HeadSkinRepository(directory, (uri, etag) -> { fail("Offline mode contacted the network"); return null; }).load(true, ignored -> {});
+        publications.clear();
+        var offline = new HeadSkinRepository(directory, (uri, etag) -> { fail("Offline mode contacted the network"); return null; }).load(true, publications::add);
+        assertEquals(List.of(second.data()), publications);
         assertEquals(second.data(), offline.data());
     }
     @Test void brokenRefreshDoesNotReplaceValidCacheAndOtherSourceStillUpdates() throws Exception {

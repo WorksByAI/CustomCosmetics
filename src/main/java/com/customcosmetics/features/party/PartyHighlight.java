@@ -2,6 +2,7 @@
 package com.customcosmetics.features.party;
 import com.customcosmetics.compatibility.PartyRenderPipeline;
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.sync.PartyClient;
 import com.customcosmetics.sync.PartySync;
 import com.customcosmetics.sync.RemoteAccess;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -32,14 +33,18 @@ public final class PartyHighlight{
         boolean partyMarkers=ConfigManager.partyEspEnabled||ConfigManager.partyTracersEnabled;
         if(!partyMarkers&&!(shared&&(ConfigManager.locationEspEnabled||ConfigManager.locationTracersEnabled))){TRACKS.clear();return List.of();}
         if((!partyPositions&&!shared)||!RemoteAccess.online()||client.level==null||client.player==null){TRACKS.clear();return List.of();}
-        var roster=PartyFeatures.roster();var targets=new LinkedHashMap<UUID,Target>();
+        var roster=PartyFeatures.roster();
+        boolean nearby=partyPositions&&partyMarkers&&!roster.empty();
+        var remote=shared||ConfigManager.partyFarMarkers||ConfigManager.partyTracersEnabled?PartySync.teammates():Map.<UUID,PartyClient.Teammate>of();
+        if(!nearby&&remote.isEmpty()){TRACKS.clear();return List.of();}
+        var targets=new LinkedHashMap<UUID,Target>();
         float partial=client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         var origin=client.player.getPosition(partial);var active=new HashSet<UUID>();
         long now=System.currentTimeMillis(),renderTime=System.nanoTime()/1_000_000;
-        for(var player:client.level.players())if(partyPositions&&partyMarkers&&player!=client.player&&roster.contains(player.getUUID(),player.getGameProfile().name())){
+        if(nearby)for(var player:client.level.players())if(player!=client.player&&roster.contains(player.getUUID(),player.getGameProfile().name())){
             var pos=player.getPosition(partial);targets.put(player.getUUID(),new Target(player.getUUID(),player.getGameProfile().name(),player.getBoundingBox().move(pos.subtract(player.position())),true));
         }
-        if(shared||ConfigManager.partyFarMarkers||ConfigManager.partyTracersEnabled)for(var entry:PartySync.teammates().values()){
+        for(var entry:remote.values()){
             var source=SharingVisuals.source(partyPositions&&roster.contains(entry.uuid(),entry.name()),shared);
             boolean party=source==SharingVisuals.Source.PARTY;
             if(entry.expiresAt()<=now||entry.uuid().equals(client.player.getUUID())||source==SharingVisuals.Source.NONE||targets.containsKey(entry.uuid()))continue;

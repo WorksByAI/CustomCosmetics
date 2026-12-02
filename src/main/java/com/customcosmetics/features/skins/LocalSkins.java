@@ -19,6 +19,13 @@ public final class LocalSkins {
     private static LocalSkinStore store;private static volatile SkinTransfer.Document local;
     private static final LinkedHashMap<String,Identifier> textures=new LinkedHashMap<>(16,.75f,true);
     private static final Map<UUID,Ready> remote=new HashMap<>();private static final Map<UUID,String> pending=new HashMap<>();
+    public record ManagedSkin(String hash, boolean slim) {}
+    private static Map<UUID,ManagedSkin> managed=Map.of();
+    public static void managed(Map<UUID,ManagedSkin> state) { managed=state; }
+    public static boolean loaded(String hash) { return textures.containsKey(hash); }
+    public static void registerManaged(String hash,byte[] rgbaPng) throws IOException {
+        if (!textures.containsKey(hash)) registerTexture(hash,NativeImage.read(rgbaPng));
+    }
     private static Set<UUID> direct=Set.of();private static int decoding;
     private static final SkinRules.Blocks blocked=new SkinRules.Blocks();
     private static final Identifier STEVE=Identifier.withDefaultNamespace("textures/entity/player/wide/steve.png"),ALEX=Identifier.withDefaultNamespace("textures/entity/player/slim/alex.png");
@@ -211,11 +218,16 @@ public final class LocalSkins {
             if(!"original".equals(ConfigManager.otherPlayerSkinMode))return globalSkin(id,original);
             if(blocked(id,account)||account==null&&blocked(id))return original;
         }
+        var override = RemoteAccess.online() ? managed.get(id) : null;
+        if (override != null) {
+            var asset = textures.get(override.hash());
+            return asset==null ? original : skinCache.body(id,original,asset,override.slim()?PlayerModelType.SLIM:PlayerModelType.WIDE);
+        }
         if(self){var document=local;if(!(ConfigManager.localSkinEnabled && com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.SKINS))||document==null)return original;hash=document.hash();slim=document.slim();}
         else{var ready=remote.get(id);if(!(ConfigManager.skinP2pReceiving && com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.SKINS))||!RemoteAccess.online()||!direct.contains(id)||ready==null)return original;hash=ready.textureHash;slim=ready.slim;}
         var texture=textures.get(hash);if(texture==null)return original;
         return skinCache.body(id,original,texture,slim?PlayerModelType.SLIM:PlayerModelType.WIDE);
     }
-    public static void close(){if(other!=null)other.invalidate();if(selfMask!=null)selfMask.invalidate();for(var texture:textures.values())Minecraft.getInstance().getTextureManager().release(texture);textures.clear();remote.clear();pending.clear();direct=Set.of();skinCache.clear();}
+    public static void close(){managed=Map.of();if(other!=null)other.invalidate();if(selfMask!=null)selfMask.invalidate();for(var texture:textures.values())Minecraft.getInstance().getTextureManager().release(texture);textures.clear();remote.clear();pending.clear();direct=Set.of();skinCache.clear();}
     private static void notice(String text){com.customcosmetics.features.cape.CapeCosmetics.notice(text);}
 }

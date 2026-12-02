@@ -46,6 +46,16 @@ class PeerAppearanceSnapshotTest {
             assertTrue(PresenceSync.getChromaProfileByName("Alice").italicSelf());
             assertTrue(peer.user().italicEnabled());
             var identity=field("remoteSnapshot").get(null);PresenceSync.peerAppearances(direct);assertSame(identity,field("remoteSnapshot").get(null));
+            user.addProperty("managed", true);
+            publish.invoke(null,decode.invoke(null,root));
+            assertTrue(PresenceSync.managedAppearance(id));
+            assertEquals("Relay", PresenceSync.getChromaProfileByName("Alice").nickChanger());
+            PresenceSync.peerAppearances(Map.of());
+            PresenceSync.peerAppearances(direct);
+            assertEquals("Relay", PresenceSync.getChromaProfileByName("Alice").nickChanger());
+            user.remove("managed");
+            publish.invoke(null,decode.invoke(null,root));
+            assertEquals("Direct", PresenceSync.getChromaProfileByName("Alice").nickChanger());
             root.add("users",new JsonObject());root.addProperty("appearanceVersion",1);var omitted=new JsonArray();omitted.add(id.toString());root.add("peerExcluded",omitted);override.addProperty("prefix","[MOD]");
             publish.invoke(null,decode.invoke(null,root));
             assertEquals("Direct",PresenceSync.getChromaProfileByName("Alice").nickChanger());

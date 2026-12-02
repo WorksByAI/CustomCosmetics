@@ -128,6 +128,7 @@ def prepareDungeon = tasks.register('prepareDungeon') {
             def write = { String jarName, java.util.zip.ZipFile source, Collection<String> paths, Map<String, String> generated ->
                 file("${output}/${jarName}").withOutputStream { stream ->
                     new java.util.zip.ZipOutputStream(stream).withCloseable { zip ->
+                        zip.setLevel(java.util.zip.Deflater.BEST_COMPRESSION)
                         def add = { String name, Closure writeContents ->
                             def entry = new java.util.zip.ZipEntry(name)
                             entry.time = 0

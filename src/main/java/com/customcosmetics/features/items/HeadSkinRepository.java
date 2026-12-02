@@ -42,22 +42,28 @@ public final class HeadSkinRepository {
             Path legacy = directory.resolve("head-skins.json");
             if (Files.isRegularFile(legacy)) api = new Cached(new HeadSkinCatalog.Data(HeadSkinCatalog.parse(read(legacy)), Map.of()), "");
         } catch (Exception ignored) { /* Invalid legacy cache does not prevent refreshing. */ }
-        publish.accept(HeadSkinCatalog.combine(repository.data(), api.data().entries()));
-        if (!offline) {
-            // Publish the much smaller API first; the complete repository can arrive independently later.
-            api = refresh(ITEMS, "head-skins-api.json", api, false, failures);
-            publish.accept(HeadSkinCatalog.combine(repository.data(), api.data().entries()));
-            repository = refresh(REPOSITORY, "head-skins-neu.json", repository, true, failures);
-        }
         var data = HeadSkinCatalog.combine(repository.data(), api.data().entries());
         publish.accept(data);
+        if (!offline) {
+            // Publish the much smaller API first; the complete repository can arrive independently later.
+            var nextApi = refresh(ITEMS, "head-skins-api.json", api, false, failures);
+            if (nextApi != api) {
+                data = HeadSkinCatalog.combine(repository.data(), nextApi.data().entries());
+                publish.accept(data);
+            }
+            var nextRepository = refresh(REPOSITORY, "head-skins-neu.json", repository, true, failures);
+            if (nextRepository != repository) {
+                data = HeadSkinCatalog.combine(nextRepository.data(), nextApi.data().entries());
+                publish.accept(data);
+            }
+        }
         return new Result(data, List.copyOf(failures));
     }
     private Cached cached(String name) {
         try {
             var json = read(directory.resolve(name));
             var root = JsonParser.parseString(json).getAsJsonObject();
-            var data = HeadSkinCatalog.cached(json);
+            var data = HeadSkinCatalog.cached(root);
             String etag = root.has("_etag") ? root.get("_etag").getAsString() : "";
             if (etag.length() > 256 || etag.codePoints().anyMatch(Character::isISOControl)) etag = "";
             return new Cached(data, data.entries().isEmpty() ? "" : etag);
@@ -92,7 +98,7 @@ public final class HeadSkinRepository {
         }
     }
     private void save(String name, Cached cached) throws IOException {
-        var root = JsonParser.parseString(HeadSkinCatalog.cache(cached.data())).getAsJsonObject();
+        var root = HeadSkinCatalog.cacheObject(cached.data());
         root.addProperty("_etag", cached.etag());
         Files.createDirectories(directory);
         Path temporary = Files.createTempFile(directory, "head-skins-", ".tmp");

@@ -52,10 +52,6 @@ public final class PresenceWorld {
         context(client);
         return client.player!=null&&!client.hasSingleplayerServer()&&(hypixel||hypixelHost);
     }
-    public static String skyblockInstance(Minecraft client) {
-        context(client);
-        return hypixel && "SKYBLOCK".equals(gameType) ? instance : "";
-    }
     public static boolean hasOfficialLocation(Minecraft client) {
         context(client);
         return hypixel && gameType != null;
@@ -154,20 +150,26 @@ public final class PresenceWorld {
         }
         if(client.level==null||client.player==null){cachedScope=null;cachedLevel=cachedPlayer=null;clearSidebarLocation();}
     }
+    /** Party membership and location relays need the instance ID without nearby entity interest. */
+    public static String world(Minecraft client) {
+        context(client);
+        return inMultiplayerWorld(client) ? instanceWorld(client) : "";
+    }
+    private static String instanceWorld(Minecraft client) {
+        if (hypixel || hypixelHost) return hypixelWorld(client);
+        String key = normalizedHost.isEmpty() ? "" : normalizedHost + ":" + client.level.dimension().identifier();
+        if (!key.equals(cachedWorldKey)) {
+            cachedWorldKey = key;
+            cachedWorldHash = key.isEmpty() ? "" : WorldScope.hash(key);
+        }
+        return cachedWorldHash;
+    }
     public static Scope read(Minecraft client) {
         context(client);
-        if (client.level == null || client.player == null || client.hasSingleplayerServer()) return EMPTY;
+        if (!inMultiplayerWorld(client)) return EMPTY;
         int distance=client.options.getEffectiveRenderDistance();
         if(cachedScope!=null&&cachedLevel==client.level&&cachedPlayer==client.player&&cachedTick==client.player.tickCount&&cachedDistance==distance)return cachedScope;
-        String world;
-        if (hypixel || hypixelHost) world = hypixelWorld(client);
-        else {
-            String key = normalizedHost.isEmpty() ? "" : normalizedHost + ":" + client.level.dimension().identifier();
-            if (!key.equals(cachedWorldKey)) {
-                cachedWorldKey = key; cachedWorldHash = key.isEmpty() ? "" : WorldScope.hash(key);
-            }
-            world = cachedWorldHash;
-        }
+        String world = instanceWorld(client);
         cachedLevel=client.level;cachedPlayer=client.player;cachedTick=client.player.tickCount;cachedDistance=distance;
         if (world.isEmpty()) return cachedScope = EMPTY;
         double maximum = distance * 16.0; maximum *= maximum;

@@ -18,7 +18,7 @@ public final class PlayerSize {
         var client=Minecraft.getInstance();var player=SmolPlayers.getPlayerByEntityId(entityId);
         if(player==null)return PlayerSizeSettings.NORMAL;
         var self=client.player==null?null:client.player.getUUID();
-        if(player.getUUID().equals(self))return PlayerSizeSettings.local().active();
+        if(player.getUUID().equals(self) && !PresenceSync.managedAppearance(self))return PlayerSizeSettings.local().active();
         if(ConfigManager.offlineMode)return PlayerSizeSettings.NORMAL;
         var remote=PresenceSync.getRemotePlayerSize(player.getUUID());
         return remote==null?PlayerSizeSettings.NORMAL:remote.active();

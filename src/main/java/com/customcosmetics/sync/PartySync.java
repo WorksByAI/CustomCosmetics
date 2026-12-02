@@ -21,8 +21,8 @@ public final class PartySync{
         var roster=PartyFeatures.roster();
         if(roster.empty()){if(live!=null){generation++;live.close();live=null;remote=Map.of();}status=PartyFeatures.membershipStatus();return;}
         if(live!=null&&!live.closed()){
-            var world=PresenceWorld.read(client);var player=client.player;boolean esp=PartyFeatures.sharingPositions()&&!RealtimeSync.enabled();
-            live.update(new PartyClient.Scope(roster,world.world(),PresenceWorld.environment(client),esp,ConfigManager.partyChatEnabled),esp?new PartyClient.Position(player.getX(),player.getY(),player.getZ(),player.getBbWidth(),player.getBbHeight()):null);
+            var player=client.player;boolean esp=PartyFeatures.sharingPositions()&&!RealtimeSync.enabled();
+            live.update(new PartyClient.Scope(roster,PresenceWorld.world(client),PresenceWorld.environment(client),esp,ConfigManager.partyChatEnabled),esp?new PartyClient.Position(player.getX(),player.getY(),player.getZ(),player.getBbWidth(),player.getBbHeight()):null);
             boolean ready=live.sharingReady();status=ready?(PartyFeatures.sharingPositions()&&RealtimeSync.enabled()?RealtimeSync.status():"Connected"+(remote.isEmpty()?"":"\nTCP: "+remote.size())):"Connecting";PartyFeatures.connected(ready);return;
         }
         if(live!=null&&live.closed())PartyFeatures.connectionFailed();

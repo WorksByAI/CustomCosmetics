@@ -109,11 +109,11 @@ public final class Release201GameTest implements FabricClientGameTest {
             command.accept("gamemode creative @a");
             long start = System.nanoTime();
             command.accept("execute as @a at @s run fill ~-2 ~ ~-2 ~2 ~3 ~2 minecraft:water");
-            context.waitFor(client -> com.customcosmetics.features.sky.Skyboxify.camera().getFluidInCamera()
+            context.waitFor(client -> net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera().getFluidInCamera()
                 == net.minecraft.world.level.material.FogType.WATER, 80);
             long submerged = System.nanoTime();
             command.accept("execute as @a at @s run fill ~-2 ~-1 ~-2 ~2 ~3 ~2 minecraft:air replace minecraft:water");
-            context.waitFor(client -> com.customcosmetics.features.sky.Skyboxify.camera().getFluidInCamera()
+            context.waitFor(client -> net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera().getFluidInCamera()
                 == net.minecraft.world.level.material.FogType.NONE, 80);
             if (!com.customcosmetics.features.sky.Skyboxify.enabled()) throw new AssertionError("Custom sky fell back after crossing the water surface");
             System.out.printf("EXPERIMENTAL_SKY_WATER_TRANSITIONS_OK enter=%dms exit=%dms%n",
