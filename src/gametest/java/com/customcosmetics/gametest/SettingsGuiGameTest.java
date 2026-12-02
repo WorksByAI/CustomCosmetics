@@ -248,7 +248,17 @@ final class SettingsGuiGameTest {
         });
         type(context,"Position X value","1.25");
         context.runOnClient(client -> { if (Math.abs(ConfigManager.animationX - 1.25) > .001) throw new AssertionError("Compact numeric field cannot be clicked and edited"); });
-        click(context,"Reset",PinkUi.Action.class);
+        double[] resetPosition=context.computeOnClient(client->{
+            var field=widget(client,"Position X value",PinkUi.Field.class);
+            var reset=ClientUiAccess.screen(client).children().stream().filter(PinkUi.Action.class::isInstance)
+                .map(PinkUi.Action.class::cast).filter(button->button.getMessage().getString().equals("Reset")
+                    && button.getX()>=field.getRight() && button.getX()-field.getRight()<16
+                    && Math.abs(button.getY()-field.getY())<8).findFirst().orElseThrow();
+            double scale=client.getWindow().getGuiScale();
+            return new double[]{(reset.getX()+reset.getWidth()/2.0)*scale,(reset.getY()+reset.getHeight()/2.0)*scale};
+        });
+        context.getInput().setCursorPos(resetPosition[0],resetPosition[1]);
+        context.getInput().pressMouse(ClientInput.MOUSE_LEFT);context.waitTicks(2);
         context.runOnClient(client -> { if (ConfigManager.animationX != 0) throw new AssertionError("Compact reset button does not reset its cell"); });
         context.takeScreenshot("animations-two-columns");
         bottom(context);
