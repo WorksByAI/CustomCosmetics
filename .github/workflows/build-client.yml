@@ -1,0 +1,59 @@
+name: Build client JARs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-client.yml'
+      - 'src/**'
+      - 'gradle/**'
+      - 'gradlew*'
+      - '*.gradle'
+      - 'gradle.properties'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.edition }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [legit, cheating]
+    env:
+      CLIENT_EDITION: ${{ matrix.edition }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Build and test the client
+        shell: pwsh
+        run: |
+          .\gradlew.bat jar test "-Pclient_edition=$env:CLIENT_EDITION" --tests 'com.customcosmetics.update.*' --tests '*LicensePackagingTest' --no-daemon --console=plain
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify and locate the JAR
+        id: jar
+        shell: pwsh
+        run: |
+          $versionLine = Select-String -Path gradle.properties -Pattern '^mod_version='
+          $version = ($versionLine.Line -split '=', 2)[1].Trim()
+          $name = "CustomSkyBlock-$version-$env:CLIENT_EDITION"
+          $path = "build/libs/$name.jar"
+          $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+          "name=$name" >> $env:GITHUB_OUTPUT
+          "path=$path" >> $env:GITHUB_OUTPUT
+          "$name.jar · SHA-256 $hash" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.jar.outputs.name }}
+          path: ${{ steps.jar.outputs.path }}
+          if-no-files-found: error

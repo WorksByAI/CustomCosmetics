@@ -52,7 +52,15 @@ public final class GitHubUpdateCheck {
             finally{completed=true;if(!enabled.getAsBoolean())started.set(false);}
         });
     }
-    public String poll(boolean worldReady) { if(!enabled.getAsBoolean()){pending.set(null);return null;}return worldReady ? pending.getAndSet(null) : null; }
+    public String poll(boolean worldReady, String skippedVersion) {
+        if (!enabled.getAsBoolean()) {
+            pending.set(null);
+            return null;
+        }
+        if (!worldReady) return null;
+        String latest = pending.getAndSet(null);
+        return latest != null && !latest.equals(skippedVersion) ? latest : null;
+    }
 
     static Optional<String> fetch(URI endpoint, String installed, ClientEdition edition) throws IOException {
         return UpdateIo.await(() -> fetchResponse(endpoint, installed, edition), Duration.ofSeconds(10));

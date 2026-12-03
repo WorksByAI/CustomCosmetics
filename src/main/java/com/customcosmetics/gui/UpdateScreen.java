@@ -20,7 +20,15 @@ public final class UpdateScreen extends ThemedScreen {
         w=Math.min(470,width-24);h=Math.min(228,height-24);x=(width-w)/2;y=(height-h)/2;
         var now=addRenderableWidget(new PinkUi.Action(x+12,y+h-92,w-24,24,manual?"Quit Minecraft":"Update Now",true,()->{if(manual)quitForUpdate();else begin();}));now.active=!busy;
         var next=addRenderableWidget(new PinkUi.Action(x+12,y+h-62,w-24,24,"Update after next launch",false,()->{ConfigManager.updateOnNextLaunch=true;ConfigManager.saveConfig();ClientUiAccess.setScreen(minecraft,parent);}));next.active=!busy&&!manual;
-        var later=addRenderableWidget(new PinkUi.Action(x+12,y+h-32,w-24,24,"Update Later",false,this::onClose));later.active=!arming;
+        int buttonWidth = (w - 30) / 2;
+        var later = addRenderableWidget(new PinkUi.Action(x + 12, y + h - 32, buttonWidth, 24, "Update Later", false, this::onClose));
+        later.active = !arming;
+        var skip = addRenderableWidget(new PinkUi.Action(x + 18 + buttonWidth, y + h - 32, w - 30 - buttonWidth, 24,
+            "Skip This Version", false, () -> {
+                ConfigManager.skippedUpdateVersion = latest;
+                onClose();
+            }));
+        skip.active = !busy && !manual;
         if(automatic&&!began)begin();
     }
     private void begin(){

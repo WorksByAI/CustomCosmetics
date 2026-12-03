@@ -13,14 +13,15 @@ import static org.junit.jupiter.api.Assertions.*;
 class UpdateCheckerTest {
     @Test void noticeUsesPinkAndAUserClickedFixedProjectReleaseLink() {
         var message = UpdateChecker.message("1.0.0", "1.0.1");
-        assertEquals("[csb] Update available: 1.0.1 (installed: 1.0.0). [View Release]", message.getString());
+        assertEquals("[csb] Update available: 1.0.1 (installed: 1.0.0). [View Release] [Update Options]", message.getString());
         var links = new java.util.ArrayList<ClickEvent>();
         message.visit((style,text) -> {
             assertEquals(PinkUi.PINK & 0xFFFFFF, style.getColor().getValue()); assertNull(style.getHoverEvent());
             if (style.getClickEvent() != null) { assertTrue(style.isUnderlined()); links.add(style.getClickEvent()); }
             return Optional.empty();
         },message.getStyle());
-        assertEquals(List.of(new ClickEvent.OpenUrl(GitHubUpdateCheck.RELEASE_PAGE)),links);
+        assertEquals(List.of(new ClickEvent.OpenUrl(GitHubUpdateCheck.RELEASE_PAGE),
+            new ClickEvent.RunCommand("/customskyblock update")), links);
     }
     @Test void updateCodeCannotSendGamePacketsCommandsOrAutomaticallyOpenALink() throws Exception {
         for (String type : List.of("UpdateChecker", "GitHubUpdateCheck")) {

@@ -291,7 +291,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case LOCATION_SHARING, POSITION_RECIPIENTS -> ConfigManager.resetSettings("location*", "positionSharing*");
             case THEME -> ConfigManager.resetSettings("uiThemeMode", "uiAccentColor", "uiAnimationsEnabled", "uiBackgroundBlur", "uiGlassTheme", "uiGlassOpacity");
             case SYNC -> {
-                ConfigManager.resetSettings("uiLanguage", "updateCheckEnabled", "syncEnabled", "syncNotifications",
+                ConfigManager.resetSettings("uiLanguage", "updateCheckEnabled", "skippedUpdateVersion", "syncEnabled", "syncNotifications",
                     "syncRefreshIntervalSeconds", "syncProxy*", "syncP2pPort");
                 com.customcosmetics.sync.PresenceProxyResolver.resetSession();
                 com.customcosmetics.config.CosmeticsMode.setOffline(false);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.3.1
+
+- new feat: Skip a specific release from the update prompt while keeping future update checks enabled.
+
 ## 3.3.0
 
 - new feat: Prefer direct peer connections for sword blocking, with UDP and WebSocket fallback.

@@ -25,8 +25,8 @@ class GitHubUpdateCheckTest {
     @Test void disabledChecksDoNotQueueFetchAndQueuedWorkHonorsTheSwitch(){
         var enabled=new java.util.concurrent.atomic.AtomicBoolean(false);var check=new GitHubUpdateCheck("1.0.0",ClientEdition.LEGIT,enabled::get);var tasks=new ArrayList<Runnable>();
         check.start(()->{fail("Disabled check fetched a release");return Optional.empty();},tasks::add);assertTrue(tasks.isEmpty());
-        enabled.set(true);check.start(()->{fail("Queued check ignored disabling");return Optional.empty();},tasks::add);enabled.set(false);tasks.removeFirst().run();assertNull(check.poll(true));
-        enabled.set(true);check.start(()->Optional.of("1.0.1"),Runnable::run);enabled.set(false);assertNull(check.poll(true));enabled.set(true);assertNull(check.poll(true));
+        enabled.set(true);check.start(()->{fail("Queued check ignored disabling");return Optional.empty();},tasks::add);enabled.set(false);tasks.removeFirst().run();assertNull(check.poll(true, ""));
+        enabled.set(true);check.start(()->Optional.of("1.0.1"),Runnable::run);enabled.set(false);assertNull(check.poll(true, ""));enabled.set(true);assertNull(check.poll(true, ""));
     }
     @Test void miniMeBetaDoesNotNotifyStableUsersButCanUpgradeToTheNextStableRelease() {
         String beta="{\"draft\":false,\"prerelease\":true,\"tag_name\":\"v1.4.3b1\"}";
@@ -82,17 +82,29 @@ class GitHubUpdateCheckTest {
         var tasks = new ArrayList<Runnable>(); var calls = new AtomicInteger();
         check.start(() -> { calls.incrementAndGet(); return Optional.of("1.0.1"); }, tasks::add);
         check.start(() -> { fail("Second startup must not check again"); return Optional.empty(); }, tasks::add);
-        assertEquals(1, tasks.size()); assertEquals(0, calls.get()); assertNull(check.poll(true));
+        assertEquals(1, tasks.size()); assertEquals(0, calls.get()); assertNull(check.poll(true, ""));
         tasks.getFirst().run(); assertEquals(1, calls.get());
-        assertNull(check.poll(false)); assertNull(check.poll(false));
-        assertEquals("1.0.1", check.poll(true)); assertNull(check.poll(true));
-        assertNull(check.poll(false)); assertNull(check.poll(true)); // Reconnecting does not repeat it.
+        assertNull(check.poll(false, "")); assertNull(check.poll(false, ""));
+        assertEquals("1.0.1", check.poll(true, "")); assertNull(check.poll(true, ""));
+        assertNull(check.poll(false, "")); assertNull(check.poll(true, "")); // Reconnecting does not repeat it.
     }
     @Test void unavailableCheckDoesNotCrashOrProduceChatMessages() {
         var check = new GitHubUpdateCheck("1.0.0", ClientEdition.LEGIT, () -> true);
         assertDoesNotThrow(() -> check.start(() -> { throw new IllegalStateException("Network unavailable"); }, Runnable::run));
-        assertNull(check.poll(true));
+        assertNull(check.poll(true, ""));
         assertTrue(GitHubUpdateCheck.newerRelease(release("2.0.0"), "development").isEmpty());
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(ClientEdition.class)
+    void skipsOnlyTheSelectedReleaseAfterRestart(ClientEdition edition) {
+        var skipped = new GitHubUpdateCheck("3.3.1", edition, () -> true);
+        skipped.start(() -> Optional.of("3.3.2"), Runnable::run);
+        assertNull(skipped.poll(true, "3.3.2"));
+        assertTrue(skipped.settled());
+        var following = new GitHubUpdateCheck("3.3.1", edition, () -> true);
+        following.start(() -> Optional.of("3.3.3"), Runnable::run);
+        assertEquals("3.3.3", following.poll(true, "3.3.2"));
     }
     @Test void httpCheckUsesNoCredentialsBoundsResponsesAndNeverFollowsRedirects() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

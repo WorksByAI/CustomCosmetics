@@ -50,7 +50,9 @@ public final class BlockingGameTest implements FabricClientGameTest {
             checkIgnoreHaste(context, world);
             checkAnimations(context, world);
             try { UpdateNotificationGameTest.check(context); }
-            catch (ReflectiveOperationException error) { throw new AssertionError("Update chat verification failed", error); }
+            catch (ReflectiveOperationException | com.mojang.brigadier.exceptions.CommandSyntaxException error) {
+                throw new AssertionError("Update verification failed", error);
+            }
             try { SettingsGuiGameTest.check(context); }
             catch (Exception error) { throw new AssertionError("Settings GUI verification failed",error); }
             try { BlockingStyleGameTest.check(context, world); }

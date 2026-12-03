@@ -153,6 +153,7 @@ public final class ConfigManager {
     public static volatile boolean offlineMode = false;
     public static volatile boolean updateCheckEnabled = true;
     public static boolean updateOnNextLaunch=false;
+    public static String skippedUpdateVersion = "";
     public static boolean commandTooltipsEnabled=true;
     public static boolean waypointShowLabels=true,waypointShowDistance=false;
     public static boolean waypointRenderLine=true,waypointAllowSkipping=true,waypointAllowBackwards=true;

@@ -1867,5 +1867,7 @@
   "customcosmetics.ui.be732c6d080a": "起始色相",
   "customcosmetics.ui.d89f7a0a7e74": "静态彩虹的起始颜色。",
   "customcosmetics.ui.d187a70e8c06": "启用静态彩虹后可设置起始颜色。",
-  "customcosmetics.ui.7ca043f3c630": "编辑 HUD 位置"
+  "customcosmetics.ui.7ca043f3c630": "编辑 HUD 位置",
+  "customcosmetics.ui.ca749c9898d1": "跳过此版本",
+  "customcosmetics.ui.b209b5dc74ef": "更新选项"
 }
