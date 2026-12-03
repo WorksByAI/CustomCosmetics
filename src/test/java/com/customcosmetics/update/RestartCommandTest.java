@@ -25,13 +25,19 @@ class RestartCommandTest {
     }
     @Test void prismRestartUsesTheRealMainAndGameArgumentsInsteadOfReplayingItsStdinBootstrap()throws Exception{
         String executable=java.nio.file.Path.of(System.getProperty("java.home"),"bin",System.getProperty("os.name").startsWith("Windows")?"java.exe":"java").toString();
-        var marker=directory.resolve("重启 marker");
+        // The Windows Java launcher decodes arguments using the runner's native code page.
+        var nativeArguments = java.nio.charset.Charset.forName(System.getProperty("native.encoding")).newEncoder();
+        var marker = directory.resolve(nativeArguments.canEncode("重启") ? "重启 marker" : "restart marker");
         String classpath=java.nio.file.Path.of(UpdaterProcessFixture.class.getProtectionDomain().getCodeSource().getLocation().toURI())
             +java.io.File.pathSeparator+java.nio.file.Path.of(RestartCommand.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         var process=new ProcessBuilder(executable,"-cp",classpath,UpdaterProcessFixture.class.getName(),"prism",marker.toString())
-            .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            .redirectErrorStream(true).start();
         try{
-            process.getOutputStream().close();assertTrue(process.waitFor(15,java.util.concurrent.TimeUnit.SECONDS));assertEquals(0,process.exitValue());
+            process.getOutputStream().close();assertTrue(process.waitFor(15,java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(0, process.exitValue(), () -> {
+                try { return new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
+                catch (java.io.IOException e) { return e.toString(); }
+            });
             assertEquals("restart-ok",java.nio.file.Files.readString(marker));
         }finally{process.destroyForcibly();}
     }

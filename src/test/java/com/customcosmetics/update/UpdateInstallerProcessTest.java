@@ -16,7 +16,12 @@ class UpdateInstallerProcessTest {
         Path current=temporary.resolve("模组 old.jar"),candidate=temporary.resolve("new.jar"),backup=temporary.resolve("backup/old.jar.backup"),status=temporary.resolve("status"),marker=temporary.resolve("restart-marker");
         jar(current,"old");jar(candidate,"new");String old=UpdateInstaller.digest(current),next=UpdateInstaller.digest(candidate);
         String fixturePath=Path.of(UpdaterProcessFixture.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString();
-        var owner=new ProcessBuilder(java(),"-cp",fixturePath,UpdaterProcessFixture.class.getName(),"hold",current.toString()).start();
+        var owner = new ProcessBuilder(java(), "-cp", fixturePath, UpdaterProcessFixture.class.getName(), "hold")
+            .redirectErrorStream(true).start();
+        var ownerInput = new DataOutputStream(owner.getOutputStream());
+        // Keep the Unicode filename in the file replacement test on every native code page.
+        ownerInput.writeUTF(current.toString());
+        ownerInput.flush();
         assertEquals("READY",new BufferedReader(new InputStreamReader(owner.getInputStream())).readLine());
         Path helperRoot=temporary.resolve("helper"),clazz=helperRoot.resolve("com/customcosmetics/update/UpdateInstaller.class");Files.createDirectories(clazz.getParent());
         try(var in=UpdateInstaller.class.getResourceAsStream("UpdateInstaller.class")){assertNotNull(in);Files.copy(in,clazz);}
