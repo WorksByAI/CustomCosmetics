@@ -15,7 +15,6 @@
   "mixins": [
     "customcosmetics.mixins.json",
     "customcosmetics-cheating.mixins.json",
-    "csb-bobby-261.mixins.json", "csb-bobby-262.mixins.json", "csb-bobby-263.mixins.json",
     "csb-motionblur-261.mixins.json", "csb-motionblur-262.mixins.json", "csb-motionblur-263.mixins.json"
   ],
   "environment": "client",
@@ -31,12 +30,10 @@
     "csb-dungeon-device-enabled": ["com.customcosmetics.features.gameplay.QuoiDungeon::deviceEnabled"],
     "csb-dungeon-hypixel": ["com.customcosmetics.features.gameplay.QuoiDungeon::hypixel"],
     "preLaunch": [
-      "com.customcosmetics.features.gameplay.BobbyIntegration",
       "com.customcosmetics.features.gameplay.NaturalMotionBlurIntegration"
     ],
     "client": ["com.customcosmetics.client.CustomCosmeticsClient"],
-    "modmenu": ["com.customcosmetics.compatibility.ModMenuEntry"],
-    "sodium:config_api_user": ["com.customcosmetics.compatibility.BobbySodiumSettings"]
+    "modmenu": ["com.customcosmetics.compatibility.ModMenuEntry"]
   },
   "depends": {
     "fabricloader": ">=${loader_version}",

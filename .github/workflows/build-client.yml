@@ -38,7 +38,7 @@ jobs:
       - name: Build and test the client
         shell: pwsh
         run: |
-          .\gradlew.bat jar test "-Pclient_edition=$env:CLIENT_EDITION" --tests 'com.customcosmetics.update.*' --tests '*LicensePackagingTest' --no-daemon --console=plain
+          .\gradlew.bat jar test "-Pclient_edition=$env:CLIENT_EDITION" --tests 'com.customcosmetics.update.*' --tests '*LicensePackagingTest' --tests '*SettingsCatalogTest' --no-daemon --console=plain
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify and locate the JAR
         id: jar

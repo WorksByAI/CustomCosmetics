@@ -3,6 +3,7 @@
 ## 3.3.1
 
 - new feat: Skip a specific release from the update prompt while keeping future update checks enabled.
+- bug fix: Remove the bundled Bobby chunk cache and its settings.
 
 ## 3.3.0
 

@@ -72,7 +72,6 @@ public final class SettingsCatalog {
         add(entries, "QOL", "VANILLA_FIX", "", "Vanilla Fix");
         add(entries, "Inventory Blur", "INVENTORY_BLUR", "Inventory and container background blur", "Inventory Blur");
         add(entries, "Zoom", "ZOOM", "Camera zoom", "Zoom|Toggle Zoom|Scroll to Zoom|Scroll Below Initial Zoom|Zoom Factor|Zoom Animation|Zoom In|Zoom Out");
-        add(entries, "Bobby", "BOBBY", "Client chunk cache", "Bobby|Dynamic Multi World");
         add(entries, "Seymour Analyzer", "SEYMOUR", "SkyBlock armor dye colors", "Seymour Analyzer|Match Fade Dyes");
         add(entries, "QOL", "DROP_2D", "Camera-facing dropped item sprites", "2D Drop");
         add(entries, "Optifine Skies", "SKYBOX", "Custom skies", "Optifine Skies");

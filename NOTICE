@@ -317,15 +317,6 @@ The LGPL v3 and GPL v3 texts are in LICENSES/Baity-LGPL-3.0.txt and LICENSES/GPL
 
 Additional QoL and SkyBlock references
 --------------------------------------
-Bobby by Johni0702 is included as source. Its cache, rendering hooks and
-commands are based on the upstream version for each Minecraft release.
-CustomSkyBlock supplies the settings screen and reads the existing bobby.conf.
-Bobby is licensed under LGPL-3.0-or-later. See LICENSES/Bobby-LGPL-3.0.txt
-and LICENSES/GPL-3.0.txt. Original corresponding source:
-https://github.com/Johni0702/bobby/tree/d3eaa2e328b3e6e9687d95153dc7fe7add48423d
-https://github.com/Johni0702/bobby/tree/47868a67f24f2dc2670cbbb22fd3e3363cb152a1
-https://github.com/Johni0702/bobby/tree/07a0129c2ce251926e4694bb331aaaf599ca8034
-
 Zoomify is a behavior reference for the zoom feature.
 https://github.com/isXander/Zoomify
 

@@ -17,7 +17,7 @@ public final class ModErrors {
         SYNC("Remote Sync"),PARTY("Sharing"),UPDATES("Check for Updates"),BLOCKING("Sword Blocking"),
         REALTIME("Real-time Connection"),SKINS("Skins"),DEBUG("Debug"),ANIMATIONS("Animations"),BLOCKHIT("Blockhit"),
         APPEARANCE("Peer Appearance"),WAYPOINTS("Waypoints"),SHORTCUTS("Shortcuts"),COMMANDS("Commands"),
-        PACK("Pack Disabler"), GAMEPLAY("Gameplay Features"), MOTION_BLUR("Motion Blur"), BOBBY("Bobby"), DUNGEON("Dungeon"),
+        PACK("Pack Disabler"), GAMEPLAY("Gameplay Features"), MOTION_BLUR("Motion Blur"), DUNGEON("Dungeon"),
         NICK_HIDER("Nick Hider"), MODERATION("Moderation"), ITEM_COOLDOWN("Item Cooldown");
         public final String label;Key(String label){this.label=label;}
     }

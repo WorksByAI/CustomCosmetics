@@ -253,11 +253,6 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         context.waitFor(client -> ClientUiAccess.screen(client) instanceof com.customcosmetics.gui.CheatingScreen, 30);
         verifySettingsReset(context);
         verifyWindowAppearance(context);
-        var originalBobby = com.customcosmetics.features.gameplay.BobbyIntegration.read();
-        var testBobby = originalBobby.clone();
-        testBobby[0] = 1;
-        testBobby[7] = 6;
-        context.runOnClient(client -> com.customcosmetics.features.gameplay.BobbyIntegration.save(testBobby));
         try (var world = context.worldBuilder().create()) {
             try {
             context.waitTicks(12);
@@ -283,7 +278,6 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 verifyTooltipContent();
                 verifyDuplicateEnchantTooltip(client);
-                verifyBobby(client);
                 check(!MotionBlurPort.getConfig().enabled, "Motion Blur should be off by default");
                 check(java.util.Arrays.stream(client.options.keyMappings).anyMatch(key -> key.getName().equals("Toggle Motion Blur")),
                     "Motion Blur keybind was not registered");
@@ -325,8 +319,6 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                 failure.printStackTrace();
                 throw failure;
             }
-        } finally {
-            context.runOnClient(client -> com.customcosmetics.features.gameplay.BobbyIntegration.save(originalBobby));
         }
         System.out.println("CSB300_ACCORDION_CONFIRMATION_MODULE_GRID_HUD_MOTION_PACK_OK");
     }
@@ -1475,16 +1467,6 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         try {
             return (long) Class.forName(IntegratedClientPorts.typeName("motionblur", "ShaderManager"))
                 .getMethod("submittedPasses").invoke(null);
-        } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
-    }
-
-    private static void verifyBobby(Minecraft client) {
-        try {
-            var type = Class.forName(IntegratedClientPorts.typeName("bobby", "ext.ClientChunkCacheExt"));
-            var cache = client.level.getChunkSource();
-            check(type.isInstance(cache) && type.getMethod("bobby_getFakeChunkManager").invoke(cache) != null,
-                "Bobby did not attach its chunk manager to the test world");
-            check(com.customcosmetics.features.gameplay.BobbyIntegration.read()[1] != 0, "Bobby multi-world should be on by default");
         } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
     }
 

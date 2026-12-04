@@ -36,7 +36,6 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STARTED.register(com.customcosmetics.features.window.WindowAppearance::start);
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> com.customcosmetics.features.pack.HypixelPackDisabler.warmManifest());
         ModErrors.run(ModErrors.Key.MOTION_BLUR, com.customcosmetics.features.motionblur.MotionBlurPort::init);
-        ModErrors.run(ModErrors.Key.BOBBY, com.customcosmetics.features.gameplay.BobbyIntegration::init);
         com.customcosmetics.gui.UiFonts.init();
         com.customcosmetics.features.sky.Skyboxify.init();
         com.customcosmetics.gui.UiLocale.refresh();

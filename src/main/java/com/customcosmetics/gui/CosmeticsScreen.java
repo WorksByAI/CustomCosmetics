@@ -43,7 +43,7 @@ import static com.customcosmetics.gui.PinkUi.*;
 public final class CosmeticsScreen extends ThemedScreen {
     public enum Page {
         MAIN, SIZE, NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS, ANIMATIONS, DAMAGE, ITEMS, ACCESSORIES, MAP, PARTY, LOCATION_SHARING, SKINS, SYNC, THEME, MODULES, SEARCH, EXPERIMENTAL,
-        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, TEXT_COLORS, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, BOBBY, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX;
+        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, TEXT_COLORS, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX;
 
         boolean qolOption() { return switch (this) {
             case SKYBOX, FONTS, FREECAM, WINDOW, TEXT_COLORS, DROP_2D, TEXT_REPLACEMENTS -> true;
@@ -215,7 +215,6 @@ public final class CosmeticsScreen extends ThemedScreen {
             case FREECAM -> freecam();
             case WINDOW -> windowMode();
             case HIT_COLOR -> hitColor();
-            case BOBBY -> bobby();
             case ZOOM -> zoom();
             case SEYMOUR -> seymour();
             case FAST_PING -> fastPing();
@@ -347,10 +346,6 @@ public final class CosmeticsScreen extends ThemedScreen {
                 resetKeys("Toggle Motion Blur");
             }
             case PLAYER_SPIN -> ConfigManager.resetSettings("spinHead*", "spinBody*");
-            case BOBBY -> {
-                bobbySettings = com.customcosmetics.features.gameplay.BobbyIntegration.resetSettings();
-                bobbyStatus = "";
-            }
             case ZOOM -> {
                 ConfigManager.resetSettings("zoom*");
                 resetKeys("key.customcosmetics.zoom");
@@ -402,7 +397,6 @@ public final class CosmeticsScreen extends ThemedScreen {
             case FREECAM -> "Freecam";
             case WINDOW -> "Windowed Fullscreen";
             case HIT_COLOR -> "Hit Color";
-            case BOBBY -> "Bobby";
             case ZOOM -> "Zoom";
             case SEYMOUR -> "Seymour Analyzer";
             case FAST_PING -> "Fast Ping";
@@ -446,7 +440,6 @@ public final class CosmeticsScreen extends ThemedScreen {
         navItem("Party Sharing", Page.PARTY);
         navSection(Section.QOL);
         navItem("2D Drop", Page.DROP_2D);
-        navItem("Bobby", Page.BOBBY);
         navItem("Customize Text Colors", Page.TEXT_COLORS);
         navItem("Fonts", Page.FONTS);
         navItem("Freecam", Page.FREECAM);
@@ -481,7 +474,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case NICK, SIZE, COLOR, CHROMA, PRESETS, RANK, SKINS, ACCESSORIES,
                  BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS -> Section.APPEARANCE;
             case PARTY, LOCATION_SHARING, POSITION_RECIPIENTS -> Section.CONNECTIONS;
-            case EXPERIMENTAL, VANILLA_FIX, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, BOBBY, ZOOM -> Section.QOL;
+            case EXPERIMENTAL, VANILLA_FIX, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM -> Section.QOL;
             case ANIMATIONS, DAMAGE, ITEMS, MAP, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, PACK_DISABLER, SEYMOUR, TOOLTIP_TWEAKS, ITEM_COOLDOWN -> Section.SKYBLOCK;
             default -> null;
         };
@@ -1708,37 +1701,6 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Tint Cape", "", () -> ConfigManager.hitColorCape, value -> ConfigManager.hitColorCape = value);
         fullButton("Hurt Flash Preview", () -> ClientUiAccess.setScreen(minecraft, new HitColorPreviewScreen(this)), false);
         fullButton("Reset Hit Color", () -> { com.customcosmetics.features.hitcolor.HitColors.reset(); rebuildWidgets(); }, false);
-    }
-
-    private int[] bobbySettings;
-    private String bobbyStatus = "";
-    private void bobby() {
-        if (bobbySettings == null) bobbySettings = com.customcosmetics.features.gameplay.BobbyIntegration.read();
-        toggleRow("Bobby", "Render previously cached chunks beyond the server's view distance.", () -> bobbySettings[0] != 0, value -> bobbySettings[0] = value ? 1 : 0, false);
-        toggleRow("Dynamic Multi World", "Keep separate caches for same-named worlds. Bobby merges matching caches once enough chunks agree. For an existing cache, run /bobby upgrade after enabling.", () -> bobbySettings[1] != 0, value -> bobbySettings[1] = value ? 1 : 0, false);
-        toggleRow("Skip Cached Block Entities", "Skip block entities such as chests in cached chunks to avoid their per-tick updates.", () -> bobbySettings[2] != 0, value -> bobbySettings[2] = value ? 1 : 0, false);
-        toggleRow("Dim Cached Chunks", "Lower the light level in cached chunks so they are easy to distinguish.", () -> bobbySettings[3] != 0, value -> bobbySettings[3] = value ? 1 : 0, false);
-        var numbers = List.of(
-            new NumericSetting("Unload Delay (s)", () -> bobbySettings[4], 0, 300, 1, 60, v -> bobbySettings[4] = (int) v,
-                "Keep chunks outside render distance for this many seconds, useful for short trips or cutscenes. Changing dimensions unloads them."),
-            new NumericSetting("Cache Retention (days)", () -> bobbySettings[5], -1, 365, 1, -1, v -> bobbySettings[5] = (int) v,
-                "Remove unused cached regions on disconnect and old world caches at startup. -1 disables cleanup. 0 clears a world's cache on disconnect."),
-            new NumericSetting("Max Render Distance", () -> bobbySettings[6], 4, 128, 1, 32, v -> bobbySettings[6] = (int) v,
-                "Raise the maximum selectable render distance. Requires Sodium."),
-            new NumericSetting("Singleplayer View Distance", () -> bobbySettings[7], 0, 32, 1, 0, v -> bobbySettings[7] = (int) v,
-                "Override the singleplayer server's view distance and enable Bobby there. 0 disables the override. Rejoin the world after changing it."));
-        sliderGrid(numbers, contentWidth >= 394 ? 2 : 1, true, false);
-        if (!bobbyStatus.isEmpty()) paragraph(bobbyStatus, MUTED);
-        fullButton("Save Bobby Settings", () -> {
-            try {
-                com.customcosmetics.features.gameplay.BobbyIntegration.save(bobbySettings);
-                bobbyStatus = "Bobby settings saved.";
-            } catch (IllegalStateException failure) {
-                bobbyStatus = "Could not save Bobby settings.";
-                com.customcosmetics.client.CustomCosmeticsClient.LOGGER.warn("Could not save Bobby settings", failure);
-            }
-            rebuildWidgets();
-        }, true);
     }
 
     private void seymour() {
