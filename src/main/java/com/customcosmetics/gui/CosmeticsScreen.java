@@ -58,6 +58,9 @@ public final class CosmeticsScreen extends ThemedScreen {
     private static final ScreenSession SESSION = new ScreenSession();
     private final Screen parent;
     private Page page;
+    private boolean editingPins;
+    private List<String> pinCatalog = List.of();
+    private String displayedQuote;
     private HudLayout.Element hudElement=HudLayout.Element.ITEM_NAME;
     private final List<AbstractWidget> navigation = new ArrayList<>();
     private enum Section {
@@ -173,10 +176,10 @@ public final class CosmeticsScreen extends ThemedScreen {
             navigation.add(reset);
         }
         searchField=new PinkUi.Field(font,contentX,panelY+54,contentWidth,"Search Settings",24);
-        searchField.setMaxLength(128);searchField.setHint(UiText.component("Search settings..."));searchField.setValue(searchQuery);
+        searchField.setMaxLength(128);searchField.setHint(UiText.component(editingPins ? "Search modules…" : "Search settings..."));searchField.setValue(searchQuery);
         searchField.setResponder(value->{
             searchQuery=value;scroll=0;activity();
-            page=Page.SEARCH;rebuildWidgets();setFocused(searchField);searchField.moveCursorToEnd(false);
+            if (!editingPins) page=Page.SEARCH;rebuildWidgets();setFocused(searchField);searchField.moveCursorToEnd(false);
         });
         navigation.add(addWidget(searchField));
         pinnedNickname = panelHeight >= 390 && (page == Page.NICK || page == Page.COLOR || page == Page.CHROMA || page == Page.NICK_HIDER || page == Page.PRESETS);
@@ -190,7 +193,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         }
         if (VANILLA_FIX_OPTIONS.contains(page)) fullButton("Back to Vanilla Fixes", () -> open(Page.VANILLA_FIX), false);
         switch (page) {
-            case MAIN -> home();
+            case MAIN -> { if (editingPins) pinEditor(); else home(); }
             case SIZE -> playerSize();
             case NICK -> nickname();
             case NICK_HIDER -> nickHider();
@@ -867,7 +870,10 @@ public final class CosmeticsScreen extends ThemedScreen {
         boolean island = w >= 270;
         int textWidth = Math.max(1, w - 28 - (island ? 86 : 0));
         var welcome = UiText.tr("Welcome back");
-        var lines = UiParagraphWrap.lines(UiText.tr("Pick up where you left off, or give your island a new look."), textWidth, font::width);
+        HomeQuote.refresh();
+        displayedQuote = HomeQuote.current();
+        String intro = displayedQuote == null ? UiText.tr("Every island starts with a single block.") : displayedQuote;
+        var lines = UiParagraphWrap.lines(intro, textWidth, font::width);
         int height = 48 + lines.size() * 12;
         art.add(bounded(y, y + height, g -> {
             outline(g, x, y, w, height, 7, mix(BORDER, PINK, .24), mix(CARD, PINK, .09));
@@ -899,14 +905,55 @@ public final class CosmeticsScreen extends ThemedScreen {
             }
         }
 
-        section("Quick Access", "");
-        Page[] shortcuts = {Page.NICK, Page.ACCESSORIES, Page.ANIMATIONS, Page.FONTS, Page.THEME, Page.MODULES};
-        for (int i = 0; i < shortcuts.length; i++) {
-            Page target = shortcuts[i];
-            shortcut(i, shortcuts.length, pageTitle(target), false, () -> open(target));
+        rowY += 8;
+        int editWidth = Math.min(w / 2, font.width(UiText.tr("Edit Pins")) + 18);
+        label("Quick Access", x + 2, rowY + 6, TEXT, w - editWidth - 8);
+        add(new PinkUi.Action(x + w - editWidth, rowY, editWidth, 20, "Edit Pins", false, () -> {
+            pinCatalog = availablePins(); editingPins = true; scroll = 0; searchQuery = ""; rebuildWidgets();
+        }));
+        rowY += 25;
+        var pins = HomePins.entries().stream().filter(key -> historyLabel(key) != null).distinct().toList();
+        if (pins.isEmpty()) paragraph("Pin modules here with Edit Pins.", MUTED);
+        for (int i = 0; i < pins.size(); i++) {
+            var key = pins.get(i);
+            shortcut(i, pins.size(), historyLabel(key), false, () -> reopen(key));
         }
         section("Command tools", "");
         paragraph("/csb waypoint    /csb shortcuts", MUTED);
+    }
+
+    private List<String> availablePins() {
+        var keys = new java.util.LinkedHashSet<String>();
+        keys.add("CAPE");
+        for (Page candidate : Page.values()) {
+            switch (candidate) {
+                case MAIN, SEARCH, EXPERIMENTAL, COLOR, CHROMA, PRESETS, BLOCKED_NICKS, BLOCKED_ACCESSORIES,
+                    BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS -> { }
+                default -> keys.add(candidate.name());
+            }
+        }
+        if (com.customcosmetics.client.ClientEdition.hasCheating())
+            for (String name : CheatingScreen.shortcutLabels()) keys.add(RecentModules.GAME + name);
+        for (String key : HomePins.entries()) if (historyLabel(key) != null) keys.add(key);
+        return keys.stream().sorted(java.util.Comparator.comparing(key -> UiText.tr(historyLabel(key)), String.CASE_INSENSITIVE_ORDER)).toList();
+    }
+    private void pinEditor() {
+        fullButton("Done", () -> open(Page.MAIN), true);
+        fullButton("Restore Default Pins", () -> { HomePins.store(HomePins.DEFAULTS); rebuildWidgets(); }, false);
+        paragraph("Select modules to pin or unpin them.", MUTED);
+        String filter = searchQuery.strip().toLowerCase(Locale.ROOT);
+        var pins = HomePins.entries();
+        var matches = pinCatalog.stream().filter(key -> {
+            String title = historyLabel(key);
+            return title.toLowerCase(Locale.ROOT).contains(filter) || UiText.zh(title).contains(filter);
+        }).toList();
+        if (matches.isEmpty()) paragraph("No matching modules.", MUTED);
+        for (int i = 0; i < matches.size(); i++) {
+            String key = matches.get(i);
+            shortcut(i, matches.size(), historyLabel(key), pins.contains(key), () -> {
+                HomePins.store(HomePins.toggle(HomePins.entries(), key)); rebuildWidgets();
+            });
+        }
     }
 
     private static String historyLabel(String key) {
@@ -2512,7 +2559,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         return button;
     }
     private <T extends AbstractWidget> T add(T widget) { controls.add(new Placement(widget, widget.getY())); return addWidget(widget); }
-    private void open(Page page) {rememberPage(page);if(page==Page.ACCESSORIES){activity();ClientUiAccess.setScreen(minecraft,new WardrobeScreen(this));return;} this.page = page; if (sectionFor(page) != null) selectSection(sectionFor(page), ConfigManager.uiAnimationsEnabled); pageFade.snap(0); searchQuery="";scroll = 0; activity(); setFocused(null); rebuildWidgets(); }
+    private void open(Page page) {editingPins=false; pinCatalog=List.of(); rememberPage(page);if(page==Page.ACCESSORIES){activity();ClientUiAccess.setScreen(minecraft,new WardrobeScreen(this));return;} this.page = page; if (sectionFor(page) != null) selectSection(sectionFor(page), ConfigManager.uiAnimationsEnabled); pageFade.snap(0); searchQuery="";scroll = 0; activity(); setFocused(null); rebuildWidgets(); }
     private void selectEndpoint(int index) { selectedEndpoint = index; rebuildWidgets(); }
     private int color(int endpoint) {
         if (editingShimmerColors) return endpoint == 0 ? ConfigManager.nickTweaksShimmerColor : ConfigManager.nickTweaksShimmerHighlightColor;
@@ -2546,6 +2593,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     @Override public void tick() {
+        if (page == Page.MAIN && !editingPins && !java.util.Objects.equals(displayedQuote, HomeQuote.current())) rebuildWidgets();
         updateSyncNowButton();
         if (page == Page.SYNC) updateConnectionStatus();
     }

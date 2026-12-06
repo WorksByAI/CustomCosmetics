@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- new feat: Customize pinned Home shortcuts separately in each edition.
+- new feat: Show a cached random Hitokoto quote on the Home page.
 - new feat: Add a welcome Home page with shortcuts and clearable recent modules in both editions.
 - new feat: Add Auto Lasso under Cheating > Other to reel on the hunting prompt.
 - new feat: Add the Crystal Hollows map with integrated structure and route scanning under Cheating > Other.

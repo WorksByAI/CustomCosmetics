@@ -269,18 +269,7 @@ public final class CheatingScreen extends ThemedScreen {
             dungeonNotice = font.split(UiText.component(message), layout.contentWidth() - 10);
             cardsTop += dungeonNotice.size() * 10 + 12;
         }
-        var devices = new EnumMap<Part, DungeonMenu.Entry>(Part.class);
-        var dungeonEntries = new ArrayList<MenuEntry>();
-        for (var entry : dungeonMenu == null ? List.<DungeonMenu.Entry>of() : dungeonMenu.modules()) {
-            var part = Part.forDungeonName(entry.name());
-            if (part != null) devices.put(part, entry);
-            else dungeonEntries.add(new MenuEntry(null, entry));
-        }
-        dungeonEntries.add(new MenuEntry(GameplayModule.DEVICE, null, Map.copyOf(devices)));
-        Stream<MenuEntry> entries = Stream.concat(Arrays.stream(MODULES)
-            .filter(module -> module != GameplayModule.AUTO_I4 && module != GameplayModule.DEVICE)
-            .map(module -> new MenuEntry(module, null)), dungeonEntries.stream());
-        for (var module : entries.sorted(Comparator.comparing(MenuEntry::label, String.CASE_INSENSITIVE_ORDER)).toList()) {
+        for (var module : menuEntries(dungeonMenu)) {
             if (enabledOnly && !module.enabled()) continue;
             if (filter.isEmpty() ? !enabledOnly && module.category() != category
                 : !module.matches(filter)) continue;
@@ -320,6 +309,24 @@ public final class CheatingScreen extends ThemedScreen {
         if (revealRow > cardsTop) scroll = Math.max(scroll, revealRow - cardsTop);
         revealRow = 0;
         positionCards();
+    }
+
+    static List<String> shortcutLabels() {
+        return menuEntries(QuoiDungeon.menu()).stream().map(MenuEntry::label).toList();
+    }
+    private static List<MenuEntry> menuEntries(DungeonMenu dungeonMenu) {
+        var devices = new EnumMap<Part, DungeonMenu.Entry>(Part.class);
+        var dungeonEntries = new ArrayList<MenuEntry>();
+        for (var entry : dungeonMenu == null ? List.<DungeonMenu.Entry>of() : dungeonMenu.modules()) {
+            var part = Part.forDungeonName(entry.name());
+            if (part != null) devices.put(part, entry);
+            else dungeonEntries.add(new MenuEntry(null, entry));
+        }
+        dungeonEntries.add(new MenuEntry(GameplayModule.DEVICE, null, Map.copyOf(devices)));
+        Stream<MenuEntry> entries = Stream.concat(Arrays.stream(MODULES)
+            .filter(module -> module != GameplayModule.AUTO_I4 && module != GameplayModule.DEVICE)
+            .map(module -> new MenuEntry(module, null)), dungeonEntries.stream());
+        return entries.sorted(Comparator.comparing(MenuEntry::label, String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
     private void showSettings(MenuEntry module) {
