@@ -15,9 +15,11 @@ public interface HollowsMapOverlay {
     }
 
     boolean requested();
+    boolean coverageRequested();
     Set<Block> anchors(Set<String> sharedKeys);
     void inspect(Block block, LevelChunk chunk, BlockPos.MutableBlockPos position);
     void landmark(String key, BlockPos base);
-    void finishedChunk(int x, int z);
+    void loadedChunk(int x, int z);
+    void prepare(net.minecraft.client.multiplayer.ClientLevel level, long deadline);
     void clear();
 }

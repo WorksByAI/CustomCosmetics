@@ -85,7 +85,8 @@ object CrystalHollowsMap : Module(
     const val Z_MAX = 823
     const val MAP_SIZE = 621
 
-    internal fun needsScan() = active && (structureScanner || routeScanner || drawChunks)
+    internal fun needsScan() = active && (structureScanner || routeScanner)
+    internal fun needsCoverage() = active && drawChunks
 
     private val GREEN_MARKER = Identifier.fromNamespaceAndPath(MOD_ID, "green_marker.png")
     private val WHITE_MARKER = Identifier.fromNamespaceAndPath(MOD_ID, "white_marker.png")
@@ -102,6 +103,7 @@ object CrystalHollowsMap : Module(
     private const val CHUNK_OFFSET = X_MIN shr 4
     data class MeshedChunk(val x: Int, val z: Int, val width: Int, val height: Int)
 
+    private val visiblePlayers = HashSet<UUID>()
     private val mapPlayers = mutableMapOf<String, MapPlayer>()
 
     init {
@@ -110,6 +112,7 @@ object CrystalHollowsMap : Module(
         // Clear the previous instance even when the module or its island filter is inactive.
         val lifecycle = object : EventListener {}
         lifecycle.on<WorldEvent.Change> {
+            visiblePlayers.clear()
             mapPlayers.clear()
             meshedChunks = emptyList()
         }
@@ -119,7 +122,9 @@ object CrystalHollowsMap : Module(
 
             mapPlayers.keys.retainAll(WorldUtils.players.map { it.profile.name }.toSet())
 
+            visiblePlayers.clear()
             playerEntities.forEach {
+                visiblePlayers.add(it.uuid)
                 val name = it.name.string
                 mapPlayers[name] = MapPlayer(it.uuid, name, it.x, it.z, it.yHeadRot)
             }
@@ -217,24 +222,28 @@ object CrystalHollowsMap : Module(
     }
 
     private fun GuiGraphicsExtractor.drawPlayers() {
-        val l = playerEntities.map { it.uuid }
-        mapPlayers.values.sortedBy { it.name == player.name.string }.forEach { p ->
-            val inRange = l.contains(p.uuid)
-            if (p.uuid != player.uuid && (drawOutOfRange || inRange)) drawName(p.name, p.x, p.z)
+        for (p in mapPlayers.values) {
+            if (p.uuid != player.uuid && (drawOutOfRange || p.uuid in visiblePlayers)) drawMapPlayer(p)
+        }
+        mapPlayers[player.name.string]?.let { drawMapPlayer(it) }
+    }
 
-            withMatrix(p.x.mapX, p.z.mapZ) {
-                pose().rotate((p.yHeadRot - 180f).rad)
-                pose().scale(iconScale, iconScale)
+    private fun GuiGraphicsExtractor.drawMapPlayer(p: MapPlayer) {
+        val inRange = p.uuid in visiblePlayers
+        if (p.uuid != player.uuid && (drawOutOfRange || inRange)) drawName(p.name, p.x, p.z)
 
-                if (p.uuid == player.uuid) {
-                    drawImage(GREEN_MARKER, -4, -5, 7, 10)
-                } else if (inRange) {
-                    rect(-6, -6, 12, 12, Colour.BLACK.rgb)
-                    pose().scale(1f - 2f, 1f - 2f)
-                    drawPlayerHead(p.uuid, -6, -6, 12)
-                } else if (drawOutOfRange) {
-                    drawImage(WHITE_MARKER, -4, -5, 7, 10)
-                }
+        withMatrix(p.x.mapX, p.z.mapZ) {
+            pose().rotate((p.yHeadRot - 180f).rad)
+            pose().scale(iconScale, iconScale)
+
+            if (p.uuid == player.uuid) {
+                drawImage(GREEN_MARKER, -4, -5, 7, 10)
+            } else if (inRange) {
+                rect(-6, -6, 12, 12, Colour.BLACK.rgb)
+                pose().scale(1f - 2f, 1f - 2f)
+                drawPlayerHead(p.uuid, -6, -6, 12)
+            } else if (drawOutOfRange) {
+                drawImage(WHITE_MARKER, -4, -5, 7, 10)
             }
         }
     }

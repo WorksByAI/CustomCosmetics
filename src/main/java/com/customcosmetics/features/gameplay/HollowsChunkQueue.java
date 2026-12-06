@@ -9,8 +9,12 @@ final class HollowsChunkQueue {
     private final BitSet seen = new BitSet();
     private final ArrayDeque<Integer> pending = new ArrayDeque<>();
 
+    static boolean inBounds(int x, int z) {
+        return x >= (201 >> 4) && z >= (201 >> 4) && x <= (824 >> 4) && z <= (824 >> 4);
+    }
+
     void offer(int chunkX, int chunkZ) {
-        if (chunkX < (201 >> 4) || chunkZ < (201 >> 4) || chunkX > (824 >> 4) || chunkZ > (824 >> 4)) return;
+        if (!inBounds(chunkX, chunkZ)) return;
         int key = chunkX << 8 | chunkZ;
         if (!seen.get(key)) {
             seen.set(key);

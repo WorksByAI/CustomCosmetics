@@ -67,7 +67,7 @@ final class CrystalHollowsScanner {
     private static int minX, minZ, sectionIndex, sectionY, cell, jasper, jasperX, jasperY, jasperZ;
     private static boolean active;
     private static HollowsMapOverlay overlay;
-    private static Set<Block> mapAnchors = Set.of();
+    private static Set<Block> mapAnchors;
 
     private CrystalHollowsScanner() {}
 
@@ -83,7 +83,7 @@ final class CrystalHollowsScanner {
         active = false;
         if (overlay != null) overlay.clear();
         overlay = null;
-        mapAnchors = Set.of();
+        mapAnchors = null;
         markers.clear();
         jasperChunks.clear();
         grottos = List.of();
@@ -94,13 +94,17 @@ final class CrystalHollowsScanner {
     }
 
     private static void enqueue(LevelChunk chunk) {
-        pending.offer(chunk.getPos().getMinBlockX() >> 4, chunk.getPos().getMinBlockZ() >> 4);
+        int x = chunk.getPos().getMinBlockX() >> 4, z = chunk.getPos().getMinBlockZ() >> 4;
+        if (!HollowsChunkQueue.inBounds(x, z)) return;
+        pending.offer(x, z);
+        if (overlay != null) overlay.loadedChunk(x, z);
     }
 
     static void tick(Minecraft client) {
         var map = HollowsMapOverlay.Link.overlay;
         boolean worldRequested = GameplayModule.WORLD_SCANNER.enabled() && "crystal_hollows".equals(Waypoints.currentIslandMode());
-        if (!worldRequested && (map == null || !map.requested())) {
+        boolean scanBlocks = worldRequested || map != null && map.requested();
+        if (!scanBlocks && (map == null || !map.coverageRequested())) {
             if (active) reset();
             return;
         }
@@ -108,12 +112,6 @@ final class CrystalHollowsScanner {
         if (!active) {
             active = true;
             overlay = map;
-            if (candidates == null) candidates = signatures();
-            if (map != null) {
-                var shared = new HashSet<String>();
-                candidates.values().forEach(rules -> rules.forEach(rule -> shared.add(rule.key())));
-                mapAnchors = map.anchors(shared);
-            }
             int x = client.player.blockPosition().getX() >> 4, z = client.player.blockPosition().getZ() >> 4;
             int radius = Math.min(24, client.options.getEffectiveRenderDistance() + 3);
             for (int ring = 0; ring <= radius; ring++) {
@@ -127,8 +125,16 @@ final class CrystalHollowsScanner {
                 }
             }
         }
-        if (scanning == null && pending.isEmpty()) return;
+        if (!scanBlocks) return;
+        if (candidates == null) candidates = signatures();
+        if (overlay != null && mapAnchors == null) {
+            var shared = new HashSet<String>();
+            candidates.values().forEach(rules -> rules.forEach(rule -> shared.add(rule.key())));
+            mapAnchors = overlay.anchors(shared);
+        }
         long deadline = System.nanoTime() + SCAN_BUDGET_NANOS;
+        if (overlay != null) overlay.prepare(client.level, deadline);
+        if (scanning == null && pending.isEmpty() || System.nanoTime() >= deadline) return;
         do {
             if (scanning == null) {
                 if (pending.isEmpty()) return;
@@ -181,12 +187,11 @@ final class CrystalHollowsScanner {
             updateGrottos(client, key);
             if (overlay != null) overlay.landmark("FAIRY_GROTTO", center);
         }
-        if (overlay != null) overlay.finishedChunk(minX >> 4, minZ >> 4);
         scanning = null;
     }
 
     private static boolean isCandidate(BlockState state) {
-        if (overlay != null && mapAnchors.contains(state.getBlock())) return true;
+        if (mapAnchors != null && mapAnchors.contains(state.getBlock())) return true;
         var matches = candidates.get(state.getBlock());
         if (matches == null) return false;
         for (int i = 0; i < matches.size(); i++) {
@@ -204,7 +209,7 @@ final class CrystalHollowsScanner {
             int x = minX + dx, z = minZ + dz;
             if (x < 201 || x > 824 || z < 201 || z > 824) continue;
             var state = section.getBlockState(dx, dy, dz);
-            if (overlay != null && mapAnchors.contains(state.getBlock()))
+            if (mapAnchors != null && mapAnchors.contains(state.getBlock()))
                 overlay.inspect(state.getBlock(), scanning, cursor.set(x, sectionY + dy, z));
             var matches = candidates.get(state.getBlock());
             if (matches == null) continue;
