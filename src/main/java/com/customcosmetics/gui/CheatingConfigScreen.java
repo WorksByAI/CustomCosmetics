@@ -4,6 +4,7 @@ package com.customcosmetics.gui;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
+import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu;
 import com.customcosmetics.features.gameplay.CheatingConfigs;
 import com.customcosmetics.features.gameplay.EnabledModulesHud;
 import com.customcosmetics.features.gameplay.GameplayModule;
@@ -21,7 +22,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 
-public final class CheatingConfigScreen extends ThemedScreen {
+public final class CheatingConfigScreen extends ThemedScreen implements DungeonMenu.HollowsPreview {
     private static final int MARGIN = 8;
     private static final int PADDING = 12;
     private static final int CONFIRMATION_HEIGHT = 28;
@@ -58,6 +59,7 @@ public final class CheatingConfigScreen extends ThemedScreen {
 
     public boolean previewsModuleList() { return style; }
     public boolean previewsGameplayHud() { return hudEditor != null; }
+    @Override public boolean previewsHollowsMap() { return hudEditor != null && hudEditor.previewsHollowsMap(); }
 
     @Override protected void init() {
         var files = style ? List.<String>of() : CheatingConfigs.list();

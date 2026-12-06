@@ -18,7 +18,7 @@ import quoi.module.settings.UIComponent
 import quoi.utils.ui.rendering.Font
 import quoi.utils.ui.rendering.UIRenderer.minecraftFont
 
-inline val inHudEditor get() = quoi.compat.GameAccess.screen()?.title?.string == "Quoi! hud editor"
+inline val inHudEditor get() = quoi.compat.GameAccess.screen()?.title?.string == "Dungeon HUD Editor"
 
 inline fun ElementScope<*>.onHover(duration: Float, crossinline block: () -> Unit) {
     var generation = 0

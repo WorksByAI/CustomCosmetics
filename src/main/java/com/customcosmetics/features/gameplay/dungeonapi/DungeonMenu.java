@@ -3,11 +3,27 @@ package com.customcosmetics.features.gameplay.dungeonapi;
 
 import java.util.List;
 import java.util.function.*;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 
 public interface DungeonMenu {
     List<Entry> modules();
     Screen hudEditor(Screen parent);
+    HollowsHud hollowsHud();
+
+    interface HollowsHud {
+        boolean enabled();
+        HudBounds bounds(int width, int height);
+        float scale();
+        void setScale(float scale);
+        void move(float xFraction, float yFraction);
+        void reset();
+        void drawPreview(GuiGraphicsExtractor graphics);
+    }
+    record HudBounds(int x, int y, int size) {}
+    interface HollowsPreview {
+        boolean previewsHollowsMap();
+    }
     void save();
     String snapshotConfig();
     void loadConfig(String json);

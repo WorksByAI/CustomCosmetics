@@ -7,6 +7,8 @@ import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.gameplay.EnabledModulesHud;
 import com.customcosmetics.features.gameplay.GameplayFeatures;
 import com.customcosmetics.features.gameplay.GameplayModule;
+import com.customcosmetics.features.gameplay.QuoiDungeon;
+import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu;
 import java.util.BitSet;
 import java.util.Locale;
 import net.minecraft.client.gui.components.Tooltip;
@@ -15,9 +17,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-public final class GameplayHudEditor extends ThemedScreen {
+public final class GameplayHudEditor extends ThemedScreen implements DungeonMenu.HollowsPreview {
     private final Screen parent;
-    private static final int HUD_COUNT = 3;
+    private static final int HOLLOWS_MAP = 3;
+    private static final int HUD_COUNT = 4;
+    private DungeonMenu dungeonMenu;
+    private DungeonMenu.HollowsHud hollowsHud;
     private final BitSet selected = new BitSet(HUD_COUNT);
     private final int[] originX = new int[HUD_COUNT], originY = new int[HUD_COUNT];
     private int dragAnchor = -1;
@@ -30,7 +35,11 @@ public final class GameplayHudEditor extends ThemedScreen {
         this.parent = parent;
     }
 
+    @Override public boolean previewsHollowsMap() { return hollowsHud != null && hollowsHud.enabled(); }
+
     @Override protected void init() {
+        dungeonMenu = QuoiDungeon.menu();
+        hollowsHud = dungeonMenu == null ? null : dungeonMenu.hollowsHud();
         addRenderableWidget(new PinkUi.Action(width / 2 - 128, 8, 160, 22, "Module List Style", false, () -> ClientUiAccess.setScreen(minecraft, new CheatingConfigScreen(this, true))));
         var grid = addRenderableWidget(new PinkUi.Action(width / 2 + 38, 8, 90, 22, "5 px Grid", false, () -> {
             ConfigManager.hudLayoutGrid = !ConfigManager.hudLayoutGrid;
@@ -44,6 +53,10 @@ public final class GameplayHudEditor extends ThemedScreen {
             ConfigManager.trevorHudY = .26f;
             ConfigManager.enabledModulesX = .8f; ConfigManager.enabledModulesY = .05f; ConfigManager.enabledModulesScale = 1;
             ConfigManager.gameplayHudScales = new float[0];
+            if (hollowsHud != null) {
+                hollowsHud.reset();
+                dungeonMenu.save();
+            }
             ConfigManager.requestSave();
         }));
         addRenderableWidget(new PinkUi.Action(width / 2 + 4, height - 32, 76, 22, "Done", true, this::onClose));
@@ -59,9 +72,13 @@ public final class GameplayHudEditor extends ThemedScreen {
             HudGrid.draw(graphics);
             graphics.nextStratum();
         }
+        if (previewsHollowsMap()) {
+            hollowsHud.drawPreview(graphics);
+            graphics.nextStratum();
+        }
         GameplayFeatures.drawHud(graphics, true);
         for (int id = selected.nextSetBit(0); id >= 0; id = selected.nextSetBit(id + 1)) {
-            if (GameplayFeatures.hudEnabled(id)) {
+            if (hudEnabled(id)) {
                 PinkUi.outline(graphics, hudX(id) - 2, hudY(id) - 2, hudWidth(id) + 4, hudHeight(id) + 4, 0, PinkUi.PINK, 0);
             }
         }
@@ -72,7 +89,7 @@ public final class GameplayHudEditor extends ThemedScreen {
                 PinkUi.outline(graphics, left, top, right - left, bottom - top, 0, PinkUi.PINK, 0x337E9BCF);
             }
         }
-        int hovered = dragAnchor >= 0 && GameplayFeatures.hudEnabled(dragAnchor) ? dragAnchor : hudAt(x, y);
+        int hovered = dragAnchor >= 0 && hudEnabled(dragAnchor) ? dragAnchor : hudAt(x, y);
         if (hovered >= 0) drawHoverLabel(graphics, hovered);
     }
 
@@ -84,9 +101,14 @@ public final class GameplayHudEditor extends ThemedScreen {
         String name = UiText.tr(switch (hovered) {
             case 0 -> GameplayModule.F7_TIMER.label;
             case 1 -> GameplayModule.TREVOR_HELPER.label;
+            case HOLLOWS_MAP -> "Crystal Hollows Map";
             default -> EnabledModulesHud.TITLE;
         });
-        float scale = hovered == 2 ? EnabledModulesHud.scale() : GameplayFeatures.hudScale(hovered);
+        float scale = switch (hovered) {
+            case HOLLOWS_MAP -> hollowsHud.scale();
+            case 2 -> EnabledModulesHud.scale();
+            default -> GameplayFeatures.hudScale(hovered);
+        };
         String label = String.format(Locale.ROOT, "%s  %.1f×", name, scale);
         int left = hudX(hovered), top = hudY(hovered), previewWidth = hudWidth(hovered), previewHeight = hudHeight(hovered);
         int screenWidth = graphics.guiWidth(), screenHeight = graphics.guiHeight();
@@ -124,7 +146,7 @@ public final class GameplayHudEditor extends ThemedScreen {
         selected.set(hit);
         dragAnchor = hit;
         for (int id = 0; id < HUD_COUNT; id++) {
-            if (!GameplayFeatures.hudEnabled(id)) selected.clear(id);
+            if (!hudEnabled(id)) selected.clear(id);
             if (selected.get(id)) {
                 originX[id] = hudX(id);
                 originY[id] = hudY(id);
@@ -139,7 +161,12 @@ public final class GameplayHudEditor extends ThemedScreen {
 
     boolean scaleHudAt(double x, double y, double vertical) {
         if (vertical == 0) return false;
-        int id = dragAnchor >= 0 && GameplayFeatures.hudEnabled(dragAnchor) ? dragAnchor : hudAt(x, y);
+        int id = dragAnchor >= 0 && hudEnabled(dragAnchor) ? dragAnchor : hudAt(x, y);
+        if (id == HOLLOWS_MAP) {
+            hollowsHud.setScale(Math.clamp(Math.round((hollowsHud.scale() + Math.signum(vertical) * .1) * 10) / 10f, .3f, 5f));
+            dungeonMenu.save();
+            return true;
+        }
         if (id == 2) {
             ConfigManager.enabledModulesScale = Math.clamp(Math.round((EnabledModulesHud.scale() + Math.signum(vertical) * .1) * 10) / 10f, .2f, 5f);
             ConfigManager.requestSave();
@@ -151,20 +178,52 @@ public final class GameplayHudEditor extends ThemedScreen {
     }
 
     private int hudAt(double x, double y) {
-        for (int id = HUD_COUNT - 1; id >= 0; id--) {
-            if (!GameplayFeatures.hudEnabled(id)) continue;
-            int left = hudX(id), top = hudY(id);
-            if (x >= left - 2 && x < left + hudWidth(id) + 2 && y >= top - 2 && y < top + hudHeight(id) + 2) return id;
+        // Keep smaller HUDs selectable when they overlap the map preview.
+        for (int id = HOLLOWS_MAP - 1; id >= 0; id--) {
+            if (hudEnabled(id) && contains(id, x, y)) return id;
         }
-        return -1;
+        return hudEnabled(HOLLOWS_MAP) && contains(HOLLOWS_MAP, x, y) ? HOLLOWS_MAP : -1;
+    }
+
+    private boolean contains(int id, double x, double y) {
+        int left = hudX(id), top = hudY(id);
+        return x >= left - 2 && x < left + hudWidth(id) + 2 && y >= top - 2 && y < top + hudHeight(id) + 2;
+    }
+    private boolean hudEnabled(int id) {
+        return id == HOLLOWS_MAP ? previewsHollowsMap() : GameplayFeatures.hudEnabled(id);
     }
 
     private int viewportWidth() { return minecraft.getWindow().getGuiScaledWidth(); }
     private int viewportHeight() { return minecraft.getWindow().getGuiScaledHeight(); }
-    private int hudX(int id) { return id == 2 ? EnabledModulesHud.x(viewportWidth()) : GameplayFeatures.hudX(id,viewportWidth()); }
-    private int hudY(int id) { return id == 2 ? EnabledModulesHud.y(viewportHeight()) : GameplayFeatures.hudY(id,viewportHeight()); }
-    private int hudWidth(int id) { if (id == 2) return EnabledModulesHud.width(); return (int) Math.ceil(previewFont().width(GameplayFeatures.hudPreview(id)) * GameplayFeatures.hudScale(id)); }
-    private int hudHeight(int id) { if (id == 2) return EnabledModulesHud.height(); return (int) Math.ceil(previewFont().lineHeight * GameplayFeatures.hudScale(id)); }
+    private DungeonMenu.HudBounds mapBounds() { return hollowsHud.bounds(viewportWidth(), viewportHeight()); }
+    private int hudX(int id) {
+        return switch (id) {
+            case HOLLOWS_MAP -> mapBounds().x();
+            case 2 -> EnabledModulesHud.x(viewportWidth());
+            default -> GameplayFeatures.hudX(id,viewportWidth());
+        };
+    }
+    private int hudY(int id) {
+        return switch (id) {
+            case HOLLOWS_MAP -> mapBounds().y();
+            case 2 -> EnabledModulesHud.y(viewportHeight());
+            default -> GameplayFeatures.hudY(id,viewportHeight());
+        };
+    }
+    private int hudWidth(int id) {
+        return switch (id) {
+            case HOLLOWS_MAP -> mapBounds().size();
+            case 2 -> EnabledModulesHud.width();
+            default -> (int) Math.ceil(previewFont().width(GameplayFeatures.hudPreview(id)) * GameplayFeatures.hudScale(id));
+        };
+    }
+    private int hudHeight(int id) {
+        return switch (id) {
+            case HOLLOWS_MAP -> mapBounds().size();
+            case 2 -> EnabledModulesHud.height();
+            default -> (int) Math.ceil(previewFont().lineHeight * GameplayFeatures.hudScale(id));
+        };
+    }
 
     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         return dragHud(event) || super.mouseDragged(event, dx, dy);
@@ -177,7 +236,7 @@ public final class GameplayHudEditor extends ThemedScreen {
             pointerY = event.y();
             return true;
         }
-        if (dragAnchor < 0 || !GameplayFeatures.hudEnabled(dragAnchor)) return false;
+        if (dragAnchor < 0 || !hudEnabled(dragAnchor)) return false;
         int width = viewportWidth(), height = viewportHeight();
         double dx = event.x() - startX, dy = event.y() - startY;
         boolean grid = ConfigManager.hudLayoutGrid;
@@ -187,11 +246,11 @@ public final class GameplayHudEditor extends ThemedScreen {
         }
         double minX = -width, maxX = width, minY = -height, maxY = height;
         for (int id = selected.nextSetBit(0); id >= 0; id = selected.nextSetBit(id + 1)) {
-            if (!GameplayFeatures.hudEnabled(id)) continue;
-            int reservedWidth = id == 2 ? hudWidth(id) : 100;
-            int reservedHeight = id == 2 ? hudHeight(id) : 22;
-            double right = grid ? width - reservedWidth : width * .99;
-            double bottom = grid ? height - reservedHeight : height * .95;
+            if (!hudEnabled(id)) continue;
+            int reservedWidth = id >= 2 ? hudWidth(id) : 100;
+            int reservedHeight = id >= 2 ? hudHeight(id) : 22;
+            double right = grid || id == HOLLOWS_MAP ? width - reservedWidth : width * .99;
+            double bottom = grid || id == HOLLOWS_MAP ? height - reservedHeight : height * .95;
             minX = Math.max(minX, -originX[id]);
             minY = Math.max(minY, -originY[id]);
             maxX = Math.min(maxX, Math.max(originX[id], right) - originX[id]);
@@ -200,13 +259,14 @@ public final class GameplayHudEditor extends ThemedScreen {
         dx = Math.clamp(dx, minX, maxX);
         dy = Math.clamp(dy, minY, maxY);
         for (int id = selected.nextSetBit(0); id >= 0; id = selected.nextSetBit(id + 1)) {
-            if (!GameplayFeatures.hudEnabled(id)) continue;
+            if (!hudEnabled(id)) continue;
             float x = (float) (originX[id] + dx) / width;
             float y = (float) (originY[id] + dy) / height;
             switch (id) {
                 case 0 -> { ConfigManager.f7HudX = x; ConfigManager.f7HudY = y; }
                 case 1 -> { ConfigManager.trevorHudX = x; ConfigManager.trevorHudY = y; }
                 case 2 -> { ConfigManager.enabledModulesX = x; ConfigManager.enabledModulesY = y; }
+                case HOLLOWS_MAP -> hollowsHud.move(x, y);
             }
         }
         return true;
@@ -224,7 +284,7 @@ public final class GameplayHudEditor extends ThemedScreen {
             if (!additiveSelection) selected.clear();
             if (left < right && top < bottom) {
                 for (int id = 0; id < HUD_COUNT; id++) {
-                    if (!GameplayFeatures.hudEnabled(id)) continue;
+                    if (!hudEnabled(id)) continue;
                     int x = hudX(id), y = hudY(id);
                     if (x < right && x + hudWidth(id) > left && y < bottom && y + hudHeight(id) > top) selected.set(id);
                 }
@@ -241,7 +301,13 @@ public final class GameplayHudEditor extends ThemedScreen {
         selecting = false;
         if (dragAnchor < 0) return;
         dragAnchor = -1;
+        if (hollowsHud != null && selected.get(HOLLOWS_MAP)) dungeonMenu.save();
         ConfigManager.requestSave();
+    }
+
+    @Override public void removed() {
+        finishHudDrag();
+        super.removed();
     }
 
     @Override public boolean isPauseScreen() { return false; }

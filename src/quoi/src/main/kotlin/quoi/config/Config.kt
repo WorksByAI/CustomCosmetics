@@ -3,7 +3,6 @@ package quoi.config
 import com.google.gson.*
 import com.customcosmetics.features.gameplay.dungeonapi.DeviceConfig
 import quoi.QuoiMod.logger
-import quoi.QuoiMod.mc
 import quoi.api.events.GameEvent
 import quoi.api.events.core.EventListener
 import quoi.api.events.core.once
@@ -24,7 +23,7 @@ object Config : EventListener {
     private val gson = GsonBuilder().setPrettyPrinting().create()
     private var loaded = false
 
-    private val configFile = File(mc.gameDirectory, "config/customcosmetics/dungeon/settings.json").apply {
+    private val configFile = File(configPath, "settings.json").apply {
         try {
             parentFile?.mkdirs()
             createNewFile()

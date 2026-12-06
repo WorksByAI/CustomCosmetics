@@ -1,6 +1,9 @@
 package quoi.module.impl.mining
 
 import java.util.*
+import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu.HudBounds
+import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu.HollowsHud
+import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu.HollowsPreview
 import com.customcosmetics.features.gameplay.dungeonapi.HollowsMapOverlay
 import quoi.utils.ChatUtils.literal
 import quoi.utils.EntityUtils.renderX
@@ -13,9 +16,11 @@ import quoi.utils.render.drawStyledBox
 import quoi.utils.render.drawText
 import kotlin.math.pow
 import kotlin.math.sqrt
+import kotlin.math.roundToInt
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.resources.Identifier
 import quoi.QuoiMod.MOD_ID
+import quoi.compat.GameAccess
 import quoi.api.abobaui.dsl.px
 import quoi.api.abobaui.dsl.size
 import quoi.api.colour.Colour
@@ -37,6 +42,8 @@ import quoi.utils.StringUtils.width
 import quoi.utils.WorldUtils
 import quoi.utils.WorldUtils.worldToMap
 import quoi.utils.rad
+import quoi.utils.sf
+import quoi.utils.ui.inHudEditor
 import quoi.utils.render.DrawContextUtils.drawImage
 import quoi.utils.render.DrawContextUtils.drawPlayerHead
 import quoi.utils.render.DrawContextUtils.drawText
@@ -163,9 +170,41 @@ object CrystalHollowsMap : Module(
         }
 
         on<RenderEvent.Overlay> {
-            hollowsMap.withTransform(ctx) {
-                ctx.renderMap()
+            if (!inHudEditor && (GameAccess.screen() as? HollowsPreview)?.previewsHollowsMap() != true) {
+                drawHud(ctx, live = true)
             }
+        }
+    }
+
+    internal val hudEditorMap: HollowsHud = object : HollowsHud {
+        override fun enabled(): Boolean = this@CrystalHollowsMap.enabled
+        override fun bounds(width: Int, height: Int): HudBounds = hudBounds(width, height)
+        override fun scale(): Float = hollowsMap.scale.value
+        override fun setScale(scale: Float) { hollowsMap.scale.value = scale }
+        override fun move(xFraction: Float, yFraction: Float) {
+            hollowsMap.x.value = xFraction * 100f
+            hollowsMap.y.value = yFraction * 100f
+        }
+        override fun reset() {
+            hollowsMap.x.reset()
+            hollowsMap.y.reset()
+            hollowsMap.scale.reset()
+        }
+        override fun drawPreview(graphics: GuiGraphicsExtractor) = drawHud(graphics, live = active)
+    }
+
+    private fun hudBounds(width: Int, height: Int): HudBounds {
+        val size = (MAP_SIZE * hollowsMap.scale.value / sf).roundToInt().coerceIn(1, minOf(width, height).coerceAtLeast(1))
+        val x = (width * hollowsMap.x.value / 100f).roundToInt().coerceIn(0, (width - size).coerceAtLeast(0))
+        val y = (height * hollowsMap.y.value / 100f).roundToInt().coerceIn(0, (height - size).coerceAtLeast(0))
+        return HudBounds(x, y, size)
+    }
+
+    private fun drawHud(graphics: GuiGraphicsExtractor, live: Boolean) {
+        val bounds = hudBounds(graphics.guiWidth(), graphics.guiHeight())
+        graphics.withMatrix(x = bounds.x(), y = bounds.y(), scale = bounds.size().toFloat() / MAP_SIZE) {
+            if (live) graphics.renderMap()
+            else graphics.drawImage(MAP_IMAGE, 0, 0, MAP_SIZE, MAP_SIZE)
         }
     }
 

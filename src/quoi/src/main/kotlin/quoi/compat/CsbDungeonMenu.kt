@@ -49,6 +49,10 @@ object CsbDungeonMenu : DungeonMenu {
     }
 
     override fun hudEditor(parent: Screen): Screen = UIScreen(HudManager.editor(), parent = parent)
+    override fun hollowsHud(): HollowsHud {
+        QuoiMod.ensureDungeonModules()
+        return CrystalHollowsMap.hudEditorMap
+    }
     override fun save() = Config.save()
     override fun snapshotConfig(): String { QuoiMod.ensureDungeonModules(); return Config.snapshot() }
     override fun loadConfig(json: String) { Config.load(json); Config.save() }

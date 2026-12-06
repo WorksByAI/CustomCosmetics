@@ -11,6 +11,7 @@ import com.google.gson.stream.JsonWriter
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 import quoi.QuoiMod.logger
+import net.fabricmc.loader.api.FabricLoader
 import quoi.api.autoroutes.RouteAwait
 import quoi.api.autoroutes.RouteRegistry
 import quoi.api.autoroutes.RouteNode
@@ -24,7 +25,7 @@ import kotlin.reflect.full.createInstance
 import kotlin.reflect.full.findAnnotation
 
 // https://github.com/Noamm9/CatgirlAddons/blob/main/src/main/kotlin/catgirlroutes/utils/ConfigSystem.kt
-val configPath = File("config/customcosmetics/dungeon")
+val configPath: File = FabricLoader.getInstance().configDir.resolve("customcosmetics/dungeon").toFile()
 object ConfigSystem {
     @PublishedApi
     internal val failedLoads = mutableSetOf<File>()
@@ -67,14 +68,8 @@ object ConfigSystem {
         }
         writeConfigAtomically(file) { gson.toJson(data, it) }
     }.onFailure {
-        modMessage(
-            ChatUtils.button(
-                "&cError occurred while saving the config ${file.name} &7(click to copy)",
-                command = "/quoidev copy ${it.stackTraceToString()}",
-                hoverText = "Click to copy"
-            )
-        )
-        it.printStackTrace()
+        logger.error("Could not save CustomSkyBlock module config ${file.name}", it)
+        modMessage(ChatUtils.literal("&cCould not save module config ${file.name}. See the game log for details."))
     }
 }
 
