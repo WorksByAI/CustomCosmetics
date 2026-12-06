@@ -38,6 +38,8 @@ public final class ConfigManager {
     private static volatile long pendingSaveAt;
 
     public static boolean smolpeopleMode = false;
+    public static java.util.List<String> recentLegitModules = java.util.List.of();
+    public static java.util.List<String> recentCheatingModules = java.util.List.of();
     public static volatile int disabledModules=0;
     public static String uiThemeMode = "light";
     public static String uiLanguage="auto";

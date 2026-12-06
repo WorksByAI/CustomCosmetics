@@ -582,7 +582,7 @@ final class SettingsGuiGameTest {
         context.runOnClient(client->ClientUiAccess.setScreen(client,new CosmeticsScreen(null,CosmeticsScreen.Page.THEME)));
         click(context,"Reset Theme",PinkUi.Action.class);
         context.runOnClient(client->{if(!ConfigManager.uiAnimationsEnabled||ConfigManager.uiBackgroundBlur||!ConfigManager.uiThemeMode.equals("light")||!ConfigManager.uiGlassTheme||ConfigManager.uiAccentColor!=0xFFA8CA)throw new AssertionError("Theme reset failed");});
-        click(context,"Overview",PinkUi.Action.class);context.getInput().setCursorPos(1595,995);context.waitTicks(5);context.takeScreenshot("interface-home");
+        click(context,"Home",PinkUi.Action.class);context.getInput().setCursorPos(1595,995);context.waitTicks(5);context.takeScreenshot("interface-home");
         click(context,"Animations",PinkUi.Action.class);context.getInput().setCursorPos(1595,995);context.waitTicks(5);context.takeScreenshot("interface-settings");
         context.runOnClient(client->ClientUiAccess.setScreen(client,null));context.waitTicks(5);
         System.out.println("UI_THEME_NATIVE_EDIT_INVALID_INPUT_LIGHT_DARK_REDUCED_MOTION_BLUR_PERSISTENCE_AND_RESET_OK");
@@ -596,7 +596,7 @@ final class SettingsGuiGameTest {
                 client.options.guiScale().set(2);
                 ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.SIZE));
             });
-            click(context, "Overview", PinkUi.Action.class);
+            click(context, "Home", PinkUi.Action.class);
             context.runOnClient(client -> {
                 var screen = ClientUiAccess.screen(client);
                 if (read(screen, "page") != CosmeticsScreen.Page.MAIN) throw new AssertionError("Overview did not open");

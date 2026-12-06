@@ -136,6 +136,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             this.page = Page.valueOf(remembered.page()); scroll = remembered.scroll();
         } else { this.page = page; SESSION.touch(System.currentTimeMillis()); }
         // Keep the old enum token readable for remembered pages and external callers.
+        if (page != Page.MAIN) rememberPage(page);
         if(this.page==Page.ACCESSORIES){this.page=Page.MAIN;wardrobeRequested=true;}
     }
 
@@ -189,7 +190,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         }
         if (VANILLA_FIX_OPTIONS.contains(page)) fullButton("Back to Vanilla Fixes", () -> open(Page.VANILLA_FIX), false);
         switch (page) {
-            case MAIN -> overview();
+            case MAIN -> home();
             case SIZE -> playerSize();
             case NICK -> nickname();
             case NICK_HIDER -> nickHider();
@@ -231,7 +232,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case ITEMS -> itemCosmetics();
             case MAP -> mapEditor();
             case SKINS -> skins();
-            case ACCESSORIES -> overview();
+            case ACCESSORIES -> home();
             case PARTY -> party();
             case LOCATION_SHARING -> locationSharing();
             case POSITION_RECIPIENTS -> positionRecipients();
@@ -433,9 +434,9 @@ public final class CosmeticsScreen extends ThemedScreen {
             navInitialized = true;
             selectSection(sectionFor(page), false);
         }
-        navItem("Overview", Page.MAIN);
+        navItem("Home", Page.MAIN);
         navSection(Section.APPEARANCE);
-        navAction("Cape", () -> ClientUiAccess.setScreen(minecraft, new CapeScreen(this)), () -> page == Page.BLOCKED_CAPES);
+        navAction("Cape", this::openCape, () -> page == Page.BLOCKED_CAPES);
         navItem("Animations", Page.ANIMATIONS);
         navItem("Equipments", Page.ACCESSORIES);
         navItem("Fonts", Page.FONTS);
@@ -844,21 +845,91 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Sky Debug Logging","",()->ConfigManager.customSkyDebug,v->ConfigManager.customSkyDebug=v);
     }
 
-    private void overview() {
-        section("Appearance", "");
-        fullButton("Nick Changer",()->open(Page.NICK),false);
-        fullButton("Hypixel Rank",()->open(Page.RANK),false);
-        fullButton("Fonts",()->open(Page.FONTS),false);
-        fullButton("Animations",()->open(Page.ANIMATIONS),false);
-        fullButton("Player Size",()->open(Page.SIZE),false);
-        fullButton("Skins",()->open(Page.SKINS),false);
-        fullButton("Equipments",()->open(Page.ACCESSORIES),false);
-        fullButton("Cape",()->ClientUiAccess.setScreen(minecraft,new CapeScreen(this)),false);
-        section("Preferences", "");
-        fullButton("Interface",()->open(Page.THEME),false);
-        fullButton("Module Manager",()->open(Page.MODULES),false);
+    private void openCape() {
+        RecentModules.visit("CAPE");
+        ClientUiAccess.setScreen(minecraft, new CapeScreen(this));
+    }
+
+    private static void rememberPage(Page page) {
+        switch (page) {
+            case MAIN, SEARCH, EXPERIMENTAL, VANILLA_FIX -> { }
+            case COLOR, CHROMA, PRESETS, BLOCKED_NICKS -> RecentModules.visit(Page.NICK.name());
+            case BLOCKED_CAPES -> RecentModules.visit("CAPE");
+            case BLOCKED_ACCESSORIES -> RecentModules.visit(Page.ACCESSORIES.name());
+            case BLOCKED_SKINS -> RecentModules.visit(Page.SKINS.name());
+            case POSITION_RECIPIENTS -> RecentModules.visit(Page.LOCATION_SHARING.name());
+            default -> RecentModules.visit(page.name());
+        }
+    }
+
+    private void home() {
+        int x = contentX, y = rowY, w = contentWidth;
+        boolean island = w >= 270;
+        int textWidth = Math.max(1, w - 28 - (island ? 86 : 0));
+        var welcome = UiText.tr("Welcome back");
+        var lines = UiParagraphWrap.lines(UiText.tr("Pick up where you left off, or give your island a new look."), textWidth, font::width);
+        int height = 48 + lines.size() * 12;
+        art.add(bounded(y, y + height, g -> {
+            outline(g, x, y, w, height, 7, mix(BORDER, PINK, .24), mix(CARD, PINK, .09));
+            rounded(g, x + 13, y + 10, 15, 3, 1, PINK);
+            UiFonts.drawTitle(g, welcome, x + 13, y + 21, TEXT, textWidth);
+            for (int i = 0; i < lines.size(); i++)
+                g.text(font, lines.get(i), x + 13, y + 40 + i * 12, MUTED, false);
+            if (island) HomeIsland.draw(g, x + w - 83, y + (height - 54) / 2);
+        }));
+        rowY += height + 8;
+
+        var recent = new ArrayList<String>(RecentModules.LIMIT);
+        for (var key : RecentModules.entries()) {
+            if (historyLabel(key) != null && !recent.contains(key)) recent.add(key);
+            if (recent.size() == RecentModules.LIMIT) break;
+        }
+        int clearWidth = Math.min(w / 2, font.width(UiText.tr("Clear History")) + 18);
+        label("Recently Used", x + 2, rowY + 6, TEXT, w - (recent.isEmpty() ? 4 : clearWidth + 8));
+        if (!recent.isEmpty()) add(new PinkUi.Action(x + w - clearWidth, rowY, clearWidth, 20, "Clear History", false, () -> {
+            RecentModules.clear(); scroll = 0; rebuildWidgets();
+        }));
+        rowY += 25;
+        if (recent.isEmpty()) paragraph("Modules you open will appear here.", MUTED);
+        else {
+            int i = 0;
+            for (String key : recent) shortcut(i++, recent.size(), historyLabel(key), () -> reopen(key));
+        }
+
+        section("Quick Access", "");
+        Page[] shortcuts = {Page.NICK, Page.ACCESSORIES, Page.ANIMATIONS, Page.FONTS, Page.THEME, Page.MODULES};
+        for (int i = 0; i < shortcuts.length; i++) {
+            Page target = shortcuts[i];
+            shortcut(i, shortcuts.length, pageTitle(target), () -> open(target));
+        }
         section("Command tools", "");
-        paragraph("/csb waypoint    /csb shortcuts",MUTED);
+        paragraph("/csb waypoint    /csb shortcuts", MUTED);
+    }
+
+    private static String historyLabel(String key) {
+        if (key == null || key.isBlank() || key.length() > 128) return null;
+        if ("CAPE".equals(key)) return "Cape";
+        if (key.startsWith(RecentModules.GAME))
+            return com.customcosmetics.client.ClientEdition.hasCheating() && key.length() > RecentModules.GAME.length()
+                ? key.substring(RecentModules.GAME.length()) : null;
+        try { return pageTitle(Page.valueOf(key)); }
+        catch (IllegalArgumentException removedPage) { return null; }
+    }
+    private void reopen(String key) {
+        if ("CAPE".equals(key)) openCape();
+        else if (key.startsWith(RecentModules.GAME)) {
+            if (com.customcosmetics.client.ClientEdition.hasCheating())
+                CheatingScreen.openRecent(this, key.substring(RecentModules.GAME.length()));
+        } else open(Page.valueOf(key));
+    }
+    private void shortcut(int index, int count, String title, Runnable action) {
+        int columns = Math.min(count, contentWidth >= 420 ? 3 : contentWidth >= 235 ? 2 : 1);
+        int gap = 6, col = index % columns;
+        int usable = contentWidth - gap * (columns - 1);
+        int x = contentX + col * gap + col * usable / columns;
+        int width = (col + 1) * usable / columns - col * usable / columns;
+        add(new PinkUi.Action(x, rowY, width, 24, title, false, action).leftAligned());
+        if (col == columns - 1 || index + 1 == count) rowY += 29;
     }
 
     private void theme() {
@@ -922,9 +993,9 @@ public final class CosmeticsScreen extends ThemedScreen {
         for(var result:results){
             int y=rowY;
             var action=fullButton(result.title(),()->{
-                if(result.page().equals("CAPE")){com.customcosmetics.compatibility.ClientUiAccess.setScreen(minecraft,new CapeScreen(this));return;}
+                if(result.page().equals("CAPE")){openCape();return;}
                 if(result.page().equals("SIZE")&&com.customcosmetics.features.creature.CreatureModels.availableChoices().stream().anyMatch(c->c.label.equals(result.title()))){
-                    ClientUiAccess.setScreen(minecraft,new CreatureModelScreen(this,result.title()));return;
+                    rememberPage(Page.SIZE); ClientUiAccess.setScreen(minecraft,new CreatureModelScreen(this,result.title()));return;
                 }
                 if (result.title().equals("Shimmer Colors")) editingShimmerColors = true;
                 else if (result.title().equals("Gradient Colors")) editingShimmerColors = false;
@@ -2438,7 +2509,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         return button;
     }
     private <T extends AbstractWidget> T add(T widget) { controls.add(new Placement(widget, widget.getY())); return addWidget(widget); }
-    private void open(Page page) {if(page==Page.ACCESSORIES){activity();ClientUiAccess.setScreen(minecraft,new WardrobeScreen(this));return;} this.page = page; if (sectionFor(page) != null) selectSection(sectionFor(page), ConfigManager.uiAnimationsEnabled); pageFade.snap(0); searchQuery="";scroll = 0; activity(); setFocused(null); rebuildWidgets(); }
+    private void open(Page page) {rememberPage(page);if(page==Page.ACCESSORIES){activity();ClientUiAccess.setScreen(minecraft,new WardrobeScreen(this));return;} this.page = page; if (sectionFor(page) != null) selectSection(sectionFor(page), ConfigManager.uiAnimationsEnabled); pageFade.snap(0); searchQuery="";scroll = 0; activity(); setFocused(null); rebuildWidgets(); }
     private void selectEndpoint(int index) { selectedEndpoint = index; rebuildWidgets(); }
     private int color(int endpoint) {
         if (editingShimmerColors) return endpoint == 0 ? ConfigManager.nickTweaksShimmerColor : ConfigManager.nickTweaksShimmerHighlightColor;

@@ -239,9 +239,9 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    context.waitTicks(12);
    context.takeScreenshot("clickgui-glass-shared-pane");
    context.runOnClient(client -> {
-    var constructor = CheatingScreen.class.getDeclaredConstructor(Screen.class);
+    var constructor = CheatingScreen.class.getDeclaredConstructor(Screen.class, String.class);
     constructor.setAccessible(true);
-    ClientUiAccess.setScreen(client, constructor.newInstance(ClientUiAccess.screen(client)));
+    ClientUiAccess.setScreen(client, constructor.newInstance(ClientUiAccess.screen(client), null));
    });
    context.waitTicks(12);
    context.takeScreenshot("cheating-glass-shared-pane");

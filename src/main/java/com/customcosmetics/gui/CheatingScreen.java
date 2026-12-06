@@ -43,6 +43,7 @@ public final class CheatingScreen extends ThemedScreen {
     private final ArrayList<Card> cards = new ArrayList<>();
     private GameplayModule.Category category = GameplayModule.Category.GENERAL;
     private MenuEntry editing;
+    private String requestedModule;
     private Part expandedDevice;
     private DungeonMenu dungeonMenu;
     private java.util.List<net.minecraft.util.FormattedCharSequence> dungeonNotice = java.util.List.of();
@@ -98,13 +99,20 @@ public final class CheatingScreen extends ThemedScreen {
         ClientUiAccess.setScreen(Minecraft.getInstance(), create(parent));
     }
 
+    static void openRecent(Screen parent, String module) {
+        ClientUiAccess.setScreen(Minecraft.getInstance(), create(parent, module));
+    }
+
     public static void requestOpen() {
         com.customcosmetics.client.CustomCosmeticsClient.requestScreen(() -> create(null));
     }
 
     private static Screen create(Screen parent) {
-        return ConfigManager.gameplayPanelConfirmed ? new CheatingScreen(parent)
-            : new Confirmation(parent, System.nanoTime() + 3_000_000_000L);
+        return create(parent, null);
+    }
+    private static Screen create(Screen parent, String module) {
+        return ConfigManager.gameplayPanelConfirmed ? new CheatingScreen(parent, module)
+            : new Confirmation(parent, System.nanoTime() + 3_000_000_000L, module);
     }
 
     private static final class Confirmation extends ThemedScreen {
@@ -113,10 +121,12 @@ public final class CheatingScreen extends ThemedScreen {
         private PinkUi.Action accept;
         private int x, y, w;
 
-        Confirmation(Screen parent, long deadline) {
+        private final String module;
+        Confirmation(Screen parent, long deadline, String module) {
             super(Component.literal("Cheating"));
             this.parent = parent;
             this.deadline = deadline;
+            this.module = module;
         }
 
         @Override protected void init() {
@@ -129,7 +139,7 @@ public final class CheatingScreen extends ThemedScreen {
                 if (System.nanoTime() - deadline < 0) return;
                 ConfigManager.gameplayPanelConfirmed = true;
                 ConfigManager.saveConfig();
-                ClientUiAccess.setScreen(minecraft, new CheatingScreen(parent));
+                ClientUiAccess.setScreen(minecraft, new CheatingScreen(parent, module));
             }));
             updateAccept();
         }
@@ -161,9 +171,10 @@ public final class CheatingScreen extends ThemedScreen {
         @Override public void onClose() { ClientUiAccess.setScreen(minecraft, parent); }
     }
 
-    private CheatingScreen(Screen parent) {
+    private CheatingScreen(Screen parent, String module) {
         super(Component.literal("Cheating"));
         this.parent = parent;
+        this.requestedModule = module;
     }
 
     @Override public void added() {
@@ -209,6 +220,7 @@ public final class CheatingScreen extends ThemedScreen {
         }
         addRenderableWidget(new PinkUi.Action(layout.x() + 9, layout.y() + layout.height() - 64, layout.sidebarWidth() - 18, 24, "Config Manager", false, () -> ClientUiAccess.setScreen(minecraft, new CheatingConfigScreen(this))));
         addRenderableWidget(hudButton(layout.x() + 9, layout.y() + layout.height() - 35, layout.sidebarWidth() - 18, 24));
+        if (requestedModule != null) { query = requestedModule; enabledOnly = false; scroll = 0; }
         int enabledWidth = Math.min(112, layout.contentWidth() / 2);
         search = new PinkUi.Field(font, layout.contentX(), layout.y() + 42, layout.contentWidth() - enabledWidth - 6, "Search modules…", 23);
         search.setMaxLength(64);
@@ -274,8 +286,14 @@ public final class CheatingScreen extends ThemedScreen {
                 : !module.matches(filter)) continue;
             int x = layout.contentX() + count % 3 * (column + gap);
             int y = cardsTop + count / 3 * 39;
+            if (module.label().equals(requestedModule)) {
+                editing = module;
+                revealRow = y;
+                RecentModules.visit(RecentModules.GAME + module.label());
+            }
             boolean expanded = module.equals(editing);
             var toggle = new PinkUi.Action(x, y, column - settingsWidth, 34, module.label(), false, () -> {
+                RecentModules.visit(RecentModules.GAME + module.label());
                 if (module.local() != null) module.local().toggle();
                 else if (module.dungeon().toggle() != null) {
                     module.dungeon().toggle().run();
@@ -296,6 +314,7 @@ public final class CheatingScreen extends ThemedScreen {
             if (expanded) editingRow = y;
             count++;
         }
+        requestedModule = null;
         if (editingRow != -1) addDetails();
         contentHeight = (count + 2) / 3 * 39 + detailsHeight;
         if (revealRow > cardsTop) scroll = Math.max(scroll, revealRow - cardsTop);
@@ -311,6 +330,7 @@ public final class CheatingScreen extends ThemedScreen {
         expandedDevice = null;
         editing = Objects.equals(editing, module) ? null : module;
         if (editing != null) {
+            RecentModules.visit(RecentModules.GAME + module.label());
             for (var card : cards) if (card.module().equals(module) && card.toggle().getBottom() + 70 > cardsBottom) {
                 revealRow = card.y();
                 break;

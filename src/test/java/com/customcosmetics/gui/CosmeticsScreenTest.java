@@ -115,7 +115,7 @@ class CosmeticsScreenTest {
             .map(FieldInstruction.class::cast).anyMatch(field -> field.owner().name().stringValue().equals("com/customcosmetics/gui/PinkUi") && field.name().stringValue().equals("TEXT")));
         var navigation = code(screen, "buildNavigation").stream().filter(ConstantInstruction.class::isInstance)
             .map(ConstantInstruction.class::cast).map(ConstantInstruction::constantValue).toList();
-        assertTrue(navigation.containsAll(List.of("Overview", "Nick Changer", "Party Sharing", "Location Sharing", "Animations")));
+        assertTrue(navigation.containsAll(List.of("Home", "Nick Changer", "Party Sharing", "Location Sharing", "Animations")));
         var groups = code(screen, "buildNavigation").stream().filter(FieldInstruction.class::isInstance)
             .map(FieldInstruction.class::cast).filter(field -> field.owner().name().stringValue().equals(SCREEN + "$Section"))
             .map(field -> field.name().stringValue()).toList();
