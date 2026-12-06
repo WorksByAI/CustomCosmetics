@@ -38,7 +38,8 @@ public final class ConfigManager {
     private static volatile long pendingSaveAt;
 
     public static boolean smolpeopleMode = false;
-    public static final java.util.List<String> DEFAULT_HOME_PINS = java.util.List.of("NICK", "ACCESSORIES", "ANIMATIONS", "FONTS", "THEME", "MODULES");
+    private static final java.util.List<String> DEFAULT_HOME_PINS = java.util.List.of("NICK", "ACCESSORIES", "ANIMATIONS", "FONTS", "THEME", "MODULES");
+    public static java.util.List<String> defaultHomePins() { return DEFAULT_HOME_PINS; }
     public static java.util.List<String> pinnedLegitModules = DEFAULT_HOME_PINS, pinnedCheatingModules = DEFAULT_HOME_PINS;
     public static java.util.List<String> recentLegitModules = java.util.List.of();
     public static java.util.List<String> recentCheatingModules = java.util.List.of();

@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class HomePins {
-    static final List<String> DEFAULTS = ConfigManager.DEFAULT_HOME_PINS;
+    static final List<String> DEFAULTS = ConfigManager.defaultHomePins();
     private HomePins() {}
     static List<String> entries() {
         var pins = ClientEdition.hasCheating() ? ConfigManager.pinnedCheatingModules : ConfigManager.pinnedLegitModules;
