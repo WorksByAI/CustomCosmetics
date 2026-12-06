@@ -18,6 +18,6 @@ class RecentModulesTest {
         assertEquals("首页", UiText.zh("Home"));
         assertEquals("最近使用", UiText.zh("Recently Used"));
         assertEquals("清空记录", UiText.zh("Clear History"));
-        assertEquals("欢迎回到空岛", UiText.zh("Welcome back"));
+        assertEquals("欢迎回来", UiText.zh("Welcome Back"));
     }
 }

@@ -15,17 +15,35 @@ final class HomeQuote {
     private static final int MAX_BYTES = 8192;
     private static volatile String quote;
     private static long lastAttempt;
-    private static boolean pending;
+    private static boolean pending, failed;
+    enum ButtonState {
+        READY("Refresh Quote", true), LOADING("Refreshing…", false), COOLDOWN("Refresh Quote", false),
+        OFFLINE("Refresh (Offline)", false), RETRY("Retry Quote", true);
+        final String label;
+        final boolean enabled;
+        ButtonState(String label, boolean enabled) { this.label = label; this.enabled = enabled; }
+    }
     private HomeQuote() {}
     static String current() { return quote; }
-    static synchronized void refresh() {
+    static boolean due(long now, long previous, boolean manual) {
+        return previous == 0 || now - previous >= (manual ? MANUAL_DELAY : AUTO_DELAY);
+    }
+    private static final long MANUAL_DELAY = Duration.ofSeconds(2).toNanos(), AUTO_DELAY = Duration.ofMinutes(5).toNanos();
+    static synchronized ButtonState buttonState() {
+        if (!RemoteAccess.online()) return ButtonState.OFFLINE;
+        if (pending) return ButtonState.LOADING;
+        if (!due(System.nanoTime(), lastAttempt, true)) return ButtonState.COOLDOWN;
+        return failed ? ButtonState.RETRY : ButtonState.READY;
+    }
+    static synchronized void refresh(boolean manual) {
         if (!RemoteAccess.online() || pending) return;
         long now = System.nanoTime();
-        if (lastAttempt != 0 && now - lastAttempt < Duration.ofMinutes(5).toNanos()) return;
+        if (!due(now, lastAttempt, manual)) return;
         lastAttempt = now;
         pending = true;
         long session = RemoteAccess.generation();
         Thread.ofVirtual().name("csb-home-quote").start(() -> {
+            boolean received = false;
             try {
                 if (!RemoteAccess.current(session)) return;
                 var connection = RemoteAccess.manage((HttpURLConnection) ENDPOINT.toURL().openConnection());
@@ -33,18 +51,19 @@ final class HomeQuote {
                     connection.setConnectTimeout(3000);
                     connection.setReadTimeout(3000);
                     connection.setInstanceFollowRedirects(false);
+                    connection.setUseCaches(false);
                     connection.setRequestProperty("Accept", "application/json");
                     if (connection.getResponseCode() != 200) return;
                     try (var input = connection.getInputStream()) {
                         byte[] data = input.readNBytes(MAX_BYTES + 1);
                         if (data.length > MAX_BYTES) return;
                         String fresh = parse(new String(data, StandardCharsets.UTF_8));
-                        if (fresh != null && RemoteAccess.current(session)) quote = fresh;
+                        if (fresh != null && RemoteAccess.current(session)) { quote = fresh; received = true; }
                     }
                 } finally { connection.disconnect(); }
             } catch (IOException | RuntimeException unavailable) {
                 // Preserve the previous quote or the localized offline fallback.
-            } finally { synchronized (HomeQuote.class) { pending = false; } }
+            } finally { synchronized (HomeQuote.class) { failed = !received; pending = false; } }
         });
     }
     static String parse(String json) {

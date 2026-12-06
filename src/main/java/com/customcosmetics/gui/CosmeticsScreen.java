@@ -61,6 +61,8 @@ public final class CosmeticsScreen extends ThemedScreen {
     private boolean editingPins;
     private List<String> pinCatalog = List.of();
     private String displayedQuote;
+    private PinkUi.Action quoteButton;
+    private HomeQuote.ButtonState quoteButtonState;
     private HudLayout.Element hudElement=HudLayout.Element.ITEM_NAME;
     private final List<AbstractWidget> navigation = new ArrayList<>();
     private enum Section {
@@ -151,7 +153,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         navigation.clear(); sidebarControls.clear(); controls.clear(); art.clear(); pinnedArt.clear();
         searchOptions.clear();
         hexField = null; picker = null;
-        refreshIntervalField = null; syncNowButton = null;
+        refreshIntervalField = null; syncNowButton = null; quoteButton = null; quoteButtonState = null;
         choiceMenus.clear();blockingMode = null;
         blockingStyle = null;
         var layout = StudioLayout.of(width, height, ConfigManager.uiGlassTheme);
@@ -869,16 +871,28 @@ public final class CosmeticsScreen extends ThemedScreen {
         int x = contentX, y = rowY, w = contentWidth;
         boolean island = w >= 270;
         int textWidth = Math.max(1, w - 28 - (island ? 86 : 0));
-        var welcome = UiText.tr("Welcome back");
-        HomeQuote.refresh();
+        var welcome = UiText.tr("Welcome Back");
+        HomeQuote.refresh(false);
+        int buttonWidth = 0;
+        for (var state : HomeQuote.ButtonState.values()) buttonWidth = Math.max(buttonWidth, font.width(UiText.tr(state.label)) + 16);
+        buttonWidth = Math.min(textWidth, buttonWidth);
+        boolean stacked = textWidth - buttonWidth - 8 < Math.ceil(font.width(welcome) * 1.4);
+        int titleWidth = stacked ? textWidth : textWidth - buttonWidth - 8;
         displayedQuote = HomeQuote.current();
         String intro = displayedQuote == null ? UiText.tr("Every island starts with a single block.") : displayedQuote;
         var lines = UiParagraphWrap.lines(intro, textWidth, font::width);
-        int height = 48 + lines.size() * 12;
+        int bodyHeight = 48 + lines.size() * 12;
+        int height = bodyHeight + (stacked ? 23 : 0);
+        quoteButton = add(new PinkUi.Action(x + 13 + (stacked ? 0 : textWidth - buttonWidth),
+            y + (stacked ? bodyHeight - 4 : 15), buttonWidth, 18, "Refresh Quote", false, () -> {
+                HomeQuote.refresh(true);
+                updateQuoteButton();
+            }));
+        updateQuoteButton();
         art.add(bounded(y, y + height, g -> {
             outline(g, x, y, w, height, 7, mix(BORDER, PINK, .24), mix(CARD, PINK, .09));
             rounded(g, x + 13, y + 10, 15, 3, 1, PINK);
-            UiFonts.drawTitle(g, welcome, x + 13, y + 21, TEXT, textWidth);
+            UiFonts.drawTitle(g, welcome, x + 13, y + 21, TEXT, titleWidth);
             for (int i = 0; i < lines.size(); i++)
                 g.text(font, lines.get(i), x + 13, y + 40 + i * 12, MUTED, false);
             if (island) HomeIsland.draw(g, x + w - 83, y + (height - 54) / 2);
@@ -920,6 +934,14 @@ public final class CosmeticsScreen extends ThemedScreen {
         }
         section("Command tools", "");
         paragraph("/csb waypoint    /csb shortcuts", MUTED);
+    }
+
+    private void updateQuoteButton() {
+        var state = HomeQuote.buttonState();
+        if (state == quoteButtonState) return;
+        quoteButtonState = state;
+        quoteButton.active = state.enabled;
+        quoteButton.setMessage(Component.literal(state.label));
     }
 
     private List<String> availablePins() {
@@ -2593,7 +2615,10 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     @Override public void tick() {
-        if (page == Page.MAIN && !editingPins && !java.util.Objects.equals(displayedQuote, HomeQuote.current())) rebuildWidgets();
+        if (quoteButton != null) {
+            if (!java.util.Objects.equals(displayedQuote, HomeQuote.current())) rebuildWidgets();
+            else updateQuoteButton();
+        }
         updateSyncNowButton();
         if (page == Page.SYNC) updateConnectionStatus();
     }

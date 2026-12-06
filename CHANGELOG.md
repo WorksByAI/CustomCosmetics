@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- new feat: Refresh the Home quote on demand from the Welcome Back card.
 - new feat: Customize pinned Home shortcuts separately in each edition.
 - new feat: Show a cached random Hitokoto quote on the Home page.
 - new feat: Add a welcome Home page with shortcuts and clearable recent modules in both editions.
