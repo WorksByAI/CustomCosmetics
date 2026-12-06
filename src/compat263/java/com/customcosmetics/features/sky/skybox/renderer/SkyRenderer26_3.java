@@ -91,7 +91,7 @@ public final class SkyRenderer26_3 implements Skyboxify.Renderer {
             }
             try(var mesh=builder.buildOrThrow()){
                 indexCount=mesh.drawState().indexCount();
-                vertices=RenderSystem.getDevice().createBuffer(()->"CustomCosmetics sky cube",GpuBuffer.USAGE_VERTEX,mesh.vertexBuffer());
+                vertices=RenderSystem.getDevice().createBuffer(()->"CustomSkyBlock sky cube",GpuBuffer.USAGE_VERTEX,mesh.vertexBuffer());
             }
         }
     }

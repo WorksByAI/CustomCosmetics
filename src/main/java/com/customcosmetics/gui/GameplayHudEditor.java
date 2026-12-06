@@ -7,7 +7,7 @@ import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.gameplay.EnabledModulesHud;
 import com.customcosmetics.features.gameplay.GameplayFeatures;
 import com.customcosmetics.features.gameplay.GameplayModule;
-import com.customcosmetics.features.gameplay.QuoiDungeon;
+import com.customcosmetics.features.gameplay.DungeonIntegration;
 import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu;
 import java.util.BitSet;
 import java.util.Locale;
@@ -38,7 +38,7 @@ public final class GameplayHudEditor extends ThemedScreen implements DungeonMenu
     @Override public boolean previewsHollowsMap() { return hollowsHud != null && hollowsHud.enabled(); }
 
     @Override protected void init() {
-        dungeonMenu = QuoiDungeon.menu();
+        dungeonMenu = DungeonIntegration.menu();
         hollowsHud = dungeonMenu == null ? null : dungeonMenu.hollowsHud();
         addRenderableWidget(new PinkUi.Action(width / 2 - 128, 8, 160, 22, "Module List Style", false, () -> ClientUiAccess.setScreen(minecraft, new CheatingConfigScreen(this, true))));
         var grid = addRenderableWidget(new PinkUi.Action(width / 2 + 38, 8, 90, 22, "5 px Grid", false, () -> {

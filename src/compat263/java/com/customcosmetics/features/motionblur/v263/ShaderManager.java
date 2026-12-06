@@ -191,7 +191,7 @@ public class ShaderManager {
                     || irisPreDepthTarget.height != main.height) {
                 if (irisPreDepthTarget != null) irisPreDepthTarget.destroyBuffers();
                 irisPreDepthTarget = new TextureTarget(
-                        "NaturalMotionBlur / Iris pre-entity depth",
+                        "CustomSkyBlock / Iris pre-entity depth",
                         main.width, main.height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
             }
 
@@ -202,7 +202,7 @@ public class ShaderManager {
             irisPreDepthCaptured = false;
             if (!irisDepthCaptureErrorLogged) {
                 irisDepthCaptureErrorLogged = true;
-                System.err.println("[NaturalMotionBlur] Could not capture Iris pre-entity depth: " + e);
+                System.err.println("[csb] Could not capture Iris pre-entity depth: " + e);
             }
         }
     }
@@ -242,7 +242,7 @@ public class ShaderManager {
                 }
                 if (!irisDeferredApplyErrorLogged) {
                     irisDeferredApplyErrorLogged = true;
-                    System.err.println("[NaturalMotionBlur] Iris deferred pre-entity blur failed: " + e);
+                    System.err.println("[csb] Iris deferred pre-entity blur failed: " + e);
                 }
             }
         }
@@ -366,7 +366,7 @@ public class ShaderManager {
             return chain;
         } catch (Exception e) {
             if (loadErrorLogged.add(shaderName))
-                System.err.println("[NaturalMotionBlur] Failed to load " + displayName + " shader: " + e.getMessage());
+                System.err.println("[csb] Failed to load " + displayName + " shader: " + e.getMessage());
             return null;
         }
     }

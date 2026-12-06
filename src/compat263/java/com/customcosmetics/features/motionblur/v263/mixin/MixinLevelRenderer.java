@@ -166,7 +166,7 @@ public class MixinLevelRenderer {
         try (RenderPass featurePass = RenderSystem.getDevice()
                 .createCommandEncoder()
                 .createRenderPass(
-                        () -> "NaturalMotionBlur / Solid features",
+                        () -> "CustomSkyBlock / Solid features",
                         mainTarget.getColorTextureView(),
                         Optional.empty(),
                         mainTarget.getDepthTextureView(),
@@ -199,7 +199,7 @@ public class MixinLevelRenderer {
             try (RenderPass transparencyPass = RenderSystem.getDevice()
                     .createCommandEncoder()
                     .createRenderPass(
-                            () -> "NaturalMotionBlur / Classic transparency",
+                            () -> "CustomSkyBlock / Classic transparency",
                             mainTarget.getColorTextureView(),
                             Optional.empty(),
                             mainTarget.getDepthTextureView(),

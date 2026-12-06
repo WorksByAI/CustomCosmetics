@@ -56,7 +56,7 @@ public final class ArmorTrace {
             Path directory=client.gameDirectory.toPath().resolve("logs");
             CompletableFuture.runAsync(()->{
                 try{
-                    Files.createDirectories(directory);Path path=Files.createTempFile(directory,"customcosmetics-armor-trace-",".json");
+                    Files.createDirectories(directory);Path path=Files.createTempFile(directory,"csb-armor-trace-",".json");
                     Files.writeString(path,new GsonBuilder().setPrettyPrinting().create().toJson(report),StandardCharsets.UTF_8);lastReport=path;
                     CustomCosmeticsClient.LOGGER.info("[Armor trace] Saved {}",path);
                     client.execute(()->message("Armor trace saved: "+path.getFileName(),"护甲诊断已保存：logs/"+path.getFileName()));

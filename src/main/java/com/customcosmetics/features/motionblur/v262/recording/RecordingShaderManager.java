@@ -163,7 +163,7 @@ public class RecordingShaderManager {
 
         if (!warnedCaptureFailure) {
             warnedCaptureFailure = true;
-            System.err.println("[NMB] Spout capture was reset after a rendering/resource reload error: " + compactError(t));
+            System.err.println("[csb] Spout capture was reset after a rendering/resource reload error: " + compactError(t));
         }
     }
 
@@ -722,7 +722,7 @@ public class RecordingShaderManager {
             }
             return result;
         } catch (Exception e) {
-            System.err.println("[NaturalMotionBlur] Failed to load recording chain " + shaderPath + ": " + e.getMessage());
+            System.err.println("[csb] Failed to load recording chain " + shaderPath + ": " + e.getMessage());
             return null;
         }
     }

@@ -296,7 +296,7 @@ client, with the game font and compatibility adaptations for Minecraft 26.1–26
 The leap cooldowns, terminal delay and Goldor trigger incorporate Quoi fixes through
 21a26828c70d4d6e29a225cefa24e6f27657448b, adapted 2026-11-16.
 The Croesus menu action and Custom Triggers editor incorporate Quoi commits
-0062b72, 9d325fe, and 9dcad3d. See src/quoi/LICENSE and the original per-file credit notices.
+0062b72, 9d325fe, and 9dcad3d. See src/dungeon/LICENSE and the original per-file credit notices.
 Auto Lasso is adapted from Quoi commit ec7e3c1d78a79a267509489c6e19c00d015b3277.
 The Crystal Hollows map and scanner integrate Quoi's mining modules. The map image uses upstream revision 8502f7a.
 Selected map, route, Croesus and configuration changes are adapted from Quoi's multiversion branch through 6f3b26d.

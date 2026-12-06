@@ -66,7 +66,7 @@ public final class SpoutFrameSender {
 
         if (!warnedCpuFallback) {
             warnedCpuFallback = true;
-            System.out.println("[NMB] Vulkan Spout is using readback fallback.");
+            System.out.println("[csb] Vulkan Spout is using readback fallback.");
         }
 
         queueReadback(texture, width, height);
@@ -133,7 +133,7 @@ public final class SpoutFrameSender {
                 if (!sendImageDirect(pixels, slot.width, slot.height)) {
                     if (!warnedImageFallback) {
                         warnedImageFallback = true;
-                        System.err.println("[NMB] Spout SendImage failed; using GL texture fallback.");
+                        System.err.println("[csb] Spout SendImage failed; using GL texture fallback.");
                     }
                     uploadAndSendOpenGlTexture(pixels, slot.width, slot.height);
                 }
@@ -215,7 +215,7 @@ public final class SpoutFrameSender {
         GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MINOR, 2);
         GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_PROFILE, GLFW.GLFW_OPENGL_CORE_PROFILE);
 
-        glWindow = GLFW.glfwCreateWindow(1, 1, "NaturalMotionBlur Spout", 0L, 0L);
+        glWindow = GLFW.glfwCreateWindow(1, 1, "CustomSkyBlock Spout", 0L, 0L);
         if (glWindow == 0L) {
             throw new IllegalStateException("Failed to create hidden OpenGL context for Vulkan Spout output");
         }
@@ -273,7 +273,7 @@ public final class SpoutFrameSender {
     private static void warnFailure(Throwable t) {
         if (!warnedFailure) {
             warnedFailure = true;
-            System.err.println("[NMB] Vulkan Spout fallback failed: " + compactError(t));
+            System.err.println("[csb] Vulkan Spout fallback failed: " + compactError(t));
         }
     }
 

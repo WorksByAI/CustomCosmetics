@@ -208,7 +208,7 @@ public class ShaderManager {
             return chain;
         } catch (Exception e) {
             if (loadErrorLogged.add(shaderName))
-                System.err.println("[NaturalMotionBlur] Failed to load " + displayName + " shader: " + e.getMessage());
+                System.err.println("[csb] Failed to load " + displayName + " shader: " + e.getMessage());
             return null;
         }
     }

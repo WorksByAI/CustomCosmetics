@@ -19,7 +19,7 @@ import com.customcosmetics.sync.SyncFailure;
 public class MessageUtils {
     
     private static final float PASTEL_SATURATION = 0.45f;
-    private static final int MESSAGE_COLOR = com.customcosmetics.gui.PinkUi.PINK & 0xFFFFFF;
+    private static int noticeColor() { return com.customcosmetics.gui.PinkUi.PINK & 0xFFFFFF; }
     private static final String PREFIX = "[csb] ";
 
     public static MutableComponent createMessageWithPrefix(String message) {
@@ -27,13 +27,13 @@ public class MessageUtils {
     }
     
     public static MutableComponent createMessageWithPrefix(MutableComponent message) {
-        return Component.literal(PREFIX).withStyle(style -> style.withColor(MESSAGE_COLOR))
+        return Component.literal(PREFIX).withStyle(style -> style.withColor(noticeColor()))
             .append(styleMessage(message));
     }
 
     /** Apply the GUI color to every span while retaining click actions and text formatting. */
     public static MutableComponent styleMessage(Component message) {
-        MutableComponent styled = message.plainCopy().setStyle(message.getStyle().withColor(MESSAGE_COLOR));
+        MutableComponent styled = message.plainCopy().setStyle(message.getStyle().withColor(noticeColor()));
         for (Component child : message.getSiblings()) styled.append(styleMessage(child));
         return styled;
     }

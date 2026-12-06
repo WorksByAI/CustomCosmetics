@@ -1,0 +1,12 @@
+package com.customcosmetics.dungeon.module.impl.general.chat.impl
+
+import com.customcosmetics.dungeon.module.impl.general.chat.Chat
+import com.customcosmetics.dungeon.module.settings.group.ToggleableGroup
+
+object KeepChatHistory : ToggleableGroup(
+    Chat, "Keep history",
+    desc = "Keeps chat history when vanilla tries to clear it on disconnect."
+) {
+    @JvmStatic
+    fun keepChat(): Boolean = running
+}

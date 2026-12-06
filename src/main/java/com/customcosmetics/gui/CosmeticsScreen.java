@@ -2091,7 +2091,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             return;
         }
         if (!com.customcosmetics.features.motionblur.MotionBlurPort.integrated()) {
-            paragraph("Natural Motion Blur requires the game's built-in renderer.", MUTED);
+            paragraph("Motion Blur requires the game's built-in renderer.", MUTED);
             return;
         }
         var blur = com.customcosmetics.features.motionblur.MotionBlurPort.getConfig();

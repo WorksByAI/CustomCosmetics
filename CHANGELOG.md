@@ -2,6 +2,7 @@
 
 ## 3.4.0
 
+- new feat: Choose off, self only or all players on the Crystal Hollows map.
 - new feat: Refresh the Home quote on demand from the Welcome Back card.
 - new feat: Customize pinned Home shortcuts separately in each edition.
 - new feat: Show a cached random Hitokoto quote on the Home page.
@@ -10,6 +11,10 @@
 - new feat: Add the Crystal Hollows map with integrated structure and route scanning under Cheating > Other.
 - new feat: Group vanilla tweaks under Vanilla Fixes and combine text and color replacement rules.
 - new feat: Move Fonts and Animations to Appearance, add Hider to Nick Changer, and separate Hypixel Rank.
+- bug fix: Enlarge Crystal Hollows structure markers and labels and add independent outline and opacity controls.
+- bug fix: Apply route thickness and opacity to map dots and world outlines.
+- bug fix: Use a single CustomSkyBlock chat style for dungeon and world discoveries.
+- bug fix: Store integrated settings under CustomSkyBlock and align bundled modules, resources and menus with the client.
 - bug fix: Sort module lists alphabetically within each category.
 - bug fix: Move and resize the Crystal Hollows map in the CustomSkyBlock HUD Editor.
 - bug fix: Resolve bundled module settings from the CustomSkyBlock config directory.

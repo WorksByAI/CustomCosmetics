@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 package com.customcosmetics.features.motionblur.v263.recording;
 
+import com.customcosmetics.features.motionblur.IntegratedClientPorts;
 import net.natural.motionblur.recording.SpoutBridge;
 
 import com.mojang.renderpearl.api.GpuFormat;
@@ -68,12 +69,9 @@ final class VulkanGlSharedSpoutSender {
 
     private VulkanGlSharedSpoutSender() {}
 
-    private static boolean externalSharingEnabled() {
-        return !"false".equalsIgnoreCase(System.getProperty("naturalmotionblur.vulkanSpoutExternal"));
-    }
 
     static boolean send(GpuTexture source, int frameWidth, int frameHeight) {
-        if (disabled || resourceReloadActive || !externalSharingEnabled()) return false;
+        if (disabled || resourceReloadActive || !IntegratedClientPorts.vulkanSpoutExternal()) return false;
         if (!(source instanceof VulkanGpuTexture vulkanSource)) return false;
         if (frameWidth <= 0 || frameHeight <= 0) return false;
 
@@ -90,13 +88,13 @@ final class VulkanGlSharedSpoutSender {
 
             if (!loggedSuccess) {
                 loggedSuccess = true;
-                System.out.println("[NMB] Vulkan Spout is using shared Vulkan/OpenGL texture output.");
+                System.out.println("[csb] Vulkan Spout is using shared Vulkan/OpenGL texture output.");
             }
             return true;
         } catch (Throwable t) {
             if (!loggedFailure) {
                 loggedFailure = true;
-                System.err.println("[NMB] Vulkan shared Spout path failed; using readback fallback: " + compactError(t));
+                System.err.println("[csb] Vulkan shared Spout path failed; using readback fallback: " + compactError(t));
             }
             disabled = true;
             discardSharedTexturesAfterFailure();
@@ -413,7 +411,7 @@ final class VulkanGlSharedSpoutSender {
         slot.pending = true;
         if (!loggedSemaphoreSync) {
             loggedSemaphoreSync = true;
-            System.out.println("[NMB] Vulkan Spout is using exported semaphore sync.");
+            System.out.println("[csb] Vulkan Spout is using exported semaphore sync.");
         }
     }
 
@@ -452,7 +450,7 @@ final class VulkanGlSharedSpoutSender {
             } catch (Throwable t) {
                 if (!loggedFailure) {
                     loggedFailure = true;
-                    System.err.println("[NMB] Vulkan shared Spout pause failed; using readback fallback: " + compactError(t));
+                    System.err.println("[csb] Vulkan shared Spout pause failed; using readback fallback: " + compactError(t));
                 }
                 disabled = true;
             } finally {

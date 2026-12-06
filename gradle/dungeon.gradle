@@ -51,7 +51,7 @@ def dungeonVariants = ['26.1.2', '26.2', '26.3']
 def dungeonDir = layout.buildDirectory.dir('dungeon')
 def dungeonVersion = project.version.toString()
 def dungeonBuilds = dungeonVariants.collectEntries { mc ->
-    [(mc): file("src/quoi/versions/${mc}/build/libs/customskyblock-dungeon-${dungeonVersion}+${mc}.jar")]
+    [(mc): file("src/dungeon/versions/${mc}/build/libs/customskyblock-dungeon-${dungeonVersion}+${mc}.jar")]
 }
 
 def prepareDungeon = tasks.register('prepareDungeon') {
@@ -71,15 +71,15 @@ def prepareDungeon = tasks.register('prepareDungeon') {
                 def entrypoints = metadata('fabric.mod.json').entrypoints.values().flatten().collect { entry ->
                     entry.value.replace('.', '/') + '.class'
                 }
-                def classes = jar.entries().findAll { it.name.startsWith('quoi/') && it.name.endsWith('.class') }
+                def classes = jar.entries().findAll { it.name.startsWith('com/customcosmetics/dungeon/') && it.name.endsWith('.class') }
                     .collectEntries { [(it.name): it] }
                 def registered = classes.keySet().findAll { name ->
-                    !name.contains('$') && (name.startsWith('quoi/mixins/accessors/') ||
-                        hooks.any { hook -> name == "quoi/mixins/${hook}.class" })
+                    !name.contains('$') && (name.startsWith('com/customcosmetics/dungeon/mixins/accessors/') ||
+                        hooks.any { hook -> name == "com/customcosmetics/dungeon/mixins/${hook}.class" })
                 }
-                def mixinConfig = metadata('mixins.quoi.json')
+                def mixinConfig = metadata('csb-dungeon.mixins.json')
                 mixinConfig.remove('plugin')
-                mixinConfig.mixins = registered.sort().collect { it.substring('quoi/mixins/'.length(), it.length() - 6).replace('/', '.') }
+                mixinConfig.mixins = registered.sort().collect { it.substring('com/customcosmetics/dungeon/mixins/'.length(), it.length() - 6).replace('/', '.') }
                 mixinConfigurations[mc] = JsonOutput.toJson(mixinConfig)
                 def pending = new ArrayDeque<String>(entrypoints)
                 pending.addAll(registered)
@@ -93,7 +93,7 @@ def prepareDungeon = tasks.register('prepareDungeon') {
                     // Descriptors, signatures, Kotlin metadata, and literal reflection names all use UTF-8 entries.
                     for (def constant : parser.parse(bytes).constantPool()) {
                         if (!(constant instanceof Utf8Entry)) continue
-                        def names = (constant.stringValue() =~ /quoi[\/.][\w$\/.]+/)
+                        def names = (constant.stringValue() =~ /com[\/.]customcosmetics[\/.]dungeon[\/.][\w$\/.]+/)
                         while (names.find()) {
                             def dependency = names.group().replace('.', '/') + '.class'
                             if (classes.containsKey(dependency) && !reachable.contains(dependency)) pending.add(dependency)
@@ -102,9 +102,9 @@ def prepareDungeon = tasks.register('prepareDungeon') {
                 }
                 // Omit assets from the unregistered Glacite Tunnels and cat modules.
                 def paths = jar.entries().findAll { entry ->
-                    !entry.directory && !(entry.name in ['mixins.quoi.json', 'dungeon-mixins.json']) &&
-                        entry.name != 'assets/quoi/glacite_tunnels_graph.json' &&
-                        !entry.name.startsWith('assets/quoi/ui/fallingkittens/') &&
+                    !entry.directory && !(entry.name in ['csb-dungeon.mixins.json', 'dungeon-mixins.json']) &&
+                        entry.name != 'assets/csb_dungeon/glacite_tunnels_graph.json' &&
+                        !entry.name.startsWith('assets/csb_dungeon/ui/fallingkittens/') &&
                         (!classes.containsKey(entry.name) || reachable.contains(entry.name))
                 }
                     .collect { it.name }.toSet()
@@ -114,8 +114,8 @@ def prepareDungeon = tasks.register('prepareDungeon') {
             def base = jars.values().first()
             def firstPaths = packaged.values().first()
             def common = new TreeSet(base.entries().findAll { entry ->
-                firstPaths.contains(entry.name) && !entry.directory && (entry.name.startsWith('assets/quoi/') ||
-                    (entry.name.startsWith('quoi/') && !entry.name.startsWith('quoi/mixins/'))) &&
+                firstPaths.contains(entry.name) && !entry.directory && (entry.name.startsWith('assets/csb_dungeon/') ||
+                    (entry.name.startsWith('com/customcosmetics/dungeon/') && !entry.name.startsWith('com/customcosmetics/dungeon/mixins/'))) &&
                     jars.every { mc, other ->
                         def candidate = other.getEntry(entry.name)
                         packaged[mc].contains(entry.name) && candidate != null && candidate.size == entry.size && candidate.crc == entry.crc
@@ -143,13 +143,16 @@ def prepareDungeon = tasks.register('prepareDungeon') {
                 }
             }
             // Keep mixin discovery, Kotlin metadata and Fabric access wideners in each selected variant.
+            // Fabric resolves each metadata icon relative to that mod's own container.
+            def icon = 'assets/csb_dungeon/icon.png'
             jars.each { mc, jar ->
-                write("dungeon-${mc}.jar", jar, packaged[mc].findAll { !common.contains(it) },
-                    ['mixins.quoi.json': mixinConfigurations[mc]])
+                write("dungeon-${mc}.jar", jar, packaged[mc].findAll { !common.contains(it) || it == icon },
+                    ['csb-dungeon.mixins.json': mixinConfigurations[mc]])
             }
             write('dungeon-common.jar', base, common.toList(), ['fabric.mod.json': groovy.json.JsonOutput.toJson([
                 schemaVersion: 1, id: 'customskyblock-dungeon-common', version: dungeonVersion,
-                name: 'CustomSkyBlock Dungeon Common', environment: 'client', license: 'GPL-3.0-only',
+                name: 'CustomSkyBlock Dungeon Common', environment: 'client', license: 'GPL-3.0-only', icon: icon,
+                custom: [modmenu: [parent: 'customcosmetics', badges: ['library']]],
                 depends: ['customskyblock-dungeon': "=${dungeonVersion}".toString()], breaks: [quoi: '*']
             ])])
         } finally {
@@ -175,8 +178,8 @@ tasks.named('runClientGameTest') {
 }
 
 tasks.named('sourcesJar', Jar) {
-    from('src/quoi') {
+    from('src/dungeon') {
         include 'src/main/**', 'LICENSE', '*.kts', 'gradle.properties', 'versions/*/gradle.properties'
-        into 'src/quoi'
+        into 'src/dungeon'
     }
 }

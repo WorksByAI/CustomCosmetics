@@ -52,6 +52,32 @@ class MessageUtilsTest {
     }
 
     @Test
+    void dungeonAndWorldDiscoveriesUseTheSameChatStyle() {
+        var pos = new net.minecraft.core.BlockPos(522, 91, 327);
+        for (String name : List.of("Temple", "Sludge Bridges")) {
+            var body = com.customcosmetics.features.gameplay.dungeonapi.HollowsMapOverlay.discovery(name, pos);
+            var world = MessageUtils.createMessageWithPrefix(body);
+            var dungeon = com.customcosmetics.features.gameplay.DungeonIntegration.notice(Component.literal(body));
+            assertEquals("[csb] " + name + " · 522, 91, 327", world.getString());
+            assertEquals(world.getString(), dungeon.getString());
+            assertEntirelyPink(world);
+            assertEntirelyPink(dungeon);
+        }
+    }
+
+    @Test
+    void noticesFollowTheCurrentAccentAfterAThemeChange() {
+        int initial = PinkUi.PINK;
+        try {
+            assertEntirelyPink(MessageUtils.createMessageWithPrefix("First"));
+            PinkUi.PINK = 0xffaabbcc;
+            assertEntirelyPink(MessageUtils.createMessageWithPrefix("Second"));
+        } finally {
+            PinkUi.PINK = initial;
+        }
+    }
+
+    @Test
     void otherChatMessagesUseTheUpdatedDisplayName() {
         assertEquals("[csb] Example", MessageUtils.createMessageWithPrefix("Example").getString());
     }

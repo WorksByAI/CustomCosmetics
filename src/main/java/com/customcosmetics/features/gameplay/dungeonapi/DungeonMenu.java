@@ -7,6 +7,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 
 public interface DungeonMenu {
+    @FunctionalInterface
+    interface Notice {
+        net.minecraft.network.chat.MutableComponent format(net.minecraft.network.chat.Component message);
+    }
+
     List<Entry> modules();
     Screen hudEditor(Screen parent);
     HollowsHud hollowsHud();

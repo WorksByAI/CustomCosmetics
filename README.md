@@ -10,7 +10,7 @@ v3.4.0。支持 Minecraft 26.1～26.3 的 Fabric 模组，部分外观可在玩�
 
 目前模组所有功能（[√] 表示其他安装本模组的玩家可见）：
 
-- **[√] Player Size**：调整人物大小，以及移植自 Baity 的非常可爱的小人模型。
+- **[√] Player Size**：调整人物比例，也可切换迷你模型。
 - **[√] Creature Model**：把自己的可见模型切换成原版生物，并同步给安装模组的玩家；只改变画面，不改变碰撞。
 - **[√] Nick Changer**：自定义昵称，支持分段渐变、流光和彩色效果，可屏蔽其他玩家的昵称。
 - **[√] Animation**：还原 1.7 防砍格挡，可添加武器是否格挡的黑／白名单。同时可调整手持物品大小、位置、旋转和挥动速度。
@@ -26,7 +26,7 @@ v3.4.0。支持 Minecraft 26.1～26.3 的 Fabric 模组，部分外观可在玩�
 - **Offline Mode**：断开所有远程同步连接，不使用共享功能，也无法看见别人的装饰品。
 - 模块：Settings → Module Manager。
 
-需要 Java 25、Fabric Loader 0.19.5+ 和 Fabric API。内置地牢需 Fabric Language Kotlin 1.14.2+。独立 Quoi 用 `/quoi`。共享需 [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api)。
+需要 Java 25、Fabric Loader 0.19.5+ 和 Fabric API。内置地牢需 Fabric Language Kotlin 1.14.2+。共享需 [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api)。
 
 ## English
 
@@ -36,7 +36,7 @@ v3.4.0. Fabric cosmetics for Minecraft 26.1–26.3 with optional sync, English a
 
 Features ([√] visible to other mod users):
 
-- **[√] Player Size**: Adjustable proportions and Baity's miniature player model.
+- **[√] Player Size**: Adjustable proportions and an optional miniature player model.
 - **[√] Creature Model**: Choose a vanilla mob appearance shared with other mod users; collisions remain unchanged.
 - **[√] Nick Changer**: Nicknames, segmented gradients, shimmer and independent blocking.
 - **[√] Animation**: 1.7-style blocking, weapon filters, held-item transforms and swing adjustments.
@@ -52,7 +52,7 @@ Features ([√] visible to other mod users):
 - **Offline Mode**: Disconnect all remote synchronization connections. Sharing is disabled, and other players' cosmetics are not shown.
 - Modules: Settings → Module Manager.
 
-Requires Java 25, Fabric Loader 0.19.5+ and Fabric API. Bundled dungeons need Fabric Language Kotlin 1.14.2+. Use `/quoi` for standalone Quoi. Sharing needs [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api).
+Requires Java 25, Fabric Loader 0.19.5+ and Fabric API. Bundled dungeons need Fabric Language Kotlin 1.14.2+. Sharing needs [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api).
 
 采用 / Licensed under **AGPL-3.0-or-later**。部分代码移植自 / Portions ported from [Baity](https://github.com/raueyhs/Baity), originally authored by raueyhs. See [LICENSE](https://github.com/WorksByAI/CustomCosmetics/blob/main/LICENSE) and [NOTICE](https://github.com/WorksByAI/CustomCosmetics/blob/main/NOTICE).
 

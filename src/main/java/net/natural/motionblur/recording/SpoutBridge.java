@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 package net.natural.motionblur.recording;
 
-import net.fabricmc.loader.api.FabricLoader;
+import com.customcosmetics.config.CosmeticsConfigDir;
 import org.lwjgl.opengl.GL11;
 
 import java.io.IOException;
@@ -48,7 +48,7 @@ public final class SpoutBridge {
             } catch (UnsatisfiedLinkError e) {
                 if (!warnedMissingImageNative) {
                     warnedMissingImageNative = true;
-                    System.err.println("[NMB] Spout bridge is missing nSendImage; using fallback output.");
+                    System.err.println("[csb] Spout bridge is missing nSendImage; using fallback output.");
                 }
             }
         }
@@ -63,13 +63,13 @@ public final class SpoutBridge {
         if (!senderOpen) {
             boolean created = nCreateSender(SENDER_NAME, width, height);
             if (!created) {
-                System.err.println("[NMB] Failed to create Spout sender.");
+                System.err.println("[csb] Failed to create Spout sender.");
                 return false;
             }
             senderOpen = true;
             senderWidth = width;
             senderHeight = height;
-            System.out.println("[NMB] Spout sender ready: " + SENDER_NAME + " (" + width + "x" + height + ")");
+            System.out.println("[csb] Spout sender ready: " + SENDER_NAME + " (" + width + "x" + height + ")");
         } else if (senderWidth != width || senderHeight != height) {
             if (!modernBridge) {
                 // Older bridge DLLs resize implicitly from SendTexture.
@@ -77,7 +77,7 @@ public final class SpoutBridge {
                 senderHeight = height;
                 if (!warnedLegacyBridge) {
                     warnedLegacyBridge = true;
-                    System.err.println("[NMB] Old Spout bridge detected; using fallback resize behavior.");
+                    System.err.println("[csb] Old Spout bridge detected; using fallback resize behavior.");
                 }
                 return true;
             }
@@ -88,13 +88,13 @@ public final class SpoutBridge {
             senderHeight = 0;
             boolean recreated = nCreateSender(SENDER_NAME, width, height);
             if (!recreated) {
-                System.err.println("[NMB] Failed to recreate Spout sender after resize.");
+                System.err.println("[csb] Failed to recreate Spout sender after resize.");
                 return false;
             }
             senderOpen = true;
             senderWidth = width;
             senderHeight = height;
-            System.out.println("[NMB] Spout sender recreated after resize: " + SENDER_NAME + " (" + width + "x" + height + ")");
+            System.out.println("[csb] Spout sender recreated after resize: " + SENDER_NAME + " (" + width + "x" + height + ")");
         }
         return true;
     }
@@ -117,7 +117,7 @@ public final class SpoutBridge {
         if (!isWindows()) {
             if (!warnedUnsupportedPlatform) {
                 warnedUnsupportedPlatform = true;
-                System.err.println("[NMB] Spout output is only supported on Windows.");
+                System.err.println("[csb] Spout output is only supported on Windows.");
             }
             return false;
         }
@@ -125,10 +125,7 @@ public final class SpoutBridge {
         if (loadAttempted) return loaded;
         loadAttempted = true;
 
-        Path nativeDir = FabricLoader.getInstance()
-                .getConfigDir()
-                .resolve("naturalmotionblur")
-                .resolve("natives");
+        Path nativeDir = CosmeticsConfigDir.getCosmeticsConfigDir().resolve("motionblur/natives");
 
         try {
             Files.createDirectories(nativeDir);
@@ -143,25 +140,25 @@ public final class SpoutBridge {
             System.load(bridgeDll.toAbsolutePath().toString());
 
             loaded = true;
-            System.out.println("[NMB] Spout bridge loaded from " + nativeDir.toAbsolutePath());
+            System.out.println("[csb] Spout bridge loaded from " + nativeDir.toAbsolutePath());
             try {
                 int bridgeVersion = nBridgeVersion();
                 modernBridge = bridgeVersion >= 37;
-                System.out.println("[NMB] Spout bridge native version: " + bridgeVersion);
+                System.out.println("[csb] Spout bridge native version: " + bridgeVersion);
                 if (!modernBridge) {
-                    System.err.println("[NMB] Spout bridge DLL is too old; Spout output is disabled.");
+                    System.err.println("[csb] Spout bridge DLL is too old; Spout output is disabled.");
                     loaded = false;
                     return false;
                 }
             } catch (UnsatisfiedLinkError e) {
                 modernBridge = false;
                 loaded = false;
-                System.err.println("[NMB] Spout bridge DLL is missing required exports. Rebuild nmb_spout_bridge.dll before packaging.");
+                System.err.println("[csb] Spout bridge DLL is missing required exports. Rebuild nmb_spout_bridge.dll before packaging.");
                 return false;
             }
             return true;
         } catch (Throwable e) {
-            System.err.println("[NMB] Failed to load Spout bridge from bundled natives in "
+            System.err.println("[csb] Failed to load Spout bridge from bundled natives in "
                     + nativeDir.toAbsolutePath() + ": " + e.getMessage());
             loaded = false;
             modernBridge = false;

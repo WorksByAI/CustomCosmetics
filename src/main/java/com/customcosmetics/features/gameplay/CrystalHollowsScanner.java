@@ -261,7 +261,7 @@ final class CrystalHollowsScanner {
     }
 
     private static void announce(Minecraft client, String name, BlockPos position) {
-        ClientUiAccess.chat(client).addClientSystemMessage(MessageUtils.createMessageWithPrefix(name + " · " + position.toShortString()));
+        ClientUiAccess.chat(client).addClientSystemMessage(MessageUtils.createMessageWithPrefix(HollowsMapOverlay.discovery(name, position)));
     }
 
     private static Map<Block, List<Structure>> signatures() {

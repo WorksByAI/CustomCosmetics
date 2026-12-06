@@ -6,6 +6,12 @@ import net.fabricmc.loader.api.FabricLoader;
 public final class IntegratedClientPorts {
     private IntegratedClientPorts() {}
 
+    public static boolean vulkanSpoutExternal() {
+        String setting = System.getProperty("csb.vulkanSpoutExternal");
+        if (setting == null) setting = System.getProperty("naturalmotionblur.vulkanSpoutExternal");
+        return !"false".equalsIgnoreCase(setting);
+    }
+
     public static boolean baityProvidesMotionBlur() {
         return FabricLoader.getInstance().getModContainer("baity")
             .flatMap(mod -> mod.findPath("com/shyeuar/baity/mixin/MotionBlurMixin$LevelRendererMixin.class"))

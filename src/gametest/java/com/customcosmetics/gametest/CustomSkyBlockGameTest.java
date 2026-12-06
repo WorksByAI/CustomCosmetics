@@ -217,13 +217,13 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                 "Interactive Map lost its switch or keybind");
             click(client, "Close on", false);
             check(widget(client, "Close on", false).getMessage().getString().contains("Repress"),
-                "CSB choice did not write to the Quoi setting");
+                "CSB choice did not write to the dungeon setting");
             click(client, "Close on", false);
             click(client, "+ Visuals", false);
             check(widget(client, "Map scale", false) instanceof PinkUi.Slider, "Nested dungeon setting was lost");
             check(!widget(client, "HUD Editor", false).active, "Dungeon HUD Editor is clickable");
             verifyAutoCroesusDefaults(client);
-            verifyQuoiModules();
+            verifyDungeonModules();
             verifyRouteImport();
         });
         context.waitTicks(6);
@@ -263,7 +263,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                 verifyCrystalHollowsScanner(client);
                 verifyMouseRefocus(client);
                 verifyLegacyHeldSkull(client);
-                verifyQuoiItemId();
+                verifyDungeonItemId();
                 verifyAutoClickCommands(client);
                 verifyAutoClickTicks(client);
                 verifyDungeonBreakerAutoClick(client);
@@ -274,7 +274,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             });
             verifyInteractiveMap(context);
             verifyAutoRoutesTrigger(context);
-            context.runOnClient(CustomSkyBlockGameTest::verifyQuoiLeapFixes);
+            context.runOnClient(CustomSkyBlockGameTest::verifyDungeonLeapFixes);
             verifyNetworkChart(context);
             verifyDyeAndZoom(context);
             context.runOnClient(client -> {
@@ -475,18 +475,18 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             range.set().accept(6.0);
             click(client, "Auto Blood Rush", false, ClientInput.MOUSE_RIGHT);
             click(client, "Reset Settings", false);
-            check(range.value().getAsDouble() == 6.0, "First click reset the Quoi setting");
+            check(range.value().getAsDouble() == 6.0, "First click reset the dungeon setting");
         });
         context.waitTicks(10);
         context.runOnClient(client -> {
             click(client, "Confirm Reset", false);
-            check(bloodRushRange().value().getAsDouble() == 5.0, "Quoi setting did not reset");
+            check(bloodRushRange().value().getAsDouble() == 5.0, "Dungeon setting did not reset");
             ClientUiAccess.setScreen(client, null);
         });
     }
 
     private static com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu.Number bloodRushRange() {
-        var module = com.customcosmetics.features.gameplay.QuoiDungeon.menu().modules().stream()
+        var module = com.customcosmetics.features.gameplay.DungeonIntegration.menu().modules().stream()
             .filter(entry -> entry.name().equals("Auto Blood Rush")).findFirst().orElseThrow();
         return (com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu.Number) module.settings().get().stream()
             .filter(control -> control.name().equals("Aura range")).findFirst().orElseThrow().input();
@@ -503,28 +503,28 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
     }
 
-    private static void verifyQuoiItemId() {
+    private static void verifyDungeonItemId() {
         var tool = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE);
         var data = new net.minecraft.nbt.CompoundTag();
         data.putString("id", "DUNGEONBREAKER");
         tool.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(data));
         try {
-            var items = Class.forName("quoi.utils.skyblock.item.ItemUtils");
+            var items = Class.forName("com.customcosmetics.dungeon.utils.skyblock.item.ItemUtils");
             var id = items.getMethod("getSkyblockId", net.minecraft.world.item.ItemStack.class)
                 .invoke(items.getField("INSTANCE").get(null), tool);
-            check("DUNGEONBREAKER".equals(id), "Quoi could not access SkyBlock item custom data");
+            check("DUNGEONBREAKER".equals(id), "Dungeon modules could not access SkyBlock item custom data");
         } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
     }
 
-    private static void verifyQuoiLeapFixes(Minecraft client) {
+    private static void verifyDungeonLeapFixes(Minecraft client) {
         var inventory = client.player.getInventory();
         int selectedSlot = inventory.getSelectedSlot();
         var oldFirst = inventory.getItem(0);
         var oldLast = inventory.getItem(8);
         try {
-            var island = Class.forName("quoi.api.skyblock.location.Island");
-            var area = Class.forName("quoi.api.skyblock.location.Location").getDeclaredField("currentArea");
-            var manager = Class.forName("quoi.utils.skyblock.player.LeapManager");
+            var island = Class.forName("com.customcosmetics.dungeon.api.skyblock.location.Island");
+            var area = Class.forName("com.customcosmetics.dungeon.api.skyblock.location.Location").getDeclaredField("currentArea");
+            var manager = Class.forName("com.customcosmetics.dungeon.utils.skyblock.player.LeapManager");
             var cooldownField = manager.getDeclaredField("cooldowns");
             var selectLeap = manager.getDeclaredMethod("selectLeapId", net.minecraft.world.entity.player.Inventory.class);
             var use = Minecraft.class.getDeclaredMethod("startUseItem");
@@ -541,7 +541,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                 use.invoke(client);
                 check(Integer.valueOf(47).equals(cooldowns.get("INFINITE_SPIRIT_LEAP")), "Native right click did not start its own cooldown");
                 check("SPIRIT_LEAP".equals(selectLeap.invoke(instance, inventory)), "Available Spirit Leap in the ninth slot was skipped");
-                var serverTick = Class.forName("quoi.api.events.TickEvent$Server");
+                var serverTick = Class.forName("com.customcosmetics.dungeon.api.events.TickEvent$Server");
                 serverTick.getMethod("post").invoke(serverTick.getConstructor(int.class).newInstance(1));
                 use.invoke(client);
                 check(Integer.valueOf(46).equals(cooldowns.get("INFINITE_SPIRIT_LEAP")), "Repeated click restarted an active cooldown");
@@ -551,28 +551,28 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                     && Integer.valueOf(46).equals(cooldowns.get("INFINITE_SPIRIT_LEAP")), "Spirit Leap cooldowns were mixed");
                 verifyTerminalLeapDelay();
                 verifyFirstDragonLeap();
-                var abilities = Class.forName("quoi.module.impl.dungeon.DungeonAbilities");
+                var abilities = Class.forName("com.customcosmetics.dungeon.module.impl.dungeon.DungeonAbilities");
                 var triggers = abilities.getDeclaredField("ultTriggers");
                 triggers.setAccessible(true);
                 var goldor = ((Map<?, ?>) triggers.get(null)).get("[BOSS] Goldor: You have done it, you destroyed the factory…");
-                var healer = Class.forName("quoi.api.skyblock.dungeon.enums.DungeonClass").getField("Healer").get(null);
+                var healer = Class.forName("com.customcosmetics.dungeon.api.skyblock.dungeon.enums.DungeonClass").getField("Healer").get(null);
                 check(java.util.Set.of(healer).equals(goldor), "Goldor still triggers Tank or lost Healer");
             } finally {
                 cooldowns.clear();
                 area.set(null, oldArea);
             }
         } catch (ReflectiveOperationException error) {
-            throw new AssertionError("Could not exercise the Quoi leap fixes", error);
+            throw new AssertionError("Could not exercise the dungeon leap fixes", error);
         } finally {
             inventory.setItem(0, oldFirst);
             inventory.setItem(8, oldLast);
             inventory.setSelectedSlot(selectedSlot);
         }
-        System.out.println("CSB_QUOI_LEAP_TERMINALS_GOLDOR_OK");
+        System.out.println("CSB_DUNGEON_LEAP_TERMINALS_GOLDOR_OK");
     }
 
     private static void verifyFirstDragonLeap() throws ReflectiveOperationException {
-        var leaps = Class.forName("quoi.module.impl.floor7.autoleap.Leaps");
+        var leaps = Class.forName("com.customcosmetics.dungeon.module.impl.floor7.autoleap.Leaps");
         var module = leaps.getField("INSTANCE").get(null);
         var autoField = leaps.getDeclaredField("autoLeap");
         autoField.setAccessible(true);
@@ -583,10 +583,10 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         check(Boolean.FALSE.equals(target.getClass().getMethod("getEnabled").invoke(target)), "Dragon Auto Leap defaults to on");
         var died = auto.getClass().getDeclaredField("firstDragonDied");
         died.setAccessible(true);
-        var dragon = Class.forName("quoi.api.skyblock.dungeon.dragons.WitherDragon");
-        var event = Class.forName("quoi.api.events.DungeonEvent$Dragon$Death");
+        var dragon = Class.forName("com.customcosmetics.dungeon.api.skyblock.dungeon.dragons.WitherDragon");
+        var event = Class.forName("com.customcosmetics.dungeon.api.events.DungeonEvent$Dragon$Death");
         var reason = Class.forName(event.getName() + "$Reason");
-        var constructor = event.getConstructor(dragon, reason, Class.forName("quoi.utils.DualTime"));
+        var constructor = event.getConstructor(dragon, reason, Class.forName("com.customcosmetics.dungeon.utils.DualTime"));
         var post = event.getMethod("post");
         var red = dragon.getField("Red").get(null);
         boolean enabled = (boolean) leaps.getMethod("getEnabled").invoke(module);
@@ -601,7 +601,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             auto.getClass().getMethod("reset").invoke(auto);
             if (!enabled) toggle.invoke(module);
         }
-        System.out.println("CSB_QUOI_FIRST_DRAGON_EVENT_OK");
+        System.out.println("CSB_DUNGEON_FIRST_DRAGON_EVENT_OK");
     }
 
     private static net.minecraft.world.item.ItemStack skyBlockPaper(String id) {
@@ -613,20 +613,20 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
     }
 
     private static void verifyTerminalLeapDelay() throws ReflectiveOperationException {
-        var type = Class.forName("quoi.module.impl.floor7.Terminals");
+        var type = Class.forName("com.customcosmetics.dungeon.module.impl.floor7.Terminals");
         var terminal = type.getField("INSTANCE").get(null);
         var toggle = type.getMethod("toggle");
         boolean wasEnabled = (boolean) type.getMethod("getEnabled").invoke(terminal);
         var setting = type.getMethod("getSettingByName", String.class).invoke(terminal, "Leap delay ticks");
         var read = setting.getClass().getMethod("read", com.google.gson.JsonElement.class);
         var saved = setting.getClass().getMethod("write").invoke(setting);
-        var ticks = Class.forName("quoi.api.events.core.EventDispatcher").getDeclaredField("totalTicks");
+        var ticks = Class.forName("com.customcosmetics.dungeon.api.events.core.EventDispatcher").getDeclaredField("totalTicks");
         var waiting = type.getDeclaredMethod("waitingAfterLeap");
         ticks.setAccessible(true);
         waiting.setAccessible(true);
         int oldTicks = ticks.getInt(null);
         try {
-            var config = Class.forName("quoi.config.Config");
+            var config = Class.forName("com.customcosmetics.dungeon.config.Config");
             var migrate = config.getDeclaredMethod("migrateTerminalLeapDelay", com.google.gson.JsonElement.class);
             migrate.setAccessible(true);
             migrate.invoke(config.getField("INSTANCE").get(null),
@@ -639,10 +639,10 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                 "Old disabled delay was enabled during migration");
             read.invoke(setting, new com.google.gson.JsonPrimitive(10));
             if (!wasEnabled) toggle.invoke(terminal);
-            var teammate = Class.forName("quoi.api.skyblock.dungeon.enums.DungeonPlayer");
+            var teammate = Class.forName("com.customcosmetics.dungeon.api.skyblock.dungeon.enums.DungeonPlayer");
             var companion = teammate.getField("Companion").get(null);
             var target = companion.getClass().getMethod("getEMPTY").invoke(companion);
-            var leap = Class.forName("quoi.api.events.SkyblockPlayerEvent$Leap");
+            var leap = Class.forName("com.customcosmetics.dungeon.api.events.SkyblockPlayerEvent$Leap");
             leap.getMethod("post").invoke(leap.getConstructor(teammate).newInstance(target));
             ticks.setInt(null, oldTicks + 9);
             check((boolean) waiting.invoke(terminal), "Terminal opened before the configured tick delay");
@@ -660,13 +660,13 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         int key = com.mojang.blaze3d.platform.InputConstants.getKey("key.keyboard.j").getValue();
         context.runOnClient(client -> {
             try {
-                var location = Class.forName("quoi.api.skyblock.location.Location");
-                var island = Class.forName("quoi.api.skyblock.location.Island");
+                var location = Class.forName("com.customcosmetics.dungeon.api.skyblock.location.Location");
+                var island = Class.forName("com.customcosmetics.dungeon.api.skyblock.location.Island");
                 var area = location.getDeclaredField("currentArea");
                 area.setAccessible(true);
                 area.set(null, island.getField("Dungeon").get(null));
 
-                var mapType = Class.forName("quoi.module.impl.dungeon.autoclear.impl.InteractiveMap");
+                var mapType = Class.forName("com.customcosmetics.dungeon.module.impl.dungeon.autoclear.impl.InteractiveMap");
                 var map = mapType.getField("INSTANCE").get(null);
                 var setting = mapType.getMethod("getSettingByName", String.class);
                 var open = setting.invoke(map, "Open key");
@@ -681,7 +681,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             }
         });
         context.waitFor(client -> ClientUiAccess.screen(client) != null
-            && ClientUiAccess.screen(client).getTitle().getString().equals("quoi clear map"), 30);
+            && ClientUiAccess.screen(client).getTitle().getString().equals("CustomSkyBlock Dungeon Map"), 30);
         context.waitTicks(2);
         context.runOnClient(client -> sendKey(client, key, com.mojang.blaze3d.platform.InputConstants.RELEASE));
         context.waitFor(client -> ClientUiAccess.screen(client) == null, 30);
@@ -691,7 +691,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
     private static void verifyAutoRoutesTrigger(ClientGameTestContext context) {
         context.runOnClient(client -> {
             try {
-                String tiles = "quoi.api.skyblock.dungeon.odonscanning.tiles.";
+                String tiles = "com.customcosmetics.dungeon.api.skyblock.dungeon.odonscanning.tiles.";
                 var roomData = Class.forName(tiles + "RoomData");
                 var roomType = Class.forName(tiles + "RoomType");
                 var roomState = Class.forName(tiles + "RoomState");
@@ -705,10 +705,10 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                     .newInstance(rotation.getField("NORTH").get(null), data, net.minecraft.core.BlockPos.ZERO, new java.util.HashSet<>());
                 roomClass.getMethod("setHighestBlock", Integer.class).invoke(room, 70);
 
-                var routeType = Class.forName("quoi.module.impl.dungeon.autoclear.impl.AutoRoutes");
+                var routeType = Class.forName("com.customcosmetics.dungeon.module.impl.dungeon.autoclear.impl.AutoRoutes");
                 var routes = routeType.getField("INSTANCE").get(null);
                 var routeNodes = routeType.getMethod("getRouteNodes").invoke(routes);
-                var nodeType = Class.forName("quoi.api.autoroutes.nodes.RotateNode");
+                var nodeType = Class.forName("com.customcosmetics.dungeon.api.autoroutes.nodes.RotateNode");
                 var node = nodeType.getConstructor().newInstance();
                 var position = client.player.position();
                 float yaw = client.player.getYRot();
@@ -719,11 +719,11 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                     .invoke(routeNodes, fixture, new java.util.ArrayList<>(List.of(node)));
                 boolean wasEnabled = (boolean) routeType.getMethod("getEnabled").invoke(routes);
                 if (!wasEnabled) routeType.getMethod("toggle").invoke(routes);
-                var roomEnter = Class.forName("quoi.api.events.DungeonEvent$Room$Enter");
+                var roomEnter = Class.forName("com.customcosmetics.dungeon.api.events.DungeonEvent$Room$Enter");
                 try {
                     roomEnter.getMethod("post").invoke(roomEnter.getConstructor(roomClass).newInstance(room));
                     check(position.equals(nodeType.getMethod("getPos").invoke(node)), "Auto Routes did not cache the room's route");
-                    var tick = Class.forName("quoi.api.events.TickEvent$Start");
+                    var tick = Class.forName("com.customcosmetics.dungeon.api.events.TickEvent$Start");
                     tick.getMethod("post").invoke(tick.getConstructor().newInstance());
                     check((boolean) nodeType.getMethod("getTriggered").invoke(node) && Math.abs(client.player.getYRot() - 73) < .01,
                         "Auto Routes did not execute its rotation node");
@@ -736,10 +736,10 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                     routeNodes.getClass().getMethod("remove", Object.class).invoke(routeNodes, fixture);
                     client.player.setYRot(yaw);
                     client.player.setXRot(pitch);
-                    var location = Class.forName("quoi.api.skyblock.location.Location");
+                    var location = Class.forName("com.customcosmetics.dungeon.api.skyblock.location.Location");
                     var area = location.getDeclaredField("currentArea");
                     area.setAccessible(true);
-                    area.set(null, Class.forName("quoi.api.skyblock.location.Island").getField("SinglePlayer").get(null));
+                    area.set(null, Class.forName("com.customcosmetics.dungeon.api.skyblock.location.Island").getField("SinglePlayer").get(null));
                 }
             } catch (ReflectiveOperationException error) {
                 throw new AssertionError("Could not set up the Auto Routes room", error);
@@ -752,7 +752,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                                                 String fixture, Class<?> roomClass, Object room, Object rotate)
         throws ReflectiveOperationException {
         var settings = (List<?>) routeType.getMethod("getSettings").invoke(routes);
-        var settingClass = Class.forName("quoi.module.settings.Setting");
+        var settingClass = Class.forName("com.customcosmetics.dungeon.module.settings.Setting");
         var getName = settingClass.getMethod("getName");
         var toggles = new java.util.LinkedHashMap<Object, Boolean>();
         for (Object setting : settings) {
@@ -762,16 +762,16 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         }
         check(toggles.size() == 2, "Auto Routes recovery settings missing");
 
-        var nodeType = Class.forName("quoi.api.autoroutes.RouteNode");
-        var chain = Class.forName("quoi.api.autoroutes.RouteChain").getConstructor(String.class, int.class);
-        var secret = Class.forName("quoi.api.autoroutes.awaits.SecretAwait").getConstructor(int.class).newInstance(1);
-        var item = Class.forName("quoi.api.autoroutes.nodes.UseItemNode").getConstructor().newInstance();
+        var nodeType = Class.forName("com.customcosmetics.dungeon.api.autoroutes.RouteNode");
+        var chain = Class.forName("com.customcosmetics.dungeon.api.autoroutes.RouteChain").getConstructor(String.class, int.class);
+        var secret = Class.forName("com.customcosmetics.dungeon.api.autoroutes.awaits.SecretAwait").getConstructor(int.class).newInstance(1);
+        var item = Class.forName("com.customcosmetics.dungeon.api.autoroutes.nodes.UseItemNode").getConstructor().newInstance();
         item.getClass().getMethod("setItem", String.class).invoke(item, "CSB_FIXTURE_MISSING_ITEM");
         nodeType.getMethod("setRelative", net.minecraft.world.phys.Vec3.class).invoke(item, client.player.position());
         nodeType.getMethod("setChain", chain.getDeclaringClass()).invoke(rotate, chain.newInstance("test", 0));
         nodeType.getMethod("setChain", chain.getDeclaringClass()).invoke(item, chain.newInstance("test", 1));
         nodeType.getMethod("setAwaits", List.class).invoke(rotate, new java.util.ArrayList<>(List.of(secret)));
-        var warpType = Class.forName("quoi.api.autoroutes.nodes.EtherwarpNode");
+        var warpType = Class.forName("com.customcosmetics.dungeon.api.autoroutes.nodes.EtherwarpNode");
         var warp = warpType.getConstructor().newInstance();
         var decoy = warpType.getConstructor().newInstance();
         var vec = net.minecraft.world.phys.Vec3.class;
@@ -788,9 +788,9 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         warpType.getMethod("setTarget", vec).invoke(warp, targetRelative);
         warpType.getMethod("setTarget", vec).invoke(decoy, targetRelative);
 
-        var tick = Class.forName("quoi.api.events.TickEvent$Start").getConstructor();
+        var tick = Class.forName("com.customcosmetics.dungeon.api.events.TickEvent$Start").getConstructor();
         var post = tick.getDeclaringClass().getMethod("post");
-        var click = Class.forName("quoi.api.events.MouseEvent$Click").getConstructor(int.class, boolean.class);
+        var click = Class.forName("com.customcosmetics.dungeon.api.events.MouseEvent$Click").getConstructor(int.class, boolean.class);
         var history = net.minecraft.client.gui.components.ChatComponent.class.getDeclaredField("allMessages");
         history.setAccessible(true);
         var getSetting = routeType.getMethod("getSettingByName", String.class);
@@ -909,9 +909,9 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
     private static void verifyAutoRouteBlast(Minecraft client, Class<?> routeType, Object routes, Object routeNodes,
                                             String fixture, Class<?> roomClass, Object room, java.lang.reflect.Field history)
         throws ReflectiveOperationException {
-        var boom = Class.forName("quoi.api.autoroutes.nodes.BoomNode");
+        var boom = Class.forName("com.customcosmetics.dungeon.api.autoroutes.nodes.BoomNode");
         var node = boom.getConstructor().newInstance();
-        var warpType = Class.forName("quoi.api.autoroutes.nodes.EtherwarpNode");
+        var warpType = Class.forName("com.customcosmetics.dungeon.api.autoroutes.nodes.EtherwarpNode");
         var warp = warpType.getConstructor().newInstance();
         var position = client.player.position();
         var vec = net.minecraft.world.phys.Vec3.class;
@@ -931,7 +931,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         var inventory = client.player.getInventory();
         int slot = inventory.getSelectedSlot();
         var held = inventory.getItem(slot);
-        var tick = Class.forName("quoi.api.events.TickEvent$Start").getConstructor();
+        var tick = Class.forName("com.customcosmetics.dungeon.api.events.TickEvent$Start").getConstructor();
         var post = tick.getDeclaringClass().getMethod("post");
         try {
             inventory.setItem(slot, routeItem("SUPERBOOM_TNT"));
@@ -960,7 +960,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
     private static void verifyEtherwarpOnlyRouteStart(Minecraft client, Class<?> routeType, Object routes, Object routeNodes,
                                                      String fixture, Class<?> roomClass, Object room, Object node)
         throws ReflectiveOperationException {
-        var settingType = Class.forName("quoi.module.settings.Setting");
+        var settingType = Class.forName("com.customcosmetics.dungeon.module.settings.Setting");
         var getName = settingType.getMethod("getName");
         Object gate = null;
         for (Object setting : (List<?>) routeType.getMethod("getSettings").invoke(routes)) {
@@ -969,11 +969,11 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         check(gate != null, "Missing Etherwarp-only start setting");
         var set = gate.getClass().getMethod("setEnabled", boolean.class);
         var wasEnabled = (boolean) gate.getClass().getMethod("getEnabled").invoke(gate);
-        var tick = Class.forName("quoi.api.events.TickEvent$Start").getConstructor();
+        var tick = Class.forName("com.customcosmetics.dungeon.api.events.TickEvent$Start").getConstructor();
         var post = tick.getDeclaringClass().getMethod("post");
-        var click = Class.forName("quoi.api.events.MouseEvent$Click").getConstructor(int.class, boolean.class);
-        var sent = Class.forName("quoi.api.events.PacketEvent$Sent").getConstructor(net.minecraft.network.protocol.Packet.class);
-        var received = Class.forName("quoi.api.events.PacketEvent$Received").getConstructor(net.minecraft.network.protocol.Packet.class);
+        var click = Class.forName("com.customcosmetics.dungeon.api.events.MouseEvent$Click").getConstructor(int.class, boolean.class);
+        var sent = Class.forName("com.customcosmetics.dungeon.api.events.PacketEvent$Sent").getConstructor(net.minecraft.network.protocol.Packet.class);
+        var received = Class.forName("com.customcosmetics.dungeon.api.events.PacketEvent$Received").getConstructor(net.minecraft.network.protocol.Packet.class);
         var relative = node.getClass().getMethod("setRelative", net.minecraft.world.phys.Vec3.class);
         var triggered = node.getClass().getMethod("getTriggered");
         var update = routeType.getMethod("updateCache", roomClass);
@@ -1020,12 +1020,12 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             check((boolean) triggered.invoke(node), "A confirmed manual Etherwarp did not start the route");
 
             update.invoke(routes, room);
-            var vec = Class.forName("quoi.api.vec.MutableVec3");
+            var vec = Class.forName("com.customcosmetics.dungeon.api.vec.MutableVec3");
             var expectMapEtherwarp = java.util.Arrays.stream(routeType.getMethods())
                 .filter(method -> method.getName().startsWith("expectMapEtherwarp"))
                 .findFirst().orElseThrow();
             expectMapEtherwarp.invoke(routes, vec.getConstructor(net.minecraft.world.phys.Vec3.class).newInstance(landing));
-            var executorType = Class.forName("quoi.module.impl.dungeon.autoclear.executor.ClearExecutor");
+            var executorType = Class.forName("com.customcosmetics.dungeon.module.impl.dungeon.autoclear.executor.ClearExecutor");
             var busy = executorType.getDeclaredField("active");
             busy.setAccessible(true);
             try {
@@ -1054,9 +1054,9 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
 
     private static void verifyAutoRouteBat(Minecraft client, Class<?> routeType, Object routes, Object routeNodes,
                                           String fixture, Class<?> roomClass, Object room) throws ReflectiveOperationException {
-        var type = Class.forName("quoi.api.autoroutes.nodes.UseItemNode");
+        var type = Class.forName("com.customcosmetics.dungeon.api.autoroutes.nodes.UseItemNode");
         var node = type.getConstructor().newInstance();
-        var secret = Class.forName("quoi.api.autoroutes.awaits.SecretAwait").getConstructor(int.class).newInstance(1);
+        var secret = Class.forName("com.customcosmetics.dungeon.api.autoroutes.awaits.SecretAwait").getConstructor(int.class).newInstance(1);
         type.getMethod("setItem", String.class).invoke(node, "STARRED_BAT_WAND");
         type.getMethod("setAwaits", List.class).invoke(node, new java.util.ArrayList<>(List.of(secret)));
         placeAutoRouteNode(client, routeType, routes, routeNodes, fixture, roomClass, room, node);
@@ -1064,14 +1064,14 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         int originalSlot = inventory.getSelectedSlot();
         int wandSlot = (originalSlot + 1) % 9;
         var original = inventory.getItem(wandSlot);
-        var tick = Class.forName("quoi.api.events.TickEvent$Start").getConstructor();
+        var tick = Class.forName("com.customcosmetics.dungeon.api.events.TickEvent$Start").getConstructor();
         var post = tick.getDeclaringClass().getMethod("post");
         try {
             inventory.setItem(wandSlot, routeItem("BAT_WAND"));
             post.invoke(tick.newInstance());
             check(inventory.getSelectedSlot() == wandSlot && !(boolean) type.getMethod("getTriggered").invoke(node),
                 "Bat node did not select the regular Spirit Sceptre before waiting for the secret");
-            var bat = Class.forName("quoi.api.events.DungeonEvent$Secret$Bat").getConstructor();
+            var bat = Class.forName("com.customcosmetics.dungeon.api.events.DungeonEvent$Secret$Bat").getConstructor();
             post.invoke(bat.newInstance());
             post.invoke(tick.newInstance());
             check((boolean) type.getMethod("getTriggered").invoke(node), "Bat node did not finish after its secret event");
@@ -1083,9 +1083,9 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
 
     private static void verifyAutoRouteChainedWarp(Minecraft client, Class<?> routeType, Object routes, Object routeNodes,
                                                   String fixture, Class<?> roomClass, Object room) throws ReflectiveOperationException {
-        var warpType = Class.forName("quoi.api.autoroutes.nodes.EtherwarpNode");
+        var warpType = Class.forName("com.customcosmetics.dungeon.api.autoroutes.nodes.EtherwarpNode");
         var warp = warpType.getConstructor().newInstance();
-        var rotateType = Class.forName("quoi.api.autoroutes.nodes.RotateNode");
+        var rotateType = Class.forName("com.customcosmetics.dungeon.api.autoroutes.nodes.RotateNode");
         var rotate = rotateType.getConstructor().newInstance();
         var originalPos = client.player.position();
         var block = net.minecraft.core.BlockPos.containing(originalPos).offset(4, 6, 0);
@@ -1101,14 +1101,14 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         var originalInput = playerInput.get(client.player);
         var vec = net.minecraft.world.phys.Vec3.class;
         var relative = roomClass.getMethod("getRelativeCoords", vec);
-        var tick = Class.forName("quoi.api.events.TickEvent$Start").getConstructor();
+        var tick = Class.forName("com.customcosmetics.dungeon.api.events.TickEvent$Start").getConstructor();
         var post = tick.getDeclaringClass().getMethod("post");
         try {
             client.player.setPos(origin);
             client.level.setBlock(block, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
             inventory.setItem(slot, routeItem("ASPECT_OF_THE_END", true));
             playerInput.set(client.player, new net.minecraft.world.entity.player.Input(false, false, false, false, false, true, false));
-            var teleport = Class.forName("quoi.utils.skyblock.item.TeleportUtils");
+            var teleport = Class.forName("com.customcosmetics.dungeon.utils.skyblock.item.TeleportUtils");
             var hit = teleport.getMethod("traverseVoxels", vec, vec, boolean.class)
                 .invoke(teleport.getField("INSTANCE").get(null), origin.add(0, 1.27, 0), target, true);
             check(block.equals(hit.getClass().getMethod("getPos").invoke(hit)), "A vertical ray stalled on the integer X/Z boundary");
@@ -1143,11 +1143,11 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
     private static void verifyAutoRouteBreakerHandoff(Minecraft client, Class<?> routeType, Object routes, Object routeNodes,
                                                       String fixture, Class<?> roomClass, Object room, java.lang.reflect.Field history)
         throws ReflectiveOperationException {
-        var breakerType = Class.forName("quoi.api.autoroutes.nodes.BreakerNode");
+        var breakerType = Class.forName("com.customcosmetics.dungeon.api.autoroutes.nodes.BreakerNode");
         var breaker = breakerType.getConstructor().newInstance();
-        var warpType = Class.forName("quoi.api.autoroutes.nodes.EtherwarpNode");
+        var warpType = Class.forName("com.customcosmetics.dungeon.api.autoroutes.nodes.EtherwarpNode");
         var warp = warpType.getConstructor().newInstance();
-        var raycast = Class.forName("quoi.api.autoroutes.awaits.RaycastAwait").getConstructor().newInstance();
+        var raycast = Class.forName("com.customcosmetics.dungeon.api.autoroutes.awaits.RaycastAwait").getConstructor().newInstance();
         var vec = net.minecraft.world.phys.Vec3.class;
         var blockType = net.minecraft.core.BlockPos.class;
         var relative = roomClass.getMethod("getRelativeCoords", vec);
@@ -1160,7 +1160,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         var target = new net.minecraft.world.phys.Vec3(destination.getX() + .25, destination.getY() + .5, destination.getZ() + .02);
         var positions = List.of(broken, cover, destination);
         var originalBlocks = positions.stream().map(client.level::getBlockState).toList();
-        var tick = Class.forName("quoi.api.events.TickEvent$Start").getConstructor();
+        var tick = Class.forName("com.customcosmetics.dungeon.api.events.TickEvent$Start").getConstructor();
         var post = tick.getDeclaringClass().getMethod("post");
         try {
             client.player.setPos(origin);
@@ -1183,7 +1183,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             post.invoke(tick.newInstance());
             check((boolean) breakerType.getMethod("getTriggered").invoke(breaker), "Dungeonbreaker did not see the final block disappear");
             post.invoke(tick.newInstance());
-            var teleport = Class.forName("quoi.utils.skyblock.item.TeleportUtils");
+            var teleport = Class.forName("com.customcosmetics.dungeon.utils.skyblock.item.TeleportUtils");
             var etherRaycast = teleport.getMethod("traverseVoxels", vec, vec, boolean.class);
             var eye = origin.add(0, 1.27, 0);
             Object centerHit = etherRaycast.invoke(teleport.getField("INSTANCE").get(null), eye,
@@ -1206,28 +1206,28 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         var previous = routeNodes.getClass().getMethod("get", Object.class).invoke(routeNodes, roomName);
         var originalData = roomClass.getMethod("getData").invoke(room);
         var roomData = originalData.getClass();
-        var roomType = Class.forName("quoi.api.skyblock.dungeon.odonscanning.tiles.RoomType");
-        var roomState = Class.forName("quoi.api.skyblock.dungeon.odonscanning.tiles.RoomState");
+        var roomType = Class.forName("com.customcosmetics.dungeon.api.skyblock.dungeon.odonscanning.tiles.RoomType");
+        var roomState = Class.forName("com.customcosmetics.dungeon.api.skyblock.dungeon.odonscanning.tiles.RoomState");
         var puzzleData = roomData.getConstructor(String.class, roomType, List.class, int.class, int.class, int.class,
             roomState, String.class).newInstance(roomName, roomType.getField("PUZZLE").get(null),
             List.of(1), 0, 2, 0, roomState.getField("DISCOVERED").get(null), "1x1");
         var setData = roomClass.getMethod("setData", roomData);
-        var puzzle = Class.forName("quoi.api.skyblock.dungeon.enums.Puzzle");
-        var status = Class.forName("quoi.api.skyblock.dungeon.enums.PuzzleStatus");
+        var puzzle = Class.forName("com.customcosmetics.dungeon.api.skyblock.dungeon.enums.Puzzle");
+        var status = Class.forName("com.customcosmetics.dungeon.api.skyblock.dungeon.enums.PuzzleStatus");
         var ttt = puzzle.getField("TTT").get(null);
         var setStatus = puzzle.getMethod("setStatus", status);
         var previousStatus = puzzle.getMethod("getStatus").invoke(ttt);
         try {
             setData.invoke(room, puzzleData);
             setStatus.invoke(ttt, Class.forName(status.getName() + "$Incomplete").getField("INSTANCE").get(null));
-            var type = Class.forName("quoi.api.autoroutes.nodes.EtherwarpNode");
+            var type = Class.forName("com.customcosmetics.dungeon.api.autoroutes.nodes.EtherwarpNode");
             var node = type.getConstructor().newInstance();
-            var raycast = Class.forName("quoi.api.autoroutes.awaits.RaycastAwait").getConstructor().newInstance();
+            var raycast = Class.forName("com.customcosmetics.dungeon.api.autoroutes.awaits.RaycastAwait").getConstructor().newInstance();
             var vec = net.minecraft.world.phys.Vec3.class;
             type.getMethod("setTarget", vec).invoke(node, client.player.position().add(150, 0, 0));
             type.getMethod("setAwaits", List.class).invoke(node, new java.util.ArrayList<>(List.of(raycast)));
             placeAutoRouteNode(client, routeType, routes, routeNodes, roomName, roomClass, room, node);
-            var tick = Class.forName("quoi.api.events.TickEvent$Start").getConstructor();
+            var tick = Class.forName("com.customcosmetics.dungeon.api.events.TickEvent$Start").getConstructor();
             var post = tick.getDeclaringClass().getMethod("post");
             post.invoke(tick.newInstance());
             expireAutoRouteWait(routeType, routes);
@@ -1265,19 +1265,19 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         throws ReflectiveOperationException {
         var originalData = roomClass.getMethod("getData").invoke(room);
         var dataType = originalData.getClass();
-        var roomType = Class.forName("quoi.api.skyblock.dungeon.odonscanning.tiles.RoomType");
-        var roomState = Class.forName("quoi.api.skyblock.dungeon.odonscanning.tiles.RoomState");
+        var roomType = Class.forName("com.customcosmetics.dungeon.api.skyblock.dungeon.odonscanning.tiles.RoomType");
+        var roomState = Class.forName("com.customcosmetics.dungeon.api.skyblock.dungeon.odonscanning.tiles.RoomState");
         var data = dataType.getConstructor(String.class, roomType, List.class, int.class, int.class, int.class, roomState, String.class)
             .newInstance("Water Board", roomType.getField("PUZZLE").get(null), List.of(1), 0, 0, 0,
                 roomState.getField("DISCOVERED").get(null), "1x1");
         var setData = roomClass.getMethod("setData", dataType);
-        var puzzleType = Class.forName("quoi.module.impl.dungeon.puzzlesolvers.PuzzleSolvers");
+        var puzzleType = Class.forName("com.customcosmetics.dungeon.module.impl.dungeon.puzzlesolvers.PuzzleSolvers");
         var puzzles = puzzleType.getField("INSTANCE").get(null);
         var toggle = puzzleType.getMethod("toggle");
         boolean wasEnabled = (boolean) puzzleType.getMethod("getEnabled").invoke(puzzles);
         if (!wasEnabled) toggle.invoke(puzzles);
 
-        var boardType = Class.forName("quoi.module.impl.dungeon.puzzlesolvers.impl.WaterBoardSolver");
+        var boardType = Class.forName("com.customcosmetics.dungeon.module.impl.dungeon.puzzlesolvers.impl.WaterBoardSolver");
         var board = boardType.getField("INSTANCE").get(null);
         var pattern = boardType.getDeclaredField("patternIdentifier");
         var paused = boardType.getDeclaredField("paused");
@@ -1288,9 +1288,9 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         var getPlan = boardType.getDeclaredMethod("getSolutionList");
         scan.setAccessible(true);
         getPlan.setAccessible(true);
-        var roomEvent = Class.forName("quoi.api.events.DungeonEvent$Room$Enter").getConstructor(roomClass);
+        var roomEvent = Class.forName("com.customcosmetics.dungeon.api.events.DungeonEvent$Room$Enter").getConstructor(roomClass);
         var post = roomEvent.getDeclaringClass().getMethod("post");
-        var packetEvent = Class.forName("quoi.api.events.PacketEvent$ReceivedPost").getConstructor(net.minecraft.network.protocol.Packet.class);
+        var packetEvent = Class.forName("com.customcosmetics.dungeon.api.events.PacketEvent$ReceivedPost").getConstructor(net.minecraft.network.protocol.Packet.class);
         var blockType = net.minecraft.core.BlockPos.class;
         var real = roomClass.getMethod("getRealCoords", blockType);
         var levers = new java.util.ArrayList<net.minecraft.core.BlockPos>();
@@ -1354,11 +1354,11 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             new net.minecraft.world.entity.PositionMoveRotation(position, net.minecraft.world.phys.Vec3.ZERO, 0, 0), java.util.Set.of());
     }
 
-    private static void verifyQuoiModules() {
+    private static void verifyDungeonModules() {
         try {
-            var klass = Class.forName("quoi.module.ModuleManager");
+            var klass = Class.forName("com.customcosmetics.dungeon.module.ModuleManager");
             var modules = (java.util.List<?>) klass.getMethod("getModules").invoke(klass.getField("INSTANCE").get(null));
-            var moduleClass = Class.forName("quoi.module.Module");
+            var moduleClass = Class.forName("com.customcosmetics.dungeon.module.Module");
             var label = moduleClass.getMethod("getName");
             var settings = moduleClass.getMethod("getSettings");
             var names = new java.util.HashSet<String>();
@@ -1378,7 +1378,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
     @SuppressWarnings("unchecked")
     private static void verifyAutoCroesusDefaults(Minecraft client) {
         try {
-            var type = Class.forName("quoi.module.impl.dungeon.AutoCroesus");
+            var type = Class.forName("com.customcosmetics.dungeon.module.impl.dungeon.AutoCroesus");
             var module = type.getField("INSTANCE").get(null);
             var setting = type.getMethod("getSettingByName", String.class).invoke(module, "Always buy");
             var list = (List<String>) setting.getClass().getMethod("getValue").invoke(setting);
@@ -1418,10 +1418,10 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
 
     private static void verifyRouteImport() {
         try {
-            var importer = Class.forName("quoi.api.autoroutes.converters.RouteImport");
+            var importer = Class.forName("com.customcosmetics.dungeon.api.autoroutes.converters.RouteImport");
             var instance = importer.getField("INSTANCE").get(null);
             var read = importer.getMethod("read", File.class);
-            var config = Class.forName("quoi.config.ConfigSystem");
+            var config = Class.forName("com.customcosmetics.dungeon.config.ConfigSystem");
             var gson = (Gson) config.getMethod("getGson").invoke(config.getField("INSTANCE").get(null));
             Path input = Path.of("rsa-route-fixture.json");
             Files.writeString(input, """
@@ -1448,13 +1448,13 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             Path nativeFile = Path.of("native-route-fixture.json");
             Files.writeString(nativeFile, nativeJson);
             var reloaded = (Map<?, ?>) read.invoke(instance, nativeFile.toFile());
-            check(gson.toJson(reloaded).equals(nativeJson), "Imported routes did not round-trip in Quoi's format");
+            check(gson.toJson(reloaded).equals(nativeJson), "Imported routes did not round-trip in the dungeon format");
             Path supplied = Path.of("rsa-import-probe.json");
             if (Files.isRegularFile(supplied)) {
                 var imported = (Map<?, ?>) read.invoke(instance, supplied.toFile());
                 long count = imported.values().stream().mapToLong(nodesInRoom -> ((List<?>) nodesInRoom).size()).sum();
                 check(imported.size() == 120 && count == 1851, "Some routes or nodes in the original pack were lost");
-                Path converted = Path.of("routes-quoi.json");
+                Path converted = Path.of("routes-csb.json");
                 Files.writeString(converted, gson.toJson(imported));
                 check(gson.toJson(read.invoke(instance, converted.toFile())).equals(gson.toJson(imported)),
                     "Converted route pack did not round-trip");

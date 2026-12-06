@@ -36,7 +36,7 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
             ConfigManager.offlineMode = true;
             verify(ClientEdition.installed() == ClientEdition.LEGIT, "Wrong test edition");
             verify(ClientEdition.reportedVersion().endsWith("-legit"), "Legit did not report its edition");
-            verify(!FabricLoader.getInstance().isModLoaded("customskyblock-dungeon"), "Legit loaded Quoi");
+            verify(!FabricLoader.getInstance().isModLoaded("customskyblock-dungeon"), "Legit loaded dungeon modules");
             ConfigManager.gameplayPanelConfirmed = true;
             ConfigManager.gameplayModules = java.util.Set.of("AUTO_CLICKER");
             ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.MAIN));

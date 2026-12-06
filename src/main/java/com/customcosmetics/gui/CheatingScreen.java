@@ -5,7 +5,7 @@ import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.gameplay.GameplayModule;
-import com.customcosmetics.features.gameplay.QuoiDungeon;
+import com.customcosmetics.features.gameplay.DungeonIntegration;
 import com.customcosmetics.features.gameplay.dungeonapi.DeviceConfig.Part;
 import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu;
 import com.customcosmetics.features.gameplay.GameplayKeybinds;
@@ -260,11 +260,11 @@ public final class CheatingScreen extends ThemedScreen {
         int count = 0;
         editingRow = -1;
         detailsHeight = 0;
-        dungeonMenu = QuoiDungeon.menu();
+        dungeonMenu = DungeonIntegration.menu();
         dungeonNotice = java.util.List.of();
         if (!enabledOnly && filter.isEmpty() && category == GameplayModule.Category.DUNGEON && dungeonMenu == null) {
-            String message = QuoiDungeon.standaloneInstalled()
-                ? "Standalone Quoi manages dungeon modules. Use /quoi in-game."
+            String message = DungeonIntegration.standaloneInstalled()
+                ? "An installed dungeon mod conflicts with the bundled modules. Disable it to use these settings."
                 : "Bundled dungeon modules are unavailable. Check your Fabric Language Kotlin version.";
             dungeonNotice = font.split(UiText.component(message), layout.contentWidth() - 10);
             cardsTop += dungeonNotice.size() * 10 + 12;
@@ -312,7 +312,7 @@ public final class CheatingScreen extends ThemedScreen {
     }
 
     static List<String> shortcutLabels() {
-        return menuEntries(QuoiDungeon.menu()).stream().map(MenuEntry::label).toList();
+        return menuEntries(DungeonIntegration.menu()).stream().map(MenuEntry::label).toList();
     }
     private static List<MenuEntry> menuEntries(DungeonMenu dungeonMenu) {
         var devices = new EnumMap<Part, DungeonMenu.Entry>(Part.class);

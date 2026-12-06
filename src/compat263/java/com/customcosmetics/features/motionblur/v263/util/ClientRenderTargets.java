@@ -34,7 +34,7 @@ public final class ClientRenderTargets {
         target = findMinecraftRenderTargetMethod(client);
         if (target != null) return target;
 
-        throw new IllegalStateException("[NMB] Could not access main render target");
+        throw new IllegalStateException("[csb] Could not access main render target");
     }
 
     private static RenderTarget tryGameRenderer(Minecraft client) {

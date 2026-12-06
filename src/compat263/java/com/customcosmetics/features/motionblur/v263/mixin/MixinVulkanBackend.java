@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 package com.customcosmetics.features.motionblur.v263.mixin;
 
+import com.customcosmetics.features.motionblur.IntegratedClientPorts;
 import com.mojang.renderpearl.backend.vulkan.VulkanPhysicalDevice;
 import com.mojang.renderpearl.backend.vulkan.init.FeatureSet;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,8 +16,6 @@ import java.util.Set;
 
 @Mixin(targets = "com.mojang.renderpearl.backend.vulkan.VulkanBackend", remap = false)
 public abstract class MixinVulkanBackend {
-    @Unique private static final String EXTERNAL_SHARING_PROPERTY = "naturalmotionblur.vulkanSpoutExternal";
-
     @Unique private static final String[] REQUIRED_EXTERNAL_SHARING_EXTENSIONS = new String[]{
             "VK_KHR_external_memory",
             "VK_KHR_external_memory_win32",
@@ -66,10 +65,10 @@ public abstract class MixinVulkanBackend {
     private static FeatureSet naturalMotionBlur$addExternalSharingExtensions(
             FeatureSet enabledFeatures,
             VulkanPhysicalDevice physicalDevice) {
-        if (!naturalMotionBlur$externalSharingEnabled()) {
+        if (!IntegratedClientPorts.vulkanSpoutExternal()) {
             if (!loggedDisabled) {
                 loggedDisabled = true;
-                System.out.println("[NMB] Vulkan Spout external sharing disabled.");
+                System.out.println("[csb] Vulkan Spout external sharing disabled.");
             }
             return enabledFeatures;
         }
@@ -78,7 +77,7 @@ public abstract class MixinVulkanBackend {
             if (!physicalDevice.hasDeviceExtension(extension)) {
                 if (!loggedUnsupported) {
                     loggedUnsupported = true;
-                    System.out.println("[NMB] Vulkan Spout external sharing unavailable; missing " + extension + ".");
+                    System.out.println("[csb] Vulkan Spout external sharing unavailable; missing " + extension + ".");
                 }
                 return enabledFeatures;
             }
@@ -92,17 +91,13 @@ public abstract class MixinVulkanBackend {
 
         if (!loggedRequest) {
             loggedRequest = true;
-            System.out.println("[NMB] Vulkan Spout external sharing enabled.");
+            System.out.println("[csb] Vulkan Spout external sharing enabled.");
         }
 
         return enabledFeatures.composite(new FeatureSet(
-                "NaturalMotionBlur Spout external sharing",
+                "CustomSkyBlock Spout external sharing",
                 extensions,
                 Set.of()));
     }
 
-    @Unique
-    private static boolean naturalMotionBlur$externalSharingEnabled() {
-        return !"false".equalsIgnoreCase(System.getProperty(EXTERNAL_SHARING_PROPERTY));
-    }
 }

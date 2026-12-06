@@ -67,7 +67,7 @@ public final class SkyRenderer26_1 implements Skyboxify.Renderer {
                 RenderSystem.getDynamicUniforms().writeTransform(matrix,color,new org.joml.Vector3f(),new Matrix4f()))));
             if(draws.isEmpty())return;
             var target=Minecraft.getInstance().getMainRenderTarget();
-            try(var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"CustomCosmetics sky",target.getColorTextureView(),
+            try(var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"CustomSkyBlock sky",target.getColorTextureView(),
                 java.util.OptionalInt.empty(),target.useDepth?target.getDepthTextureView():null,java.util.OptionalDouble.empty())){
                 RenderSystem.bindDefaultUniforms(pass);
                 pass.setVertexBuffer(0,vertices);pass.setIndexBuffer(index,indices.type());
@@ -105,7 +105,7 @@ public final class SkyRenderer26_1 implements Skyboxify.Renderer {
             }
             try(var mesh=builder.buildOrThrow()){
                 indexCount=mesh.drawState().indexCount();
-                vertices=RenderSystem.getDevice().createBuffer(()->"CustomCosmetics sky cube",GpuBuffer.USAGE_VERTEX,mesh.vertexBuffer());
+                vertices=RenderSystem.getDevice().createBuffer(()->"CustomSkyBlock sky cube",GpuBuffer.USAGE_VERTEX,mesh.vertexBuffer());
             }
         }
     }

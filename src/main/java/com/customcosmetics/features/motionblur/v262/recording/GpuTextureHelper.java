@@ -21,7 +21,7 @@ public class GpuTextureHelper {
         if (!isOpenGlBackend()) {
             if (!warnedBackend) {
                 warnedBackend = true;
-                System.err.println("[NMB] Raw GL Spout texture output is only available on the OpenGL renderer.");
+                System.err.println("[csb] Raw GL Spout texture output is only available on the OpenGL renderer.");
             }
             return 0;
         }
@@ -32,7 +32,7 @@ public class GpuTextureHelper {
             if (cachedMethod != null) return (int) cachedMethod.invoke(texture);
             if (cachedField  != null) return (int) cachedField.get(texture);
         } catch (Exception e) {
-            System.err.println("[NMB] GpuTextureHelper: failed to get GL id: " + e);
+            System.err.println("[csb] GpuTextureHelper: failed to get GL id: " + e);
             failed = true;
         }
         return 0;
@@ -102,7 +102,7 @@ public class GpuTextureHelper {
             }
         }
 
-        System.err.println("[NMB] GpuTextureHelper: could not find GL texture id on " + cls.getName()
+        System.err.println("[csb] GpuTextureHelper: could not find GL texture id on " + cls.getName()
                 + ". Fields: " + listFields(cls));
         failed = true;
     }

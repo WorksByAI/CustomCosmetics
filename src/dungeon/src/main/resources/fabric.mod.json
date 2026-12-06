@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "Dungeon and activity modules for the CustomSkyBlock Cheating edition.",
+  "authors": [
+    "CustomSkyBlock contributors"
+  ],
+  "contact": {
+    "sources": "https://github.com/WorksByAI/CustomCosmetics",
+    "issues": "https://github.com/WorksByAI/CustomCosmetics/issues"
+  },
+  "license": "GPL-3.0-only",
+  "icon": "assets/csb_dungeon/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "csb-dungeon-menu": [
+      {
+        "adapter": "kotlin",
+        "value": "com.customcosmetics.dungeon.compat.CsbDungeonMenu"
+      }
+    ],
+    "client": [
+      {
+        "adapter": "kotlin",
+        "value": "com.customcosmetics.dungeon.DungeonClient"
+      }
+    ]
+  },
+  "mixins": [
+    "csb-dungeon.mixins.json"
+  ],
+  "accessWidener": "csb-dungeon.accesswidener",
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": ">=0.145.1",
+    "minecraft": "${minecraft_dependency}",
+    "fabric-language-kotlin": ">=${fabric_kotlin_version}",
+    "customskyblock-dungeon-common": "=${mod_version}"
+  },
+  "breaks": {
+    "quoi": "*"
+  },
+  "contributors": [
+    "frogs",
+    "jcnlk"
+  ],
+  "custom": {
+    "modmenu": {
+      "parent": "customcosmetics",
+      "badges": [
+        "library"
+      ]
+    }
+  }
+}

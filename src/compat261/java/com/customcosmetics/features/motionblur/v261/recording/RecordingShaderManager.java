@@ -511,7 +511,7 @@ public class RecordingShaderManager {
             }
             return result;
         } catch (Exception e) {
-            System.err.println("[NaturalMotionBlur] Failed to load recording chain " + shaderPath + ": " + e.getMessage());
+            System.err.println("[csb] Failed to load recording chain " + shaderPath + ": " + e.getMessage());
             return null;
         }
     }

@@ -26,9 +26,9 @@ public final class GpuBufferUtil {
                         "createBuffer", Supplier.class, int.class, long.class);
             return (GpuBuffer) createBufferMethod.invoke(device, label, UBO_USAGE, (long) sizeBytes);
         } catch (NoSuchMethodException e) {
-            throw new RuntimeException("[NMB] No compatible createBuffer found on " + device.getClass(), e);
+            throw new RuntimeException("[csb] No compatible createBuffer found on " + device.getClass(), e);
         } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("[NMB] GpuBufferUtil.createUBO failed", e);
+            throw new RuntimeException("[csb] GpuBufferUtil.createUBO failed", e);
         }
     }
 

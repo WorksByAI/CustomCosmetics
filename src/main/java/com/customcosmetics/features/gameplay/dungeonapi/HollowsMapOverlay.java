@@ -14,6 +14,10 @@ public interface HollowsMapOverlay {
         public static java.util.function.Predicate<String> worldMarkerVisible = key -> false;
     }
 
+    static String discovery(String name, BlockPos position) {
+        return name + " · " + position.toShortString();
+    }
+
     boolean requested();
     boolean coverageRequested();
     Set<Block> anchors(Set<String> sharedKeys);

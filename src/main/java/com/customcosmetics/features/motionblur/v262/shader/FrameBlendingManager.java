@@ -411,7 +411,7 @@ public class FrameBlendingManager {
             return result;
         } catch (Exception e) {
             if (loadErrorLogged.add(shaderName))
-                System.err.println("[NaturalMotionBlur] Failed to load " + shaderName + " shader: " + e.getMessage());
+                System.err.println("[csb] Failed to load " + shaderName + " shader: " + e.getMessage());
             return null;
         }
     }
@@ -508,7 +508,7 @@ public class FrameBlendingManager {
             return result;
         } catch (Exception e) {
             if (loadErrorLogged.add("frame_blending"))
-                System.err.println("[NaturalMotionBlur] Failed to load frame_blending shader: " + e.getMessage());
+                System.err.println("[csb] Failed to load frame_blending shader: " + e.getMessage());
             return null;
         }
     }

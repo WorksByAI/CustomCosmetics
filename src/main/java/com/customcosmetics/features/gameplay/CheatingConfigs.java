@@ -82,7 +82,7 @@ public final class CheatingConfigs {
         JsonObject keys=new JsonObject(); int i=0;
         for(var key:clickKeys()) {if(key!=null) keys.addProperty(Integer.toString(i),net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(key).getName());i++;}
         root.add("clickKeys",keys);
-        var dungeon = QuoiDungeon.menu();
+        var dungeon = DungeonIntegration.menu();
         if (dungeon != null) root.add("dungeon", JsonParser.parseString(dungeon.snapshotConfig()));
         return root;
     }
@@ -119,7 +119,7 @@ public final class CheatingConfigs {
                 if (value == null) throw new IllegalArgumentException("Invalid setting: " + entry.getKey());
                 values.put(field, value);
             }
-            var dungeon = QuoiDungeon.menu();
+            var dungeon = DungeonIntegration.menu();
             if (root.has("dungeon") && dungeon == null) throw new IllegalStateException("Open Cheating first to load dungeon modules.");
             java.util.Map<net.minecraft.client.KeyMapping,com.mojang.blaze3d.platform.InputConstants.Key> keys=new java.util.LinkedHashMap<>();
             if(root.has("clickKeys")) {var bindings=clickKeys();for(var entry:root.getAsJsonObject("clickKeys").entrySet()) {int i=Integer.parseInt(entry.getKey());if(i<0||i>=bindings.size())throw new IllegalArgumentException("Invalid key index");if(bindings.get(i)!=null) keys.put(bindings.get(i),com.mojang.blaze3d.platform.InputConstants.getKey(entry.getValue().getAsString()));}}
@@ -134,7 +134,7 @@ public final class CheatingConfigs {
                 keys.forEach(net.minecraft.client.KeyMapping::setKey);
                 if(!keys.isEmpty()) net.minecraft.client.KeyMapping.resetMapping();
                 if (ConfigManager.gameplayDeviceEnabled != before.getAsJsonObject("local").get("gameplayDeviceEnabled").getAsBoolean())
-                    QuoiDungeon.deviceGateChanged();
+                    DungeonIntegration.deviceGateChanged();
                 ConfigManager.requestSave();
             } catch (Exception failure) {
                 for (Field field : values.keySet()) field.set(null, GSON.fromJson(before.getAsJsonObject("local").get(field.getName()), field.getGenericType()));

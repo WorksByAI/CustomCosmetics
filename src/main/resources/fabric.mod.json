@@ -26,12 +26,10 @@
     {"file": "META-INF/dungeon/dungeon-26.3.jar"}
   ],
   "entrypoints": {
-    "csb-dungeon-confirmed": ["com.customcosmetics.features.gameplay.QuoiDungeon::allowed"],
-    "csb-dungeon-device-enabled": ["com.customcosmetics.features.gameplay.QuoiDungeon::deviceEnabled"],
-    "csb-dungeon-hypixel": ["com.customcosmetics.features.gameplay.QuoiDungeon::hypixel"],
-    "preLaunch": [
-      "com.customcosmetics.features.gameplay.NaturalMotionBlurIntegration"
-    ],
+    "csb-dungeon-notice": ["com.customcosmetics.features.gameplay.DungeonIntegration::notice"],
+    "csb-dungeon-confirmed": ["com.customcosmetics.features.gameplay.DungeonIntegration::allowed"],
+    "csb-dungeon-device-enabled": ["com.customcosmetics.features.gameplay.DungeonIntegration::deviceEnabled"],
+    "csb-dungeon-hypixel": ["com.customcosmetics.features.gameplay.DungeonIntegration::hypixel"],
     "client": ["com.customcosmetics.client.CustomCosmeticsClient"],
     "modmenu": ["com.customcosmetics.compatibility.ModMenuEntry"]
   },

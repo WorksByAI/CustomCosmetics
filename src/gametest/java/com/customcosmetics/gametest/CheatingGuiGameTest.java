@@ -15,7 +15,7 @@ import com.customcosmetics.gui.UiFonts;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import com.customcosmetics.features.gameplay.QuoiDungeon;
+import com.customcosmetics.features.gameplay.DungeonIntegration;
 import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu;
 import com.customcosmetics.features.gameplay.dungeonapi.DeviceConfig;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -188,7 +188,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    checkDeviceGroup(context);
    context.runOnClient(client -> {
     ConfigManager.gameplayPanelConfirmed = true;
-    var menu = QuoiDungeon.menu();
+    var menu = DungeonIntegration.menu();
     var modules = menu.modules();
     var slotBinds = entry(modules, "Slot Binds", DungeonMenu.Category.GENERAL);
     var loadouts = entry(modules, "Loadout Keybinds", DungeonMenu.Category.GENERAL);
@@ -212,7 +212,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
     if (com.customcosmetics.features.gameplay.GameplayModule.WORLD_SCANNER.category !=
         com.customcosmetics.features.gameplay.GameplayModule.Category.OTHER) throw new AssertionError("World Scanner category");
     var triggers = entry(modules, "Custom Triggers", DungeonMenu.Category.OTHER);
-    var triggerManager = Class.forName("quoi.api.customtriggers.TriggerManager");
+    var triggerManager = Class.forName("com.customcosmetics.dungeon.api.customtriggers.TriggerManager");
     var instance = triggerManager.getField("INSTANCE").get(null);
     var actions = triggerManager.getMethod("getActionEntries").invoke(instance).toString();
     for (var id : java.util.List.of("swap_item", "use_item", "module")) {
@@ -277,7 +277,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
 
  private static void checkDeviceGroup(ClientGameTestContext context) throws Exception {
   context.runOnClient(client -> {
-   var menu = QuoiDungeon.menu();
+   var menu = DungeonIntegration.menu();
    var before = CheatingConfigs.capture();
    var profile = new JsonObject();
    profile.addProperty("format", 1);
@@ -316,7 +316,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
     click(widget(screen, "Dungeon"));
     ((PinkUi.Field) widget(screen, "Search modules")).setValue("Arrow Align");
     var simon = entry(menu.modules(), "Simon Says", DungeonMenu.Category.DUNGEON);
-    var managerType = Class.forName("quoi.module.ModuleManager");
+    var managerType = Class.forName("com.customcosmetics.dungeon.module.ModuleManager");
     var manager = managerType.getField("INSTANCE").get(null);
     var moduleByName = managerType.getMethod("getModuleByName", String.class);
     var nativeSimon = moduleByName.invoke(manager, "Simon Says");

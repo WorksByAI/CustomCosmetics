@@ -94,7 +94,7 @@ final class HiddenWglContext {
         if (context != 0L) return;
 
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            window = User32.CreateWindowEx(null, 0, "STATIC", "NaturalMotionBlur Spout", User32.WS_POPUP, 0, 0, 1, 1, 0L, 0L, 0L, 0L);
+            window = User32.CreateWindowEx(null, 0, "STATIC", "CustomSkyBlock Spout", User32.WS_POPUP, 0, 0, 1, 1, 0L, 0L, 0L, 0L);
             if (window == 0L) {
                 throw new IllegalStateException("Failed to create hidden Win32 window for Vulkan Spout output");
             }

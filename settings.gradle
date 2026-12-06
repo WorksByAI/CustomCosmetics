@@ -17,5 +17,5 @@ org.apache.tools.ant.DirectoryScanner.removeDefaultExclude('**/.gitignore')
 org.apache.tools.ant.DirectoryScanner.removeDefaultExclude('**/.gitattributes')
 
 if (providers.gradleProperty('client_edition').getOrElse('cheating') != 'legit') {
-    includeBuild('src/quoi') { name = 'customskyblock-dungeon' }
+    includeBuild('src/dungeon') { name = 'customskyblock-dungeon' }
 }

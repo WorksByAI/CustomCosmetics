@@ -74,7 +74,7 @@ public enum GameplayModule {
         if (this == DEVICE) {
             ConfigManager.gameplayDeviceEnabled = !ConfigManager.gameplayDeviceEnabled;
             ConfigManager.requestSave();
-            QuoiDungeon.deviceGateChanged();
+            DungeonIntegration.deviceGateChanged();
             ModuleNotifications.show(label, ConfigManager.gameplayDeviceEnabled);
             return;
         }

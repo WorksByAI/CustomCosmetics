@@ -87,7 +87,7 @@ public final class EnabledModulesHud {
                     && module.localControl() && module != GameplayModule.AUTO_I4
                     && (!enabledOnly || module.enabled() && shown(module.label))) names.add(module.label);
         }
-        var dungeon = QuoiDungeon.menu();
+        var dungeon = DungeonIntegration.menu();
         if (dungeon != null) for (var module : dungeon.modules()) {
             if ((category == null || module.category().name().equals(category.name()))
                     && Part.forDungeonName(module.name()) == null
