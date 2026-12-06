@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.party;
+import com.customcosmetics.utils.MessageUtils;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.animations.PresenceWorld;
@@ -62,5 +63,5 @@ public final class PartyFeatures{
         PartySync.tick(client);
     }
     public static String membershipStatus(){return roster.empty()?(hasApi?"Waiting for Party information":"Run /p list to detect your party"):(roster.size()+" members · "+roster.source());}
-    public static void notice(String text){var client=Minecraft.getInstance();client.execute(()->{if(client.player!=null)ClientUiAccess.chat(client).addClientSystemMessage(Component.literal("[csb] "+text).withColor(0xFFA6CF));});}
+    public static void notice(String text){var client=Minecraft.getInstance();client.execute(()->{if(client.player!=null)ClientUiAccess.chat(client).addClientSystemMessage(MessageUtils.createMessageWithPrefix(text));});}
 }

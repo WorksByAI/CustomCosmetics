@@ -13,7 +13,7 @@
 - new feat: Move Fonts and Animations to Appearance, add Hider to Nick Changer, and separate Hypixel Rank.
 - bug fix: Enlarge Crystal Hollows structure markers and labels and add independent outline and opacity controls.
 - bug fix: Apply route thickness and opacity to map dots and world outlines.
-- bug fix: Use a single CustomSkyBlock chat style for dungeon and world discoveries.
+- bug fix: Use the current CustomSkyBlock chat colour for discoveries, party notices and announcements.
 - bug fix: Store integrated settings under CustomSkyBlock and align bundled modules, resources and menus with the client.
 - bug fix: Sort module lists alphabetically within each category.
 - bug fix: Move and resize the Crystal Hollows map in the CustomSkyBlock HUD Editor.

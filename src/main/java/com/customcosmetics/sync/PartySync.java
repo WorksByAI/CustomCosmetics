@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.sync;
+import com.customcosmetics.utils.MessageUtils;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.animations.PresenceWorld;
@@ -37,7 +38,7 @@ public final class PartySync{
     }
     private static void receiveChat(Minecraft client,long version,PartyClient.Chat message){
         if(version!=generation||!ConfigManager.partyChatEnabled||!RemoteAccess.online()||!PartyFeatures.roster().contains(message.uuid(),message.name()))return;
-        ClientUiAccess.chat(client).addClientSystemMessage(Component.literal("[csb] Party · ").withColor(0xFFA6CF).append(Component.literal(message.name()+": ").withColor(0xFFA6CF)).append(Component.literal(message.text()).withColor(0xFFFFFF)));
+        ClientUiAccess.chat(client).addClientSystemMessage(MessageUtils.createMessageWithPrefix(Component.literal("Party · "+message.name()+": ")).append(Component.literal(message.text()).withColor(0xFFFFFF)));
         PartyChatSound.received(client,message.uuid());
         if(message.delivered()==0)PartyFeatures.notice("No other party members are connected to Party IRC.");
     }
