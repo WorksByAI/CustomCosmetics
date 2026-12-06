@@ -281,7 +281,7 @@ object CrystalHollowsMap : Module(
         val background = (alpha * 3 / 4) shl 24
         for ((structure, positions) in foundStructures) {
             val label = structure.displayName
-            val width = label.width()
+            val width = mc.font.width(label)
             val scale = minOf(nameScale, size.toFloat() / (width + 4), size.toFloat() / (mc.font.lineHeight + 2))
             val labelWidth = (width + 4) * scale
             val labelHeight = (mc.font.lineHeight + 2) * scale
