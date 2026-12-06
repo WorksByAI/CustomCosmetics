@@ -56,8 +56,10 @@ public final class SharingNametag {
         public Cache(int limit){if(limit<1)throw new IllegalArgumentException("Invalid name cache limit");this.limit=limit;}
         public boolean world(Object next){if(world.get()!=next||next==null&&!entries.isEmpty()){entries.clear();world=new java.lang.ref.WeakReference<>(next);return true;}return false;}
         public void put(UUID uuid,Component text){
-            if(uuid==null||text==null||text.getString().isBlank()||text.getString().codePointCount(0,text.getString().length())>256)return;
-            if(!text.equals(entries.get(uuid)))entries.put(uuid,text.copy());
+            if(uuid==null||text==null||text.equals(entries.get(uuid)))return;
+            String plain=text.getString();
+            if(plain.isBlank()||plain.codePointCount(0,plain.length())>256)return;
+            entries.put(uuid,text.copy());
             while(entries.size()>limit)entries.remove(entries.keySet().iterator().next());
         }
         public Component get(UUID uuid){return entries.get(uuid);}

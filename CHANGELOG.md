@@ -8,6 +8,7 @@
 - new feat: Move Fonts and Animations to Appearance, add Hider to Nick Changer, and separate Hypixel Rank.
 - bug fix: Support Minecraft formatting codes in custom nicknames.
 - bug fix: Share one chunk scan between the map and World Scanner and group both under Other.
+- bug fix: Reduce legacy item catalog size and repeated work when drawing damage numbers and player names.
 
 ## 3.3.1
 

@@ -27,7 +27,7 @@ public final class LegacyPackItems {
         CompoundTag customcosmetics$readOnlyTag();
     }
 
-    private record Entry(Identifier model, String texture) {}
+    record Entry(Identifier model, String texture) {}
     private static final String QUIVER_ARROW = "quiver_arrow";
     private static final Map<String, Integer> ATTUNEMENT = Map.of(
         "FIREDUST_DAGGER", 1, "BURSTFIRE_DAGGER", 1, "HEARTFIRE_DAGGER", 1,
@@ -47,24 +47,30 @@ public final class LegacyPackItems {
                 CustomCosmeticsClient.LOGGER.warn("SkyBlock legacy item catalog is missing");
                 return;
             }
-            var items = new HashMap<String, Entry>();
-            var models = new HashMap<String, Identifier>();
             try (var reader = new JsonReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
-                reader.beginObject();
-                while (reader.hasNext()) {
-                    String id = reader.nextName();
-                    reader.beginArray();
-                    var model = models.computeIfAbsent(reader.nextString(), Identifier::withDefaultNamespace);
-                    String texture = reader.hasNext() ? reader.nextString() : "";
-                    reader.endArray();
-                    items.put(id, new Entry(model, texture));
-                }
-                reader.endObject();
-                catalog = Map.copyOf(items);
+                catalog = readCatalog(reader);
             } catch (Exception error) {
                 CustomCosmeticsClient.LOGGER.warn("Could not load SkyBlock legacy item catalog", error);
             }
         });
+    }
+
+    static Map<String, Entry> readCatalog(JsonReader reader) throws java.io.IOException {
+        var items = new HashMap<String, Entry>();
+        reader.beginObject();
+        while (reader.hasNext()) {
+            var model = Identifier.withDefaultNamespace(reader.nextName());
+            reader.beginObject();
+            while (reader.hasNext()) {
+                var entry = new Entry(model, reader.nextName());
+                reader.beginArray();
+                while (reader.hasNext()) items.put(reader.nextString(), entry);
+                reader.endArray();
+            }
+            reader.endObject();
+        }
+        reader.endObject();
+        return Map.copyOf(items);
     }
 
     public static Set<String> ids() {

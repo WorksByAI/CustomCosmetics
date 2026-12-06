@@ -23,7 +23,9 @@ public final class DamageSplash {
     private static final Map<UUID, Seen> SEEN = new LinkedHashMap<>();
     private static final Map<UUID, Seen> REJECTED = new LinkedHashMap<>();
     private static final Deque<Label> LABELS = new ArrayDeque<>();
-    private static final Style[][] RAINBOW_STYLES = rainbowStyles();
+    private static final class RainbowStyles {
+        static final Style[][] TABLE = rainbowStyles();
+    }
     private static Object level;
     private static boolean allowed;
     private static int rejectedTicks;
@@ -46,7 +48,7 @@ public final class DamageSplash {
 
     public static void tick(Minecraft client) {
         boolean next = (ConfigManager.damageSplashEnabled && com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.DAMAGE)) && isSkyblock(client);
-        if (level != client.level || !next) { SEEN.clear(); REJECTED.clear(); LABELS.clear(); rejectedTicks=0; }
+        if (level != client.level || (allowed && !next)) { SEEN.clear(); REJECTED.clear(); LABELS.clear(); rejectedTicks=0; }
         level = client.level; allowed = next;
         if (!next) return;
         // Negative results are only an optimization; age them out without scanning all NPCs each tick.
@@ -115,7 +117,7 @@ public final class DamageSplash {
         return sink -> {
             int[] character = {0};
             return visual.accept((index, style, code) -> sink.accept(index,
-                RAINBOW_STYLES[style.isBold() ? 1 : 0][DamageColors.index(character[0]++, count, phase)], code));
+                RainbowStyles.TABLE[style.isBold() ? 1 : 0][DamageColors.index(character[0]++, count, phase)], code));
         };
     }
 

@@ -24,6 +24,8 @@ class DamageTextTest {
         assertNull(DamageText.parse(null));assertNull(DamageText.parse("1".repeat(1000)));
     }
     @Test void formatsCompactUnitsAndCarriesRoundedBoundaries(){
+        assertEquals("-1_234.5",DamageText.number(new BigDecimal("-1234.50"),false,"underscore"));
+        assertEquals("0.25",DamageText.number(new BigDecimal("0.250"),false,"space"));
         assertEquals("1.2M",DamageText.number(new BigDecimal("1234567"),true,"comma"));
         assertEquals("1M",DamageText.number(new BigDecimal("999999"),true,"none"));
         for(int unit=1;unit<=5;unit++)assertEquals("1"+"KMBTQ".charAt(unit-1),DamageText.number(BigDecimal.ONE.scaleByPowerOfTen(unit*3),true,"none"));

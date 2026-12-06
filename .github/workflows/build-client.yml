@@ -38,7 +38,7 @@ jobs:
       - name: Build and test the client
         shell: pwsh
         run: |
-          .\gradlew.bat jar test "-Pclient_edition=$env:CLIENT_EDITION" --tests 'com.customcosmetics.update.*' --tests '*LicensePackagingTest' --tests '*SettingsCatalogTest' --tests '*NicknameBlocklistTest.inlineFormattingSurvivesRemoteRenderingAndResetsAtColorBoundaries' --tests '*FeatureModulesTest.rankCanRemainEnabledWhenNickChangerIsDisabled' --tests '*ConfigManagerTest.legacyNickMasterMigratesWithoutOverridingIndependentRankOnReload' --tests '*HollowsChunkQueueTest' --no-daemon --console=plain
+          .\gradlew.bat jar test "-Pclient_edition=$env:CLIENT_EDITION" --tests 'com.customcosmetics.update.*' --tests '*LicensePackagingTest' --tests '*SettingsCatalogTest' --tests '*NicknameBlocklistTest.inlineFormattingSurvivesRemoteRenderingAndResetsAtColorBoundaries' --tests '*FeatureModulesTest.rankCanRemainEnabledWhenNickChangerIsDisabled' --tests '*ConfigManagerTest.legacyNickMasterMigratesWithoutOverridingIndependentRankOnReload' --tests '*HollowsChunkQueueTest' --tests '*LegacyPackCatalogTest' --tests '*DamageTextTest' --tests '*TabNametagsTest' --no-daemon --console=plain
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify and locate the JAR
         id: jar

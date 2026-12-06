@@ -45,10 +45,18 @@ public final class DamageText {
             if (amount.compareTo(BigDecimal.valueOf(1000)) >= 0 && unit < 5) { amount = amount.movePointLeft(3).stripTrailingZeros(); unit++; }
             return amount.toPlainString() + (unit == 0 ? "" : UNITS.charAt(unit));
         }
-        String[] parts = amount.stripTrailingZeros().toPlainString().split("\\.", 2);
-        String group = switch (separator == null ? "" : separator) { case "comma" -> ","; case "space" -> " "; case "underscore" -> "_"; default -> ""; };
-        String integer = parts[0].replaceAll("(?<=\\d)(?=(\\d{3})+$)", java.util.regex.Matcher.quoteReplacement(group));
-        return integer + (parts.length == 2 ? "." + parts[1] : "");
+        String value = amount.stripTrailingZeros().toPlainString();
+        char group = switch (separator == null ? "" : separator) {
+            case "comma" -> ','; case "space" -> ' '; case "underscore" -> '_'; default -> 0;
+        };
+        int end = value.indexOf('.');
+        if (end < 0) end = value.length();
+        int digits = end - (value.charAt(0) == '-' ? 1 : 0);
+        if (group == 0 || digits <= 3) return value;
+        int first = end - ((digits - 1) / 3) * 3;
+        var output = new StringBuilder(value.length() + (digits - 1) / 3).append(value, 0, first);
+        for (int i = first; i < end; i += 3) output.append(group).append(value, i, i + 3);
+        return output.append(value, end, value.length()).toString();
     }
 
     public static String symbol(String value) {
@@ -80,7 +88,7 @@ public final class DamageText {
     public static int blend(int start, int end, double progress) {
         double t = Math.clamp(Double.isFinite(progress) ? progress : 0, 0, 1);
         int out = 0;
-        for (int shift : new int[]{16, 8, 0}) out |= (int) Math.round(((start >> shift) & 255) * (1-t) + ((end >> shift) & 255) * t) << shift;
+        for (int shift = 16; shift >= 0; shift -= 8) out |= (int) Math.round(((start >> shift) & 255) * (1-t) + ((end >> shift) & 255) * t) << shift;
         return out;
     }
 }
