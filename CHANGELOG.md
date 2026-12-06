@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.4.0
 
 - new feat: Refresh the Home quote on demand from the Welcome Back card.
 - new feat: Customize pinned Home shortcuts separately in each edition.
