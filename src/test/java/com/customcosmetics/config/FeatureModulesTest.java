@@ -20,6 +20,20 @@ class FeatureModulesTest {
         all(false);for(var feature:Feature.values())assertFalse(enabled(feature));assertFalse(remoteConsumers());assertEquals(colorStyle,ConfigManager.nickTweaksGradientStyle);
         set(Feature.MAP,true);assertFalse(remoteConsumers());set(Feature.NICK,true);assertTrue(remoteConsumers());
     }
+    @Test void rankCanRemainEnabledWhenNickChangerIsDisabled(){
+        boolean saved = ConfigManager.nickTweaksRankEnabled;
+        try {
+            ConfigManager.nickTweaksRankEnabled = true;
+            all(false);
+            set(Feature.RANK,true);
+            assertFalse(enabled(Feature.NICK));
+            assertTrue(remoteConsumers());
+            assertTrue(com.customcosmetics.features.nickname.RankAppearance.local().enabled());
+            set(Feature.NICK,true);
+            set(Feature.RANK,false);
+            assertFalse(com.customcosmetics.features.nickname.RankAppearance.local().enabled());
+        } finally { ConfigManager.nickTweaksRankEnabled = saved; }
+    }
     @Test void disabledTextAndPlayerHooksReturnBeforeTraversingOrResolvingAnything(){
         all(false);FormattedCharSequence poison=sink->{throw new AssertionError("Disabled nickname hook traversed the text");};
         assertSame(poison,NickRenderUtils.handleCharSequence(poison));assertSame(poison,NickRenderUtils.measureGradient(poison,null));

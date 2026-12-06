@@ -170,15 +170,15 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
     private static void verifyVanillaFix(ClientGameTestContext context) {
         context.runOnClient(client -> {
             ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.EXPERIMENTAL));
-            button(ClientUiAccess.screen(client), "Vanilla Fix");
+            button(ClientUiAccess.screen(client), "Vanilla Fixes");
         });
         context.waitTicks(10);
-        context.runOnClient(client -> clickButton(ClientUiAccess.screen(client), "Vanilla Fix"));
+        context.runOnClient(client -> clickButton(ClientUiAccess.screen(client), "Vanilla Fixes"));
         context.waitTicks(10);
         context.runOnClient(client -> {
             var screen = ClientUiAccess.screen(client);
             for (String label : new String[]{"Command Tooltips", "Fast Ping", "Hit Color", "HUD Manager",
-                    "Inventory Blur", "Long Sign Text"}) button(screen, label);
+                    "Inventory Blur", "Long Sign Text", "2D Drop", "Optifine Skies", "Snaplook", "Windowed Fullscreen", "Zoom"}) button(screen, label);
             clickButton(screen, "Hit Color");
             verify(ConfigManager.hitOpacity == .73f, "Vanilla Fix entry changed a saved setting");
             button(screen, "Reset Settings");
@@ -186,7 +186,7 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
         context.waitTicks(10);
         context.runOnClient(client -> {
             var screen = ClientUiAccess.screen(client);
-            clickButton(screen, "Back to Vanilla Fix");
+            clickButton(screen, "Back to Vanilla Fixes");
             button(screen, "Long Sign Text");
             ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.FONTS));
         });

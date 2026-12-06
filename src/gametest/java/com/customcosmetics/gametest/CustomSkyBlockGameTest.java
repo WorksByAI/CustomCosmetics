@@ -51,12 +51,14 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             click(client, "Connections", false);
             check(!widget(client, "Nick Changer", true).visible, "Opening Connections did not collapse Appearance");
             check(widget(client, "Party Sharing", true).active, "Connections did not open");
-            click(client, "SkyBlock", false);
-            click(client, "Nick Hider", true);
-            check(widget(client, "Hide My Name", false).visible, "Nick Hider did not open from the SkyBlock sidebar");
+            click(client, "Appearance", false);
+            click(client, "Nick Changer", true);
+            click(client, "Hider", false);
+            check(widget(client, "Hide My Name", false).visible, "Nick Hider did not open from Nick Changer");
             click(client, "QOL", false);
             check(cheating.visible && cheating.active && cheating.getY() == fixedY,
                 "Opening the long QOL list displaced the Cheating button");
+            click(client, "Appearance", false);
             click(client, "Fonts", true);
             check(widget(client, "Use Game Font", false).visible, "Offline QOL did not open Fonts");
             ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.ZOOM));

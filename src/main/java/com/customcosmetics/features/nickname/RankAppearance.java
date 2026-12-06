@@ -25,12 +25,12 @@ public final class RankAppearance {
         @Override protected boolean removeEldestEntry(Map.Entry<String,String> entry){return size()>512;}
     }).toList();
     private RankAppearance(){}
-    public static RankSettings local(){return FeatureModules.enabled(FeatureModules.Feature.NICK)
+    public static RankSettings local(){return FeatureModules.enabled(FeatureModules.Feature.RANK)
         ?new RankSettings(ConfigManager.nickTweaksRankEnabled,ConfigManager.nickTweaksRankPlusColor,ConfigManager.nickTweaksRankType,ConfigManager.nickTweaksRankTagColor):RankSettings.OFF;}
     public static void invalidate(){snapshot=null;local=null;cached=EMPTY;revision++;STRINGS.forEach(Map::clear);}
     public static void beginFrame(){frame++;}
     private static RankText current(){
-        if(!FeatureModules.enabled(FeatureModules.Feature.NICK))return EMPTY;
+        if(!FeatureModules.enabled(FeatureModules.Feature.RANK))return EMPTY;
         boolean enabled=ConfigManager.nickTweaksRankEnabled;
         var remote=PresenceSync.remoteRanks();
         if(!enabled&&remote.isEmpty())return EMPTY;

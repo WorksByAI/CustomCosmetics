@@ -76,6 +76,36 @@ class NicknameBlocklistTest {
             return Optional.empty();
         }, Style.EMPTY);
     }
+    @Test void inlineFormattingSurvivesRemoteRenderingAndResetsAtColorBoundaries() {
+        String alias = "&LK&kM&mN&nO&oP&aQ&rZ";
+        var profile = new PresenceSync.ChromaProfile(false,new int[0],0,1,.2,.8,0,0,false,false,false,
+            alias,"character",1,0,0,.16,2,List.of());
+        var targets = NickRenderUtils.buildTargets(SELF,"Self",false,List.of(new PresenceSync.RemoteNickname(ALICE,"Alice",profile)));
+        var original = Style.EMPTY.withClickEvent(new ClickEvent.SuggestCommand("/msg Alice "));
+        var rendered = NickRenderUtils.renderFormattedText(Component.literal("Alice").withStyle(original), targets);
+        assertEquals("KMNOPQZ", rendered.getString());
+        rendered.visit((style, text) -> {
+            for (int c : text.chars().toArray()) {
+                assertEquals(c <= 'P', style.isBold());
+                assertEquals(c >= 'M' && c <= 'P', style.isObfuscated());
+                assertEquals(c >= 'N' && c <= 'P', style.isStrikethrough());
+                assertEquals(c >= 'O' && c <= 'P', style.isUnderlined());
+                assertEquals(c == 'P', style.isItalic());
+                if (c == 'Q') assertEquals(0x55FF55, style.getColor().getValue());
+                assertEquals(original.getClickEvent(), style.getClickEvent());
+            }
+            return Optional.empty();
+        }, Style.EMPTY);
+        String legacy = NickRenderUtils.renderString("Alice", targets);
+        for (char code : "klmno".toCharArray()) assertTrue(legacy.contains("\u00a7" + code));
+        assertEquals("A&q😀&", NickRenderUtils.visibleNickname("&LA&q😀&"));
+        var preview = NickRenderUtils.previewSegments("&k😀&rZ", List.of(), 0x123456, 0xabcdef);
+        assertEquals("😀Z", preview.getString());
+        preview.visit((style, text) -> {
+            if (!text.isEmpty()) assertEquals(text.equals("😀"), style.isObfuscated());
+            return Optional.empty();
+        }, Style.EMPTY);
+    }
     @Test void normalizationRejectsFormattingInvalidNamesAndDuplicates(){
         var normalized=PlayerBlocklist.normalize(Arrays.asList(null,new PlayerBlocklist.Entry(null," Alice "),new PlayerBlocklist.Entry(null,"ALICE"),new PlayerBlocklist.Entry(null,"&aBad"),new PlayerBlocklist.Entry(null,"a name"),new PlayerBlocklist.Entry(ALICE,"Alice"),new PlayerBlocklist.Entry(ALICE,"Renamed")));
         assertEquals(List.of(new PlayerBlocklist.Entry(null,"Alice"),new PlayerBlocklist.Entry(ALICE,"Alice")),normalized);

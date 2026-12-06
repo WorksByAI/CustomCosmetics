@@ -12,6 +12,14 @@ class SettingsCatalogTest {
         assertTrue(SettingsCatalog.find("模块").stream().anyMatch(entry -> entry.page().equals("MODULES")));
         assertTrue(SettingsCatalog.find("地图替换材质").stream().anyMatch(entry -> entry.title().equals("Replace Materials")));
     }
+    @Test void reorganizedSettingsOpenTheirNewDestinations() {
+        for (String[] item : new String[][]{
+            {"Vanilla Fixes","VANILLA_FIX"}, {"Source Text","TEXT_REPLACEMENTS"}, {"Customize Text Colors","TEXT_REPLACEMENTS"},
+            {"Source Color","TEXT_REPLACEMENTS"}, {"Hide My Name","NICK_HIDER"}, {"Custom Rank","RANK"}})
+            assertTrue(SettingsCatalog.find(item[0]).stream().anyMatch(entry -> entry.page().equals(item[1])
+                && entry.title().equals(item[0])), item[0]);
+        assertFalse(SettingsCatalog.entries().stream().anyMatch(entry -> entry.page().equals("TEXT_COLORS")));
+    }
     @Test void hiddenConditionalSettingsRemainDiscoverableWithGuidance() {
         for (String title : new String[]{"Shimmer Size", "Edit Gradient Segments", "Terminator Only", "Swing Speed",
             "Rainbow Speed", "Gradient Start", "Start Hue"}) {

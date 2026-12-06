@@ -7,6 +7,7 @@
  */
 package com.customcosmetics.utils;
 
+import com.customcosmetics.config.FeatureModules;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.gui.module.Module;
 import com.customcosmetics.gui.module.ModuleManager;
@@ -127,7 +128,7 @@ public final class NickRenderUtils {
     }
 
     private static boolean shouldSkipNickTweakSubstitution() {
-        if(!com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.NICK))return true;
+        if (!FeatureModules.enabled(FeatureModules.Feature.NICK) && !FeatureModules.enabled(FeatureModules.Feature.RANK)) return true;
         if (Boolean.TRUE.equals(PREVIEW_OVERRIDE.get())) {
             return false;
         }
@@ -394,7 +395,7 @@ public final class NickRenderUtils {
         var result=Component.empty();
         Style base = Style.EMPTY.withBold(ConfigManager.nickTweaksBoldSelf).withItalic(ConfigManager.nickTweaksItalicSelf);
         for(int i=0;i<codepoints.size();i++){
-            var cp=codepoints.get(i);var paint=paints.get(i);Style style=base;
+            var cp=codepoints.get(i);var paint=paints.get(i);Style style=cp.decorations().applyTo(base);
             if(cp.explicitColor()!=null)style=style.withColor(cp.explicitColor());
             else style=NicknameGlyphEffect.attach(style.withColor(paint.color(0)),new NicknameGlyphEffect(paint.gradient(),paint.from(),paint.to()));
             result.append(Component.literal(new String(Character.toChars(cp.codepoint()))).setStyle(style));
@@ -541,6 +542,10 @@ public final class NickRenderUtils {
             if (glyph.style().isBold()) {
                 sb.append('\u00A7').append('l');
             }
+            if (glyph.style().isObfuscated()) sb.append("\u00a7k");
+            if (glyph.style().isStrikethrough()) sb.append("\u00a7m");
+            if (glyph.style().isUnderlined()) sb.append("\u00a7n");
+            if (glyph.style().isItalic()) sb.append("\u00a7o");
             sb.appendCodePoint(glyph.codepoint());
         }
         sb.append('\u00A7').append('r');
@@ -572,7 +577,7 @@ public final class NickRenderUtils {
                 ? com.customcosmetics.features.nickname.NicknameSegments.paints(len,gradient.start(),gradient.end(),target.segments()) : null;
             for (int idx = 0; idx < len; idx++) {
                 ReplacementCodepoint cp = replacement.get(idx);
-                Style style = base;
+                Style style = cp.decorations().applyTo(base);
                 if (cp.explicitColor() != null) {
                     style = style.withColor(cp.explicitColor());
                 } else {
@@ -696,6 +701,7 @@ public final class NickRenderUtils {
     }
 
     private static List<Target> collectTargets() {
+        if (!FeatureModules.enabled(FeatureModules.Feature.NICK)) return List.of();
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return List.of();
         String selfName = client.getUser().getName();
@@ -989,25 +995,27 @@ public final class NickRenderUtils {
         ArrayList<ReplacementCodepoint> out = new ArrayList<>();
         if (raw == null || raw.isEmpty()) return out;
         Integer explicitColor = null;
+        Style decorations = Style.EMPTY;
         for (int i = 0; i < raw.length(); ) {
             int cp = raw.codePointAt(i);
             int cpl = Character.charCount(cp);
             if (cp == '&' && i + cpl < raw.length()) {
-                int ncp = raw.codePointAt(i + cpl);
-                char ch = Character.toLowerCase((char) ncp);
+                char next = raw.charAt(i + 1);
+                char ch = next >= 'A' && next <= 'Z' ? (char)(next + ('a' - 'A')) : next;
                 Integer mapped = mapLegacyColor(ch);
-                if (mapped != null) {
+                if (mapped != null || ch == 'r') {
                     explicitColor = mapped;
-                    i += cpl + Character.charCount(ncp);
+                    decorations = Style.EMPTY;
+                    i += 2;
                     continue;
                 }
-                if (ch == 'r') {
-                    explicitColor = null;
-                    i += cpl + Character.charCount(ncp);
+                if (ch >= 'k' && ch <= 'o') {
+                    decorations = decorations.applyFormat(net.minecraft.ChatFormatting.getByCode(ch));
+                    i += 2;
                     continue;
                 }
             }
-            out.add(new ReplacementCodepoint(cp, explicitColor));
+            out.add(new ReplacementCodepoint(cp, explicitColor, decorations));
             i += cpl;
         }
         return out;
@@ -1042,6 +1050,6 @@ public final class NickRenderUtils {
     private record ReplacementAffix(int[] prefix, int[] suffix) {
     }
 
-    private record ReplacementCodepoint(int codepoint, Integer explicitColor) {
+    private record ReplacementCodepoint(int codepoint, Integer explicitColor, Style decorations) {
     }
 }

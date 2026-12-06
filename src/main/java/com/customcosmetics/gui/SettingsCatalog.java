@@ -32,7 +32,7 @@ public final class SettingsCatalog {
         add(entries, "Nick Changer", "CHROMA", "Rainbow nickname chroma color animation",
             "Chroma|Static Chroma|Lightness|Size|Speed");
         add(entries, "Nick Changer", "CHROMA", "Requires Static Chroma: starting color of the stationary rainbow.", "Start Hue");
-        add(entries, "Nick Changer", "RANK", "Hypixel MVP+ MVP++ rank plus color synchronized appearance", "Custom Rank|Rank Type|MVP++ Style|Plus Color");
+        add(entries, "Hypixel Rank", "RANK", "Hypixel MVP+ MVP++ rank plus color synchronized appearance", "Custom Rank|Rank Type|MVP++ Style|Plus Color");
         add(entries, "Nick Changer", "PRESETS", "Saved nickname color presets",
             "Save Current Colors|Save / Update");
         add(entries, "Animations", "ANIMATIONS", "Sword blocking item whitelist blacklist pose",
@@ -69,11 +69,11 @@ public final class SettingsCatalog {
             "Freecam|Freecam Speed (blocks/s)|Map Editor|Dungeon Only|Force Dungeon|Force Kuudra|Edit Mode|Import FME Config|Choose Block / Favorites|Replace Materials|Editor HUD|Reset This Room|Block Material|Undo|Clear Current Edits|Automatically Restore Rooms|Preset Manager");
         add(entries, "Settings", "SYNC", "General preferences",
             "Language|Interface|Module Manager|Check for Updates");
-        add(entries, "QOL", "VANILLA_FIX", "", "Vanilla Fix");
+        add(entries, "QOL", "VANILLA_FIX", "", "Vanilla Fixes");
         add(entries, "Inventory Blur", "INVENTORY_BLUR", "Inventory and container background blur", "Inventory Blur");
         add(entries, "Zoom", "ZOOM", "Camera zoom", "Zoom|Toggle Zoom|Scroll to Zoom|Scroll Below Initial Zoom|Zoom Factor|Zoom Animation|Zoom In|Zoom Out");
         add(entries, "Seymour Analyzer", "SEYMOUR", "SkyBlock armor dye colors", "Seymour Analyzer|Match Fade Dyes");
-        add(entries, "QOL", "DROP_2D", "Camera-facing dropped item sprites", "2D Drop");
+        add(entries, "Vanilla Fixes", "DROP_2D", "Camera-facing dropped item sprites", "2D Drop");
         add(entries, "Optifine Skies", "SKYBOX", "Custom skies", "Optifine Skies");
         add(entries, "HUD Manager", "HUD_LAYOUT", "HUD positioning", "HUD Manager");
         add(entries, "Edit HUD Positions", "HUD_LAYOUT", "Drag HUD", "Move HUD");
@@ -83,7 +83,7 @@ public final class SettingsCatalog {
         add(entries, "Snaplook", "SNAPLOOK", "Camera perspective", "Snaplook|Snaplook View|Snaplook Keybind…");
         add(entries, "Motion Blur", "MOTION_BLUR", "Camera frame blending", "Motion Blur|Blur Strength");
         add(entries, "Player Spin", "PLAYER_SPIN", "Local model rotation", "Player Spin|Rotate Head|Rotate Body");
-        add(entries, "Nick Hider", "NICK_HIDER", "SkyBlock privacy player names aliases dungeon classes skins",
+        add(entries, "Hider", "NICK_HIDER", "Appearance Nick Changer Nick Hider privacy player names aliases dungeon classes skins",
             "Hide Server Player Names|Hide My Name|Use Dungeon Classes|Alias Prefix|Hide My Skin|Mask Skin|Import Mask Skin|Slim Mask Skin|Other Players|Import Global Skin|Slim Global Skin");
         add(entries, "Tooltip Tweaks", "TOOLTIP_TWEAKS", "SkyBlock item enchantment tooltip", "Missing Enchants|Require Shift");
         add(entries, "Tooltip Tweaks", "TOOLTIP_TWEAKS", "SkyBlock item age dye hex cake year stars", "Remove Gear Score|Remove Vanilla Enchant Lines|Show Item Age|Show Dye Hex|Cake Year Overlay|Item Stars Overlay");
@@ -92,7 +92,7 @@ public final class SettingsCatalog {
         add(entries, "Pack Disabler", "PACK_DISABLER", "Official server resource pack", "Hide Hypixel SkyBlock Pack");
         add(entries, "Pack Disabler", "PACK_DISABLER", "Official server resource pack", "Hypixel Text Colors");
         add(entries, "Pack Disabler", "PACK_DISABLER", "Official server resource pack", "Hypixel Tooltip Background");
-        add(entries, "Customize Text Colors", "TEXT_COLORS", "Replace exact text colors with color pickers", "Source Color|Replacement Color");
+        add(entries, "Text Replacement", "TEXT_REPLACEMENTS", "Customize Text Colors. Replace exact text colors with color pickers", "Customize Text Colors|Source Color|Replacement Color");
         add(entries, "Text Replacement", "TEXT_REPLACEMENTS", "Replace or hide matching text on this client", "Text Replacement|Source Text|Replacement Text");
         add(entries, "Pack Disabler", "PACK_DISABLER", "Official server resource pack", "Reload Hypixel Pack");
         add(entries, "Hit Color", "HIT_COLOR", "Hurt color palette hex", "Hit Color|Hurt Flash Color|Opacity");

@@ -4,6 +4,9 @@
 
 - new feat: Add Auto Lasso under Cheating > Other to reel on the hunting prompt.
 - new feat: Add the Crystal Hollows map with integrated structure and route scanning under Cheating > Other.
+- new feat: Group vanilla tweaks under Vanilla Fixes and combine text and color replacement rules.
+- new feat: Move Fonts and Animations to Appearance, add Hider to Nick Changer, and separate Hypixel Rank.
+- bug fix: Support Minecraft formatting codes in custom nicknames.
 - bug fix: Share one chunk scan between the map and World Scanner and group both under Other.
 
 ## 3.3.1

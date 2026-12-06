@@ -347,7 +347,7 @@ final class SettingsGuiGameTest {
         context.runOnClient(client->{ConfigManager.nickTweaksNickChanger="Settings";ClientUiAccess.setScreen(client,new CosmeticsScreen(null,CosmeticsScreen.Page.NICK));});context.waitTicks(3);
         context.runOnClient(client->{if(!((PinkUi.Field)widget(client,"Custom Nickname",PinkUi.Field.class)).getValue().equals("Settings"))throw new AssertionError("Localization changed user text");});
         context.takeScreenshot("interface-chinese-nickname");
-        click(context,"Rank",PinkUi.Action.class);context.waitTicks(4);
+        click(context,"Hypixel Rank",PinkUi.Action.class);context.waitTicks(4);
         context.runOnClient(client->{
             for(var color:com.customcosmetics.features.nickname.RankSettings.PlusColor.values()){
                 var button=widget(client,color.label,PinkUi.Action.class);

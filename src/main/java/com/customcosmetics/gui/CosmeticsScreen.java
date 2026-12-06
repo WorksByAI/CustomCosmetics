@@ -43,15 +43,15 @@ import static com.customcosmetics.gui.PinkUi.*;
 public final class CosmeticsScreen extends ThemedScreen {
     public enum Page {
         MAIN, SIZE, NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS, ANIMATIONS, DAMAGE, ITEMS, ACCESSORIES, MAP, PARTY, LOCATION_SHARING, SKINS, SYNC, THEME, MODULES, SEARCH, EXPERIMENTAL,
-        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, TEXT_COLORS, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX;
+        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX;
 
         boolean qolOption() { return switch (this) {
-            case SKYBOX, FONTS, FREECAM, WINDOW, TEXT_COLORS, DROP_2D, TEXT_REPLACEMENTS -> true;
+            case FREECAM, TEXT_REPLACEMENTS -> true;
             default -> false;
         }; }
     }
     private static final List<Page> VANILLA_FIX_OPTIONS = List.of(Page.COMMAND_TOOLTIPS, Page.FAST_PING, Page.HIT_COLOR,
-        Page.HUD_LAYOUT, Page.INVENTORY_BLUR, Page.SIGN_TEXT);
+        Page.HUD_LAYOUT, Page.INVENTORY_BLUR, Page.SIGN_TEXT, Page.DROP_2D, Page.SKYBOX, Page.SNAPLOOK, Page.WINDOW, Page.ZOOM);
     private static final net.minecraft.resources.Identifier MOD_LOGO=net.minecraft.resources.Identifier.fromNamespaceAndPath("customcosmetics","textures/gui/mod-logo.png");
     private static final String INSTALLED_VERSION = com.customcosmetics.client.CustomCosmeticsClient.version();
     private static final String DISPLAY_VERSION = "v" + INSTALLED_VERSION.split("[+-]", 2)[0];
@@ -178,7 +178,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             page=Page.SEARCH;rebuildWidgets();setFocused(searchField);searchField.moveCursorToEnd(false);
         });
         navigation.add(addWidget(searchField));
-        pinnedNickname = panelHeight >= 390 && (page == Page.NICK || page == Page.COLOR || page == Page.CHROMA || page == Page.RANK || page == Page.PRESETS);
+        pinnedNickname = panelHeight >= 390 && (page == Page.NICK || page == Page.COLOR || page == Page.CHROMA || page == Page.NICK_HIDER || page == Page.PRESETS);
         if (pinnedNickname) {
             previewCard(); tabs();
             pinnedArt.addAll(art);
@@ -187,7 +187,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             controls.clear();
             viewTop = rowY;
         }
-        if (VANILLA_FIX_OPTIONS.contains(page)) fullButton("Back to Vanilla Fix", () -> open(Page.VANILLA_FIX), false);
+        if (VANILLA_FIX_OPTIONS.contains(page)) fullButton("Back to Vanilla Fixes", () -> open(Page.VANILLA_FIX), false);
         switch (page) {
             case MAIN -> overview();
             case SIZE -> playerSize();
@@ -205,8 +205,11 @@ public final class CosmeticsScreen extends ThemedScreen {
             case EXPERIMENTAL -> experimental();
             case VANILLA_FIX -> vanillaFix();
             case PACK_DISABLER -> packDisabler();
-            case TEXT_COLORS -> textColors();
-            case TEXT_REPLACEMENTS -> textReplacement();
+            case TEXT_REPLACEMENTS -> {
+                textReplacement();
+                section("Color Rules", "");
+                textColors();
+            }
             case SIGN_TEXT -> longSignText();
             case INVENTORY_BLUR -> inventoryBlur();
             case HUD_LAYOUT -> hudLayout();
@@ -255,7 +258,11 @@ public final class CosmeticsScreen extends ThemedScreen {
     private void resetPage() {
         switch (page) {
             case SIZE -> ConfigManager.resetSettings("playerSize*", "smol*", "creatureModel");
-            case NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS -> ConfigManager.resetSettings("nickTweaks*");
+            case NICK, COLOR, CHROMA, PRESETS, BLOCKED_NICKS -> ConfigManager.resetSettings("nickTweaksEnabled",
+                "nickTweaksNickChanger", "nickTweaksBlockedPlayers", "nickTweaksChroma*", "nickTweaksCustomNickColorEnabled",
+                "nickTweaksBoldSelf", "nickTweaksItalicSelf", "nickTweaksLegacyNametagOrder", "nickTweaksNametagAntialiasing",
+                "nickTweaksGradient*", "nickTweaksShimmer*");
+            case RANK -> ConfigManager.resetSettings("nickTweaksRank*");
             case NICK_HIDER -> {
                 ConfigManager.resetSettings("nickHider*", "otherPlayerSkinSlim");
                 com.customcosmetics.features.skins.LocalSkins.otherMode("original");
@@ -323,18 +330,16 @@ public final class CosmeticsScreen extends ThemedScreen {
                 HypixelPackDisabler.refresh(minecraft);
             }
             case INVENTORY_BLUR -> ConfigManager.resetSettings("inventoryBlurEnabled", "inventoryDimPercent");
-            case TEXT_COLORS -> {
-                ConfigManager.resetSettings("customTextColors*");
+            case TEXT_REPLACEMENTS -> {
+                ConfigManager.resetSettings("customTextColors*", "textReplacements*");
                 textColorDraft = null;
                 textColorFrom = textColorTo = "";
                 HypixelPackDisabler.refresh(minecraft);
-            }
-            case DROP_2D -> ConfigManager.resetSettings("droppedItems2dEnabled");
-            case TEXT_REPLACEMENTS -> {
-                ConfigManager.resetSettings("textReplacements*");
+
                 resetTextRuleDraft();
                 TextReplacements.refreshChat(minecraft);
             }
+            case DROP_2D -> ConfigManager.resetSettings("droppedItems2dEnabled");
             case SIGN_TEXT -> ConfigManager.resetSettings("longSignTextEnabled");
             case COMMAND_TOOLTIPS -> ConfigManager.resetSettings("commandTooltipsEnabled");
             case SNAPLOOK -> {
@@ -378,16 +383,16 @@ public final class CosmeticsScreen extends ThemedScreen {
             case MAIN -> "Home";
             case THEME -> "Interface";
             case SIZE -> "Player Size";
-            case NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS -> "Nick Changer";
-            case NICK_HIDER -> "Nick Hider";
+            case NICK, COLOR, CHROMA, PRESETS, BLOCKED_NICKS -> "Nick Changer";
+            case RANK -> "Hypixel Rank";
+            case NICK_HIDER -> "Hider";
             case SKYBLOCK_LEVEL -> "SkyBlock Level";
             case PURSE_DISPLAY -> "Purse Display";
             case ANIMATIONS -> "Animations";
             case DAMAGE -> "Damage Splash";
             case EXPERIMENTAL -> "QOL";
-            case VANILLA_FIX -> "Vanilla Fix";
+            case VANILLA_FIX -> "Vanilla Fixes";
             case PACK_DISABLER -> "Pack Disabler";
-            case TEXT_COLORS -> "Customize Text Colors";
             case TEXT_REPLACEMENTS -> "Text Replacement";
             case SIGN_TEXT -> "Long Sign Text";
             case INVENTORY_BLUR -> "Inventory Blur";
@@ -431,7 +436,10 @@ public final class CosmeticsScreen extends ThemedScreen {
         navItem("Overview", Page.MAIN);
         navSection(Section.APPEARANCE);
         navAction("Cape", () -> ClientUiAccess.setScreen(minecraft, new CapeScreen(this)), () -> page == Page.BLOCKED_CAPES);
+        navItem("Animations", Page.ANIMATIONS);
         navItem("Equipments", Page.ACCESSORIES);
+        navItem("Fonts", Page.FONTS);
+        navItem("Hypixel Rank", Page.RANK);
         navItem("Nick Changer", Page.NICK);
         navItem("Player Size", Page.SIZE);
         navItem("Skins", Page.SKINS);
@@ -439,25 +447,16 @@ public final class CosmeticsScreen extends ThemedScreen {
         navItem("Location Sharing", Page.LOCATION_SHARING);
         navItem("Party Sharing", Page.PARTY);
         navSection(Section.QOL);
-        navItem("2D Drop", Page.DROP_2D);
-        navItem("Customize Text Colors", Page.TEXT_COLORS);
-        navItem("Fonts", Page.FONTS);
         navItem("Freecam", Page.FREECAM);
         navItem("Motion Blur", Page.MOTION_BLUR);
-        navItem("Optifine Skies", Page.SKYBOX);
         navItem("Player Spin", Page.PLAYER_SPIN);
-        navItem("Snaplook", Page.SNAPLOOK);
         navItem("Text Replacement", Page.TEXT_REPLACEMENTS);
-        navItem("Vanilla Fix", Page.VANILLA_FIX);
-        navItem("Windowed Fullscreen", Page.WINDOW);
-        navItem("Zoom", Page.ZOOM);
+        navItem("Vanilla Fixes", Page.VANILLA_FIX);
         navSection(Section.SKYBLOCK);
-        navItem("Animations", Page.ANIMATIONS);
         navItem("Damage Splash", Page.DAMAGE);
         navItem("Item Cooldown", Page.ITEM_COOLDOWN);
         navItem("Item Customization", Page.ITEMS);
         navItem("Map Editor", Page.MAP);
-        navItem("Nick Hider", Page.NICK_HIDER);
         navItem("Purse Display", Page.PURSE_DISPLAY);
         navItem("SkyBlock Level", Page.SKYBLOCK_LEVEL);
         navItem("Pack Disabler", Page.PACK_DISABLER);
@@ -471,11 +470,11 @@ public final class CosmeticsScreen extends ThemedScreen {
     private static Section sectionFor(Page page) {
         if (page.qolOption() || VANILLA_FIX_OPTIONS.contains(page)) return Section.QOL;
         return switch (page) {
-            case NICK, SIZE, COLOR, CHROMA, PRESETS, RANK, SKINS, ACCESSORIES,
+            case NICK, SIZE, COLOR, CHROMA, PRESETS, RANK, SKINS, ACCESSORIES, ANIMATIONS, FONTS, NICK_HIDER,
                  BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS -> Section.APPEARANCE;
             case PARTY, LOCATION_SHARING, POSITION_RECIPIENTS -> Section.CONNECTIONS;
-            case EXPERIMENTAL, VANILLA_FIX, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM -> Section.QOL;
-            case ANIMATIONS, DAMAGE, ITEMS, MAP, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, PACK_DISABLER, SEYMOUR, TOOLTIP_TWEAKS, ITEM_COOLDOWN -> Section.SKYBLOCK;
+            case EXPERIMENTAL, VANILLA_FIX, MOTION_BLUR, PLAYER_SPIN -> Section.QOL;
+            case DAMAGE, ITEMS, MAP, SKYBLOCK_LEVEL, PURSE_DISPLAY, PACK_DISABLER, SEYMOUR, TOOLTIP_TWEAKS, ITEM_COOLDOWN -> Section.SKYBLOCK;
             default -> null;
         };
     }
@@ -503,7 +502,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             || target == Page.SKINS && page == Page.BLOCKED_SKINS
             || target == Page.LOCATION_SHARING && page == Page.POSITION_RECIPIENTS
             || target == Page.NICK && sectionFor(page) == Section.APPEARANCE
-                && (page == Page.COLOR || page == Page.CHROMA || page == Page.RANK || page == Page.PRESETS || page == Page.BLOCKED_NICKS));
+                && (page == Page.COLOR || page == Page.CHROMA || page == Page.NICK_HIDER || page == Page.PRESETS || page == Page.BLOCKED_NICKS));
     }
 
     private void navAction(String name, Runnable callback, BooleanSupplier selected) {
@@ -558,17 +557,11 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void experimental() {
-        fullButton("Vanilla Fix", () -> open(Page.VANILLA_FIX), false);
-        fullButton("Snaplook", () -> open(Page.SNAPLOOK), false);
+        fullButton("Vanilla Fixes", () -> open(Page.VANILLA_FIX), false);
         fullButton("Motion Blur", () -> open(Page.MOTION_BLUR), false);
         fullButton("Player Spin", () -> open(Page.PLAYER_SPIN), false);
-        fullButton("Optifine Skies", () -> open(Page.SKYBOX), false);
         fullButton("Freecam", () -> open(Page.FREECAM), false);
-        fullButton("Windowed Fullscreen", () -> open(Page.WINDOW), false);
-        fullButton("Customize Text Colors", () -> open(Page.TEXT_COLORS), false);
         fullButton("Text Replacement", () -> open(Page.TEXT_REPLACEMENTS), false);
-        fullButton("2D Drop", () -> open(Page.DROP_2D), false);
-        fullButton("Fonts", () -> open(Page.FONTS), false);
     }
 
     private void vanillaFix() {
@@ -854,6 +847,9 @@ public final class CosmeticsScreen extends ThemedScreen {
     private void overview() {
         section("Appearance", "");
         fullButton("Nick Changer",()->open(Page.NICK),false);
+        fullButton("Hypixel Rank",()->open(Page.RANK),false);
+        fullButton("Fonts",()->open(Page.FONTS),false);
+        fullButton("Animations",()->open(Page.ANIMATIONS),false);
         fullButton("Player Size",()->open(Page.SIZE),false);
         fullButton("Skins",()->open(Page.SKINS),false);
         fullButton("Equipments",()->open(Page.ACCESSORIES),false);
@@ -1258,8 +1254,8 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void tabs() {
-        String[] labels = {"General", "Gradient", "Chroma", "Presets", "Rank"};
-        Page[] pages = {Page.NICK, Page.COLOR, Page.CHROMA, Page.PRESETS, Page.RANK};
+        String[] labels = {"General", "Gradient", "Chroma", "Presets", "Hider"};
+        Page[] pages = {Page.NICK, Page.COLOR, Page.CHROMA, Page.PRESETS, Page.NICK_HIDER};
         int columns = contentWidth < 240 ? 2 : contentWidth < 400 ? 3 : 5;
         int w = (contentWidth - (columns - 1) * 4) / columns;
         for (int i = 0; i < pages.length; i++) {
@@ -1270,7 +1266,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void rank() {
-        if (!pinnedNickname) { if(panelHeight>=300)previewCard(); tabs(); }
+        if (panelHeight >= 300) previewCard();
         toggleRow("Custom Rank", "", () -> ConfigManager.nickTweaksRankEnabled, value -> ConfigManager.nickTweaksRankEnabled=value).setTooltip(null);
         paragraph("Only works on Hypixel.", MUTED);
         fullButton("Rank Type: "+new com.customcosmetics.features.nickname.RankSettings(true,ConfigManager.nickTweaksRankPlusColor,ConfigManager.nickTweaksRankType,ConfigManager.nickTweaksRankTagColor).label(),()->{
@@ -1300,7 +1296,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Enabled", "", () -> ConfigManager.nickTweaksEnabled, v -> ConfigManager.nickTweaksEnabled = v);
         ConfigManager.nickTweaksNickChanger = com.customcosmetics.config.NicknameLimit.limit(ConfigManager.nickTweaksNickChanger);
         var nickname = fieldRow("Custom Nickname","Custom Nickname",ConfigManager.nickTweaksNickChanger,
-            com.customcosmetics.config.NicknameLimit.MAX_LENGTH,"Color codes: &0–&f, &r",220,value -> {});
+            com.customcosmetics.config.NicknameLimit.MAX_LENGTH,"Colors &0–&f, styles &k–&o, reset &r",220,value -> {});
         nickname.setHint(UiText.component("Nickname (30 characters max)"));
         nickname.setResponder(value -> {
             String limited = com.customcosmetics.config.NicknameLimit.limit(value);
@@ -2195,6 +2191,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void nickHider() {
+        if (!pinnedNickname) tabs();
         toggleRow("Hide Server Player Names", "Give other players numbered aliases on this client.",
             () -> ConfigManager.nickHiderPlayers, value -> {
                 ConfigManager.nickHiderPlayers = value;

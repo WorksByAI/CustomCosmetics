@@ -176,7 +176,7 @@ public final class Release201GameTest implements FabricClientGameTest {
     private static void checkColorDraft(ClientGameTestContext context) throws Exception {
         var before = context.computeOnClient(client -> com.customcosmetics.features.items.ItemCosmetics.catalogIdentity());
         context.runOnClient(client -> {
-            ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.TEXT_COLORS));
+            ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.TEXT_REPLACEMENTS));
             var screen = ClientUiAccess.screen(client);
             widget(screen, "Customize Text Colors", PinkUi.Toggle.class).onClick(null, false);
             widget(screen, "Source Color", PinkUi.Field.class).setValue("&6");
