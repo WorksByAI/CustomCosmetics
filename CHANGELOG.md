@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- new feat: Add Auto Lasso under Cheating > Other to reel on the hunting prompt.
 - new feat: Add the Crystal Hollows map and its optional scanner under Cheating > Other.
 
 ## 3.3.1
