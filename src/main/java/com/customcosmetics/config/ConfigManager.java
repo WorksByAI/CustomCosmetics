@@ -34,7 +34,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 public final class ConfigManager {
     private static final Logger LOGGER = LoggerFactory.getLogger("CustomSkyBlock/Config");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final int CONFIG_VERSION = 2;
+    private static final int CONFIG_VERSION = 3;
     private static volatile long pendingSaveAt;
 
     public static boolean smolpeopleMode = false;
@@ -673,6 +673,11 @@ public final class ConfigManager {
             swordBlockingListMode = com.customcosmetics.features.blocking.BlockingRules.Mode.parse(swordBlockingListMode).value();
             swordBlockingBlacklist = com.customcosmetics.features.blocking.BlockingRules.sanitize(swordBlockingBlacklist);
             swordBlockingWhitelist = com.customcosmetics.features.blocking.BlockingRules.sanitize(swordBlockingWhitelist);
+            if (legacyMainExists && readNumber(root, "version", 1) < 3 && settings.has("disabledModules")
+                    && !FeatureModules.enabled(FeatureModules.Feature.NICK)) {
+                FeatureModules.set(FeatureModules.Feature.RANK, false);
+                requestSave();
+            }
             if (legacyMainExists && readNumber(root, "version", 1) < 2) {
                 uiThemeMode = "light";
                 uiGlassTheme = true;

@@ -145,7 +145,7 @@ class ConfigManagerTest {
             assertTrue(ConfigManager.uiGlassTheme);
             assertEquals(63, ConfigManager.uiGlassOpacity);
             ConfigManager.save(file);
-            assertEquals(2, JsonParser.parseString(Files.readString(file)).getAsJsonObject().get("version").getAsInt());
+            assertEquals(3, JsonParser.parseString(Files.readString(file)).getAsJsonObject().get("version").getAsInt());
 
             ConfigManager.uiThemeMode = "dark";
             ConfigManager.uiGlassTheme = false;
@@ -233,6 +233,18 @@ class ConfigManagerTest {
             assertTrue(ConfigManager.nickTweaksRankEnabled);assertEquals("dark_blue",ConfigManager.nickTweaksRankPlusColor);assertEquals("mvp_plus_plus",ConfigManager.nickTweaksRankType);assertEquals("aqua",ConfigManager.nickTweaksRankTagColor);
             Files.writeString(path,"{\"settings\":{\"nickTweaksRankPlusColor\":\"#123456\"}}");ConfigManager.load(path);assertEquals("red",ConfigManager.nickTweaksRankPlusColor);
         }finally{ConfigManager.nickTweaksRankEnabled=old;ConfigManager.nickTweaksRankPlusColor=color;ConfigManager.nickTweaksRankType=type;}
+    }
+    @Test void legacyNickMasterMigratesWithoutOverridingIndependentRankOnReload() throws Exception {
+        var file = directory.resolve("rank-master.json");
+        Files.writeString(file, "{\"version\":2,\"settings\":{\"disabledModules\":" + FeatureModules.Feature.NICK.bit() + "}}");
+        ConfigManager.load(file);
+        assertFalse(FeatureModules.enabled(FeatureModules.Feature.RANK));
+        FeatureModules.set(FeatureModules.Feature.RANK, true);
+        ConfigManager.save(file);
+        FeatureModules.all(false);
+        ConfigManager.load(file);
+        assertTrue(FeatureModules.enabled(FeatureModules.Feature.RANK));
+        assertFalse(FeatureModules.enabled(FeatureModules.Feature.NICK));
     }
     @Test void moduleMasterSwitchesRoundTripWithoutOverwritingFeaturePreferences()throws Exception{
         assertEquals(0,ConfigManager.disabledModules);var path=directory.resolve("modules.json");

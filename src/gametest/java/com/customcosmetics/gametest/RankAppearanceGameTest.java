@@ -24,7 +24,7 @@ import net.minecraft.util.FormattedCharSequence;
 public final class RankAppearanceGameTest implements FabricClientGameTest {
     private static final UUID ALICE=UUID.fromString("12345678-1234-4234-8234-123456789abc");
     @Override public void runTest(ClientGameTestContext context){
-        context.runOnClient(client->{ConfigManager.syncEnabled=false;ConfigManager.swordBlockingSyncEnabled=false;ConfigManager.offlineMode=false;FeatureModules.all(false);FeatureModules.set(FeatureModules.Feature.NICK,true);});
+        context.runOnClient(client->{ConfigManager.syncEnabled=false;ConfigManager.swordBlockingSyncEnabled=false;ConfigManager.offlineMode=false;FeatureModules.all(false);FeatureModules.set(FeatureModules.Feature.NICK,true);FeatureModules.set(FeatureModules.Feature.RANK,true);});
         try(var world=context.worldBuilder().create()){
             try{
             context.waitTicks(5);context.getInput().resizeWindow(1600,1000);
@@ -143,12 +143,13 @@ public final class RankAppearanceGameTest implements FabricClientGameTest {
         require(tabBytes<1_000_000,"Repeated Tab names allocated excessively: "+tabBytes);
         System.out.printf(Locale.ROOT,"RANK_TAB_NAME_100000 ns=%d bytes=%d%n",tabTime,tabBytes);
         FeatureModules.set(FeatureModules.Feature.NICK,false);
+        FeatureModules.set(FeatureModules.Feature.RANK,false);
         for(int i=0;i<10000;i++)NickRenderUtils.handleCharSequence(source);
         before=bean.getThreadAllocatedBytes(id);start=System.nanoTime();
-        for(int i=0;i<100000;i++)if(NickRenderUtils.handleCharSequence(source)!=source)throw new AssertionError("Disabled Nick module processed ranks");
+        for(int i=0;i<100000;i++)if(NickRenderUtils.handleCharSequence(source)!=source)throw new AssertionError("Disabled rank and nickname modules processed text");
         long disabledTime=System.nanoTime()-start,disabledBytes=bean.getThreadAllocatedBytes(id)-before;
         require(disabledBytes<100_000,"Disabled path allocated: "+disabledBytes);
-        FeatureModules.set(FeatureModules.Feature.NICK,true);
+        FeatureModules.set(FeatureModules.Feature.NICK,true);FeatureModules.set(FeatureModules.Feature.RANK,true);
         for(int i=0;i<3000;i++)RankAppearance.apply("Message "+i+" Alice");
         System.out.printf(Locale.ROOT,"RANK_PERF_1000_USERS_REPEATED_100000 ns=%d bytes=%d disabledNs=%d disabledBytes=%d%n",elapsed,bytes,disabledTime,disabledBytes);
     }
