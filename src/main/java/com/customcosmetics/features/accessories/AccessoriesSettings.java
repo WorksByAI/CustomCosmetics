@@ -13,9 +13,21 @@ public record AccessoriesSettings(Part wings, Part halo, Part ears, Map<String,P
     public AccessoriesSettings(Part wings,Part halo,Part ears){this(wings,halo,ears,Map.of());}
     public AccessoriesSettings {
         wings=normalize("wings",wings);halo=normalize("halo",halo);ears=normalize("ears",ears);
-        var known=new TreeMap<String,Part>();for(var slot:AccessoryCatalog.slots())if(!Set.of("wings","halo","ears").contains(slot.id()))known.put(slot.id(),normalize(slot.id(),extra==null?null:extra.get(slot.id())));extra=Collections.unmodifiableMap(known);
+        var known = new TreeMap<String, Part>();
+        for (var slot : AccessoryCatalog.slots()) {
+            String key = slot.id();
+            if (!key.equals("wings") && !key.equals("halo") && !key.equals("ears"))
+                known.put(key, normalize(key, extra == null ? null : extra.get(key)));
+        }
+        extra = Collections.unmodifiableMap(known);
     }
-    private static Part normalize(String key,Part part){var style=AccessoryCatalog.style(key,part==null?null:part.style());return part==null?new Part(false,1,style.color(),style.accent(),key.equals("wings")?1:0,style.id()):part.style(style.id()).side(key.equals("pet")?part.side():"right");}
+    private static Part normalize(String key, Part part) {
+        var style = AccessoryCatalog.style(key, part == null ? null : part.style());
+        if (part == null) return new Part(false, 1, style.color(), style.accent(), key.equals("wings") ? 1 : 0, style.id());
+        String side = key.equals("pet") ? part.side() : "right";
+        return style.id().equals(part.style()) && side.equals(part.side()) ? part
+            : new Part(part.enabled(), part.scale(), part.color(), part.accent(), part.speed(), style.id(), side, part.offset());
+    }
     public record Part(boolean enabled,double scale,int color,int accent,double speed,String style,String side,AccessoryOffset offset) {
         public Part(boolean enabled,double scale,int color,int accent,double speed,String style,String side){this(enabled,scale,color,accent,speed,style,side,AccessoryOffset.ZERO);}
         public Part(boolean enabled,double scale,int color,int accent,double speed){this(enabled,scale,color,accent,speed,null,"right");}
@@ -34,6 +46,7 @@ public record AccessoriesSettings(Part wings, Part halo, Part ears, Map<String,P
     public Part part(String key){return switch(key){case "wings"->wings;case "halo"->halo;case "ears"->ears;default->{if(!AccessoryCatalog.known(key))throw new IllegalArgumentException(key);yield extra.get(key);}};}
     public AccessoriesSettings with(String key,Part part){return switch(key){case "wings"->new AccessoriesSettings(part,halo,ears,extra);case "halo"->new AccessoriesSettings(wings,part,ears,extra);case "ears"->new AccessoriesSettings(wings,halo,part,extra);default->{if(!AccessoryCatalog.known(key))throw new IllegalArgumentException(key);var copy=new TreeMap<>(extra);copy.put(key,part);yield new AccessoriesSettings(wings,halo,ears,copy);}};}
     public AccessoriesSettings active(){
+        if (this == NONE) return this;
         boolean normalized = (wings.enabled || wings.equals(NONE.wings)) && (halo.enabled || halo.equals(NONE.halo)) && (ears.enabled || ears.equals(NONE.ears));
         if (normalized) {
             for (var entry : extra.entrySet()) if (!entry.getValue().enabled && !entry.getValue().equals(NONE.extra.get(entry.getKey()))) { normalized = false; break; }
@@ -43,7 +56,7 @@ public record AccessoriesSettings(Part wings, Part halo, Part ears, Map<String,P
         var copy=new TreeMap<String,Part>();extra.forEach((key,part)->copy.put(key,part.enabled?part:NONE.extra.get(key)));
         return w.equals(wings)&&h.equals(halo)&&e.equals(ears)&&copy.equals(extra)?this:new AccessoriesSettings(w,h,e,copy);
     }
-    public boolean any(){if(wings.enabled||halo.enabled||ears.enabled)return true;for(var part:extra.values())if(part.enabled)return true;return false;}
+    public boolean any(){if(this==NONE)return false;if(wings.enabled||halo.enabled||ears.enabled)return true;for(var part:extra.values())if(part.enabled)return true;return false;}
     public static AccessoriesSettings choose(UUID self,UUID target,boolean offline,AccessoriesSettings local,AccessoriesSettings remote){
         if(target==null)return NONE;if(target.equals(self))return local==null?NONE:local.active();return offline||remote==null?NONE:remote.active();
     }
@@ -53,7 +66,27 @@ public record AccessoriesSettings(Part wings, Part halo, Part ears, Map<String,P
     }
     public JsonObject json(){var active=active();var j=new JsonObject();for(var slot:AccessoryCatalog.slots()){var part=active.part(slot.id());var value=part.json();if(slot.id().equals("pet"))value.addProperty("side",part.side());j.add(slot.id(),value);}return j;}
     public static AccessoriesSettings parse(JsonElement value){
-        if(value==null||!value.isJsonObject())return NONE;var j=value.getAsJsonObject();var parsed=NONE;for(var slot:AccessoryCatalog.slots())parsed=parsed.with(slot.id(),parse(j.get(slot.id()),normalize(slot.id(),null)));return parsed.active();
+        if (value == null || !value.isJsonObject()) return NONE;
+        var object = value.getAsJsonObject();
+        if (object.size() == 0) return NONE;
+        Part wings = NONE.wings, halo = NONE.halo, ears = NONE.ears;
+        Map<String, Part> extra = null;
+        for (var slot : AccessoryCatalog.slots()) {
+            String key = slot.id();
+            var part = parse(object.get(key), NONE.part(key));
+            if (!part.enabled()) continue;
+            switch (key) {
+                case "wings" -> wings = part;
+                case "halo" -> halo = part;
+                case "ears" -> ears = part;
+                default -> {
+                    if (extra == null) extra = new HashMap<>(NONE.extra);
+                    extra.put(key, part);
+                }
+            }
+        }
+        return extra == null && !wings.enabled() && !halo.enabled() && !ears.enabled() ? NONE
+            : new AccessoriesSettings(wings, halo, ears, extra == null ? NONE.extra : extra);
     }
     private static Part parse(JsonElement value,Part fallback){
         if(value==null||!value.isJsonObject())return fallback;var j=value.getAsJsonObject();var enabled=j.get("enabled");

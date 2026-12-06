@@ -10,6 +10,10 @@
 - new feat: Add the Crystal Hollows map with integrated structure and route scanning under Cheating > Other.
 - new feat: Group vanilla tweaks under Vanilla Fixes and combine text and color replacement rules.
 - new feat: Move Fonts and Animations to Appearance, add Hider to Nick Changer, and separate Hypixel Rank.
+- bug fix: Avoid rebuilding unchanged nickname gradient previews and remeasuring short UI paragraphs.
+- bug fix: Reuse empty accessory settings and parse remote accessory slots once per update.
+- bug fix: Update only the affected Fairy Grotto marker when new jasper chunks are found.
+- bug fix: Limit realtime position relay queries to publishers in the viewer's world.
 - bug fix: Support Minecraft formatting codes in custom nicknames.
 - bug fix: Share one chunk scan between the map and World Scanner and group both under Other.
 - bug fix: Reduce legacy item catalog size and repeated work when drawing damage numbers and player names.

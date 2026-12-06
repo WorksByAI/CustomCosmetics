@@ -58,7 +58,16 @@ public final class PinkUi {
     }
 
     public static void gradient(GuiGraphicsExtractor g, int x, int y, int w, int h, int start, int end) {
-        for (int i = 0; i < w; i++) g.fill(x + i, y, x + i + 1, y + h, mix(start, end, i / (double) Math.max(1, w - 1)));
+        if (w <= 0 || h <= 0) return;
+        start |= 0xFF000000; end |= 0xFF000000;
+        if (w == 1 || start == end) { g.fill(x, y, x + w, y + h, start); return; }
+        // Rotate Minecraft's top-to-bottom gradient into the rectangle's left-to-right axis.
+        var pose = g.pose();
+        pose.pushMatrix();
+        try {
+            pose.translate(x, y + h).rotate((float) (-Math.PI / 2));
+            g.fillGradient(0, 0, h, w, start, end);
+        } finally { pose.popMatrix(); }
     }
 
     public static void uiText(GuiGraphicsExtractor g,Font font,String source,int x,int y,int color,int maxWidth){text(g,font,UiText.tr(source),x,y,color,maxWidth);}

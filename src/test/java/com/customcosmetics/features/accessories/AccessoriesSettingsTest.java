@@ -6,6 +6,20 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AccessoriesSettingsTest {
+    @Test void incomingEmptyAndDisabledAccessoriesShareTheEmptyRenderSettings() {
+        var none = AccessoriesSettings.NONE;
+        assertSame(none, AccessoriesSettings.parse(JsonParser.parseString("{}")));
+        assertSame(none, AccessoriesSettings.parse(none.json()));
+        assertSame(none, AccessoriesSettings.parse(JsonParser.parseString(
+            "{\"wings\":{\"enabled\":false,\"scale\":2},\"unknown\":{\"enabled\":true}}")));
+        var one = AccessoriesSettings.parse(JsonParser.parseString("{\"pet\":{\"enabled\":true,\"side\":\"left\"}}"));
+        assertTrue(one.any());
+        assertTrue(one.part("pet").enabled());
+        assertEquals("left", one.part("pet").side());
+        assertSame(none.part("tail"), one.part("tail"));
+        assertSame(none.wings(), one.wings());
+        assertFalse(none.any());
+    }
     @Test void renderingReusesImmutableDraftsWithoutChangingSyncNormalization(){
         var self=UUID.randomUUID();var other=UUID.randomUUID();
         var draft=AccessoriesSettings.NONE.with("wings",AccessoriesSettings.WINGS.scale(2).color(0));

@@ -14,6 +14,12 @@ class UiParagraphWrapTest {
         assertTrue(lines.stream().allMatch(line->pixels(line)<=180),lines.toString());
         assertEquals(text.replace(" ",""),String.join("",lines).replace(" ",""));
     }
+    @Test void fittingLinesMeasureOnlyOnceAndCarryFormattingAcrossHardBreaks() {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        assertEquals(List.of("§aReady", "§a", "§a下一行"), UiParagraphWrap.lines("§aReady   \n\n下一行", 200,
+            value -> { calls.incrementAndGet(); return pixels(value); }));
+        assertEquals(2, calls.get());
+    }
     @Test void englishUsesWordBoundariesAndLongWordsStillFit(){
         assertEquals(List.of("alpha beta","gamma delta"),UiParagraphWrap.lines("alpha beta gamma delta",11,String::length));
         assertEquals(List.of("abcd","efgh","ij"),UiParagraphWrap.lines("abcdefghij",4,String::length));

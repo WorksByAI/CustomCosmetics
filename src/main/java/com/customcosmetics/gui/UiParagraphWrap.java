@@ -13,6 +13,12 @@ final class UiParagraphWrap {
         var result=new ArrayList<String>();String carry="";
         for(String paragraph:text.split("\\R",-1)){
             if(paragraph.isEmpty()){result.add(carry);continue;}
+            String whole = carry + paragraph.stripTrailing();
+            if (measure.applyAsInt(whole) <= width) {
+                result.add(whole);
+                if (paragraph.indexOf('§') >= 0) carry = formatting(whole);
+                continue;
+            }
             var boundaries=BreakIterator.getLineInstance(Locale.ROOT);boundaries.setText(paragraph);
             var legal=new BitSet(paragraph.length()+1);
             for(int at=boundaries.first();at!=BreakIterator.DONE;at=boundaries.next())legal.set(at);
@@ -38,7 +44,8 @@ final class UiParagraphWrap {
                 }
                 int next=fit==ends.size()?fit:lastBreak>first?lastBreak:fit;
                 int end=ends.get(next-1);String raw=paragraph.substring(start,end);
-                result.add(carry+raw.stripTrailing());carry=formatting(carry+raw);
+                result.add(carry+raw.stripTrailing());
+                if(raw.indexOf('§')>=0)carry=formatting(carry+raw);
                 first=next;start=end;
                 while(first<ends.size()&&paragraph.substring(start,ends.get(first)).isBlank()){start=ends.get(first++);}
             }

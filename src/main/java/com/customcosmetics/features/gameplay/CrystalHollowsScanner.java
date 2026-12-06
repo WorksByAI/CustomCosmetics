@@ -32,10 +32,8 @@ import net.minecraft.world.phys.Vec3;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,15 +48,16 @@ final class CrystalHollowsScanner {
     }
     private record Structure(String key, String name, String quarter, BlockPos offset, Rule[] rules, int anchor, WorldScannerSettings.Target target) {}
     private record Point(Component name, BlockPos position, WorldScannerSettings.Target target, Component blockCount) {}
-    private record JasperChunk(BlockPos center, int count) {}
     private static final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
     private static final int MAX_STRUCTURE_BASE_Y = 169;
     private static final long SCAN_BUDGET_NANOS = 750_000L;
     private static final HollowsChunkQueue pending = new HollowsChunkQueue();
     private static final Set<Structure> found = new HashSet<>();
     private static final List<Point> markers = new ArrayList<>();
-    private static final Map<Integer, JasperChunk> jasperChunks = new HashMap<>();
-    private static List<Point> grottos = List.of();
+    private static final GrottoClusters<Point> grottos = new GrottoClusters<>((x, y, z, blocks) -> {
+        var target = WorldScannerSettings.Target.FAIRY_GROTTO;
+        return new Point(Component.literal(target.label), new BlockPos(x, y, z), target, Component.literal(Integer.toString(blocks)));
+    });
     private static Map<Block, List<Structure>> candidates;
     private static final Predicate<BlockState> HAS_CANDIDATE = CrystalHollowsScanner::isCandidate;
     private static int maxAnchorY;
@@ -85,8 +84,7 @@ final class CrystalHollowsScanner {
         overlay = null;
         mapAnchors = null;
         markers.clear();
-        jasperChunks.clear();
-        grottos = List.of();
+        grottos.clear();
         found.clear();
         pending.clear();
         scanning = null;
@@ -182,9 +180,11 @@ final class CrystalHollowsScanner {
     private static void finishChunk(Minecraft client) {
         if (jasper > 0) {
             var center = new BlockPos(jasperX / jasper, jasperY / jasper, jasperZ / jasper);
-            int key = (minX >> 4) << 8 | (minZ >> 4);
-            jasperChunks.put(key, new JasperChunk(center, jasper));
-            updateGrottos(client, key);
+            var target = WorldScannerSettings.Target.FAIRY_GROTTO;
+            if (grottos.add(minX >> 4, minZ >> 4, center.getX(), center.getY(), center.getZ(), jasper)
+                && GameplayModule.WORLD_SCANNER.enabled() && target.options().enabled() && target.options().chat()) {
+                announce(client, target.label, center);
+            }
             if (overlay != null) overlay.landmark("FAIRY_GROTTO", center);
         }
         scanning = null;
@@ -264,34 +264,6 @@ final class CrystalHollowsScanner {
         ClientUiAccess.chat(client).addClientSystemMessage(MessageUtils.createMessageWithPrefix(name + " · " + position.toShortString()));
     }
 
-    private static void updateGrottos(Minecraft client, int newChunk) {
-        var remaining = new HashSet<>(jasperChunks.keySet());
-        var result = new ArrayList<Point>();
-        var target = WorldScannerSettings.Target.FAIRY_GROTTO;
-        while (!remaining.isEmpty()) {
-            var queue = new ArrayDeque<Integer>();
-            queue.add(remaining.iterator().next());
-            int x = 0, y = 0, z = 0, blocks = 0, chunks = 0;
-            boolean containsNew = false;
-            while (!queue.isEmpty()) {
-                int key = queue.removeFirst();
-                if (!remaining.remove(key)) continue;
-                var chunk = jasperChunks.get(key);
-                x += chunk.center().getX(); y += chunk.center().getY(); z += chunk.center().getZ();
-                blocks += chunk.count(); chunks++;
-                containsNew |= key == newChunk;
-                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-                    int next = key + (dx << 8) + dz;
-                    if (remaining.contains(next)) queue.add(next);
-                }
-            }
-            var center = new BlockPos(x / chunks, y / chunks, z / chunks);
-            result.add(new Point(Component.literal(target.label), center, target, Component.literal(Integer.toString(blocks))));
-            if (containsNew && chunks == 1 && GameplayModule.WORLD_SCANNER.enabled() && target.options().enabled() && target.options().chat()) announce(client, target.label, center);
-        }
-        grottos = List.copyOf(result);
-    }
-
     private static Map<Block, List<Structure>> signatures() {
         var result = new IdentityHashMap<Block, List<Structure>>();
         maxAnchorY = MAX_STRUCTURE_BASE_Y;
@@ -348,10 +320,10 @@ final class CrystalHollowsScanner {
     }
 
     static void render(LevelRenderContext context) {
-        if (!active || markers.isEmpty() && grottos.isEmpty() || !GameplayModule.WORLD_SCANNER.enabled()) return;
+        if (!active || markers.isEmpty() && grottos.markers().isEmpty() || !GameplayModule.WORLD_SCANNER.enabled()) return;
         var pose = new PoseStack();
         for (var marker : markers) render(context, pose, marker);
-        for (var marker : grottos) render(context, pose, marker);
+        for (var marker : grottos.markers()) render(context, pose, marker);
     }
 
     private static void render(LevelRenderContext context, PoseStack pose, Point marker) {
