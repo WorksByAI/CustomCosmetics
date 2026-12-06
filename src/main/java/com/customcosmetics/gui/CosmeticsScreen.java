@@ -893,14 +893,17 @@ public final class CosmeticsScreen extends ThemedScreen {
         if (recent.isEmpty()) paragraph("Modules you open will appear here.", MUTED);
         else {
             int i = 0;
-            for (String key : recent) shortcut(i++, recent.size(), historyLabel(key), () -> reopen(key));
+            for (String key : recent) {
+                shortcut(i, recent.size(), historyLabel(key), i == 0, () -> reopen(key));
+                i++;
+            }
         }
 
         section("Quick Access", "");
         Page[] shortcuts = {Page.NICK, Page.ACCESSORIES, Page.ANIMATIONS, Page.FONTS, Page.THEME, Page.MODULES};
         for (int i = 0; i < shortcuts.length; i++) {
             Page target = shortcuts[i];
-            shortcut(i, shortcuts.length, pageTitle(target), () -> open(target));
+            shortcut(i, shortcuts.length, pageTitle(target), false, () -> open(target));
         }
         section("Command tools", "");
         paragraph("/csb waypoint    /csb shortcuts", MUTED);
@@ -922,13 +925,13 @@ public final class CosmeticsScreen extends ThemedScreen {
                 CheatingScreen.openRecent(this, key.substring(RecentModules.GAME.length()));
         } else open(Page.valueOf(key));
     }
-    private void shortcut(int index, int count, String title, Runnable action) {
+    private void shortcut(int index, int count, String title, boolean primary, Runnable action) {
         int columns = Math.min(count, contentWidth >= 420 ? 3 : contentWidth >= 235 ? 2 : 1);
         int gap = 6, col = index % columns;
         int usable = contentWidth - gap * (columns - 1);
         int x = contentX + col * gap + col * usable / columns;
         int width = (col + 1) * usable / columns - col * usable / columns;
-        add(new PinkUi.Action(x, rowY, width, 24, title, false, action).leftAligned());
+        add(new PinkUi.Action(x, rowY, width, 24, title, primary, action));
         if (col == columns - 1 || index + 1 == count) rowY += 29;
     }
 
