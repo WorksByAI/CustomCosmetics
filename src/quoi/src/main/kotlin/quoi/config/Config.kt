@@ -56,6 +56,7 @@ object Config : EventListener {
                         logger.error("Could not read Device settings", e)
                     }
                 }
+                migrateHollowsScanner(jsonArray)
                 migrateMapAppearance(jsonArray)
 
                 for (entry in jsonArray) {
@@ -94,6 +95,34 @@ object Config : EventListener {
             logger.error("Error initializing module config", e)
             if (source != null) throw e
         }
+    }
+
+    private fun migrateHollowsScanner(modules: JsonArray) {
+        val old = modules.filterIsInstance<JsonObject>().firstOrNull {
+            it.get("name")?.asString == "Crystal Hollows Scanner"
+        } ?: return
+        val map = modules.filterIsInstance<JsonObject>().firstOrNull {
+            it.get("name")?.asString == "Crystal Hollows Map"
+        } ?: JsonObject().also { it.addProperty("name", "Crystal Hollows Map"); modules.add(it) }
+        fun settings(obj: JsonObject): JsonObject {
+            val value = obj.get("settings")
+            if (value is JsonObject) return value
+            return JsonObject().also { result ->
+                if (value is JsonArray) value.filterIsInstance<JsonObject>().forEach {
+                    for ((key, item) in it.entrySet()) result.add(key, item)
+                }
+                obj.add("settings", result)
+            }
+        }
+        val dest = settings(map)
+        val enabled = old.get("enabled")?.asBoolean == true
+        if (enabled) map.addProperty("enabled", true)
+        for ((key, value) in settings(old).entrySet()) {
+            if (key == "Key bind" || dest.has(key)) continue
+            if (!enabled && (key == "Route scanner" || key == "Structure scanner")) dest.addProperty(key, false)
+            else dest.add(key, value)
+        }
+        modules.remove(old)
     }
 
     private fun migrateMapAppearance(modules: JsonArray) {

@@ -1,6 +1,18 @@
 package quoi.module.impl.mining
 
 import java.util.*
+import com.customcosmetics.features.gameplay.dungeonapi.HollowsMapOverlay
+import quoi.utils.ChatUtils.literal
+import quoi.utils.EntityUtils.renderX
+import quoi.utils.EntityUtils.renderY
+import quoi.utils.EntityUtils.renderZ
+import quoi.utils.aabb
+import quoi.utils.vec3
+import quoi.utils.render.drawFilledBox
+import quoi.utils.render.drawStyledBox
+import quoi.utils.render.drawText
+import kotlin.math.pow
+import kotlin.math.sqrt
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.resources.Identifier
 import quoi.QuoiMod.MOD_ID
@@ -15,12 +27,9 @@ import quoi.api.events.core.EventListener
 import quoi.api.events.core.on
 import quoi.api.skyblock.location.Island
 import quoi.module.Module
-import quoi.module.impl.mining.CrystalHollowsScanner.enabled as chScanner
 import quoi.module.impl.mining.CrystalHollowsScanner.foundRouteBlocks
 import quoi.module.impl.mining.CrystalHollowsScanner.foundStructures
-import quoi.module.impl.mining.CrystalHollowsScanner.routeScanner
 import quoi.module.impl.mining.CrystalHollowsScanner.scannedChunks
-import quoi.module.impl.mining.CrystalHollowsScanner.structureScanner
 import quoi.module.settings.UIComponent.Companion.childOf
 import quoi.module.settings.UIComponent.Companion.visibleIf
 import quoi.utils.EntityUtils.playerEntities
@@ -45,8 +54,17 @@ object CrystalHollowsMap : Module(
     private val drawNames by switch("Draw names").visibleIf { drawPlayers }
     private val textScale by slider("Text scale", 2.0f, 0.1f, 5.0f, 0.1f).visibleIf { drawPlayers && drawNames }
 
-    private val other by text("Other").visibleIf { chScanner }
-    private val drawChunks by switch("Draw loaded chunks").childOf(::other) // fixme
+    val structureScanner by switch("Structure scanner")
+    val routeScanner by switch("Route scanner")
+    private val style by selector("Style", "Box", arrayListOf("Box", "Filled box"), desc = "Esp render style to be used.").visibleIf { routeScanner }
+    private val distCols by switch("Distance colours").visibleIf { routeScanner }
+    val colour by colourPicker("Colour", Colour.WHITE, allowAlpha = true).visibleIf { routeScanner && !distCols }
+    private val fillDistCols by switch("Fill distance colours").visibleIf { style.selected == "Filled box" && routeScanner }
+    private val fillColour by colourPicker("Fill colour", Colour.WHITE.withAlpha(0.33f), allowAlpha = true).visibleIf { style.selected == "Filled box" && routeScanner && !fillDistCols }
+    private val thickness by slider("Thickness", 4f, 1f, 8f, 1f).visibleIf { routeScanner }
+
+    private val other by text("Map layers")
+    private val drawChunks by switch("Draw loaded chunks").childOf(::other)
     private val chunksCol by colourPicker("Loaded chunks colour", Colour.PURPLE.withAlpha(0.33f), allowAlpha = true).childOf(::other) { drawChunks }
     private val drawRouteBlocks by switch("Draw route blocks").childOf(::other) { routeScanner }
     private val drawStructures by switch("Draw structures").childOf(::other) { structureScanner }
@@ -67,6 +85,8 @@ object CrystalHollowsMap : Module(
     const val Z_MAX = 823
     const val MAP_SIZE = 621
 
+    internal fun needsScan() = active && (structureScanner || routeScanner || drawChunks)
+
     private val GREEN_MARKER = Identifier.fromNamespaceAndPath(MOD_ID, "green_marker.png")
     private val WHITE_MARKER = Identifier.fromNamespaceAndPath(MOD_ID, "white_marker.png")
     private val MAP_IMAGE = Identifier.fromNamespaceAndPath(MOD_ID, "ui/images/crystalhollowsmap.png")
@@ -85,6 +105,8 @@ object CrystalHollowsMap : Module(
     private val mapPlayers = mutableMapOf<String, MapPlayer>()
 
     init {
+        HollowsMapOverlay.Link.overlay = CrystalHollowsScanner
+
         // Clear the previous instance even when the module or its island filter is inactive.
         val lifecycle = object : EventListener {}
         lifecycle.on<WorldEvent.Change> {
@@ -108,6 +130,33 @@ object CrystalHollowsMap : Module(
             }
         }
 
+        on<RenderEvent.World> {
+            if (structureScanner) foundStructures.forEach { (structure, positions) ->
+                if (CrystalHollowsScanner.worldMarkerVisible(structure)) return@forEach
+                positions.forEach { blockPos ->
+                    val pos = blockPos.vec3
+                    val dist = pos.distanceToSqr(player.renderX, player.renderY, player.renderZ)
+                    val scale = (0.5 + dist.pow(0.5) / 10.0).toFloat()
+                    ctx.drawFilledBox(pos.aabb, Colour.WHITE)
+                    ctx.drawText(literal(structure.displayName).withColor(structure.colour.rgb), pos, scale = scale)
+                }
+            }
+
+            if (routeScanner) foundRouteBlocks.forEach { blockPos ->
+                var currentDistCol: Colour? = null
+                if (distCols || fillDistCols) {
+                    val dist = sqrt(player.distanceToSqr(blockPos.x + 0.5, blockPos.y + 0.5, blockPos.z + 0.5))
+                    val hue = (1f - (dist / 64f).coerceIn(0.0, 1.0)).toFloat() * 0.33f
+                    currentDistCol = Colour.HSB(hue, 1f, 1f)
+                }
+
+                val c = if (distCols && currentDistCol != null) currentDistCol else colour
+                val fc = if (fillDistCols && currentDistCol != null) currentDistCol.withAlpha(fillColour.alpha) else fillColour
+
+                ctx.drawStyledBox(style.selected, blockPos.aabb, c, fc, thickness, false)
+            }
+        }
+
         on<RenderEvent.Overlay> {
             hollowsMap.withTransform(ctx) {
                 ctx.renderMap()
@@ -118,7 +167,7 @@ object CrystalHollowsMap : Module(
     private fun GuiGraphicsExtractor.renderMap() {
         drawImage(MAP_IMAGE, 0, 0, MAP_SIZE, MAP_SIZE)
 
-        if (chScanner && drawChunks) {
+        if (drawChunks) {
             if (isDirty) rebuildMeshedChunks()
 
             val col = chunksCol.rgb
@@ -134,18 +183,18 @@ object CrystalHollowsMap : Module(
             }
         }
 
-        if (chScanner && routeScanner && drawRouteBlocks) {
+        if (routeScanner && drawRouteBlocks) {
             foundRouteBlocks.forEach { pos ->
                 rect(
                     x = pos.x.mapX,
                     y = pos.z.mapZ,
                     width = 5,
                     height = 5,
-                    colour = CrystalHollowsScanner.colour.withAlpha(1.0f).rgb
+                    colour = colour.withAlpha(1.0f).rgb
                 )
             }
         }
-        if (chScanner && structureScanner && drawStructures) drawStructures()
+        if (structureScanner && drawStructures) drawStructures()
         if (drawPlayers) drawPlayers()
     }
 

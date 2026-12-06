@@ -33,7 +33,7 @@ public enum GameplayModule {
     CORPSE_ESP("Corpse ESP", Category.RENDER),
     PEST_ESP("Pest ESP", Category.RENDER),
     SAFARI_ESP("Safari ESP", Category.RENDER),
-    WORLD_SCANNER("World Scanner", Category.RENDER),
+    WORLD_SCANNER("World Scanner", Category.OTHER),
     RENDER_OPTIMISER("Render Optimiser", Category.RENDER),
     CHOCOLATE_FACTORY("Chocolate Factory", Category.OTHER),
     DOJO("Dojo", Category.OTHER),

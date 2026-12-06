@@ -5,6 +5,7 @@ package com.customcosmetics.features.gameplay;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.compatibility.PartyRenderPipeline;
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.features.gameplay.dungeonapi.HollowsMapOverlay;
 import com.customcosmetics.features.party.PartyGeometry;
 import com.customcosmetics.features.party.PartyTracer;
 import com.customcosmetics.features.waypoint.Waypoints;
@@ -53,8 +54,7 @@ final class CrystalHollowsScanner {
     private static final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
     private static final int MAX_STRUCTURE_BASE_Y = 169;
     private static final long SCAN_BUDGET_NANOS = 750_000L;
-    private static final Set<Integer> seen = new HashSet<>();
-    private static final ArrayDeque<Integer> pending = new ArrayDeque<>();
+    private static final HollowsChunkQueue pending = new HollowsChunkQueue();
     private static final Set<Structure> found = new HashSet<>();
     private static final List<Point> markers = new ArrayList<>();
     private static final Map<Integer, JasperChunk> jasperChunks = new HashMap<>();
@@ -66,10 +66,14 @@ final class CrystalHollowsScanner {
     private static LevelChunkSection section;
     private static int minX, minZ, sectionIndex, sectionY, cell, jasper, jasperX, jasperY, jasperZ;
     private static boolean active;
+    private static HollowsMapOverlay overlay;
+    private static Set<Block> mapAnchors = Set.of();
 
     private CrystalHollowsScanner() {}
 
     static void init() {
+        HollowsMapOverlay.Link.worldMarkerVisible = key -> GameplayModule.WORLD_SCANNER.enabled()
+            && WorldScannerSettings.Target.of(key).options().enabled();
         ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
             if (active) enqueue(chunk);
         });
@@ -77,10 +81,12 @@ final class CrystalHollowsScanner {
 
     static void reset() {
         active = false;
+        if (overlay != null) overlay.clear();
+        overlay = null;
+        mapAnchors = Set.of();
         markers.clear();
         jasperChunks.clear();
         grottos = List.of();
-        seen.clear();
         found.clear();
         pending.clear();
         scanning = null;
@@ -88,20 +94,26 @@ final class CrystalHollowsScanner {
     }
 
     private static void enqueue(LevelChunk chunk) {
-        int x = chunk.getPos().getMinBlockX(), z = chunk.getPos().getMinBlockZ();
-        if (x + 15 < 201 || z + 15 < 201 || x > 824 || z > 824) return;
-        int key = (x >> 4) << 8 | (z >> 4);
-        if (seen.add(key)) pending.addLast(key);
+        pending.offer(chunk.getPos().getMinBlockX() >> 4, chunk.getPos().getMinBlockZ() >> 4);
     }
 
     static void tick(Minecraft client) {
-        if (!GameplayModule.WORLD_SCANNER.enabled() || !"crystal_hollows".equals(Waypoints.currentIslandMode())) {
+        var map = HollowsMapOverlay.Link.overlay;
+        boolean worldRequested = GameplayModule.WORLD_SCANNER.enabled() && "crystal_hollows".equals(Waypoints.currentIslandMode());
+        if (!worldRequested && (map == null || !map.requested())) {
             if (active) reset();
             return;
         }
         var chunks = client.level.getChunkSource();
         if (!active) {
             active = true;
+            overlay = map;
+            if (candidates == null) candidates = signatures();
+            if (map != null) {
+                var shared = new HashSet<String>();
+                candidates.values().forEach(rules -> rules.forEach(rule -> shared.add(rule.key())));
+                mapAnchors = map.anchors(shared);
+            }
             int x = client.player.blockPosition().getX() >> 4, z = client.player.blockPosition().getZ() >> 4;
             int radius = Math.min(24, client.options.getEffectiveRenderDistance() + 3);
             for (int ring = 0; ring <= radius; ring++) {
@@ -120,9 +132,9 @@ final class CrystalHollowsScanner {
         do {
             if (scanning == null) {
                 if (pending.isEmpty()) return;
-                int next = pending.removeFirst();
+                int next = pending.next();
                 var chunk = chunks.getChunk(next >> 8, next & 255, ChunkStatus.FULL, false);
-                if (chunk == null) { seen.remove(next); continue; }
+                if (chunk == null) { pending.unloadedBeforeScan(next); continue; }
                 startChunk(chunk);
             }
             advanceChunk(client);
@@ -150,7 +162,7 @@ final class CrystalHollowsScanner {
             return;
         }
         var sections = scanning.getSections();
-        if (sectionIndex >= sections.length || sectionY > maxAnchorY) {
+        if (sectionIndex >= sections.length || sectionY > (overlay == null ? maxAnchorY : Math.max(179, maxAnchorY))) {
             finishChunk(client);
             return;
         }
@@ -167,11 +179,14 @@ final class CrystalHollowsScanner {
             int key = (minX >> 4) << 8 | (minZ >> 4);
             jasperChunks.put(key, new JasperChunk(center, jasper));
             updateGrottos(client, key);
+            if (overlay != null) overlay.landmark("FAIRY_GROTTO", center);
         }
+        if (overlay != null) overlay.finishedChunk(minX >> 4, minZ >> 4);
         scanning = null;
     }
 
     private static boolean isCandidate(BlockState state) {
+        if (overlay != null && mapAnchors.contains(state.getBlock())) return true;
         var matches = candidates.get(state.getBlock());
         if (matches == null) return false;
         for (int i = 0; i < matches.size(); i++) {
@@ -189,6 +204,8 @@ final class CrystalHollowsScanner {
             int x = minX + dx, z = minZ + dz;
             if (x < 201 || x > 824 || z < 201 || z > 824) continue;
             var state = section.getBlockState(dx, dy, dz);
+            if (overlay != null && mapAnchors.contains(state.getBlock()))
+                overlay.inspect(state.getBlock(), scanning, cursor.set(x, sectionY + dy, z));
             var matches = candidates.get(state.getBlock());
             if (matches == null) continue;
             for (int i = 0; i < matches.size(); i++) {
@@ -206,7 +223,8 @@ final class CrystalHollowsScanner {
                     var position = new BlockPos(x, y, z).offset(match.offset());
                     markers.add(new Point(Component.literal(match.name()), position, match.target(), null));
                     var options = match.target().options();
-                    if (options.enabled() && options.chat()) announce(client, match.name(), position);
+                    if (overlay != null) overlay.landmark(match.key(), new BlockPos(x, y, z));
+                    if (GameplayModule.WORLD_SCANNER.enabled() && options.enabled() && options.chat()) announce(client, match.name(), position);
                 }
             }
         }
@@ -264,7 +282,7 @@ final class CrystalHollowsScanner {
             }
             var center = new BlockPos(x / chunks, y / chunks, z / chunks);
             result.add(new Point(Component.literal(target.label), center, target, Component.literal(Integer.toString(blocks))));
-            if (containsNew && chunks == 1 && target.options().enabled() && target.options().chat()) announce(client, target.label, center);
+            if (containsNew && chunks == 1 && GameplayModule.WORLD_SCANNER.enabled() && target.options().enabled() && target.options().chat()) announce(client, target.label, center);
         }
         grottos = List.copyOf(result);
     }

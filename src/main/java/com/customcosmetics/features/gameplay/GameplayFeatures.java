@@ -207,12 +207,12 @@ public final class GameplayFeatures {
         if (client.player == null || client.level == null || !ConfigManager.gameplayPanelConfirmed) {
             return;
         }
+        CrystalHollowsScanner.tick(client);
         if (ConfigManager.gameplayModules.isEmpty() && !AUTO_LEAP.hasRequest()) {
             if (wasInSkyblock) {
                 AUTO_LEAP.reset(client);
                 AutoI4.reset(client);
                 SecretTriggerbot.reset();
-                CrystalHollowsScanner.reset();
                 EntityHighlights.reset();
                 TrevorHelper.reset();
                 SeasonalGames.reset();
@@ -246,7 +246,6 @@ public final class GameplayFeatures {
                 FloorSevenDevices.reset();
                 SecretTriggerbot.reset();
                 AUTO_LEAP.reset(client);
-                CrystalHollowsScanner.reset();
                 CorpseHighlight.reset();
                 TrevorHelper.reset();
                 SeasonalGames.reset();
@@ -261,7 +260,6 @@ public final class GameplayFeatures {
             return;
         }
         wasInSkyblock = true;
-        CrystalHollowsScanner.tick(client);
         if (GameplayModule.AUTO_SPRINT.enabled() && ClientUiAccess.screen(client) == null
             && !client.player.isInWater() && !client.player.isUnderWater() && !client.player.isShiftKeyDown()
             && client.player.getFoodData().getFoodLevel() > 6 && !client.player.horizontalCollision

@@ -3,7 +3,8 @@
 ## Unreleased
 
 - new feat: Add Auto Lasso under Cheating > Other to reel on the hunting prompt.
-- new feat: Add the Crystal Hollows map and its optional scanner under Cheating > Other.
+- new feat: Add the Crystal Hollows map with integrated structure and route scanning under Cheating > Other.
+- bug fix: Share one chunk scan between the map and World Scanner and group both under Other.
 
 ## 3.3.1
 

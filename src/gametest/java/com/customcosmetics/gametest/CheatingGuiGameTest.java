@@ -204,8 +204,13 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
      throw new AssertionError("Missing slot marker mode: " + markerMode.options());
     }
     entry(modules, "Auto Lasso", DungeonMenu.Category.OTHER);
-    entry(modules, "Crystal Hollows Map", DungeonMenu.Category.OTHER);
-    entry(modules, "Crystal Hollows Scanner", DungeonMenu.Category.OTHER);
+    var hollowsMap = entry(modules, "Crystal Hollows Map", DungeonMenu.Category.OTHER);
+    control(hollowsMap, "Structure scanner");
+    control(hollowsMap, "Route scanner");
+    if (modules.stream().anyMatch(m -> m.name().equals("Crystal Hollows Scanner")))
+     throw new AssertionError("Scanner settings should belong to the map");
+    if (com.customcosmetics.features.gameplay.GameplayModule.WORLD_SCANNER.category !=
+        com.customcosmetics.features.gameplay.GameplayModule.Category.OTHER) throw new AssertionError("World Scanner category");
     var triggers = entry(modules, "Custom Triggers", DungeonMenu.Category.OTHER);
     var triggerManager = Class.forName("quoi.api.customtriggers.TriggerManager");
     var instance = triggerManager.getField("INSTANCE").get(null);

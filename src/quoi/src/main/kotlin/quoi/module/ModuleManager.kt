@@ -19,7 +19,6 @@ object ModuleManager : EventListener {
             quoi.module.impl.general.SlotBinds,
             quoi.module.impl.render.SlayerNametags,
             quoi.module.impl.mining.CrystalHollowsMap,
-            quoi.module.impl.mining.CrystalHollowsScanner,
             quoi.module.impl.misc.AutoLasso,
             quoi.module.impl.misc.CustomTriggers,
             quoi.module.impl.dungeon.AutoBloodRush,
