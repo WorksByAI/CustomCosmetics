@@ -51,7 +51,11 @@ public final class CosmeticsScreen extends ThemedScreen {
         }; }
     }
     private static final List<Page> VANILLA_FIX_OPTIONS = List.of(Page.COMMAND_TOOLTIPS, Page.FAST_PING, Page.HIT_COLOR,
-        Page.HUD_LAYOUT, Page.INVENTORY_BLUR, Page.SIGN_TEXT, Page.DROP_2D, Page.SKYBOX, Page.SNAPLOOK, Page.WINDOW, Page.ZOOM);
+        Page.HUD_LAYOUT, Page.INVENTORY_BLUR, Page.SIGN_TEXT, Page.DROP_2D, Page.SKYBOX, Page.SNAPLOOK, Page.WINDOW, Page.ZOOM)
+        .stream().sorted(java.util.Comparator.comparing(CosmeticsScreen::pageTitle, String.CASE_INSENSITIVE_ORDER)).toList();
+    private static final List<com.customcosmetics.config.FeatureModules.Feature> MODULE_OPTIONS =
+        Arrays.stream(com.customcosmetics.config.FeatureModules.Feature.values())
+            .sorted(java.util.Comparator.comparing(feature -> feature.label, String.CASE_INSENSITIVE_ORDER)).toList();
     private static final net.minecraft.resources.Identifier MOD_LOGO=net.minecraft.resources.Identifier.fromNamespaceAndPath("customcosmetics","textures/gui/mod-logo.png");
     private static final String INSTALLED_VERSION = com.customcosmetics.client.CustomCosmeticsClient.version();
     private static final String DISPLAY_VERSION = "v" + INSTALLED_VERSION.split("[+-]", 2)[0];
@@ -441,8 +445,8 @@ public final class CosmeticsScreen extends ThemedScreen {
         }
         navItem("Home", Page.MAIN);
         navSection(Section.APPEARANCE);
-        navAction("Cape", this::openCape, () -> page == Page.BLOCKED_CAPES);
         navItem("Animations", Page.ANIMATIONS);
+        navAction("Cape", this::openCape, () -> page == Page.BLOCKED_CAPES);
         navItem("Equipments", Page.ACCESSORIES);
         navItem("Fonts", Page.FONTS);
         navItem("Hypixel Rank", Page.RANK);
@@ -463,10 +467,10 @@ public final class CosmeticsScreen extends ThemedScreen {
         navItem("Item Cooldown", Page.ITEM_COOLDOWN);
         navItem("Item Customization", Page.ITEMS);
         navItem("Map Editor", Page.MAP);
-        navItem("Purse Display", Page.PURSE_DISPLAY);
-        navItem("SkyBlock Level", Page.SKYBLOCK_LEVEL);
         navItem("Pack Disabler", Page.PACK_DISABLER);
+        navItem("Purse Display", Page.PURSE_DISPLAY);
         navItem("Seymour Analyzer", Page.SEYMOUR);
+        navItem("SkyBlock Level", Page.SKYBLOCK_LEVEL);
         navItem("Tooltip Tweaks", Page.TOOLTIP_TWEAKS);
         navClipBottom = new int[sidebarControls.size()];
         navTravel = new float[sidebarControls.size()];
@@ -957,7 +961,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         if (com.customcosmetics.client.ClientEdition.hasCheating())
             for (String name : CheatingScreen.shortcutLabels()) keys.add(RecentModules.GAME + name);
         for (String key : HomePins.entries()) if (historyLabel(key) != null) keys.add(key);
-        return keys.stream().sorted(java.util.Comparator.comparing(key -> UiText.tr(historyLabel(key)), String.CASE_INSENSITIVE_ORDER)).toList();
+        return keys.stream().sorted(java.util.Comparator.comparing(CosmeticsScreen::historyLabel, String.CASE_INSENSITIVE_ORDER)).toList();
     }
     private void pinEditor() {
         fullButton("Done", () -> open(Page.MAIN), true);
@@ -1681,7 +1685,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     private void modules(){
         fullButton("Enable All Modules",()->toggleAllModules(true),false);
         fullButton("Disable All Modules",()->toggleAllModules(false),false);
-        for(var feature:com.customcosmetics.config.FeatureModules.Feature.values()) {
+        for (var feature : MODULE_OPTIONS) {
             if (feature == com.customcosmetics.config.FeatureModules.Feature.HUD_LAYOUT || feature == com.customcosmetics.config.FeatureModules.Feature.SKYBOX) continue;
             toggleRow(feature.label,"Master switch; keeps your detailed settings.",()->com.customcosmetics.config.FeatureModules.enabled(feature),value->{
                 int before=ConfigManager.disabledModules;

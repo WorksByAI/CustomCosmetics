@@ -10,6 +10,7 @@
 - new feat: Add the Crystal Hollows map with integrated structure and route scanning under Cheating > Other.
 - new feat: Group vanilla tweaks under Vanilla Fixes and combine text and color replacement rules.
 - new feat: Move Fonts and Animations to Appearance, add Hider to Nick Changer, and separate Hypixel Rank.
+- bug fix: Sort module lists alphabetically within each category.
 - bug fix: Move and resize the Crystal Hollows map in the CustomSkyBlock HUD Editor.
 - bug fix: Resolve bundled module settings from the CustomSkyBlock config directory.
 - bug fix: Avoid rebuilding unchanged nickname gradient previews and remeasuring short UI paragraphs.
