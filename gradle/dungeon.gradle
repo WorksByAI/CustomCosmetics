@@ -100,10 +100,9 @@ def prepareDungeon = tasks.register('prepareDungeon') {
                         }
                     }
                 }
-                // Omit assets from the unregistered Quoi mining and cat modules.
+                // Omit assets from the unregistered Glacite Tunnels and cat modules.
                 def paths = jar.entries().findAll { entry ->
                     !entry.directory && !(entry.name in ['mixins.quoi.json', 'dungeon-mixins.json']) &&
-                        entry.name != 'assets/quoi/ui/images/crystalhollowsmap.png' &&
                         entry.name != 'assets/quoi/glacite_tunnels_graph.json' &&
                         !entry.name.startsWith('assets/quoi/ui/fallingkittens/') &&
                         (!classes.containsKey(entry.name) || reachable.contains(entry.name))

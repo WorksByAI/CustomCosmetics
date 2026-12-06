@@ -11,6 +11,7 @@ import quoi.api.colour.withAlpha
 import quoi.api.events.RenderEvent
 import quoi.api.events.TickEvent
 import quoi.api.events.WorldEvent
+import quoi.api.events.core.EventListener
 import quoi.api.events.core.on
 import quoi.api.skyblock.location.Island
 import quoi.module.Module
@@ -39,7 +40,7 @@ object CrystalHollowsMap : Module(
     area = Island.CrystalHollows
 ) {
     private val iconScale by slider("Icon scale", 2.0f, 0.1f, 5.0f, 0.1f)
-    private val drawPlayers by switch("Draw players")
+    private val drawPlayers by switch("Draw players", true)
     private val drawOutOfRange by switch("Draw out of range").visibleIf { drawPlayers }
     private val drawNames by switch("Draw names").visibleIf { drawPlayers }
     private val textScale by slider("Text scale", 2.0f, 0.1f, 5.0f, 0.1f).visibleIf { drawPlayers && drawNames }
@@ -84,7 +85,9 @@ object CrystalHollowsMap : Module(
     private val mapPlayers = mutableMapOf<String, MapPlayer>()
 
     init {
-        on<WorldEvent.Change> {
+        // Clear the previous instance even when the module or its island filter is inactive.
+        val lifecycle = object : EventListener {}
+        lifecycle.on<WorldEvent.Change> {
             mapPlayers.clear()
             meshedChunks = emptyList()
         }
@@ -115,7 +118,7 @@ object CrystalHollowsMap : Module(
     private fun GuiGraphicsExtractor.renderMap() {
         drawImage(MAP_IMAGE, 0, 0, MAP_SIZE, MAP_SIZE)
 
-        if (drawChunks) {
+        if (chScanner && drawChunks) {
             if (isDirty) rebuildMeshedChunks()
 
             val col = chunksCol.rgb
@@ -131,7 +134,7 @@ object CrystalHollowsMap : Module(
             }
         }
 
-        if (drawRouteBlocks) {
+        if (chScanner && routeScanner && drawRouteBlocks) {
             foundRouteBlocks.forEach { pos ->
                 rect(
                     x = pos.x.mapX,
@@ -142,7 +145,7 @@ object CrystalHollowsMap : Module(
                 )
             }
         }
-        if (drawStructures) drawStructures()
+        if (chScanner && structureScanner && drawStructures) drawStructures()
         if (drawPlayers) drawPlayers()
     }
 

@@ -13,6 +13,8 @@ import quoi.module.ModuleManager
 import quoi.module.impl.general.LoadoutKeybinds
 import quoi.module.impl.general.PetKeybinds
 import quoi.module.impl.general.SlotBinds
+import quoi.module.impl.mining.CrystalHollowsMap
+import quoi.module.impl.mining.CrystalHollowsScanner
 import quoi.module.impl.misc.CustomTriggers
 import quoi.module.impl.render.SlayerNametags
 import quoi.module.settings.Saving
@@ -30,7 +32,7 @@ object CsbDungeonMenu : DungeonMenu {
             val settings by lazy { controls(module.settings) }
             val category = when (module) {
                 LoadoutKeybinds, PetKeybinds, SlotBinds -> Category.GENERAL
-                CustomTriggers -> Category.OTHER
+                CrystalHollowsMap, CrystalHollowsScanner, CustomTriggers -> Category.OTHER
                 SlayerNametags -> Category.RENDER
                 else -> Category.DUNGEON
             }

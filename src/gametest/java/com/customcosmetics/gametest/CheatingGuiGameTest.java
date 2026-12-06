@@ -203,6 +203,8 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
     if (!markerMode.options().equals(java.util.List.of("Always", "Hovered", "Never"))) {
      throw new AssertionError("Missing slot marker mode: " + markerMode.options());
     }
+    entry(modules, "Crystal Hollows Map", DungeonMenu.Category.OTHER);
+    entry(modules, "Crystal Hollows Scanner", DungeonMenu.Category.OTHER);
     var triggers = entry(modules, "Custom Triggers", DungeonMenu.Category.OTHER);
     var triggerManager = Class.forName("quoi.api.customtriggers.TriggerManager");
     var instance = triggerManager.getField("INSTANCE").get(null);

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- new feat: Add the Crystal Hollows map and its optional scanner under Cheating > Other.
+
 ## 3.3.1
 
 - new feat: Skip a specific release from the update prompt while keeping future update checks enabled.
