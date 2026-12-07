@@ -1,4 +1,6 @@
 {
+  "customcosmetics.ui.prevent_closing_screens": "防止服务器关闭界面",
+  "customcosmetics.ui.prevent_closing_screens_hint": "服务器要求关闭容器时，保留聊天栏等本地界面。背包和箱子仍可正常关闭。",
   "customcosmetics.ui.crystal_hollows_map": "水晶矿洞地图",
   "customcosmetics.ui.confirm_config_load": "再点一次「加载」确认",
   "customcosmetics.ui.confirm_config_remove": "再点一次「移除」确认",

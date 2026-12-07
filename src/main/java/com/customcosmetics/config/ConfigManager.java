@@ -52,6 +52,7 @@ public final class ConfigManager {
     public static float uiFontSize = 9, uiFontSpacing = 0;
     public static boolean droppedItems2dEnabled=false;
     public static boolean fastIpPingEnabled = false;
+    public static boolean preventClosingScreens = true;
     public static boolean freecamEnabled = false, freecamCollision = false, freecamExitOnDamage = true;
     public static double freecamSpeed = 12, freecamVerticalSpeed = 12;
     public static String fullscreenStyle = "vanilla";

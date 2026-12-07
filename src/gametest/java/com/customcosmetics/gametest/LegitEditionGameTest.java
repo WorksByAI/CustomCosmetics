@@ -178,7 +178,7 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             var screen = ClientUiAccess.screen(client);
             for (String label : new String[]{"Command Tooltips", "Fast Ping", "Hit Color", "HUD Manager",
-                    "Inventory Blur", "Long Sign Text", "2D Drop", "Optifine Skies", "Snaplook", "Windowed Fullscreen", "Zoom"}) button(screen, label);
+                    "Inventory Blur", "Long Sign Text", "2D Drop", "Optifine Skies", "Prevent Closing Screens", "Snaplook", "Windowed Fullscreen", "Zoom"}) button(screen, label);
             clickButton(screen, "Hit Color");
             verify(ConfigManager.hitOpacity == .73f, "Vanilla Fix entry changed a saved setting");
             button(screen, "Reset Settings");

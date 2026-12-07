@@ -322,6 +322,11 @@ Additional QoL and SkyBlock references
 Zoomify is a behavior reference for the zoom feature.
 https://github.com/isXander/Zoomify
 
+The Prevent Closing Screens feature follows the behavior documented by Better
+Screens at revision 020cb224. The upstream credits Moulberry's MoulberrysTweaks
+for the original feature.
+https://codeberg.org/MicrocontrollersDev/Better-Screens/src/commit/020cb224a2b2beff1fa32a0df6fc8211cfc34daf
+
 The Seymour Analyzer Fabric color catalog is from version 1.4.5 (90d5d56), by
 Schnerry and contributors, under GPL-3.0-or-later. It is included unmodified at
 assets/customcosmetics/gameplay/seymour-colors.json, with the license text in

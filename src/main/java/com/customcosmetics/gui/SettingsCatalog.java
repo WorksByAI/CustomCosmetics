@@ -79,6 +79,7 @@ public final class SettingsCatalog {
         add(entries, "Edit HUD Positions", "HUD_LAYOUT", "Drag HUD", "Move HUD");
         add(entries, "Windowed Fullscreen", "WINDOW", "Window mode borderless window title icon", "Windowed Fullscreen");
         add(entries, "Fast Ping", "FAST_PING", "Server list DNS numeric IP addresses", "Fast Ping");
+        add(entries, "Vanilla Fixes", "PREVENT_CLOSING_SCREENS", "Server closes chat pause menu settings", "Prevent Closing Screens");
         add(entries, "Command Tooltips", "COMMAND_TOOLTIPS", "Show command on hover", "Command Tooltips");
         add(entries, "Snaplook", "SNAPLOOK", "Camera perspective", "Snaplook|Snaplook View|Snaplook Keybind…");
         add(entries, "Motion Blur", "MOTION_BLUR", "Camera frame blending", "Motion Blur|Blur Strength");

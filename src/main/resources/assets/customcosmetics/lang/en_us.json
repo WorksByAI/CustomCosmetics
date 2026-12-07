@@ -1,4 +1,6 @@
 {
+  "customcosmetics.ui.prevent_closing_screens": "Prevent Closing Screens",
+  "customcosmetics.ui.prevent_closing_screens_hint": "Keep chat and local screens open when the server closes a container. Inventories and chests close normally.",
   "customcosmetics.ui.crystal_hollows_map": "Crystal Hollows Map",
   "customcosmetics.ui.confirm_config_load": "Click Load again to confirm",
   "customcosmetics.ui.confirm_config_remove": "Click Remove again to confirm",

@@ -43,7 +43,7 @@ import static com.customcosmetics.gui.PinkUi.*;
 public final class CosmeticsScreen extends ThemedScreen {
     public enum Page {
         MAIN, SIZE, NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS, ANIMATIONS, DAMAGE, ITEMS, ACCESSORIES, MAP, PARTY, LOCATION_SHARING, SKINS, SYNC, THEME, MODULES, SEARCH, EXPERIMENTAL,
-        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX;
+        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX, PREVENT_CLOSING_SCREENS;
 
         boolean qolOption() { return switch (this) {
             case FREECAM, TEXT_REPLACEMENTS -> true;
@@ -51,7 +51,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         }; }
     }
     private static final List<Page> VANILLA_FIX_OPTIONS = List.of(Page.COMMAND_TOOLTIPS, Page.FAST_PING, Page.HIT_COLOR,
-        Page.HUD_LAYOUT, Page.INVENTORY_BLUR, Page.SIGN_TEXT, Page.DROP_2D, Page.SKYBOX, Page.SNAPLOOK, Page.WINDOW, Page.ZOOM)
+        Page.HUD_LAYOUT, Page.INVENTORY_BLUR, Page.SIGN_TEXT, Page.DROP_2D, Page.SKYBOX, Page.PREVENT_CLOSING_SCREENS, Page.SNAPLOOK, Page.WINDOW, Page.ZOOM)
         .stream().sorted(java.util.Comparator.comparing(CosmeticsScreen::pageTitle, String.CASE_INSENSITIVE_ORDER)).toList();
     private static final List<com.customcosmetics.config.FeatureModules.Feature> MODULE_OPTIONS =
         Arrays.stream(com.customcosmetics.config.FeatureModules.Feature.values())
@@ -231,6 +231,9 @@ public final class CosmeticsScreen extends ThemedScreen {
             case ZOOM -> zoom();
             case SEYMOUR -> seymour();
             case FAST_PING -> fastPing();
+            case PREVENT_CLOSING_SCREENS -> toggleRow(pageTitle(page),
+                "Keep chat and local screens open when the server closes a container. Inventories and chests close normally.",
+                () -> ConfigManager.preventClosingScreens, value -> ConfigManager.preventClosingScreens = value);
             case COMMAND_TOOLTIPS -> commandTooltips();
             case SNAPLOOK -> snaplook();
             case MOTION_BLUR -> motionBlur();
@@ -334,6 +337,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             }
             case HIT_COLOR -> ConfigManager.resetSettings("hitColor*", "hitOpacity");
             case FAST_PING -> ConfigManager.resetSettings("fastIpPingEnabled");
+            case PREVENT_CLOSING_SCREENS -> ConfigManager.resetSettings("preventClosingScreens");
             case PACK_DISABLER -> {
                 ConfigManager.resetSettings("hideHypixelSkyBlockPack", "hypixelPack*");
                 resetKeys("key.customcosmetics.pack_whitelist", "key.customcosmetics.pack_debug");
@@ -415,6 +419,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case ZOOM -> "Zoom";
             case SEYMOUR -> "Seymour Analyzer";
             case FAST_PING -> "Fast Ping";
+            case PREVENT_CLOSING_SCREENS -> "Prevent Closing Screens";
             case COMMAND_TOOLTIPS -> "Command Tooltips";
             case SNAPLOOK -> "Snaplook";
             case MOTION_BLUR -> "Motion Blur";

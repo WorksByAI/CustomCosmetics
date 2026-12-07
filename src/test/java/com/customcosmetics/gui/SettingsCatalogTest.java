@@ -54,6 +54,7 @@ class SettingsCatalogTest {
     }
     @Test void nativeSearchQueriesKeepTheirSpecificPageDestinations() {
         String[][] cases = {
+            {"防止服务器关闭界面", "Prevent Closing Screens", "PREVENT_CLOSING_SCREENS"},
             {"静态彩虹", "Static Chroma", "CHROMA"},
             {"起始色相", "Start Hue", "CHROMA"},
             {"location tracer", "Location Tracers", "LOCATION_SHARING"},

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- new feat: Add Prevent Closing Screens under QOL > Vanilla Fixes.
+
 ## 3.4.0
 
 - new feat: Choose off, self only or all players on the Crystal Hollows map.

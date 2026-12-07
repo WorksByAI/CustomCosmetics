@@ -63,6 +63,7 @@
     "InventoryBlurMixin",
     "InventoryBlurMixin$Graphics",
     "InventoryBlurMixin$BlurState",
+    "ServerScreenMixin",
     "LongSignTextMixin$Editor",
     "LongSignTextMixin$Display",
     "HypixelPackDisablerMixin$Downloads",
