@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.sync;
 
-import com.customcosmetics.utils.MessageUtils;
 import com.customcosmetics.compatibility.ClientUiAccess;
-import com.customcosmetics.gui.UiText;
+import com.customcosmetics.features.items.ItemNameText;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 
 /** Server control-plane messages only; no polling task, tick scanner or P2P entry point. */
 public final class ServerAnnouncements {
@@ -27,9 +26,10 @@ public final class ServerAnnouncements {
         var client=Minecraft.getInstance();
         if(notice.display().equals("title")){
             var lines=notice.message().split("\n",2);
-            if(ClientUiAccess.title(client,Component.literal(lines[0]),Component.literal(lines.length==2?lines[1].replace('\n',' '):"")))return;
+            var title = ItemNameText.parse(lines[0], Style.EMPTY);
+            var subtitle = ItemNameText.parse(lines.length == 2 ? lines[1].replace('\n', ' ') : "", Style.EMPTY);
+            if (ClientUiAccess.title(client, title, subtitle)) return;
         }
-        String label=UiText.language().equals("zh_cn")?"公告":"Announcement";
-        ClientUiAccess.chat(client).addClientSystemMessage(MessageUtils.createMessageWithPrefix(Component.literal(label+" · "+notice.message())));
+        ClientUiAccess.chat(client).addClientSystemMessage(ItemNameText.parse(notice.message(), Style.EMPTY));
     }
 }

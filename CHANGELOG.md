@@ -3,6 +3,7 @@
 ## Unreleased
 
 - new feat: Add Prevent Closing Screens under QOL > Vanilla Fixes.
+- bug fix: Display server announcements as authored with Minecraft formatting codes.
 
 ## 3.4.0
 
