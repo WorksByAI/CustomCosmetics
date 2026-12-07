@@ -4,6 +4,7 @@
 
 - new feat: Add Prevent Closing Screens under QOL > Vanilla Fixes.
 - bug fix: Display server announcements as authored with Minecraft formatting codes.
+- bug fix: Keep damage numbers readable when entities overlap them.
 
 ## 3.4.0
 

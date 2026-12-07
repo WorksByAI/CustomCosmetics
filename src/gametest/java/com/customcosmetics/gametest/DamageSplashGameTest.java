@@ -22,6 +22,7 @@ public final class DamageSplashGameTest implements FabricClientGameTest {
     public static boolean fixtureWorld;
     @Override public void runTest(ClientGameTestContext context){
         if(Boolean.getBoolean("customcosmetics.damageRainbowOnly")){checkRainbow(context);return;}
+        if (Boolean.getBoolean("customcosmetics.damageOcclusionOnly")) { checkOcclusion(context); return; }
         context.runOnClient(client->{ConfigManager.offlineMode=true;ConfigManager.syncEnabled=false;ConfigManager.swordBlockingSyncEnabled=false;ConfigManager.partyEspEnabled=false;ConfigManager.partyChatEnabled=false;});
         try(var world=context.worldBuilder().create()){
             world.getServer().runCommand("time set noon");world.getServer().runCommand("weather clear");
@@ -91,6 +92,54 @@ public final class DamageSplashGameTest implements FabricClientGameTest {
         context.runOnClient(client->DamageSplash.tick(client));
         new PartyGameTest().runTest(context);
     }
+    private static void checkOcclusion(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            ConfigManager.offlineMode = true;
+            ConfigManager.syncEnabled = false;
+        });
+        try (var world = context.worldBuilder().create()) {
+            world.getServer().runCommand("tp @a 0.5 -60 -0.5 0 0");
+            world.getServer().runCommand("summon minecraft:giant 0.5 -60 2.5 {NoAI:1b,Silent:1b}");
+            context.getInput().resizeWindow(1280, 720);
+            context.waitTicks(12);
+            showOcclusionLabel(context, -28801);
+            context.waitTicks(3);
+            if (pinkPixels(context) < 10) throw new AssertionError("The giant occluded the damage label");
+            context.takeScreenshot("damage-visible-over-entity");
+
+            world.getServer().runCommand("fill -3 -60 1 3 -55 1 minecraft:stone");
+            context.waitTicks(6);
+            showOcclusionLabel(context, -28802);
+            context.waitTicks(3);
+            if (pinkPixels(context) != 0) throw new AssertionError("Damage label was visible through the wall");
+            context.takeScreenshot("damage-hidden-behind-wall");
+        } finally {
+            fixtureWorld = false;
+            context.runOnClient(client -> {
+                ConfigManager.damageSplashEnabled = false;
+                DamageSplash.tick(client);
+            });
+        }
+    }
+
+    private static void showOcclusionLabel(ClientGameTestContext context, int id) {
+        context.runOnClient(client -> {
+            fixtureWorld = true;
+            ConfigManager.damageSplashEnabled = true;
+            ConfigManager.damageSplashDuration = 3;
+            ConfigManager.damageSplashStyle = "default";
+            ConfigManager.damageSplashStartColor = 0xFF00FF;
+            ConfigManager.damageSplashEndColor = 0xFF00FF;
+            DamageSplash.tick(client);
+            var stand = new ArmorStand(client.level, .5, -60, 4.5);
+            stand.setId(id);
+            stand.setInvisible(true);
+            stand.setCustomName(Component.literal("✧12,345✧"));
+            client.level.addEntity(stand);
+            if (!DamageSplash.capture(stand)) throw new AssertionError("Damage label was not captured");
+        });
+    }
+
     private static void checkRainbow(ClientGameTestContext context){
         context.runOnClient(client->{ConfigManager.offlineMode=true;ConfigManager.syncEnabled=false;ConfigManager.partyEspEnabled=false;ConfigManager.partyChatEnabled=false;});
         try(var world=context.worldBuilder().create()){

@@ -13,6 +13,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.DisplaySlot;
 import java.util.*;
@@ -127,7 +129,8 @@ public final class DamageSplash {
     private static double progress(long start, long now) { return (now-start)/1_000_000_000.0/DamageAnimation.bounded(ConfigManager.damageSplashDuration, 1.2, .3, 3); }
     private static void render(LevelRenderContext context) {
         if (!(ConfigManager.damageSplashEnabled && com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.DAMAGE)) || !allowed || level != Minecraft.getInstance().level || LABELS.isEmpty()) return;
-        var client = Minecraft.getInstance(); var camera = context.levelState().cameraRenderState;
+        var client = Minecraft.getInstance();
+        var camera = context.levelState().cameraRenderState;
         long now = System.nanoTime();
         var pose = new PoseStack();
         var rotation = new org.joml.Matrix4f().rotation(camera.orientation);
@@ -136,13 +139,17 @@ public final class DamageSplash {
             if (p >= 1 || label.position().distanceToSqr(camera.pos) > 128*128) continue;
             var frame = DamageAnimation.frame(ConfigManager.damageSplashStyle, p, label.critical(), label.driftX(), label.driftZ(), label.phase());
             if (frame.alpha() <= .01f) continue;
+            var position = label.position().add(frame.x(), frame.y(), frame.z());
+            // Text ignores entity depth, but a block can still hide the label's anchor.
+            if (client.level.clip(new ClipContext(camera.pos, position, ClipContext.Block.VISUAL,
+                    ClipContext.Fluid.NONE, client.getCameraEntity())).getType() != HitResult.Type.MISS) continue;
             pose.pushPose();
-            pose.translate(label.position().x+frame.x()-camera.pos.x,label.position().y+frame.y()-camera.pos.y,label.position().z+frame.z()-camera.pos.z);
+            pose.translate(position.x - camera.pos.x, position.y - camera.pos.y, position.z - camera.pos.z);
             pose.mulPose(rotation);
             float scale = (float) (.0325*DamageAnimation.bounded(ConfigManager.damageSplashSize, 1, .25, 3)*frame.scale());
             pose.scale(scale, -scale, scale);
             context.submitNodeCollector().submitText(pose, -client.font.width(label.text())/2f, 0, coloredSequence(label.visual(), label.characters(), label.critical(), now / 1_000_000_000.0),
-                ConfigManager.damageSplashShadow, Font.DisplayMode.NORMAL, 0xF000F0, ((int) (frame.alpha()*255) << 24) | 0xFFFFFF, 0, 0);
+                ConfigManager.damageSplashShadow, Font.DisplayMode.SEE_THROUGH, 0xF000F0, ((int) (frame.alpha()*255) << 24) | 0xFFFFFF, 0, 0);
             pose.popPose();
         }
     }
