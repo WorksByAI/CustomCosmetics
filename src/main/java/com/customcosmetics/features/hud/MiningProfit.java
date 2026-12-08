@@ -47,7 +47,6 @@ public final class MiningProfit {
                 client.execute(() -> ClientUiAccess.setScreen(client,new MiningProfitScreen(current)));
                 return false;
             });
-            if (screen instanceof AbstractContainerScreen<?>) MiningProfitHud.attach(client,screen,width,height);
         });
     }
 

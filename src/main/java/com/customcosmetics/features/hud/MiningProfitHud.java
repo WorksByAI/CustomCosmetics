@@ -5,8 +5,6 @@ import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.gui.MiningProfitScreen;
 import com.customcosmetics.gui.UiText;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -117,12 +115,7 @@ public final class MiningProfitHud {
         return bounds != null && bounds.hit(x,y);
     }
 
-    static void attach(Minecraft client, Screen screen, int width, int height) {
-        var controls = new InventoryControls(client,screen,width,height);
-        ScreenEvents.afterExtract(screen).register((current,graphics) -> controls.draw(graphics));
-        ScreenMouseEvents.allowMouseClick(screen).register((current,event) ->
-            event.button() != 0 || !controls.click(event.x(),event.y()));
-    }
+    public static boolean isVisibleInInventory() { return MiningProfit.visible() && visibleBounds() != null; }
 
     private enum Option {
         GEMSTONE("Gemstone Type"), PRICE("Price Source"), IDLE("Idle Tracker"), SORT("Price Sorting"),
@@ -168,27 +161,25 @@ public final class MiningProfitHud {
         }
     }
 
-    private static final class InventoryControls {
+    public static final class InventoryControls {
         private static final Option[] OPTIONS = Option.values();
         private final Minecraft client;
         private final Screen parent;
-        private final int width, height;
         private HudEditTarget.Bounds panel;
         private boolean open;
 
-        InventoryControls(Minecraft client, Screen parent, int width, int height) {
-            this.client=client; this.parent=parent; this.width=width; this.height=height;
+        public InventoryControls(Screen parent) {
+            this.client=Minecraft.getInstance(); this.parent=parent;
         }
 
-        void draw(GuiGraphicsExtractor g) {
+        public void draw(GuiGraphicsExtractor g, int x, int y) {
             var hud = MiningProfit.visible() ? visibleBounds() : null;
             if (hud == null) { open=false; panel=null; return; }
             g.nextStratum();
             MiningProfitHud.draw(g);
-            double x = client.mouseHandler.getScaledXPos(client.getWindow());
-            double y = client.mouseHandler.getScaledYPos(client.getWindow());
             if (!hud.hit(x,y) && !(open && panel != null && panel.hit(x,y))) { open=false; panel=null; return; }
 
+            int width = parent.width, height = parent.height;
             var font = client.font;
             int step = font.lineHeight+4, panelHeight = OPTIONS.length*step+6;
             int panelWidth = 0;
@@ -219,7 +210,7 @@ public final class MiningProfitHud {
             }
         }
 
-        boolean click(double x, double y) {
+        public boolean click(double x, double y) {
             if (!open || panel == null || !MiningProfit.visible() || visibleBounds() == null
                     || x < panel.x() || x >= panel.x()+panel.width() || y < panel.y()+3) return false;
             int row = ((int)y-panel.y()-3)/(client.font.lineHeight+4);
