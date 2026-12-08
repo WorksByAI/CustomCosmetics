@@ -5,7 +5,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.StringDecomposer;
 
+import java.util.ArrayDeque;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 final class ProfitChatDrops {
@@ -19,9 +21,66 @@ final class ProfitChatDrops {
     private static final Pattern COUNT_SUFFIX=Pattern.compile("^(.+?)\\s+[x×]("+NUMBER+")$");
     private static final Pattern BOOK=Pattern.compile("^Enchanted Book \\((.+) ([IVX]+)\\)$");
     private static final Pattern NAME=Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N} .,'’():+\\-]{0,159}");
+    private static final Pattern OUTCOME=Pattern.compile(
+        "^(?:JACKPOT! You just (DOUBLED)|WOMP WOMP! You just DELETED) an? (.{1,160})!$");
+    private static final long SETTLE_MILLIS=1_250;
+    private static final int MAX_PENDING=64;
     record Drop(String id,long quantity) {}
+    private static final class Pending {
+        Drop drop;
+        final long time;
+        boolean adjusted;
 
-    private ProfitChatDrops() {}
+        Pending(Drop drop,long time) {
+            this.drop=drop;
+            this.time=time;
+        }
+    }
+
+    private final ArrayDeque<Pending> pending=new ArrayDeque<>();
+
+    void accept(Component message,String raw,long now,Consumer<Drop> confirmed) {
+        flush(now,confirmed);
+        var drop=read(message,raw);
+        if (drop!=null) {
+            if (pending.size()>=MAX_PENDING) confirmed.accept(pending.removeFirst().drop);
+            pending.addLast(new Pending(drop,now));
+        } else if (!pending.isEmpty() && (raw.contains("JACKPOT!") || raw.contains("WOMP WOMP!"))) {
+            adjustAnnouncement(ProfitCatalog.LEGACY.matcher(raw).replaceAll("").strip());
+        }
+    }
+
+    void flush(long now,Consumer<Drop> confirmed) {
+        while (!pending.isEmpty() && now-pending.getFirst().time>=SETTLE_MILLIS)
+            confirmed.accept(pending.removeFirst().drop);
+    }
+
+    void reset() { pending.clear(); }
+
+    private void adjustAnnouncement(String line) {
+        var match=OUTCOME.matcher(line);
+        if (!match.matches()) return;
+        String name=match.group(2);
+        var count=COUNT_SUFFIX.matcher(name);
+        String explicit=null;
+        if (count.matches()) {
+            name=count.group(1);
+            explicit=count.group(2);
+        }
+        if (!NAME.matcher(name).matches()) return;
+        for (var iterator=pending.descendingIterator();iterator.hasNext();) {
+            var entry=iterator.next();
+            var item=ProfitCatalog.item(entry.drop.id());
+            if (entry.adjusted || item==null || !name.equalsIgnoreCase(item.name())) continue;
+            if (match.group(1)==null) iterator.remove();
+            else {
+                long delivered=explicit==null ? entry.drop.quantity()*2 : Long.parseLong(explicit.replace(",",""));
+                entry.drop=new Drop(entry.drop.id(),delivered);
+                entry.adjusted=true;
+            }
+            return;
+        }
+    }
 
     static Drop read(Component message,String raw) {
         if (raw.length()>512 || (!raw.contains("DROP!") && !raw.contains("You caught"))) return null;

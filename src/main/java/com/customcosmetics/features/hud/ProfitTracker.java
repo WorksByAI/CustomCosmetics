@@ -31,6 +31,7 @@ public final class ProfitTracker {
     private static final ProfitDungeonRewards DUNGEON_REWARDS = new ProfitDungeonRewards();
     private static final ProfitUptime UPTIME = new ProfitUptime();
     private static final ProfitPurse PURSE = new ProfitPurse();
+    private static final ProfitChatDrops CHAT_DROPS = new ProfitChatDrops();
     private static ProfitMarket.Snapshot bazaar = ProfitMarket.Snapshot.EMPTY, auction = ProfitMarket.Snapshot.EMPTY;
     private static long ignoreSacksUntil, nextBazaar, nextAuction, nextHud;
     private static boolean active, fetchingBazaar, fetchingAuction, dirty = true;
@@ -102,6 +103,7 @@ public final class ProfitTracker {
             active=true;
         }
         resetIfIdle(now);
+        CHAT_DROPS.flush(now,drop -> recordChatDrop(drop,now));
         if (ClientUiAccess.screen(client) instanceof AbstractContainerScreen<?> screen) {
             String title = screen.getTitle().getString().toLowerCase(Locale.ROOT);
             excludeTransfer(ProfitPurse.menu(title),now);
@@ -127,7 +129,10 @@ public final class ProfitTracker {
     }
 
     private static void endObservation() {
-        if (active) PURSE.rebase();
+        if (active) {
+            PURSE.rebase();
+            CHAT_DROPS.reset();
+        }
         active=false;
     }
 
@@ -172,12 +177,7 @@ public final class ProfitTracker {
         resetIfIdle(now);
         excludeTransfer(ProfitPurse.message(text),now);
         if (ConfigManager.profitTrackerInventoryDrops && DUNGEON_REWARDS.read(text,now)) confirmDungeonRewards(now);
-        var rare=ProfitChatDrops.read(message,text);
-        if (rare!=null) {
-            LEDGER.announce(rare,now);
-            UPTIME.gain(now,idleMillis());
-            dirty=true;
-        }
+        CHAT_DROPS.accept(message,text,now,drop -> recordChatDrop(drop,now));
         if (text.startsWith("You Supercrafted ")) { INVENTORY.suppressCraftOutputs(now); return; }
         if (text.equals("You have successfully transferred your items from this stash to your sacks!")) {
             ignoreSacksUntil=now+35_000;
@@ -197,6 +197,12 @@ public final class ProfitTracker {
             UPTIME.gain(now,idleMillis());
             dirty=true;
         }
+    }
+
+    private static void recordChatDrop(ProfitChatDrops.Drop drop,long now) {
+        LEDGER.announce(drop,now);
+        UPTIME.gain(now,idleMillis());
+        dirty=true;
     }
 
     private static void record(ProfitLedger.Source source,Map<String,Long> deltas,long now,boolean acceptsPickups) {
@@ -243,6 +249,7 @@ public final class ProfitTracker {
         DUNGEON_REWARDS.reset();
         UPTIME.reset();
         PURSE.reset();
+        CHAT_DROPS.reset();
         ignoreSacksUntil=0;
         ProfitTrackerHud.reset();
         dirty = true;

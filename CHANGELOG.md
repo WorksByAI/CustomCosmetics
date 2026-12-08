@@ -17,6 +17,7 @@
 - new feat: Configure abbreviations separately for item quantities, item values, and session and hourly profit.
 - new feat: Track net purse changes while excluding bank and market transactions.
 - new feat: Track announced rare drops and Hunting Box shards without duplicating Sack or inventory loot.
+- bug fix: Apply Double or Nothing outcomes only to matching rare-drop chat announcements.
 - bug fix: Keep editor controls clear of the top-left HUDs and allow dragging through overlapping controls.
 - bug fix: Include Profit Tracker in Module HUDs and hide the in-game HUD when there are no tracked drops.
 - bug fix: Reconcile quick crafting and transfers to avoid counting the same loot twice.

@@ -15,6 +15,30 @@ class ProfitTrackerTest {
         return ProfitChatDrops.read(Component.literal(line),line);
     }
 
+    @Test void aHelmetOutcomeCanOnlyChangeAnAdjacentRareDropAnnouncement() {
+        var chat=new ProfitChatDrops();
+        var accepted=new ArrayList<ProfitChatDrops.Drop>();
+        String deleted="WOMP WOMP! You just DELETED a Hamster Wheel x4!";
+        String doubled="JACKPOT! You just DOUBLED a Packmaster Shard!";
+        chat.accept(Component.literal(deleted),deleted,1_000,accepted::add);
+        chat.accept(Component.literal(doubled),doubled,1_010,accepted::add);
+        chat.flush(3_000,accepted::add);
+        assertTrue(accepted.isEmpty());
+
+        String hamster="VERY RARE DROP! (4x Hamster Wheel) (+133✯ Magic Find)";
+        String shard="VERY RARE DROP! (Packmaster Shard) (+133✯ Magic Find)";
+        chat.accept(Component.literal(hamster),hamster,4_000,accepted::add);
+        chat.accept(Component.literal(deleted),deleted,4_030,accepted::add);
+        chat.accept(Component.literal(shard),shard,4_060,accepted::add);
+        chat.accept(Component.literal(doubled),doubled,4_090,accepted::add);
+        chat.flush(6_000,accepted::add);
+        assertEquals(List.of(new ProfitChatDrops.Drop("SHARD_PACKMASTER",2)),accepted);
+
+        var ledger=new ProfitLedger();
+        ledger.record(INVENTORY,Map.of("HAMSTER_WHEEL",4L),6_050,true);
+        assertEquals(4,ledger.quantity("HAMSTER_WHEEL",true,true));
+    }
+
     @Test void readsRareDropTiersAndHuntingMessagesWithoutCountingBroadcastsOrTransfers() {
         assertEquals(new ProfitChatDrops.Drop("SHARD_PACKMASTER",1),
             rare("§5VERY RARE DROP! §6(Packmaster Shard) §b(+133✯ Magic Find)"));
