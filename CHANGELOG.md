@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.4.2
 
 - new feat: Track mining sack drops and estimate Bazaar revenue in both editions.
 - new feat: Manage mining, vanilla and edition-specific HUDs from one editor.
