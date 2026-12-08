@@ -230,9 +230,11 @@ public final class ProfitTrackerHud {
             if (hud == null) { panel=null; return; }
             drawnOptions=options();
             g.nextStratum();
-            int hovered=panel!=null && panel.hit(x,y) ? -1 : itemIndex(display,drawnOptions,x,y);
-            ProfitTrackerHud.draw(g,display,drawnOptions,hovered);
-            if (!hud.hit(x,y) && !(panel != null && panel.hit(x,y))) { panel=null; return; }
+            if (!hud.hit(x,y) && !(panel != null && panel.hit(x,y))) {
+                panel=null;
+                ProfitTrackerHud.draw(g,display,drawnOptions);
+                return;
+            }
 
             int width = parent.width, height = parent.height;
             var font = client.font;
@@ -242,10 +244,11 @@ public final class ProfitTrackerHud {
             panelWidth = Math.min(width,Math.max(panelWidth+10,panel == null ? 0 : panel.width()));
             int left = Math.clamp(hud.x(),0,width-panelWidth);
             int below = hud.y()+hud.height();
-            int top = panel != null ? panel.y()
-                : below+panelHeight <= height || height-below >= hud.y() ? below : hud.y()-panelHeight;
+            int top = below+panelHeight <= height || height-below >= hud.y() ? below : hud.y()-panelHeight;
             top = Math.clamp(top,0,Math.max(0,height-panelHeight));
             panel = new HudEditTarget.Bounds(left,top,panelWidth,panelHeight);
+            int hovered=panel.hit(x,y) ? -1 : itemIndex(display,drawnOptions,x,y);
+            ProfitTrackerHud.draw(g,display,drawnOptions,hovered);
             g.fill(left,top,left+panelWidth,top+panelHeight,0xB0141210);
             for (int i=0; i<OPTIONS.length; i++) {
                 var option = OPTIONS[i];
@@ -262,7 +265,7 @@ public final class ProfitTrackerHud {
                 g.text(font,choice,at,rowY+2,YELLOW,true);
                 g.text(font,"]",at+font.width(choice),rowY+2,GREEN,true);
             }
-            if (hovered>=0 && !panel.hit(x,y)) {
+            if (hovered>=0) {
                 var line=display.lines().get(hovered);
                 g.setTooltipForNextFrame(font,List.of(
                     UiText.component(line.hidden() ? "Left click to show item" : "Left click to hide item").getVisualOrderText(),
