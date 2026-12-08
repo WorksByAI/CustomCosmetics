@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.hud;
 
+import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.gui.ProfitTrackerScreen;
@@ -10,29 +11,44 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 
-/** The mining tracker text and its inventory-only controls. */
+/** The profit tracker HUD and its inventory-only controls. */
 public final class ProfitTrackerHud {
-    public interface InventoryInput { boolean csb$miningProfitClick(double x,double y); }
+    public interface InventoryInput {
+        boolean csb$miningProfitClick(MouseButtonEvent event);
+        boolean csb$miningProfitRelease(int button);
+        boolean csb$miningProfitDragging(int button);
+    }
     private static final int X = 8, Y = 48, MAX_WIDTH = 252, GAP = 9;
     private static final int GRAY = 0xFFAAAAAA, GOLD = 0xFFFFAA00, YELLOW = 0xFFFFFF55, GREEN = 0xFF55FF55;
-    private record Line(String label, String value, int labelColor, int valueColor) {}
+    private record Line(String label, String value, int labelColor, int valueColor, String itemId) {
+        Line(String label, String value, int labelColor, int valueColor) {
+            this(label,value,labelColor,valueColor,null);
+        }
+        boolean hidden() { return itemId!=null && hiddenItems.contains(itemId); }
+    }
     private record Display(Component title, List<Line> lines, int width, int step, boolean aligned) {
         HudEditTarget.Bounds bounds() { return new HudEditTarget.Bounds(X,Y,width,step*(lines.size()+1)); }
     }
     private record Preview(Font font, int language, boolean full, boolean compact, Display display) {}
-    private static Display live;
+    private static final HashSet<String> hiddenItems = new HashSet<>();
+    private static Display live, inventory;
     private static Preview preview;
     private static double pausedRate=Double.NaN;
 
     private ProfitTrackerHud() {}
-    static void clear() { live=null; clearPausedRate(); }
+    static void clear() { live=inventory=null; clearPausedRate(); }
+    static void reset() { hiddenItems.clear(); clear(); }
+    static void forget(String id) { hiddenItems.remove(id); }
     static void clearPausedRate() { pausedRate=Double.NaN; }
 
     static void update(List<ProfitTracker.Row> items,long elapsed,long minimumElapsed,boolean idle,boolean npcPrices) {
@@ -44,7 +60,7 @@ public final class ProfitTrackerHud {
         var lines = new ArrayList<Line>();
         for (var row : items.subList(0, Math.min(5,items.size()))) {
             lines.add(new Line(value(row.quantity()) + "x " + row.item().name(),
-                row.priced() ? value(row.value()) : UiText.tr("Unpriced"), GRAY, row.priced() ? GOLD : GRAY));
+                row.priced() ? value(row.value()) : UiText.tr("Unpriced"), GRAY, row.priced() ? GOLD : GRAY, row.item().id()));
         }
         lines.add(new Line(UiText.tr("Session Profit"), coins(total), GRAY, GREEN));
         if (!idle) clearPausedRate();
@@ -54,7 +70,8 @@ public final class ProfitTrackerHud {
             lines.add(new Line(UiText.tr("coins/h"),value(rate),GRAY,GOLD));
         }
         if (npcPrices) lines.add(new Line(UiText.tr("Price Source"), UiText.tr("NPC"), GRAY, YELLOW));
-        live = layout(lines);
+        inventory = layout(lines);
+        live = hiddenItems.isEmpty() ? inventory : layout(lines.stream().filter(line -> !line.hidden()).toList());
     }
 
     private static String coins(double amount) { return value(amount) + " " + UiText.tr("coins"); }
@@ -103,6 +120,10 @@ public final class ProfitTrackerHud {
     private static boolean shown(HudLayout.Options options) { return options.visible() && options.opacity() > 0; }
 
     private static void draw(GuiGraphicsExtractor g, Display display,HudLayout.Options o) {
+        draw(g,display,o,-1);
+    }
+
+    private static void draw(GuiGraphicsExtractor g, Display display,HudLayout.Options o,int hovered) {
         var font = Minecraft.getInstance().font;
         float old = HudLayout.push(g,o);
         try {
@@ -117,28 +138,37 @@ public final class ProfitTrackerHud {
             if (strong) g.text(font,display.title(),X+1,Y+1,HudLayout.tint(0xD0000000),false);
             g.text(font,display.title(),X,Y,HudLayout.tint(YELLOW),shadow);
             int y = Y+display.step();
-            for (var line : display.lines()) {
+            for (int i=0; i<display.lines().size(); i++) {
+                var line=display.lines().get(i);
                 int valueWidth = font.width(line.value());
                 String label = font.plainSubstrByWidth(line.label(),Math.max(0,display.width() - GAP - valueWidth));
                 int valueX = X + (display.aligned() ? display.width()-valueWidth : font.width(label)+GAP);
                 if (rowBackground) g.fill(X-3,y-1,X+display.width()+3,y+display.step()-1,backgroundColor);
+                if (i==hovered) g.fill(X-2,y-1,X+display.width()+2,y+display.step()-1,HudLayout.tint(0x46FFFFFF));
                 if (strong) {
                     int shadowColor = HudLayout.tint(0xD0000000);
                     g.text(font,label,X+1,y+1,shadowColor,false);
                     g.text(font,line.value(),valueX+1,y+1,shadowColor,false);
                 }
-                g.text(font,label,X,y,HudLayout.tint(line.labelColor()),shadow);
-                g.text(font,line.value(),valueX,y,HudLayout.tint(line.valueColor()),shadow);
+                int labelColor=line.hidden() ? 0xFF808080 : line.labelColor();
+                int valueColor=line.hidden() ? 0xFF808080 : line.valueColor();
+                g.text(font,label,X,y,HudLayout.tint(labelColor),shadow);
+                g.text(font,line.value(),valueX,y,HudLayout.tint(valueColor),shadow);
+                if (line.hidden() && !label.isEmpty()) g.fill(X,y+font.lineHeight/2,X+font.width(label),y+font.lineHeight/2+1,HudLayout.tint(labelColor));
                 y += display.step();
             }
         } finally { HudLayout.pop(g,old); }
     }
 
     private static HudEditTarget.Bounds visibleBounds() {
+        return visibleBounds(live);
+    }
+
+    private static HudEditTarget.Bounds visibleBounds(Display display) {
         var o = options();
-        if (live == null || !shown(o)) return null;
+        if (display == null || !shown(o)) return null;
         return new HudEditTarget.Bounds(Math.round(X*o.scale()+o.x()),Math.round(Y*o.scale()+o.y()),
-            Math.round(live.width()*o.scale()),Math.round(live.bounds().height()*o.scale()));
+            Math.round(display.width()*o.scale()),Math.round(display.bounds().height()*o.scale()));
     }
 
     static boolean contains(double x, double y) {
@@ -146,41 +176,28 @@ public final class ProfitTrackerHud {
         return bounds != null && bounds.hit(x,y);
     }
 
-    public static boolean isVisibleInInventory() { return ProfitTracker.visible() && visibleBounds() != null; }
+    public static boolean isVisibleInInventory() { return ProfitTracker.visible() && visibleBounds(inventory) != null; }
 
     private enum Option {
-        GEMSTONE("Gemstone Type"), PRICE("Price Source"), IDLE("Idle Tracker"), SORT("Price Sorting"),
+        PRICE("Price Source"), SORT("Price Sorting"),
         NUMBER("Value Format"), DISPLAY("Display Type"), ITEMS("Manage Tracked Items");
 
         private final String label;
         Option(String label) { this.label=label; }
 
         String value() {
-            String localized=UiText.tr(switch (this) {
-                case GEMSTONE -> switch (ConfigManager.miningProfitGemstoneTier) {
-                    case "ROUGH" -> "Rough"; case "FLAWED" -> "Flawed"; case "FINE" -> "Fine";
-                    case "FLAWLESS" -> "Flawless"; case null, default -> "Drop Tier";
-                };
+            return UiText.tr(switch (this) {
                 case PRICE -> ConfigManager.miningProfitNpcPrices ? "NPC" : "Bazaar / AH";
-                case IDLE -> ConfigManager.miningProfitResetWhenIdle ? "Reset after %d s" : "Pause after %d s";
                 case SORT -> ConfigManager.miningProfitAscending ? "Ascending" : "Descending";
                 case NUMBER -> ConfigManager.miningProfitFullValues ? "Full" : "Short";
                 case DISPLAY -> ConfigManager.miningProfitCompactRows ? "Compact" : "Aligned";
                 case ITEMS -> "Open";
             });
-            return this==IDLE ? localized.formatted(ConfigManager.profitTrackerIdleSeconds) : localized;
         }
 
         void toggle(Minecraft client, Screen parent) {
             switch (this) {
-                case GEMSTONE -> {
-                    var tiers = ProfitTracker.GEMSTONE_TIERS;
-                    var tier = ConfigManager.miningProfitGemstoneTier;
-                    int index = tier == null ? -1 : tiers.indexOf(tier);
-                    ConfigManager.miningProfitGemstoneTier = tiers.get((index+1)%tiers.size());
-                }
                 case PRICE -> ConfigManager.miningProfitNpcPrices = !ConfigManager.miningProfitNpcPrices;
-                case IDLE -> ConfigManager.miningProfitResetWhenIdle = !ConfigManager.miningProfitResetWhenIdle;
                 case SORT -> ConfigManager.miningProfitAscending = !ConfigManager.miningProfitAscending;
                 case NUMBER -> ConfigManager.miningProfitFullValues = !ConfigManager.miningProfitFullValues;
                 case DISPLAY -> ConfigManager.miningProfitCompactRows = !ConfigManager.miningProfitCompactRows;
@@ -198,18 +215,24 @@ public final class ProfitTrackerHud {
         private final Minecraft client;
         private final Screen parent;
         private HudEditTarget.Bounds panel;
-        private boolean open;
+        private Display drawnDisplay;
+        private HudLayout.Options drawnOptions;
+        private boolean leftPressed, rightPressed;
 
         public InventoryControls(Screen parent) {
             this.client=Minecraft.getInstance(); this.parent=parent;
         }
 
         public void draw(GuiGraphicsExtractor g, int x, int y) {
-            var hud = ProfitTracker.visible() ? visibleBounds() : null;
-            if (hud == null) { open=false; panel=null; return; }
+            var display=inventory;
+            var hud = ProfitTracker.visible() ? visibleBounds(display) : null;
+            drawnDisplay=hud==null ? null : display;
+            if (hud == null) { panel=null; return; }
+            drawnOptions=options();
             g.nextStratum();
-            ProfitTrackerHud.draw(g);
-            if (!hud.hit(x,y) && !(open && panel != null && panel.hit(x,y))) { open=false; panel=null; return; }
+            int hovered=panel!=null && panel.hit(x,y) ? -1 : itemIndex(display,drawnOptions,x,y);
+            ProfitTrackerHud.draw(g,display,drawnOptions,hovered);
+            if (!hud.hit(x,y) && !(panel != null && panel.hit(x,y))) { panel=null; return; }
 
             int width = parent.width, height = parent.height;
             var font = client.font;
@@ -223,7 +246,6 @@ public final class ProfitTrackerHud {
                 : below+panelHeight <= height || height-below >= hud.y() ? below : hud.y()-panelHeight;
             top = Math.clamp(top,0,Math.max(0,height-panelHeight));
             panel = new HudEditTarget.Bounds(left,top,panelWidth,panelHeight);
-            open = true;
             g.fill(left,top,left+panelWidth,top+panelHeight,0xB0141210);
             for (int i=0; i<OPTIONS.length; i++) {
                 var option = OPTIONS[i];
@@ -240,15 +262,58 @@ public final class ProfitTrackerHud {
                 g.text(font,choice,at,rowY+2,YELLOW,true);
                 g.text(font,"]",at+font.width(choice),rowY+2,GREEN,true);
             }
+            if (hovered>=0 && !panel.hit(x,y)) {
+                var line=display.lines().get(hovered);
+                g.setTooltipForNextFrame(font,List.of(
+                    UiText.component(line.hidden() ? "Left click to show item" : "Left click to hide item").getVisualOrderText(),
+                    UiText.component("Right click or Ctrl + click to remove from this session").getVisualOrderText()),
+                    DefaultTooltipPositioner.INSTANCE,x,y,true);
+            }
         }
 
-        public boolean click(double x, double y) {
-            if (!open || panel == null || !ProfitTracker.visible() || visibleBounds() == null
-                    || x < panel.x() || x >= panel.x()+panel.width() || y < panel.y()+3) return false;
-            int row = ((int)y-panel.y()-3)/(client.font.lineHeight+4);
-            if (row >= OPTIONS.length) return false;
-            OPTIONS[row].toggle(client,parent);
+        public boolean click(MouseButtonEvent event) {
+            boolean left=event.button()==ClientInput.MOUSE_LEFT;
+            boolean right=event.button()==ClientInput.MOUSE_RIGHT;
+            var display=drawnDisplay;
+            if ((!left && !right) || display==null || !ProfitTracker.visible() || visibleBounds(inventory)==null) return false;
+            double x=event.x(), y=event.y();
+            if (panel!=null && panel.hit(x,y)) {
+                if (left && y>=panel.y()+3) {
+                    int row=((int)y-panel.y()-3)/(client.font.lineHeight+4);
+                    if (row<OPTIONS.length) OPTIONS[row].toggle(client,parent);
+                }
+            } else {
+                int index=itemIndex(display,drawnOptions,x,y);
+                if (index<0) return false;
+                String id=display.lines().get(index).itemId();
+                if (right || event.hasControlDown()) ProfitTracker.remove(id);
+                else {
+                    if (!hiddenItems.add(id)) hiddenItems.remove(id);
+                    ProfitTracker.refreshHud();
+                }
+            }
+            if (left) leftPressed=true;
+            else rightPressed=true;
             return true;
         }
+
+        public boolean dragging(int button) {
+            return button==ClientInput.MOUSE_LEFT ? leftPressed : button==ClientInput.MOUSE_RIGHT && rightPressed;
+        }
+
+        public boolean release(int button) {
+            boolean handled=dragging(button);
+            if (button==ClientInput.MOUSE_LEFT) leftPressed=false;
+            if (button==ClientInput.MOUSE_RIGHT) rightPressed=false;
+            return handled;
+        }
+    }
+
+    private static int itemIndex(Display display,HudLayout.Options options,double x,double y) {
+        double localX=(x-options.x())/options.scale()-X;
+        double localY=(y-options.y())/options.scale()-Y;
+        if (localX<0 || localX>=display.width() || localY<display.step()) return -1;
+        int index=(int)(localY/display.step())-1;
+        return index<display.lines().size() && display.lines().get(index).itemId()!=null ? index : -1;
     }
 }

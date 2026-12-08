@@ -23,7 +23,7 @@ import net.minecraft.resources.Identifier;
 import java.util.*;
 
 public final class ProfitTracker {
-    static final List<String> GEMSTONE_TIERS = List.of("DEFAULT", "ROUGH", "FLAWED", "FINE", "FLAWLESS");
+    public static final List<String> GEMSTONE_TIERS = List.of("DEFAULT", "ROUGH", "FLAWED", "FINE", "FLAWLESS");
     public record Row(ProfitCatalog.Item item, double quantity, double value, boolean priced) {}
     private static final ProfitLedger LEDGER = new ProfitLedger();
     private static final ProfitInventory INVENTORY = new ProfitInventory();
@@ -53,9 +53,11 @@ public final class ProfitTracker {
                 client.execute(() -> ClientUiAccess.setScreen(client,new ProfitTrackerScreen(current)));
                 return false;
             });
-            if (screen instanceof AbstractContainerScreen<?> && screen instanceof ProfitTrackerHud.InventoryInput input)
-                ScreenMouseEvents.allowMouseClick(screen).register((current,event) ->
-                    event.button() != ClientInput.MOUSE_LEFT || !input.csb$miningProfitClick(event.x(),event.y()));
+            if (screen instanceof AbstractContainerScreen<?> && screen instanceof ProfitTrackerHud.InventoryInput input) {
+                ScreenMouseEvents.allowMouseClick(screen).register((current,event) -> !input.csb$miningProfitClick(event));
+                ScreenMouseEvents.allowMouseDrag(screen).register((current,event,dx,dy) -> !input.csb$miningProfitDragging(event.button()));
+                ScreenMouseEvents.allowMouseRelease(screen).register((current,event) -> !input.csb$miningProfitRelease(event.button()));
+            }
         });
     }
 
@@ -173,12 +175,17 @@ public final class ProfitTracker {
         ConfigManager.miningProfitItems = Set.copyOf(selected);
         changed();
     }
-    public static void remove(String id) { LEDGER.remove(id); ProfitTrackerHud.clearPausedRate(); dirty=true; }
+    public static void remove(String id) {
+        LEDGER.remove(id);
+        ProfitTrackerHud.forget(id);
+        ProfitTrackerHud.clearPausedRate();
+        refreshHud();
+    }
     public static void reset() {
         LEDGER.clear();
         UPTIME.reset();
         ignoreSacksUntil=0;
-        ProfitTrackerHud.clear();
+        ProfitTrackerHud.reset();
         dirty = true;
     }
     private static void changed() { ProfitTrackerHud.clearPausedRate(); dirty=true; ConfigManager.requestSave(); }
@@ -191,10 +198,12 @@ public final class ProfitTracker {
         if (ConfigManager.miningProfitResetWhenIdle && UPTIME.idle(now,idleMillis())) reset();
     }
 
-    static void displayChanged() {
+    public static void displayChanged() {
         changed();
-        updateHud(System.currentTimeMillis());
+        refreshHud();
     }
+
+    static void refreshHud() { updateHud(System.currentTimeMillis()); }
 
     public static List<Row> rows(boolean foundOnly) {
         long now = System.currentTimeMillis();

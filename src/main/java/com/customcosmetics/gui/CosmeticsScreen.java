@@ -6,6 +6,7 @@ import com.customcosmetics.compatibility.NativeFileDialogs;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.hud.HudLayout;
 import com.customcosmetics.features.hud.ItemCooldown;
+import com.customcosmetics.features.hud.ProfitTracker;
 import com.customcosmetics.features.hud.PurseDisplay;
 import com.customcosmetics.features.nickname.NickHider;
 import com.customcosmetics.features.nickname.SkyBlockLevel;
@@ -865,9 +866,17 @@ public final class CosmeticsScreen extends ThemedScreen {
             ()->ConfigManager.profitTrackerInventoryDrops,value->ConfigManager.profitTrackerInventoryDrops=value);
         toggleRow("Show Profit HUD","Keep tracking drops while the display is hidden.",
             ()->ConfigManager.profitTrackerHudVisible,value->ConfigManager.profitTrackerHudVisible=value);
+        dropdown("Gemstone Type",ProfitTracker.GEMSTONE_TIERS,List.of("Drop Tier","Rough","Flawed","Fine","Flawless"),
+            () -> ConfigManager.miningProfitGemstoneTier,value -> {
+                ConfigManager.miningProfitGemstoneTier=value;
+                ProfitTracker.displayChanged();
+            });
+        dropdown("Idle Tracker",List.of("pause","reset"),List.of("Pause Timer","Reset Session"),
+            () -> ConfigManager.miningProfitResetWhenIdle ? "reset" : "pause",
+            value -> ConfigManager.miningProfitResetWhenIdle="reset".equals(value));
         sliderGrid(List.of(new NumericSetting("Idle Timeout (s)",()->ConfigManager.profitTrackerIdleSeconds,
-            15,120,1,60,value->com.customcosmetics.features.hud.ProfitTracker.idleSeconds((int)value),
-            "Pause the profit rate after this long without new loot.")),1,false,true);
+            15,120,1,60,value->ProfitTracker.idleSeconds((int)value),
+            "Pause or reset after this long without new loot.")),1,false,true);
         fullButton("Configure Profit HUD Key",() -> ClientUiAccess.setScreen(minecraft,
             new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this,minecraft.options)),false);
         fullButton("Manage Tracked Items",() -> ClientUiAccess.setScreen(minecraft,new ProfitTrackerScreen(this)),true);

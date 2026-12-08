@@ -6,6 +6,8 @@
 - new feat: Filter profit by item or category and bind a key to toggle the HUD.
 - new feat: Set the idle timeout for coins per hour from 15 to 120 seconds.
 - new feat: Drag the scrollbar to browse the Profit Tracker item list.
+- new feat: Hide or remove individual Profit Tracker entries from the inventory HUD.
+- new feat: Configure gemstone pricing tiers and idle behavior in Profit Tracker settings.
 - new feat: Manage mining, vanilla and edition-specific HUDs from one editor.
 - new feat: Add a compact mining profit HUD with inventory hover controls for prices, gem tiers, idle behavior, sorting and formatting.
 - new feat: Add mining HUD background, opacity and text shadow settings.

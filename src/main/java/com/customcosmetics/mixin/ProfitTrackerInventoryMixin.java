@@ -5,6 +5,7 @@ import com.customcosmetics.features.hud.ProfitTrackerHud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,7 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ProfitTrackerInventoryMixin implements ProfitTrackerHud.InventoryInput {
     @Unique private ProfitTrackerHud.InventoryControls csb$miningControls;
 
-    @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("TAIL"))
+    @Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V"))
     private void csb$drawMiningControls(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (csb$miningControls == null) {
             if (!((Object)this instanceof AbstractContainerScreen<?> container) || !ProfitTrackerHud.isVisibleInInventory()) return;
@@ -24,7 +26,15 @@ abstract class ProfitTrackerInventoryMixin implements ProfitTrackerHud.Inventory
         csb$miningControls.draw(graphics,mouseX,mouseY);
     }
 
-    @Override public boolean csb$miningProfitClick(double x,double y) {
-        return csb$miningControls != null && csb$miningControls.click(x,y);
+    @Override public boolean csb$miningProfitClick(MouseButtonEvent event) {
+        return csb$miningControls != null && csb$miningControls.click(event);
+    }
+
+    @Override public boolean csb$miningProfitDragging(int button) {
+        return csb$miningControls != null && csb$miningControls.dragging(button);
+    }
+
+    @Override public boolean csb$miningProfitRelease(int button) {
+        return csb$miningControls != null && csb$miningControls.release(button);
     }
 }
