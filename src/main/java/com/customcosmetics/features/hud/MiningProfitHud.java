@@ -5,10 +5,12 @@ import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.gui.MiningProfitScreen;
 import com.customcosmetics.gui.UiText;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -20,8 +22,8 @@ public final class MiningProfitHud {
     private static final int X = 8, Y = 48, MAX_WIDTH = 252, GAP = 9;
     private static final int GRAY = 0xFFAAAAAA, GOLD = 0xFFFFAA00, YELLOW = 0xFFFFFF55, GREEN = 0xFF55FF55;
     private record Line(String label, String value, int labelColor, int valueColor) {}
-    private record Display(List<Line> lines, int width, int step, boolean aligned) {
-        HudEditTarget.Bounds bounds() { return new HudEditTarget.Bounds(X,Y,width,step*lines.size()); }
+    private record Display(Component title, List<Line> lines, int width, int step, boolean aligned) {
+        HudEditTarget.Bounds bounds() { return new HudEditTarget.Bounds(X,Y,width,step*(lines.size()+1)); }
     }
     private record Preview(Font font, int language, boolean full, boolean compact, Display display) {}
     private static Display live;
@@ -37,13 +39,13 @@ public final class MiningProfitHud {
         items.sort(byValue.thenComparing(row -> row.item().name()));
         double total = items.stream().mapToDouble(MiningProfit.Row::value).sum();
         var lines = new ArrayList<Line>();
-        lines.add(new Line(UiText.tr("Mining Profit"), coins(total), YELLOW, GREEN));
-        if (elapsed >= 30_000) lines.add(new Line(UiText.tr("coins/h"), value(total*3_600_000/elapsed), GRAY, GOLD));
-        if (npcPrices) lines.add(new Line(UiText.tr("Price Source"), UiText.tr("NPC"), GRAY, YELLOW));
         for (var row : items.subList(0, Math.min(5,items.size()))) {
             lines.add(new Line(value(row.quantity()) + "x " + row.item().name(),
                 row.priced() ? value(row.value()) : UiText.tr("Unpriced"), GRAY, row.priced() ? GOLD : GRAY));
         }
+        lines.add(new Line(UiText.tr("Session Profit"), coins(total), GRAY, GREEN));
+        if (elapsed >= 30_000) lines.add(new Line(UiText.tr("coins/h"), value(total*3_600_000/elapsed), GRAY, GOLD));
+        if (npcPrices) lines.add(new Line(UiText.tr("Price Source"), UiText.tr("NPC"), GRAY, YELLOW));
         live = layout(lines);
     }
 
@@ -57,9 +59,10 @@ public final class MiningProfitHud {
     private static Display layout(List<Line> lines) {
         var font = Minecraft.getInstance().font;
         boolean aligned = !ConfigManager.miningProfitCompactRows;
-        int width = 0;
+        var title = UiText.component("Mining Profit Tracker").withStyle(ChatFormatting.BOLD);
+        int width = font.width(title);
         for (var line : lines) width = Math.max(width,font.width(line.label()) + GAP + font.width(line.value()));
-        return new Display(List.copyOf(lines),Math.min(MAX_WIDTH,width),font.lineHeight+2,aligned);
+        return new Display(title,List.copyOf(lines),Math.min(MAX_WIDTH,width),font.lineHeight+2,aligned);
     }
 
     private static Display preview() {
@@ -70,10 +73,10 @@ public final class MiningProfitHud {
         if (preview == null || preview.font() != font || preview.language() != language
                 || preview.full() != full || preview.compact() != compact) {
             preview = new Preview(font,language,full,compact,layout(List.of(
-                new Line(UiText.tr("Mining Profit"),coins(134_000),YELLOW,GREEN),
-                new Line(UiText.tr("coins/h"),value(760_000),GRAY,GOLD),
                 new Line("12x Enchanted Mithril",value(98_000),GRAY,GOLD),
-                new Line("48x Titanium",value(36_000),GRAY,GOLD))));
+                new Line("48x Titanium",value(36_000),GRAY,GOLD),
+                new Line(UiText.tr("Session Profit"),coins(134_000),GRAY,GREEN),
+                new Line(UiText.tr("coins/h"),value(760_000),GRAY,GOLD))));
         }
         return preview.display();
     }
@@ -91,13 +94,29 @@ public final class MiningProfitHud {
         var font = Minecraft.getInstance().font;
         float old = HudLayout.push(g,options());
         try {
-            int y = Y;
+            String background = ConfigManager.miningProfitBackground;
+            float opacity = ConfigManager.miningProfitBackgroundOpacity;
+            int backgroundColor = HudLayout.tint(Math.round(Math.clamp(opacity,0,1)*255)<<24);
+            boolean rowBackground = "rows".equals(background) && (backgroundColor >>> 24) != 0;
+            boolean shadow = !"off".equals(ConfigManager.miningProfitTextShadow);
+            boolean strong = "strong".equals(ConfigManager.miningProfitTextShadow);
+            if ("panel".equals(background)) g.fill(X-3,Y-2,X+display.width()+3,Y+display.bounds().height(),backgroundColor);
+            if (rowBackground) g.fill(X-3,Y-1,X+display.width()+3,Y+display.step()-1,backgroundColor);
+            if (strong) g.text(font,display.title(),X+1,Y+1,HudLayout.tint(0xD0000000),false);
+            g.text(font,display.title(),X,Y,HudLayout.tint(YELLOW),shadow);
+            int y = Y+display.step();
             for (var line : display.lines()) {
                 int valueWidth = font.width(line.value());
                 String label = font.plainSubstrByWidth(line.label(),Math.max(0,display.width() - GAP - valueWidth));
                 int valueX = X + (display.aligned() ? display.width()-valueWidth : font.width(label)+GAP);
-                g.text(font,label,X,y,HudLayout.tint(line.labelColor()),true);
-                g.text(font,line.value(),valueX,y,HudLayout.tint(line.valueColor()),true);
+                if (rowBackground) g.fill(X-3,y-1,X+display.width()+3,y+display.step()-1,backgroundColor);
+                if (strong) {
+                    int shadowColor = HudLayout.tint(0xD0000000);
+                    g.text(font,label,X+1,y+1,shadowColor,false);
+                    g.text(font,line.value(),valueX+1,y+1,shadowColor,false);
+                }
+                g.text(font,label,X,y,HudLayout.tint(line.labelColor()),shadow);
+                g.text(font,line.value(),valueX,y,HudLayout.tint(line.valueColor()),shadow);
                 y += display.step();
             }
         } finally { HudLayout.pop(g,old); }

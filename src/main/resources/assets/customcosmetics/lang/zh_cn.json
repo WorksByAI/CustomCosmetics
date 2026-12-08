@@ -1,5 +1,11 @@
 {
   "customcosmetics.ui.mining_profit": "挖矿收益",
+  "customcosmetics.ui.mining_profit_title": "挖矿收益追踪",
+  "customcosmetics.ui.mining_profit_total": "本次收益",
+  "customcosmetics.ui.mining_profit_background": "HUD 背景",
+  "customcosmetics.ui.mining_profit_background_panel": "整块背景",
+  "customcosmetics.ui.mining_profit_background_rows": "逐行背景",
+  "customcosmetics.ui.mining_profit_shadow_strong": "加深",
   "customcosmetics.ui.mining_profit_manage": "管理追踪物品",
   "customcosmetics.ui.mining_profit_help": "根据 Hypixel 储物袋提示估算掉落物价值。",
   "customcosmetics.ui.mining_profit_inventory": "请开启 SkyBlock 储物袋提示。打开背包后，将鼠标移到收益 HUD 上即可调整选项。",

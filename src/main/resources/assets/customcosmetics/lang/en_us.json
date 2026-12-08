@@ -1,5 +1,11 @@
 {
   "customcosmetics.ui.mining_profit": "Mining Profit",
+  "customcosmetics.ui.mining_profit_title": "Mining Profit Tracker",
+  "customcosmetics.ui.mining_profit_total": "Session Profit",
+  "customcosmetics.ui.mining_profit_background": "HUD Background",
+  "customcosmetics.ui.mining_profit_background_panel": "Full Panel",
+  "customcosmetics.ui.mining_profit_background_rows": "Per Row",
+  "customcosmetics.ui.mining_profit_shadow_strong": "Strong",
   "customcosmetics.ui.mining_profit_manage": "Manage Tracked Items",
   "customcosmetics.ui.mining_profit_help": "Estimate loot value from Hypixel sack notifications.",
   "customcosmetics.ui.mining_profit_inventory": "Enable Sack Notifications in SkyBlock. Hover over the profit HUD in your inventory for options.",

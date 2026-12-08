@@ -76,6 +76,8 @@ public final class ConfigManager {
     public static String miningProfitGemstoneTier = "DEFAULT";
     public static boolean miningProfitNpcPrices, miningProfitResetWhenIdle, miningProfitAscending,
         miningProfitFullValues, miningProfitCompactRows;
+    public static String miningProfitBackground = "off", miningProfitTextShadow = "vanilla";
+    public static float miningProfitBackgroundOpacity = .4f;
     public static boolean hudLayoutGrid;
     public static java.util.EnumMap<com.customcosmetics.features.hud.HudLayout.Element,com.customcosmetics.features.hud.HudLayout.Options> hudLayout=
         new java.util.EnumMap<>(com.customcosmetics.features.hud.HudLayout.Element.class);
