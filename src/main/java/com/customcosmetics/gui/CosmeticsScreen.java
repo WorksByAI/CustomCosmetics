@@ -862,12 +862,12 @@ public final class CosmeticsScreen extends ThemedScreen {
         dropdown("HUD Background",List.of("off","panel","rows"),List.of("Off","Full Panel","Per Row"),
             ()->ConfigManager.miningProfitBackground,value->ConfigManager.miningProfitBackground=value);
         sliderGrid(List.of(new NumericSetting("Background Opacity",()->ConfigManager.miningProfitBackgroundOpacity,
-            0,1,.05,.4,value->ConfigManager.miningProfitBackgroundOpacity=(float)value)));
+            0,1,.05,.4,value->ConfigManager.miningProfitBackgroundOpacity=(float)value)),1,false,true);
         dropdown("Text Shadow",List.of("off","vanilla","strong"),List.of("Off","Vanilla","Strong"),
             ()->ConfigManager.miningProfitTextShadow,value->ConfigManager.miningProfitTextShadow=value);
         int y = row(30);
-        label("Enable Sack Notifications in SkyBlock. Hover over the profit HUD in your inventory for options.",
-            contentX+5,y+4,DIM,contentWidth-10);
+        label("Enable Sack Notifications in SkyBlock.",contentX+5,y+4,DIM,contentWidth-10);
+        label("Hover over the HUD in your inventory for options.",contentX+5,y+17,DIM,contentWidth-10);
     }
 
     private static float hudOffset(double value, int dimension) {
