@@ -1,5 +1,6 @@
 package com.customcosmetics.features.hud;
 
+import com.customcosmetics.config.ConfigManager;
 import org.junit.jupiter.api.Test;
 import java.util.*;
 
@@ -128,9 +129,35 @@ class ProfitTrackerTest {
         }
     }
 
-    @Test void itemQuantitiesAreNeverAbbreviated() {
+    @Test void fullItemQuantitiesPreserveGroupingAndFractionalUnits() {
         assertEquals("2,364",ProfitTracker.quantity(2364));
         assertEquals("2,364.125",ProfitTracker.quantity(2364.125));
+    }
+
+    @Test void quantityItemProfitAndTotalProfitFormatsAreIndependent() {
+        boolean quantities=ConfigManager.profitTrackerCompactQuantities;
+        boolean itemValues=ConfigManager.miningProfitFullValues;
+        boolean totals=ConfigManager.profitTrackerFullTotals;
+        try {
+            ConfigManager.profitTrackerCompactQuantities=false;
+            ConfigManager.miningProfitFullValues=false;
+            ConfigManager.profitTrackerFullTotals=true;
+            assertEquals("2,364",ProfitTracker.displayQuantity(2364));
+            assertEquals("8.30M",ProfitTracker.displayItemValue(8_300_000));
+            assertEquals("8,584,923",ProfitTracker.displayTotalValue(8_584_923));
+
+            ConfigManager.profitTrackerCompactQuantities=true;
+            ConfigManager.miningProfitFullValues=true;
+            ConfigManager.profitTrackerFullTotals=false;
+            assertEquals("2.36K",ProfitTracker.displayQuantity(2364));
+            assertEquals("0.125",ProfitTracker.displayQuantity(.125));
+            assertEquals("8,300,000",ProfitTracker.displayItemValue(8_300_000));
+            assertEquals("8.58M",ProfitTracker.displayTotalValue(8_584_923));
+        } finally {
+            ConfigManager.profitTrackerCompactQuantities=quantities;
+            ConfigManager.miningProfitFullValues=itemValues;
+            ConfigManager.profitTrackerFullTotals=totals;
+        }
     }
 
     @Test void carriesInventoryCreditAcrossDepositsWithoutAddingASackCredit() {

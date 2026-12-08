@@ -877,6 +877,18 @@ public final class CosmeticsScreen extends ThemedScreen {
         sliderGrid(List.of(new NumericSetting("Idle Timeout (s)",()->ConfigManager.profitTrackerIdleSeconds,
             15,120,1,60,value->ProfitTracker.idleSeconds((int)value),
             "Pause or reset after this long without new loot.")),1,false,true);
+        toggleRow("Abbreviate Item Quantities","",()->ConfigManager.profitTrackerCompactQuantities,value->{
+            ConfigManager.profitTrackerCompactQuantities=value;
+            ProfitTracker.displayChanged();
+        });
+        toggleRow("Abbreviate Item Profit","",()->!ConfigManager.miningProfitFullValues,value->{
+            ConfigManager.miningProfitFullValues=!value;
+            ProfitTracker.displayChanged();
+        });
+        toggleRow("Abbreviate Session and Hourly Profit","",()->!ConfigManager.profitTrackerFullTotals,value->{
+            ConfigManager.profitTrackerFullTotals=!value;
+            ProfitTracker.displayChanged();
+        });
         fullButton("Configure Profit HUD Key",() -> ClientUiAccess.setScreen(minecraft,
             new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this,minecraft.options)),false);
         fullButton("Manage Tracked Items",() -> ClientUiAccess.setScreen(minecraft,new ProfitTrackerScreen(this)),true);

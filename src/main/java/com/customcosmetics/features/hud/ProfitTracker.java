@@ -292,4 +292,21 @@ public final class ProfitTracker {
         return String.format(Locale.ROOT,"%,.8f",value).replaceFirst("\\.?0+$","");
     }
 
+    public static String displayQuantity(double quantity) {
+        return ConfigManager.profitTrackerCompactQuantities && quantity>=1_000 ? compact(quantity) : quantity(quantity);
+    }
+
+    public static String displayItemValue(double amount) {
+        return displayValue(amount,ConfigManager.miningProfitFullValues);
+    }
+
+    static String displayTotalValue(double amount) {
+        return displayValue(amount,ConfigManager.profitTrackerFullTotals);
+    }
+
+    private static String displayValue(double amount,boolean full) {
+        if (!full) return compact(amount);
+        return String.format(Locale.ROOT,amount==Math.rint(amount) ? "%,.0f" : "%,.2f",amount);
+    }
+
 }

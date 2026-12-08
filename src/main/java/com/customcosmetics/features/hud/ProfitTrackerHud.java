@@ -41,6 +41,7 @@ public final class ProfitTrackerHud {
     private static final int X = 8, Y = 48, MAX_WIDTH = 252, GAP = 9;
     private static final int ITEMS_SHOWN = 5;
     private static final int GRAY = 0xFFAAAAAA, GOLD = 0xFFFFAA00, YELLOW = 0xFFFFFF55, GREEN = 0xFF55FF55;
+    private static final int AQUA = 0xFF55FFFF, RED = 0xFFFF5555;
     private record Line(String label, String value, int labelColor, int valueColor, String itemId) {
         Line(String label, String value, int labelColor, int valueColor) {
             this(label,value,labelColor,valueColor,null);
@@ -50,7 +51,8 @@ public final class ProfitTrackerHud {
     private record Display(Component title, List<Line> lines, int width, int step, boolean aligned) {
         HudEditTarget.Bounds bounds() { return new HudEditTarget.Bounds(X,Y,width,step*(lines.size()+1)); }
     }
-    private record Preview(Font font, int language, boolean full, boolean compact, Display display) {}
+    private record Preview(Font font, int language, boolean fullItems, boolean fullTotals,
+                           boolean compactQuantities, boolean compactRows, Display display) {}
     private static final HashSet<String> hiddenItems = new HashSet<>();
     private static Display live, inventory;
     private static List<ProfitTracker.Row> inventoryRows = List.of();
@@ -75,17 +77,14 @@ public final class ProfitTrackerHud {
         if (!ConfigManager.miningProfitAscending) byValue = byValue.reversed();
         items.sort(byValue.thenComparing(row -> row.item().name()));
         double total = items.stream().mapToDouble(ProfitTracker.Row::value).sum();
-        var summary = new ArrayList<Line>();
-        summary.add(new Line(UiText.tr("Session Profit"), coins(total), GRAY, GREEN));
         if (!idle) clearPausedRate();
+        double rate=Double.NaN;
         if (elapsed>=minimumElapsed) {
-            double rate=idle && Double.isFinite(pausedRate) ? pausedRate : total*3_600_000/elapsed;
+            rate=idle && Double.isFinite(pausedRate) ? pausedRate : total*3_600_000/elapsed;
             if (idle) pausedRate=rate;
-            summary.add(new Line(UiText.tr("coins/h"),value(rate),GRAY,GOLD));
         }
-        if (npcPrices) summary.add(new Line(UiText.tr("Price Source"), UiText.tr("NPC"), GRAY, YELLOW));
         inventoryRows=List.copyOf(items);
-        inventorySummary=List.copyOf(summary);
+        inventorySummary=summary(total,rate,elapsed,idle,npcPrices);
         inventory = layout(itemLines(items,0));
         if (hiddenItems.isEmpty()) live=inventory;
         else {
@@ -97,19 +96,35 @@ public final class ProfitTrackerHud {
     private static List<Line> itemLines(List<ProfitTracker.Row> rows,int offset) {
         var lines=new ArrayList<Line>(ITEMS_SHOWN+inventorySummary.size());
         for (var row : rows.subList(offset,Math.min(offset+ITEMS_SHOWN,rows.size()))) {
-            lines.add(new Line(ProfitTracker.quantity(row.quantity())+"x "+row.item().name(),
-                row.priced() ? value(row.value()) : UiText.tr("Unpriced"),GRAY,row.priced() ? GOLD : GRAY,row.item().id()));
+            lines.add(new Line(ProfitTracker.displayQuantity(row.quantity())+"x "+row.item().name(),
+                row.priced() ? ProfitTracker.displayItemValue(row.value()) : UiText.tr("Unpriced"),GRAY,row.priced() ? GOLD : GRAY,row.item().id()));
         }
         if (rows.isEmpty()) lines.add(new Line(UiText.tr("No matching items"),"",GRAY,GRAY));
         lines.addAll(inventorySummary);
         return lines;
     }
 
-    private static String coins(double amount) { return value(amount) + " " + UiText.tr("coins"); }
-    private static String value(double amount) {
-        if (!ConfigManager.miningProfitFullValues) return ProfitTracker.compact(amount);
-        return amount == Math.rint(amount) ? String.format(Locale.ROOT, "%,.0f", amount)
-            : String.format(Locale.ROOT, "%,.2f", amount);
+    private static List<Line> summary(double total,double rate,long elapsed,boolean paused,boolean npcPrices) {
+        var lines=new ArrayList<Line>(4);
+        lines.add(new Line(UiText.tr("Session Profit"),coins(total),GRAY,GREEN));
+        if (Double.isFinite(rate)) lines.add(new Line(UiText.tr("Profit Per Hour"),coins(rate),GRAY,GOLD));
+        if (npcPrices) lines.add(new Line(UiText.tr("Price Source"),UiText.tr("NPC"),GRAY,YELLOW));
+        String uptime=formatUptime(elapsed);
+        if (paused) uptime+=" "+UiText.tr("(Paused)");
+        lines.add(new Line(UiText.tr("Total Uptime"),uptime,YELLOW,paused ? RED : AQUA));
+        return List.copyOf(lines);
+    }
+
+    private static String coins(double amount) {
+        return ProfitTracker.displayTotalValue(amount)+" "+UiText.tr("coins");
+    }
+
+    static String formatUptime(long elapsed) {
+        long seconds=elapsed/1_000;
+        long hours=seconds/3_600, minutes=seconds/60%60;
+        if (hours>0) return String.format(Locale.ROOT,UiText.tr("%dh %dm %ds"),hours,minutes,seconds%60);
+        if (minutes>0) return String.format(Locale.ROOT,UiText.tr("%dm %ds"),minutes,seconds%60);
+        return String.format(Locale.ROOT,UiText.tr("%ds"),seconds);
     }
 
     private static Display layout(List<Line> lines) {
@@ -125,14 +140,16 @@ public final class ProfitTrackerHud {
         if (live != null) return live;
         var font = Minecraft.getInstance().font;
         int language = UiText.revision();
-        boolean full = ConfigManager.miningProfitFullValues, compact = ConfigManager.miningProfitCompactRows;
+        boolean fullItems=ConfigManager.miningProfitFullValues, fullTotals=ConfigManager.profitTrackerFullTotals;
+        boolean compactQuantities=ConfigManager.profitTrackerCompactQuantities, compactRows=ConfigManager.miningProfitCompactRows;
         if (preview == null || preview.font() != font || preview.language() != language
-                || preview.full() != full || preview.compact() != compact) {
-            preview = new Preview(font,language,full,compact,layout(List.of(
-                new Line("12x Enchanted Mithril",value(98_000),GRAY,GOLD),
-                new Line("48x Titanium",value(36_000),GRAY,GOLD),
-                new Line(UiText.tr("Session Profit"),coins(134_000),GRAY,GREEN),
-                new Line(UiText.tr("coins/h"),value(760_000),GRAY,GOLD))));
+                || preview.fullItems()!=fullItems || preview.fullTotals()!=fullTotals
+                || preview.compactQuantities()!=compactQuantities || preview.compactRows()!=compactRows) {
+            var lines=new ArrayList<Line>();
+            lines.add(new Line(ProfitTracker.displayQuantity(1_248)+"x Mithril",ProfitTracker.displayItemValue(98_000),GRAY,GOLD));
+            lines.add(new Line("48x Titanium",ProfitTracker.displayItemValue(36_000),GRAY,GOLD));
+            lines.addAll(summary(134_000,760_000,635_000,false,false));
+            preview=new Preview(font,language,fullItems,fullTotals,compactQuantities,compactRows,layout(lines));
         }
         return preview.display();
     }
@@ -211,7 +228,7 @@ public final class ProfitTrackerHud {
 
     private enum Option {
         PRICE("Price Source"), SORT("Price Sorting"),
-        NUMBER("Value Format"), DISPLAY("Display Type"), ITEMS("Manage Tracked Items"), RESET("Reset");
+        DISPLAY("Display Type"), ITEMS("Manage Tracked Items"), RESET("Reset");
 
         private final String label;
         Option(String label) { this.label=label; }
@@ -222,7 +239,6 @@ public final class ProfitTrackerHud {
             return UiText.tr(switch (this) {
                 case PRICE -> ConfigManager.miningProfitNpcPrices ? "NPC" : "Bazaar / AH";
                 case SORT -> ConfigManager.miningProfitAscending ? "Ascending" : "Descending";
-                case NUMBER -> ConfigManager.miningProfitFullValues ? "Full" : "Short";
                 case DISPLAY -> ConfigManager.miningProfitCompactRows ? "Compact" : "Aligned";
                 case ITEMS -> "Open";
                 case RESET -> "";
@@ -233,7 +249,6 @@ public final class ProfitTrackerHud {
             switch (this) {
                 case PRICE -> ConfigManager.miningProfitNpcPrices = !ConfigManager.miningProfitNpcPrices;
                 case SORT -> ConfigManager.miningProfitAscending = !ConfigManager.miningProfitAscending;
-                case NUMBER -> ConfigManager.miningProfitFullValues = !ConfigManager.miningProfitFullValues;
                 case DISPLAY -> ConfigManager.miningProfitCompactRows = !ConfigManager.miningProfitCompactRows;
                 case ITEMS -> {
                     client.execute(() -> ClientUiAccess.setScreen(client,new ProfitTrackerScreen(parent)));

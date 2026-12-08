@@ -141,8 +141,8 @@ public final class ProfitTrackerScreen extends ThemedScreen {
         for (int i=offset; i<end; i++) {
             Row row = rows.get(i);
             String text = row.item().name();
-            if (row.quantity()>0) text += " ×" + ProfitTracker.quantity(row.quantity())
-                + " · " + (row.priced() ? ProfitTracker.compact(row.value()) : UiText.tr("Unpriced"));
+            if (row.quantity()>0) text += " ×" + ProfitTracker.displayQuantity(row.quantity())
+                + " · " + (row.priced() ? ProfitTracker.displayItemValue(row.value()) : UiText.tr("Unpriced"));
             PinkUi.text(graphics,font,text,left+10,listTop()+5+(i-offset)*ROW_HEIGHT,PinkUi.TEXT,panelWidth-148);
         }
         if (scrollable()) {
