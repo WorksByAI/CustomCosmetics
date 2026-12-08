@@ -29,11 +29,13 @@ public final class ProfitTrackerHud {
     private record Preview(Font font, int language, boolean full, boolean compact, Display display) {}
     private static Display live;
     private static Preview preview;
+    private static double pausedRate=Double.NaN;
 
     private ProfitTrackerHud() {}
-    static void clear() { live = null; }
+    static void clear() { live=null; clearPausedRate(); }
+    static void clearPausedRate() { pausedRate=Double.NaN; }
 
-    static void update(List<ProfitTracker.Row> items, long elapsed, boolean npcPrices) {
+    static void update(List<ProfitTracker.Row> items,long elapsed,long minimumElapsed,boolean idle,boolean npcPrices) {
         if (items.isEmpty()) { clear(); return; }
         var byValue = Comparator.comparingDouble(ProfitTracker.Row::value);
         if (!ConfigManager.miningProfitAscending) byValue = byValue.reversed();
@@ -45,7 +47,12 @@ public final class ProfitTrackerHud {
                 row.priced() ? value(row.value()) : UiText.tr("Unpriced"), GRAY, row.priced() ? GOLD : GRAY));
         }
         lines.add(new Line(UiText.tr("Session Profit"), coins(total), GRAY, GREEN));
-        if (elapsed >= 30_000) lines.add(new Line(UiText.tr("coins/h"), value(total*3_600_000/elapsed), GRAY, GOLD));
+        if (!idle) clearPausedRate();
+        if (elapsed>=minimumElapsed) {
+            double rate=idle && Double.isFinite(pausedRate) ? pausedRate : total*3_600_000/elapsed;
+            if (idle) pausedRate=rate;
+            lines.add(new Line(UiText.tr("coins/h"),value(rate),GRAY,GOLD));
+        }
         if (npcPrices) lines.add(new Line(UiText.tr("Price Source"), UiText.tr("NPC"), GRAY, YELLOW));
         live = layout(lines);
     }
@@ -149,18 +156,19 @@ public final class ProfitTrackerHud {
         Option(String label) { this.label=label; }
 
         String value() {
-            return UiText.tr(switch (this) {
+            String localized=UiText.tr(switch (this) {
                 case GEMSTONE -> switch (ConfigManager.miningProfitGemstoneTier) {
                     case "ROUGH" -> "Rough"; case "FLAWED" -> "Flawed"; case "FINE" -> "Fine";
                     case "FLAWLESS" -> "Flawless"; case null, default -> "Drop Tier";
                 };
                 case PRICE -> ConfigManager.miningProfitNpcPrices ? "NPC" : "Bazaar / AH";
-                case IDLE -> ConfigManager.miningProfitResetWhenIdle ? "Reset after 60s" : "Pause after 60s";
+                case IDLE -> ConfigManager.miningProfitResetWhenIdle ? "Reset after %d s" : "Pause after %d s";
                 case SORT -> ConfigManager.miningProfitAscending ? "Ascending" : "Descending";
                 case NUMBER -> ConfigManager.miningProfitFullValues ? "Full" : "Short";
                 case DISPLAY -> ConfigManager.miningProfitCompactRows ? "Compact" : "Aligned";
                 case ITEMS -> "Open";
             });
+            return this==IDLE ? localized.formatted(ConfigManager.profitTrackerIdleSeconds) : localized;
         }
 
         void toggle(Minecraft client, Screen parent) {

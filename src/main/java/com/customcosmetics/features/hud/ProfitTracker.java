@@ -23,15 +23,15 @@ import java.util.*;
 
 public final class ProfitTracker {
     static final List<String> GEMSTONE_TIERS = List.of("DEFAULT", "ROUGH", "FLAWED", "FINE", "FLAWLESS");
-    private static final long IDLE_MILLIS = 60_000;
     public record Row(ProfitCatalog.Item item, double quantity, double value, boolean priced) {}
     private static final ProfitLedger LEDGER = new ProfitLedger();
     private static final ProfitInventory INVENTORY = new ProfitInventory();
+    private static final ProfitUptime UPTIME = new ProfitUptime();
     private static ProfitMarket.Snapshot bazaar = ProfitMarket.Snapshot.EMPTY, auction = ProfitMarket.Snapshot.EMPTY;
-    private static long lastDrop, activeMillis, ignoreSacksUntil, nextBazaar, nextAuction, nextHud;
+    private static long ignoreSacksUntil, nextBazaar, nextAuction, nextHud;
     private static boolean active, fetchingBazaar, fetchingAuction, dirty = true;
     private static KeyMapping toggleHud;
-    private static Object lastConnection;
+    private static Object lastConnection, lastPlayer;
     private ProfitTracker() {}
 
     public static void init() {
@@ -65,7 +65,7 @@ public final class ProfitTracker {
         while (toggleHud!=null && toggleHud.consumeClick()) {
             if (ClientUiAccess.screen(client)==null && enabled()) {
                 ConfigManager.profitTrackerHudVisible=!ConfigManager.profitTrackerHudVisible;
-                changed();
+                ConfigManager.requestSave();
             }
         }
         if (!enabled()) { active = false; return; }
@@ -78,7 +78,11 @@ public final class ProfitTracker {
         if (client.player == null || client.level == null || !PresenceWorld.isHypixel(client)
                 || !PresenceWorld.isSkyblock(client)) { active = false; return; }
         long now = System.currentTimeMillis();
-        if (!active) { INVENTORY.start(now); active=true; }
+        if (!active || lastPlayer!=client.player) {
+            INVENTORY.start(now);
+            lastPlayer=client.player;
+            active=true;
+        }
         resetIfIdle(now);
         if (ClientUiAccess.screen(client) instanceof AbstractContainerScreen<?> screen) {
             String title = screen.getTitle().getString().toLowerCase(Locale.ROOT);
@@ -137,10 +141,9 @@ public final class ProfitTracker {
 
     private static void record(ProfitLedger.Source source,Map<String,Long> deltas,long now,boolean acceptsPickups) {
         if (deltas.isEmpty()) return;
-        if (LEDGER.record(source,deltas,now,acceptsPickups)) {
-            if (lastDrop!=0) activeMillis+=Math.min(IDLE_MILLIS,Math.max(0,now-lastDrop));
-            lastDrop=now;
-        }
+        boolean sourceEnabled=source==ProfitLedger.Source.SACK ? ConfigManager.profitTrackerSackDrops
+            : ConfigManager.profitTrackerInventoryDrops;
+        if (LEDGER.record(source,deltas,now,acceptsPickups) && sourceEnabled) UPTIME.gain(now,idleMillis());
         dirty = true;
     }
 
@@ -169,20 +172,26 @@ public final class ProfitTracker {
         ConfigManager.miningProfitItems = Set.copyOf(selected);
         changed();
     }
-    public static void remove(String id) { LEDGER.remove(id); dirty = true; }
+    public static void remove(String id) { LEDGER.remove(id); ProfitTrackerHud.clearPausedRate(); dirty=true; }
     public static void reset() {
         LEDGER.clear();
-        lastDrop = activeMillis = ignoreSacksUntil = 0;
+        UPTIME.reset();
+        ignoreSacksUntil=0;
         ProfitTrackerHud.clear();
         dirty = true;
     }
-    private static void changed() { dirty = true; ConfigManager.requestSave(); }
+    private static void changed() { ProfitTrackerHud.clearPausedRate(); dirty=true; ConfigManager.requestSave(); }
+    public static void idleSeconds(int seconds) {
+        ConfigManager.profitTrackerIdleSeconds=Math.clamp(seconds,15,120);
+        changed();
+    }
+    private static long idleMillis() { return ConfigManager.profitTrackerIdleSeconds*1_000L; }
     private static void resetIfIdle(long now) {
-        if (ConfigManager.miningProfitResetWhenIdle && lastDrop != 0 && now-lastDrop >= IDLE_MILLIS) reset();
+        if (ConfigManager.miningProfitResetWhenIdle && UPTIME.idle(now,idleMillis())) reset();
     }
 
     static void displayChanged() {
-        ConfigManager.requestSave();
+        changed();
         updateHud(System.currentTimeMillis());
     }
 
@@ -209,8 +218,9 @@ public final class ProfitTracker {
         if (LEDGER.isEmpty()) { ProfitTrackerHud.clear(); return; }
         var items = rows(true);
         items.removeIf(row -> !tracked(row.item().id()) || !matchesCategories(row.item()));
-        long elapsed = lastDrop == 0 ? 0 : activeMillis + Math.min(IDLE_MILLIS, Math.max(0,now-lastDrop));
-        ProfitTrackerHud.update(items, elapsed, ConfigManager.miningProfitNpcPrices || (latest(bazaar,now).isEmpty() && latest(auction,now).isEmpty()));
+        long limit=idleMillis();
+        ProfitTrackerHud.update(items,UPTIME.elapsed(now,limit),Math.min(30_000,limit),UPTIME.idle(now,limit),
+            ConfigManager.miningProfitNpcPrices || (latest(bazaar,now).isEmpty() && latest(auction,now).isEmpty()));
     }
 
     private static Map<String,Double> latest(ProfitMarket.Snapshot snapshot,long now) {

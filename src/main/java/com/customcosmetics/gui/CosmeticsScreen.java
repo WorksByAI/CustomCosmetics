@@ -481,8 +481,8 @@ public final class CosmeticsScreen extends ThemedScreen {
         navItem("Item Cooldown", Page.ITEM_COOLDOWN);
         navItem("Item Customization", Page.ITEMS);
         navItem("Map Editor", Page.MAP);
-        navItem("Profit Tracker", Page.MINING_PROFIT);
         navItem("Pack Disabler", Page.PACK_DISABLER);
+        navItem("Profit Tracker", Page.MINING_PROFIT);
         navItem("Purse Display", Page.PURSE_DISPLAY);
         navItem("Seymour Analyzer", Page.SEYMOUR);
         navItem("SkyBlock Level", Page.SKYBLOCK_LEVEL);
@@ -865,6 +865,9 @@ public final class CosmeticsScreen extends ThemedScreen {
             ()->ConfigManager.profitTrackerInventoryDrops,value->ConfigManager.profitTrackerInventoryDrops=value);
         toggleRow("Show Profit HUD","Keep tracking drops while the display is hidden.",
             ()->ConfigManager.profitTrackerHudVisible,value->ConfigManager.profitTrackerHudVisible=value);
+        sliderGrid(List.of(new NumericSetting("Idle Timeout (s)",()->ConfigManager.profitTrackerIdleSeconds,
+            15,120,1,60,value->com.customcosmetics.features.hud.ProfitTracker.idleSeconds((int)value),
+            "Pause the profit rate after this long without new loot.")),1,false,true);
         fullButton("Configure Profit HUD Key",() -> ClientUiAccess.setScreen(minecraft,
             new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this,minecraft.options)),false);
         fullButton("Manage Tracked Items",() -> ClientUiAccess.setScreen(minecraft,new ProfitTrackerScreen(this)),true);

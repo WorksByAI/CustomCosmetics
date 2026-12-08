@@ -8,6 +8,18 @@ import static com.customcosmetics.features.hud.ProfitLedger.Source.SACK;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProfitTrackerTest {
+    @Test void activeTimePausesAtTheConfiguredLimitAndResumesOnNewLoot() {
+        var time=new ProfitUptime();
+        time.gain(1000,15_000);
+        assertEquals(15_000,time.elapsed(90_000,15_000));
+        assertTrue(time.idle(16_000,15_000));
+        time.gain(90_000,15_000);
+        assertFalse(time.idle(90_000,15_000));
+        assertEquals(16_000,time.elapsed(91_000,15_000));
+        time.gain(91_000,120_000);
+        assertEquals(44_000,time.elapsed(119_000,120_000));
+        assertFalse(time.idle(119_000,120_000));
+    }
     @Test void parsesAnySackAndKeepsCategoryInformationForNewItems() {
         String added="§aAdded items:\n+2,500 Mithril (Mining Sack)\n+3 Pufferfish (Fishing Sack)\n+2 Carrot (Agronomy Sack)"
             +"\n+1 Uncatalogued Spring Leaf (Foraging Sack)";
