@@ -15,8 +15,10 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.PreeditEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -33,6 +35,8 @@ public final class ProfitTrackerHud {
         boolean csb$miningProfitDragging(int button);
         boolean csb$profitScroll(double x,double y,double vertical);
         boolean csb$profitKey(KeyEvent event);
+        boolean csb$profitCharacter(CharacterEvent event);
+        boolean csb$profitPreedit(PreeditEvent event);
     }
     private static final int X = 8, Y = 48, MAX_WIDTH = 252, GAP = 9;
     private static final int ITEMS_SHOWN = 5;
@@ -207,19 +211,21 @@ public final class ProfitTrackerHud {
 
     private enum Option {
         PRICE("Price Source"), SORT("Price Sorting"),
-        NUMBER("Value Format"), DISPLAY("Display Type"), ITEMS("Manage Tracked Items"), RESET("Reset Session");
+        NUMBER("Value Format"), DISPLAY("Display Type"), ITEMS("Manage Tracked Items"), RESET("Reset");
 
         private final String label;
         Option(String label) { this.label=label; }
 
-        String value(boolean confirmReset) {
+        String label(boolean confirmReset) { return UiText.tr(this==RESET && confirmReset ? "Confirm Reset" : label); }
+
+        String value() {
             return UiText.tr(switch (this) {
                 case PRICE -> ConfigManager.miningProfitNpcPrices ? "NPC" : "Bazaar / AH";
                 case SORT -> ConfigManager.miningProfitAscending ? "Ascending" : "Descending";
                 case NUMBER -> ConfigManager.miningProfitFullValues ? "Full" : "Short";
                 case DISPLAY -> ConfigManager.miningProfitCompactRows ? "Compact" : "Aligned";
                 case ITEMS -> "Open";
-                case RESET -> confirmReset ? "Confirm Reset" : "Reset";
+                case RESET -> "";
             });
         }
 
@@ -292,7 +298,11 @@ public final class ProfitTrackerHud {
             var font = client.font;
             int step = font.lineHeight+4, panelHeight = SEARCH_AREA+OPTIONS.length*step+3;
             int panelWidth = 0;
-            for (var option : OPTIONS) panelWidth = Math.max(panelWidth,font.width(UiText.tr(option.label)+" ["+option.value(confirmReset)+"]"));
+            for (var option : OPTIONS) {
+                String choice=option.value();
+                String label=option.label(confirmReset);
+                panelWidth=Math.max(panelWidth,font.width(choice.isEmpty() ? label : label+" ["+choice+"]"));
+            }
             panelWidth = Math.min(width,Math.max(160,Math.max(panelWidth+10,panel == null ? 0 : panel.width())));
             int left = Math.clamp(hud.x(),0,width-panelWidth);
             int below = hud.y()+hud.height();
@@ -317,12 +327,13 @@ public final class ProfitTrackerHud {
             for (int i=0; i<OPTIONS.length; i++) {
                 var option = OPTIONS[i];
                 int rowY = top+SEARCH_AREA+i*step;
-                String choice = option.value(confirmReset);
-                String label = font.plainSubstrByWidth(UiText.tr(option.label),
-                    Math.max(0,panelWidth-13-font.width("["+choice+"]")));
+                String choice = option.value();
+                String label = font.plainSubstrByWidth(option.label(confirmReset),
+                    Math.max(0,panelWidth-13-(choice.isEmpty() ? 0 : font.width("["+choice+"]"))));
                 boolean hot = x >= left && x < left+panelWidth && y >= rowY && y < rowY+step;
                 if (hot) g.fill(left+1,rowY,left+panelWidth-1,rowY+step,0x36FFFFFF);
                 g.text(font,label,left+5,rowY+2,hot ? 0xFFFFFFFF : GRAY,true);
+                if (choice.isEmpty()) continue;
                 int at = left+8+font.width(label);
                 g.text(font,"[",at,rowY+2,GREEN,true);
                 at += font.width("[");
@@ -400,6 +411,14 @@ public final class ProfitTrackerHud {
                 unfocusSearch();
             else search.keyPressed(event);
             return true;
+        }
+
+        public boolean character(CharacterEvent event) {
+            return parent.getFocused()==search && search.charTyped(event);
+        }
+
+        public boolean preedit(PreeditEvent event) {
+            return parent.getFocused()==search && search.preeditUpdated(event);
         }
 
         private void unfocusSearch() {

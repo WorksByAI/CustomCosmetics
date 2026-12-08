@@ -62,6 +62,7 @@
     "UiBlurMixin",
     "InventoryBlurMixin",
     "ProfitTrackerInventoryMixin",
+    "ProfitTrackerInventoryMixin$TextInput",
     "InventoryBlurMixin$Graphics",
     "InventoryBlurMixin$BlurState",
     "ServerScreenMixin",

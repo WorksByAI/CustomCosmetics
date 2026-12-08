@@ -53,9 +53,9 @@ public final class ProfitTrackerScreen extends ThemedScreen {
         addRenderableWidget(new PinkUi.Action(left+12+2*nav,top+48,nav,20,"Categories",false,
             () -> { categories=true; offset=0; refresh(); }).selected(() -> categories));
         int doneWidth=Math.max(58,font.width(UiText.tr("Done"))+20);
-        int resetWidth=font.width(UiText.tr("Reset Session"))+22;
+        int resetWidth=font.width(UiText.tr("Reset"))+22;
         int resetX=left+panelWidth-14-doneWidth-resetWidth;
-        addRenderableWidget(new PinkUi.Action(resetX,height-33,resetWidth,22,"Reset Session",false,
+        addRenderableWidget(new PinkUi.Action(resetX,height-33,resetWidth,22,"Reset",false,
             () -> {
                 if (confirmReset) { ProfitTracker.reset(); confirmReset = false; offset = 0; refresh(); }
                 else confirmReset = true;
@@ -150,7 +150,7 @@ public final class ProfitTrackerScreen extends ThemedScreen {
             PinkUi.rounded(graphics,scrollbarX(),listTop(),4,listBottom()-listTop(),2,PinkUi.BORDER);
             PinkUi.rounded(graphics,scrollbarX(),bar.thumbStart(offset),4,bar.thumbLength(),2,PinkUi.PINK);
         }
-        String footer=confirmReset ? UiText.tr("Click Reset Session again")
+        String footer=confirmReset ? UiText.tr("Click Reset again")
             : end==offset ? "" : (offset+1)+"–"+end+" / "+rows.size();
         PinkUi.text(graphics,font,footer,left+10,height-26,PinkUi.DIM,Math.max(0,panelWidth-170));
         super.extractRenderState(graphics,x,y,delta);

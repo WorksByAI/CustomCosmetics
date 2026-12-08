@@ -18,6 +18,7 @@
 - bug fix: Reconcile quick crafting and transfers to avoid counting the same loot twice.
 - bug fix: Keep HUD Manager drag targets aligned and give Reset Session enough space for its full label.
 - bug fix: Restore HUD dragging and Profit Tracker clicks on Minecraft 26.3.
+- bug fix: Route text input to the focused inventory Profit Tracker search on Minecraft 26.3.
 
 ## 3.4.1
 
