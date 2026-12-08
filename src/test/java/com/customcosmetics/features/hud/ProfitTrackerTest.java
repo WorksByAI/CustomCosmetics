@@ -2,6 +2,7 @@ package com.customcosmetics.features.hud;
 
 import com.customcosmetics.config.ConfigManager;
 import org.junit.jupiter.api.Test;
+import java.math.BigDecimal;
 import java.util.*;
 
 import static com.customcosmetics.features.hud.ProfitLedger.Source.INVENTORY;
@@ -9,6 +10,60 @@ import static com.customcosmetics.features.hud.ProfitLedger.Source.SACK;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProfitTrackerTest {
+    @Test void observesExactRawPurseAndPiggyBalances() {
+        assertEquals(new BigDecimal("83123576.5"),PurseDisplay.balance("§6Purse: §e83,123,576.5 §7(+4)"));
+        assertEquals(new BigDecimal("2500"),PurseDisplay.balance("Piggy: 2,500"));
+        assertNull(PurseDisplay.balance("Purse: 1,00"));
+        assertNull(PurseDisplay.balance("Bits: 3,000"));
+    }
+
+    @Test void tracksNetPurseChangesWithoutTreatingANewBaselineAsProfit() {
+        var purse=new ProfitPurse();
+        assertFalse(purse.observe(new BigDecimal("200"),1_000));
+        assertFalse(purse.observe(new BigDecimal("350.5"),2_000));
+        assertFalse(purse.observe(new BigDecimal("340.25"),2_500));
+        assertTrue(purse.observe(new BigDecimal("340.25"),3_500));
+        assertEquals(140.25,purse.total());
+        purse.rebase();
+        assertFalse(purse.observe(new BigDecimal("1000000"),5_000));
+        assertFalse(purse.observe(null,5_100));
+        assertFalse(purse.observe(new BigDecimal("9000000"),6_000));
+        assertEquals(140.25,purse.total());
+        purse.reset();
+        assertEquals(0,purse.total());
+        assertEquals("-1.50M",ProfitTracker.compact(-1_500_000));
+    }
+
+    @Test void excludesTransfersWhenThePurseOrTransactionMessageArrivesFirst() {
+        for (String text : List.of(
+                "Withdrew 10M coins! There's now 20M coins left in the account!",
+                "You have withdrawn 10M coins! You now have 20M coins in your account!",
+                "Deposited 10M coins! There's now 20M coins in the account!",
+                "[Bazaar] Claimed 10,000,000 coins from selling 10 items at 1,000,000 each!",
+                "[Bazaar] Claiming orders...",
+                "You claimed Greater Backpack from [VIP] Seller's auction!")) {
+            assertNotEquals(ProfitPurse.Transfer.NONE,ProfitPurse.message(text),text);
+            for (boolean messageFirst : List.of(false,true)) {
+                var purse=new ProfitPurse();
+                purse.observe(BigDecimal.ZERO,1_000);
+                if (messageFirst) purse.excludeTransfer(1_950);
+                purse.observe(new BigDecimal("10000000"),2_000);
+                if (!messageFirst) purse.excludeTransfer(2_050);
+                assertFalse(purse.observe(new BigDecimal("10000000"),4_000),text);
+                assertEquals(0,purse.total(),text);
+                purse.observe(new BigDecimal("10000002"),4_100);
+                assertTrue(purse.observe(new BigDecimal("10000002"),5_600),text);
+                assertEquals(2,purse.total(),text);
+            }
+        }
+        assertEquals(ProfitPurse.Transfer.NONE,ProfitPurse.message("[Bazaar] Your order was filled!"));
+        assertEquals(ProfitPurse.Transfer.NONE,ProfitPurse.message("You claimed the Chronomatron rewards!"));
+        assertEquals(ProfitPurse.Transfer.MARKET,ProfitPurse.menu("bin auction view"));
+        assertEquals(ProfitPurse.Transfer.MARKET,ProfitPurse.menu("manage orders"));
+        assertEquals(ProfitPurse.Transfer.BANK,ProfitPurse.menu("withdraw coins"));
+        assertEquals(ProfitPurse.Transfer.NONE,ProfitPurse.menu("obsidian chest rewards"));
+    }
+
     @Test void activeTimePausesAtTheConfiguredLimitAndResumesOnNewLoot() {
         var time=new ProfitUptime();
         time.gain(1000,15_000);

@@ -30,6 +30,7 @@ public final class ProfitTracker {
     private static final ProfitInventory INVENTORY = new ProfitInventory();
     private static final ProfitDungeonRewards DUNGEON_REWARDS = new ProfitDungeonRewards();
     private static final ProfitUptime UPTIME = new ProfitUptime();
+    private static final ProfitPurse PURSE = new ProfitPurse();
     private static ProfitMarket.Snapshot bazaar = ProfitMarket.Snapshot.EMPTY, auction = ProfitMarket.Snapshot.EMPTY;
     private static long ignoreSacksUntil, nextBazaar, nextAuction, nextHud;
     private static boolean active, fetchingBazaar, fetchingAuction, dirty = true;
@@ -53,9 +54,10 @@ public final class ProfitTracker {
             });
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (ProfitInventory.isExternalContainer(screen)) {
-                if (enabled()) INVENTORY.guardContainer(System.currentTimeMillis());
+                var transfer=ProfitPurse.menu(screen.getTitle().getString().toLowerCase(Locale.ROOT));
+                if (enabled()) guardContainer(transfer,System.currentTimeMillis());
                 ScreenEvents.remove(screen).register(removed -> {
-                    if (enabled()) INVENTORY.guardContainer(System.currentTimeMillis());
+                    if (enabled()) guardContainer(transfer,System.currentTimeMillis());
                 });
             }
             if (screen instanceof ChatScreen) ScreenMouseEvents.allowMouseClick(screen).register((current,event) -> {
@@ -83,7 +85,7 @@ public final class ProfitTracker {
                 ConfigManager.requestSave();
             }
         }
-        if (!enabled()) { active = false; return; }
+        if (!enabled()) { endObservation(); return; }
         var connection = client.getConnection();
         if (connection != lastConnection) {
             if (lastConnection != null) reset();
@@ -91,18 +93,24 @@ public final class ProfitTracker {
             active = false;
         }
         if (client.player == null || client.level == null || !PresenceWorld.isHypixel(client)
-                || !PresenceWorld.isSkyblock(client)) { active = false; return; }
+                || !PresenceWorld.isSkyblock(client)) { endObservation(); return; }
         long now = System.currentTimeMillis();
         if (!active || lastPlayer!=client.player) {
             INVENTORY.start(now);
+            PURSE.rebase();
             lastPlayer=client.player;
             active=true;
         }
         resetIfIdle(now);
         if (ClientUiAccess.screen(client) instanceof AbstractContainerScreen<?> screen) {
             String title = screen.getTitle().getString().toLowerCase(Locale.ROOT);
-            if (title.contains("sack") || title.contains("compactor") || title.contains("bazaar"))
+            excludeTransfer(ProfitPurse.menu(title),now);
+            if (title.contains("sack") || title.contains("compactor"))
                 ignoreSacksUntil=now+35_000;
+        }
+        if (ConfigManager.profitTrackerTrackPurse && PURSE.sample(client,now)) {
+            UPTIME.gain(now,idleMillis());
+            dirty=true;
         }
         var batch=INVENTORY.sample(client,now);
         if (batch!=null) {
@@ -116,6 +124,25 @@ public final class ProfitTracker {
         }
         if (!ConfigManager.offlineMode && (ConfigManager.profitTrackerInventoryDrops || !ConfigManager.miningProfitNpcPrices))
             refreshPrices(client,now);
+    }
+
+    private static void endObservation() {
+        if (active) PURSE.rebase();
+        active=false;
+    }
+
+    private static void guardContainer(ProfitPurse.Transfer transfer,long now) {
+        INVENTORY.guardContainer(now);
+        excludeTransfer(transfer,now);
+    }
+
+    private static void excludeTransfer(ProfitPurse.Transfer transfer,long now) {
+        if (transfer==ProfitPurse.Transfer.NONE) return;
+        if (ConfigManager.profitTrackerTrackPurse) PURSE.excludeTransfer(now);
+        if (transfer==ProfitPurse.Transfer.MARKET) {
+            INVENTORY.guardContainer(now);
+            ignoreSacksUntil=Math.max(ignoreSacksUntil,now+6_000);
+        }
     }
 
     private static void refreshPrices(Minecraft client,long now) {
@@ -143,6 +170,7 @@ public final class ProfitTracker {
         String text = message.getString();
         long now = System.currentTimeMillis();
         resetIfIdle(now);
+        excludeTransfer(ProfitPurse.message(text),now);
         if (ConfigManager.profitTrackerInventoryDrops && DUNGEON_REWARDS.read(text,now)) confirmDungeonRewards(now);
         if (text.startsWith("You Supercrafted ")) { INVENTORY.suppressCraftOutputs(now); return; }
         if (text.equals("You have successfully transferred your items from this stash to your sacks!")) {
@@ -208,6 +236,7 @@ public final class ProfitTracker {
         LEDGER.clear();
         DUNGEON_REWARDS.reset();
         UPTIME.reset();
+        PURSE.reset();
         ignoreSacksUntil=0;
         ProfitTrackerHud.reset();
         dirty = true;
@@ -225,6 +254,12 @@ public final class ProfitTracker {
     public static void displayChanged() {
         changed();
         refreshHud();
+    }
+
+    public static void trackPurse(boolean enabled) {
+        ConfigManager.profitTrackerTrackPurse=enabled;
+        PURSE.rebase();
+        displayChanged();
     }
 
     static void refreshHud() { updateHud(System.currentTimeMillis()); }
@@ -249,12 +284,13 @@ public final class ProfitTracker {
     }
 
     private static void updateHud(long now) {
-        if (LEDGER.isEmpty()) { ProfitTrackerHud.clear(); return; }
+        double purse=ConfigManager.profitTrackerTrackPurse ? PURSE.total() : 0;
+        if (LEDGER.isEmpty() && purse==0) { ProfitTrackerHud.clear(); return; }
         var items = rows(true);
         items.removeIf(row -> !tracked(row.item().id()) || !matchesCategories(row.item()));
         long limit=idleMillis();
         ProfitTrackerHud.update(items,UPTIME.elapsed(now,limit),Math.min(30_000,limit),UPTIME.idle(now,limit),
-            ConfigManager.miningProfitNpcPrices || (latest(bazaar,now).isEmpty() && latest(auction,now).isEmpty()));
+            ConfigManager.miningProfitNpcPrices || (latest(bazaar,now).isEmpty() && latest(auction,now).isEmpty()),purse);
     }
 
     private static Map<String,Double> latest(ProfitMarket.Snapshot snapshot,long now) {
@@ -281,6 +317,7 @@ public final class ProfitTracker {
     }
 
     public static String compact(double value) {
+        if (value<0) return "-"+compact(-value);
         if (value >= 1_000_000_000) return String.format(Locale.ROOT,"%.2fB",value/1_000_000_000);
         if (value >= 1_000_000) return String.format(Locale.ROOT,"%.2fM",value/1_000_000);
         if (value >= 1_000) return String.format(Locale.ROOT,"%.2fK",value/1_000);

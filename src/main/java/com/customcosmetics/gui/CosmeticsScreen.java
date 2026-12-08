@@ -864,6 +864,8 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Track Sack Drops","",()->ConfigManager.profitTrackerSackDrops,value->ConfigManager.profitTrackerSackDrops=value);
         toggleRow("Track Inventory Drops","Count new inventory items that have a Bazaar or Auction House price.",
             ()->ConfigManager.profitTrackerInventoryDrops,value->ConfigManager.profitTrackerInventoryDrops=value);
+        toggleRow("Track Purse Changes","Count coins gained or spent outside bank and market transactions.",
+            ()->ConfigManager.profitTrackerTrackPurse,ProfitTracker::trackPurse);
         toggleRow("Show Profit HUD","Keep tracking drops while the display is hidden.",
             ()->ConfigManager.profitTrackerHudVisible,value->ConfigManager.profitTrackerHudVisible=value);
         dropdown("Gemstone Type",ProfitTracker.GEMSTONE_TIERS,List.of("Drop Tier","Rough","Flawed","Fine","Flawless"),

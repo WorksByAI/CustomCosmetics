@@ -75,12 +75,12 @@ public final class ProfitTrackerHud {
     static void forget(String id) { hiddenItems.remove(id); }
     static void clearPausedRate() { pausedRate=Double.NaN; }
 
-    static void update(List<ProfitTracker.Row> items,long elapsed,long minimumElapsed,boolean idle,boolean npcPrices) {
-        if (items.isEmpty()) { clear(); return; }
+    static void update(List<ProfitTracker.Row> items,long elapsed,long minimumElapsed,boolean idle,boolean npcPrices,double purse) {
+        if (items.isEmpty() && purse==0) { clear(); return; }
         var byValue = Comparator.comparingDouble(ProfitTracker.Row::value);
         if (!ConfigManager.miningProfitAscending) byValue = byValue.reversed();
         items.sort(byValue.thenComparing(row -> row.item().name()));
-        double total = items.stream().mapToDouble(ProfitTracker.Row::value).sum();
+        double total = purse+items.stream().mapToDouble(ProfitTracker.Row::value).sum();
         if (!idle) clearPausedRate();
         double rate=Double.NaN;
         if (elapsed>=minimumElapsed) {
@@ -88,8 +88,8 @@ public final class ProfitTrackerHud {
             if (idle) pausedRate=rate;
         }
         inventoryRows=List.copyOf(items);
-        inventorySummary=summary(total,rate,elapsed,idle,npcPrices);
-        inventory = layout(itemLines(items,0));
+        inventorySummary=summary(total,rate,elapsed,idle,npcPrices && !items.isEmpty(),purse);
+        inventory=layout(items.isEmpty() ? inventorySummary : itemLines(items,0));
         if (hiddenItems.isEmpty()) live=inventory;
         else {
             var shown=items.stream().filter(row -> !hiddenItems.contains(row.item().id())).limit(ITEMS_SHOWN).toList();
@@ -108,10 +108,11 @@ public final class ProfitTrackerHud {
         return lines;
     }
 
-    private static List<Line> summary(double total,double rate,long elapsed,boolean paused,boolean npcPrices) {
-        var lines=new ArrayList<Line>(4);
-        lines.add(new Line(UiText.tr("Session Profit"),coins(total),GRAY,GREEN));
-        if (Double.isFinite(rate)) lines.add(new Line(UiText.tr("Profit Per Hour"),coins(rate),GRAY,GOLD));
+    private static List<Line> summary(double total,double rate,long elapsed,boolean paused,boolean npcPrices,double purse) {
+        var lines=new ArrayList<Line>(5);
+        if (purse!=0) lines.add(new Line(UiText.tr("Purse Change"),(purse>0 ? "+" : "")+coins(purse),GRAY,purse<0 ? RED : GREEN));
+        lines.add(new Line(UiText.tr("Session Profit"),coins(total),GRAY,total<0 ? RED : GREEN));
+        if (Double.isFinite(rate)) lines.add(new Line(UiText.tr("Profit Per Hour"),coins(rate),GRAY,rate<0 ? RED : GOLD));
         if (npcPrices) lines.add(new Line(UiText.tr("Price Source"),UiText.tr("NPC"),GRAY,YELLOW));
         lines.add(new Line(UiText.tr("Total Uptime"),formatUptime(elapsed),YELLOW,AQUA,null,
             paused ? " "+UiText.tr("(Paused)") : ""));
@@ -151,7 +152,7 @@ public final class ProfitTrackerHud {
             var lines=new ArrayList<Line>();
             lines.add(new Line(ProfitTracker.displayQuantity(1_248)+"x Mithril",ProfitTracker.displayItemValue(98_000),GRAY,GOLD));
             lines.add(new Line("48x Titanium",ProfitTracker.displayItemValue(36_000),GRAY,GOLD));
-            lines.addAll(summary(134_000,760_000,635_000,false,false));
+            lines.addAll(summary(134_000,760_000,635_000,false,false,0));
             preview=new Preview(font,language,fullItems,fullTotals,compactQuantities,compactRows,layout(lines));
         }
         return preview.display();

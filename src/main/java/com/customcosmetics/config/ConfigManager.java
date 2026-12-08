@@ -78,7 +78,8 @@ public final class ConfigManager {
         miningProfitFullValues, miningProfitCompactRows;
     public static String miningProfitBackground = "off", miningProfitTextShadow = "vanilla";
     public static float miningProfitBackgroundOpacity = .4f;
-    public static boolean profitTrackerSackDrops = true, profitTrackerInventoryDrops = true, profitTrackerHudVisible = true;
+    public static boolean profitTrackerSackDrops = true, profitTrackerInventoryDrops = true,
+        profitTrackerHudVisible = true, profitTrackerTrackPurse = true;
     public static boolean profitTrackerCompactQuantities, profitTrackerFullTotals;
     public static int profitTrackerIdleSeconds = 60;
     public static Set<com.customcosmetics.features.hud.ProfitCatalog.Category> profitTrackerCategories = Set.of();

@@ -16,12 +16,19 @@ public final class PurseDisplay {
     public static final int MAX_OFFSET_LENGTH = 31;
     private static final String AMOUNT = "[+-]?(?:[0-9]{1,20}|[0-9]{1,3}(?:,[0-9]{3}){1,6})(?:\\.[0-9]{1,2})?";
     private static final Pattern OFFSET = Pattern.compile(AMOUNT);
-    private static final Pattern ROW = Pattern.compile("^\\h*Purse:\\h*(?<balance>" + AMOUNT + ")(?=$|\\h|\\()");
+    private static final Pattern ROW = Pattern.compile("^\\h*(?:Purse|Piggy):\\h*(?<balance>" + AMOUNT + ")(?=$|\\h|\\()");
     private static Component cachedLine;
     private static String cachedOffset;
     private static MutableComponent cachedResult;
 
     private PurseDisplay() {}
+
+    static BigDecimal balance(String raw) {
+        if (!raw.contains("Purse:") && !raw.contains("Piggy:")) return null;
+        String display=raw.indexOf('§')<0 ? raw : StringDecomposer.getPlainText(Component.literal(raw));
+        var row=ROW.matcher(display);
+        return row.find() ? new BigDecimal(row.group("balance").replace(",","")) : null;
+    }
 
     public static BigDecimal parseOffset(String value) {
         if (value == null) return null;
