@@ -4,7 +4,6 @@
   "customcosmetics.ui.mining_profit_help": "根据 Hypixel 储物袋提示估算掉落物价值。",
   "customcosmetics.ui.mining_profit_chat": "请开启 SkyBlock 储物袋提示。打开聊天栏后可点击 HUD 管理追踪物品。",
   "customcosmetics.ui.mining_profit_hour": "金币/小时",
-  "customcosmetics.ui.mining_profit_wait": "等待储物袋提示",
   "customcosmetics.ui.mining_profit_npc": "NPC 售价",
   "customcosmetics.ui.mining_profit_missing_price": "部分物品暂无价格",
   "customcosmetics.ui.mining_profit_search": "搜索物品…",

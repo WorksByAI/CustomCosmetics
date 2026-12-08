@@ -146,16 +146,17 @@ public final class MiningProfit {
     }
 
     private static void updateHud(long now) {
+        if (EARNED.isEmpty()) { hudLines = List.of(); return; }
         var items = rows(true);
         items.removeIf(row -> !tracked(row.item().id()));
+        if (items.isEmpty()) { hudLines = List.of(); return; }
         items.sort(Comparator.comparingDouble(Row::value).reversed().thenComparing(row -> row.item().name()));
         double value = items.stream().mapToDouble(Row::value).sum();
         var lines = new ArrayList<String>(7);
         lines.add(UiText.tr("Mining Profit") + " · " + compact(value));
         long elapsed = started == 0 ? 0 : activeMillis + Math.min(60_000, Math.max(0,now - lastDrop));
         if (elapsed >= 30_000) lines.add(compact(value * 3_600_000 / elapsed) + " " + UiText.tr("coins/h"));
-        if (lastDrop == 0) lines.add(UiText.tr("Waiting for sack notifications"));
-        else if (market.updatedAt() == 0 || now - market.updatedAt() >= 900_000) lines.add(UiText.tr("NPC prices"));
+        if (market.updatedAt() == 0 || now - market.updatedAt() >= 900_000) lines.add(UiText.tr("NPC prices"));
         if (items.stream().anyMatch(row -> !row.priced())) lines.add(UiText.tr("Some items have no price"));
         for (var row : items.subList(0, Math.min(4,items.size())))
             lines.add(row.item().name() + " ×" + compact(row.quantity()));

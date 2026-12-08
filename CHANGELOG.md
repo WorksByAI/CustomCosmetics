@@ -4,6 +4,8 @@
 
 - new feat: Track mining sack drops and estimate Bazaar revenue in both editions.
 - new feat: Manage mining, vanilla and edition-specific HUDs from one editor.
+- bug fix: Keep editor controls clear of the top-left HUDs and allow dragging through overlapping controls.
+- bug fix: Include Mining Profit in Module HUDs and hide the in-game HUD when there are no tracked drops.
 
 ## 3.4.1
 

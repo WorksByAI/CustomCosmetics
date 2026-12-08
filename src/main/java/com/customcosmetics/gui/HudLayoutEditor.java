@@ -22,10 +22,12 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
     }
     private final Screen parent;
     private boolean modules;
-    private List<HudEditTarget> general = List.of(), extra = List.of();
+    private List<HudEditTarget> general = List.of(), moduleTargets = List.of();
     private final Set<HudEditTarget> selected = new LinkedHashSet<>();
     private final Map<HudEditTarget,Bounds> origins = new LinkedHashMap<>();
     private HudEditTarget anchor, namedSelection;
+    private MouseButtonEvent overlappingPress;
+    private boolean overlappingDoubleClick;
     private boolean selecting, additive;
     private double startX,startY,pointerX,pointerY;
 
@@ -33,35 +35,47 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
     public HudLayoutEditor(Screen parent,boolean modules) {
         super(UiText.component("HUD Manager"));
         this.parent = parent;
-        this.modules = modules && moduleSupport != null;
+        this.modules = modules;
     }
 
     @Override protected void init() {
-        selected.clear(); origins.clear(); anchor = namedSelection = null; selecting = false;
-        general = Arrays.stream(Element.values()).filter(e -> HudLayout.available() || e == Element.MINING_PROFIT)
-            .map(e -> (HudEditTarget)new VanillaTarget(e)).toList();
+        selected.clear(); origins.clear(); anchor = namedSelection = null; selecting = false; overlappingPress = null;
+        var mining = new LayoutTarget(Element.MINING_PROFIT);
+        var common = new ArrayList<HudEditTarget>();
+        if (HudLayout.available()) for (var element:Element.values()) {
+            if (element != Element.MINING_PROFIT) common.add(new LayoutTarget(element));
+        }
+        common.add(mining);
+        general = List.copyOf(common);
         var support = moduleSupport;
-        if (support != null) extra = support.entries().get();
-        addRenderableWidget(new PinkUi.Action(8,8,78,21,"5 px Grid",false,
+        var moduleEntries = new ArrayList<HudEditTarget>();
+        if (support != null) moduleEntries.addAll(support.entries().get());
+        moduleEntries.add(mining);
+        moduleTargets = List.copyOf(moduleEntries);
+
+        int buttonWidth = Math.min(112, Math.max(0, (width - 24) / 2));
+        int right = width - 8 - buttonWidth;
+        int bottom = height - 28, middle = bottom - 24, top = middle - 24;
+        addRenderableWidget(new PinkUi.Action(8,top,buttonWidth,21,"5 px Grid",false,
             () -> { ConfigManager.hudLayoutGrid = !ConfigManager.hudLayoutGrid; ConfigManager.requestSave(); })
             .selected(() -> ConfigManager.hudLayoutGrid));
+        addRenderableWidget(new PinkUi.Action(right,top,buttonWidth,21,"Module HUDs",false,() -> {
+            finishHudDrag(); selected.clear(); namedSelection = null; modules = !modules;
+        }).selected(() -> modules));
         if (support != null) {
-            addRenderableWidget(new PinkUi.Action(90,8,96,21,"Module HUDs",false,() -> {
-                finishHudDrag(); selected.clear(); namedSelection = null; modules = !modules;
-            }).selected(() -> modules));
-            addRenderableWidget(new PinkUi.Action(8,height-55,106,21,"Module List Style",false,
+            addRenderableWidget(new PinkUi.Action(right,middle,buttonWidth,21,"Module List Style",false,
                 () -> { modules=true; ClientUiAccess.setScreen(minecraft, support.styleEditor().apply(this)); }));
         }
-        addRenderableWidget(new PinkUi.Action(8,height-30,76,21,"Done",true,this::onClose));
-        addRenderableWidget(new PinkUi.Action(88,height-30,84,21,"Next HUD",false,this::nextHud));
-        addRenderableWidget(new PinkUi.Action(Math.max(8,width-92),height-55,84,21,"Reset HUD",false,() -> {
+        addRenderableWidget(new PinkUi.Action(8,bottom,buttonWidth,21,"Done",true,this::onClose));
+        addRenderableWidget(new PinkUi.Action(8,middle,buttonWidth,21,"Next HUD",false,this::nextHud));
+        addRenderableWidget(new PinkUi.Action(right,bottom,buttonWidth,21,"Reset HUD",false,() -> {
             for (var target:selected) { target.reset(); target.save(); }
             ConfigManager.requestSave();
         }));
     }
 
     @Override public boolean previewsModuleHuds() { return modules; }
-    private List<HudEditTarget> targets() { return modules ? extra : general; }
+    private List<HudEditTarget> targets() { return modules ? moduleTargets : general; }
     private void nextHud() {
         var available = targets().stream().filter(HudEditTarget::enabled).toList();
         if (available.isEmpty()) return;
@@ -90,8 +104,9 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
             var entry = hovered != null ? hovered : namedSelection;
             outline(g,bounds(entry));
             String text = String.format(Locale.ROOT,"%s · %.1f×",UiText.tr(entry.name()),entry.scale());
-            int xLabel = Math.min(177, Math.max(8,width-105));
-            PinkUi.text(g,font,text,xLabel,height-26,0xFFF4F7FC,width-xLabel-4);
+            int labelWidth = Math.max(0, width - 2 * Math.min(128, width / 3));
+            int xLabel = Math.max((width - labelWidth) / 2, (width - font.width(text)) / 2);
+            PinkUi.text(g,font,text,xLabel,height-24,0xFFF4F7FC,labelWidth);
         }
         if (selecting) {
             int l=(int)Math.min(startX,pointerX), t=(int)Math.min(startY,pointerY);
@@ -117,7 +132,14 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         }
         return null;
     }
-    @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) { return super.mouseClicked(e,twice) || beginHudDrag(e); }
+    @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) {
+        if (e.button()==0 && getChildAt(e.x(),e.y()).isPresent() && hit(e.x(),e.y())!=null) {
+            overlappingPress=e;
+            overlappingDoubleClick=twice;
+            return true;
+        }
+        return super.mouseClicked(e,twice) || beginHudDrag(e);
+    }
     boolean beginHudDrag(MouseButtonEvent e) {
         if (e.button()!=0) return false;
         startX=pointerX=e.x(); startY=pointerY=e.y();
@@ -138,6 +160,12 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         return true;
     }
     @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy) {
+        if (overlappingPress!=null && e.button()==0) {
+            var press=overlappingPress;
+            if (Math.abs(e.x()-press.x())<2 && Math.abs(e.y()-press.y())<2) return true;
+            overlappingPress=null;
+            beginHudDrag(press);
+        }
         return dragHud(e) || super.mouseDragged(e,dx,dy);
     }
     boolean dragHud(MouseButtonEvent e) {
@@ -169,7 +197,18 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         entry.scale(vertical); entry.save(); ConfigManager.requestSave();
         return true;
     }
-    @Override public boolean mouseReleased(MouseButtonEvent e) { return endHudDrag(e) || super.mouseReleased(e); }
+    @Override public boolean mouseReleased(MouseButtonEvent e) {
+        if (overlappingPress!=null && e.button()==0) {
+            var press=overlappingPress;
+            overlappingPress=null;
+            if (getChildAt(press.x(),press.y()).equals(getChildAt(e.x(),e.y()))) {
+                super.mouseClicked(press,overlappingDoubleClick);
+                super.mouseReleased(e);
+            }
+            return true;
+        }
+        return endHudDrag(e) || super.mouseReleased(e);
+    }
     boolean endHudDrag(MouseButtonEvent e) {
         if (e.button()!=0) return false;
         if (selecting) {
@@ -186,6 +225,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         finishHudDrag(); return true;
     }
     void finishHudDrag() {
+        overlappingPress=null;
         selecting=false;
         if (anchor==null) return;
         anchor=null;
@@ -197,9 +237,9 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
     @Override public void onClose() { finishHudDrag(); ClientUiAccess.setScreen(minecraft,parent); }
     @Override public boolean isPauseScreen() { return false; }
 
-    private final class VanillaTarget implements HudEditTarget {
+    private final class LayoutTarget implements HudEditTarget {
         private final Element element;
-        VanillaTarget(Element element) { this.element=element; }
+        LayoutTarget(Element element) { this.element=element; }
         public String name() { return element.label; }
         public boolean enabled() { return element==Element.MINING_PROFIT || HudLayout.options(element).visible(); }
         public float scale() { return HudLayout.options(element).scale(); }
@@ -209,12 +249,13 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
             if (element==Element.MINING_PROFIT) return new Bounds(MiningProfit.X,MiningProfit.Y,MiningProfit.WIDTH,52);
             int w=Math.min(width,Math.max(58,font.width(UiText.tr(name()))+12)), h=font.lineHeight+9;
             int x=switch(element) {
-                case DEBUG, TOOLTIP -> 6;
+                case DEBUG -> 0;
+                case TOOLTIP -> 6;
                 case EFFECTS, SCOREBOARD, SUBTITLES, TOAST -> width-w-6;
                 default -> width/2-w/2;
             };
             int y=switch(element) {
-                case DEBUG, EFFECTS -> 6; case BOSS_BAR -> 12; case TAB -> 36; case TOAST -> 42;
+                case DEBUG -> 0; case EFFECTS -> 6; case BOSS_BAR -> 12; case TAB -> 36; case TOAST -> 42;
                 case TITLE -> height/2-38; case SCOREBOARD, CROSSHAIR -> height/2-h/2; case TOOLTIP -> height/2+24;
                 case ACTION_BAR -> height-75; case ITEM_NAME -> height-53; default -> height-25;
             };

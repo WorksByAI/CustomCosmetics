@@ -842,19 +842,23 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void openHudEditor() {
+        openHudEditor(false);
+    }
+
+    private void openHudEditor(boolean modules) {
         if (HudLayout.available()) {
             ConfigManager.hudLayoutEnabled = true;
             com.customcosmetics.config.FeatureModules.set(com.customcosmetics.config.FeatureModules.Feature.HUD_LAYOUT, true);
             ConfigManager.requestSave();
         }
-        ClientUiAccess.setScreen(minecraft, new HudLayoutEditor(this));
+        ClientUiAccess.setScreen(minecraft, new HudLayoutEditor(this,modules));
     }
 
     private void miningProfit() {
         toggleRow("Mining Profit","Estimate loot value from Hypixel sack notifications.",()->ConfigManager.miningProfitEnabled,
             value->ConfigManager.miningProfitEnabled=value);
         fullButton("Manage Tracked Items",() -> ClientUiAccess.setScreen(minecraft,new MiningProfitScreen(this)),true);
-        fullButton("Edit HUD Positions",this::openHudEditor,false);
+        fullButton("Edit HUD Positions",() -> openHudEditor(true),false);
         int y = row(30);
         label("Enable Sack Notifications in SkyBlock. Open chat and click the HUD to manage tracked items.",
             contentX+5,y+4,DIM,contentWidth-10);
