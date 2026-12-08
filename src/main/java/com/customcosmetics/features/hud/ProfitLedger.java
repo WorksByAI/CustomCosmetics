@@ -8,6 +8,7 @@ final class ProfitLedger {
     enum Source { SACK, INVENTORY }
     private static final long RECONCILE_MS = 35_000;
     private static final long INVENTORY_DROP_WINDOW_MS = 4_000;
+    private static final long HIGHLIGHT_MILLIS = 10_000;
     private static final int MAX_RECENT = 2048;
 
     private static final class Change {
@@ -15,7 +16,7 @@ final class ProfitLedger {
         final String id;
         final long time;
         final boolean added;
-        double remaining, credited, confirmedReward, matchedDrop;
+        double remaining, credited, confirmedReward, matchedDrop, before;
 
         Change(Source source,String id,long delta,long time) {
             this.source=source; this.id=id; this.time=time; added=delta>0;
@@ -27,6 +28,7 @@ final class ProfitLedger {
     private final Deque<Change> recent = new ArrayDeque<>();
     private final Map<String,Double> rareDrops=new HashMap<>(), rareInSack=new HashMap<>(), rareInInventory=new HashMap<>();
     private final Deque<Announcement> announcements=new ArrayDeque<>();
+    private final Map<String,Long> lastGain=new HashMap<>();
 
     private static final class Announcement {
         final String id;
@@ -42,6 +44,7 @@ final class ProfitLedger {
 
     void announce(ProfitChatDrops.Drop drop,long now) {
         expire(now);
+        double before=quantity(drop.id(),true,true);
         var announcement=new Announcement(drop.id(),drop.quantity(),now);
         rareDrops.merge(drop.id(),(double)drop.quantity(),Double::sum);
         for (var iterator=recent.descendingIterator();iterator.hasNext() && announcement.unmatched>0;)
@@ -50,6 +53,7 @@ final class ProfitLedger {
             if (announcements.size()>=MAX_RECENT) announcements.removeFirst();
             announcements.addLast(announcement);
         }
+        markGain(drop.id(),before,now);
     }
 
     private void matchDrops(Change change) {
@@ -74,7 +78,7 @@ final class ProfitLedger {
 
     record RewardMatch(double matched,boolean gained) {}
 
-    RewardMatch confirmDungeonReward(ProfitDungeonRewards.Reward reward,double quantity,long since) {
+    RewardMatch confirmDungeonReward(ProfitDungeonRewards.Reward reward,double quantity,long since,long now) {
         double matched=0;
         boolean gained=false;
         for (var changes=recent.descendingIterator();changes.hasNext() && matched<quantity;) {
@@ -88,9 +92,11 @@ final class ProfitLedger {
             matched+=units;
             ProfitCatalog.markDungeonReward(change.id);
             if (credit>0) {
+                double before=quantity(change.id,true,true);
                 change.credited+=credit;
                 adjust(Source.INVENTORY,change.id,credit);
                 matchDrops(change);
+                markGain(change.id,before,now);
                 gained=true;
             }
         }
@@ -103,6 +109,7 @@ final class ProfitLedger {
         changes.forEach((id,delta) -> { if (delta!=0) batch.add(new Change(source,id,delta,now)); });
         boolean gained = false;
         for (var change : batch) {
+            if (change.added) change.before=quantity(change.id,true,true);
             var earlier = recent.descendingIterator();
             while (change.remaining>0 && earlier.hasNext()) {
                 var other=earlier.next();
@@ -130,15 +137,19 @@ final class ProfitLedger {
             removed.computeIfAbsent(delta.id,ignored->new ArrayList<>()).add(delta);
         if (!removed.isEmpty()) for (var delta : recent) {
             if (!delta.added || delta.remaining<=0) continue;
-            gained |= compact(delta,removed);
+            gained |= compact(delta,removed,now);
         }
         recent.removeIf(change -> change.remaining<=0);
-        for (var change : batch) matchDrops(change);
+        for (var change : batch) {
+            matchDrops(change);
+            if (change.added) markGain(change.id,change.before,now);
+        }
         while (recent.size()>MAX_RECENT) recent.removeFirst();
         return gained;
     }
 
-    private boolean compact(Change output,Map<String,List<Change>> removed) {
+    private boolean compact(Change output,Map<String,List<Change>> removed,long now) {
+        double before=quantity(output.id,true,true);
         boolean converted = false;
         double ratio = 1;
         var item = ProfitCatalog.item(output.id);
@@ -160,6 +171,7 @@ final class ProfitLedger {
             }
             item=ProfitCatalog.item(ingredient);
         }
+        if (converted) markGain(output.id,before,now);
         return converted;
     }
 
@@ -189,6 +201,14 @@ final class ProfitLedger {
             +Math.min(inventoryCount,rareInInventory.getOrDefault(id,0d));
         return sackCount+inventoryCount+Math.max(0,rareDrops.getOrDefault(id,0d)-duplicate);
     }
+    private void markGain(String id,double before,long now) {
+        if (quantity(id,true,true)>before+0.0000001) lastGain.put(id,now);
+    }
+
+    boolean recentlyGained(String id,long now) {
+        Long at=lastGain.get(id);
+        return at!=null && now>=at && now-at<HIGHLIGHT_MILLIS;
+    }
     boolean isEmpty() { return sack.isEmpty() && inventory.isEmpty() && rareDrops.isEmpty(); }
     Set<String> ids() {
         var ids=new HashSet<>(sack.keySet());
@@ -198,12 +218,14 @@ final class ProfitLedger {
     }
     void remove(String id) {
         sack.remove(id); inventory.remove(id);
+        lastGain.remove(id);
         rareDrops.remove(id); rareInSack.remove(id); rareInInventory.remove(id);
         recent.removeIf(change->change.id.equals(id));
         announcements.removeIf(announcement->announcement.id.equals(id));
     }
     void clear() {
         sack.clear(); inventory.clear(); recent.clear();
+        lastGain.clear();
         rareDrops.clear(); rareInSack.clear(); rareInInventory.clear(); announcements.clear();
     }
 }

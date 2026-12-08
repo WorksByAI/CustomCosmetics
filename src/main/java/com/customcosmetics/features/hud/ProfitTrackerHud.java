@@ -42,12 +42,12 @@ public final class ProfitTrackerHud {
     private static final int ITEMS_SHOWN = 5;
     private static final int GRAY = 0xFFAAAAAA, GOLD = 0xFFFFAA00, YELLOW = 0xFFFFFF55, GREEN = 0xFF55FF55;
     private static final int AQUA = 0xFF55FFFF, RED = 0xFFFF5555;
-    private record Line(String label, String value, int labelColor, int valueColor, String itemId, String status) {
+    private record Line(String label, String value, int labelColor, int valueColor, String itemId, String status, int quantityLength) {
         Line(String label, String value, int labelColor, int valueColor) {
-            this(label,value,labelColor,valueColor,null);
+            this(label,value,labelColor,valueColor,null,"",0);
         }
-        Line(String label, String value, int labelColor, int valueColor, String itemId) {
-            this(label,value,labelColor,valueColor,itemId,"");
+        Line(String label, String value, int labelColor, int valueColor, String status) {
+            this(label,value,labelColor,valueColor,null,status,0);
         }
         boolean hidden() { return itemId!=null && hiddenItems.contains(itemId); }
         int valueWidth(Font font) { return font.width(value)+font.width(status); }
@@ -100,8 +100,9 @@ public final class ProfitTrackerHud {
     private static List<Line> itemLines(List<ProfitTracker.Row> rows,int offset) {
         var lines=new ArrayList<Line>(ITEMS_SHOWN+inventorySummary.size());
         for (var row : rows.subList(offset,Math.min(offset+ITEMS_SHOWN,rows.size()))) {
-            lines.add(new Line(ProfitTracker.displayQuantity(row.quantity())+"x "+row.item().name(),
-                row.priced() ? ProfitTracker.displayItemValue(row.value()) : UiText.tr("Unpriced"),GRAY,row.priced() ? GOLD : GRAY,row.item().id()));
+            String quantity=ProfitTracker.displayQuantity(row.quantity())+"x ";
+            lines.add(new Line(quantity+row.item().name(),row.priced() ? ProfitTracker.displayItemValue(row.value()) : UiText.tr("Unpriced"),
+                GRAY,row.priced() ? GOLD : GRAY,row.item().id(),"",quantity.length()));
         }
         if (rows.isEmpty()) lines.add(new Line(UiText.tr("No matching items"),"",GRAY,GRAY));
         lines.addAll(inventorySummary);
@@ -114,7 +115,7 @@ public final class ProfitTrackerHud {
         lines.add(new Line(UiText.tr("Session Profit"),coins(total),GRAY,total<0 ? RED : GREEN));
         if (Double.isFinite(rate)) lines.add(new Line(UiText.tr("Profit Per Hour"),coins(rate),GRAY,rate<0 ? RED : GOLD));
         if (npcPrices) lines.add(new Line(UiText.tr("Price Source"),UiText.tr("NPC"),GRAY,YELLOW));
-        lines.add(new Line(UiText.tr("Total Uptime"),formatUptime(elapsed),YELLOW,AQUA,null,
+        lines.add(new Line(UiText.tr("Total Uptime"),formatUptime(elapsed),YELLOW,AQUA,
             paused ? " "+UiText.tr("(Paused)") : ""));
         return List.copyOf(lines);
     }
@@ -190,6 +191,7 @@ public final class ProfitTrackerHud {
             if (strong) g.text(font,display.title(),X+1,Y+1,HudLayout.tint(0xD0000000),false);
             g.text(font,display.title(),X,Y,HudLayout.tint(YELLOW),shadow);
             int y = Y+display.step();
+            long now=System.currentTimeMillis();
             for (int i=0; i<display.lines().size(); i++) {
                 var line=display.lines().get(i);
                 int valueWidth = line.valueWidth(font);
@@ -204,12 +206,19 @@ public final class ProfitTrackerHud {
                     g.text(font,line.value(),valueX+1,y+1,shadowColor,false);
                     if (!line.status().isEmpty()) g.text(font,line.status(),statusX+1,y+1,shadowColor,false);
                 }
-                int labelColor=line.hidden() ? 0xFF808080 : line.labelColor();
-                int valueColor=line.hidden() ? 0xFF808080 : line.valueColor();
-                g.text(font,label,X,y,HudLayout.tint(labelColor),shadow);
+                boolean hidden=line.hidden();
+                boolean recent=!hidden && line.itemId()!=null && ProfitTracker.recentlyGained(line.itemId(),now);
+                int labelColor=hidden ? 0xFF808080 : line.labelColor();
+                int valueColor=hidden ? 0xFF808080 : recent && line.valueColor()==GOLD ? GREEN : line.valueColor();
+                if (recent) {
+                    int end=Math.min(line.quantityLength(),label.length());
+                    String quantity=label.substring(0,end);
+                    g.text(font,quantity,X,y,HudLayout.tint(GREEN),shadow);
+                    g.text(font,label.substring(end),X+font.width(quantity),y,HudLayout.tint(labelColor),shadow);
+                } else g.text(font,label,X,y,HudLayout.tint(labelColor),shadow);
                 g.text(font,line.value(),valueX,y,HudLayout.tint(valueColor),shadow);
                 if (!line.status().isEmpty()) g.text(font,line.status(),statusX,y,HudLayout.tint(RED),shadow);
-                if (line.hidden() && !label.isEmpty()) g.fill(X,y+font.lineHeight/2,X+font.width(label),y+font.lineHeight/2+1,HudLayout.tint(labelColor));
+                if (hidden && !label.isEmpty()) g.fill(X,y+font.lineHeight/2,X+font.width(label),y+font.lineHeight/2+1,HudLayout.tint(labelColor));
                 y += display.step();
             }
         } finally { HudLayout.pop(g,old); }

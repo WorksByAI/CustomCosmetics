@@ -85,7 +85,7 @@ final class ProfitDungeonRewards {
                 iterator.remove();
                 continue;
             }
-            var match=ledger.confirmDungeonReward(claim.reward,claim.remaining,claim.time-WINDOW_MILLIS);
+            var match=ledger.confirmDungeonReward(claim.reward,claim.remaining,claim.time-WINDOW_MILLIS,now);
             claim.remaining-=match.matched();
             gained|=match.gained();
             if (claim.remaining<=0) iterator.remove();

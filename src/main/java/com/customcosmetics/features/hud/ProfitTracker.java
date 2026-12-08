@@ -78,6 +78,7 @@ public final class ProfitTracker {
 
     private static boolean enabled() { return ConfigManager.miningProfitEnabled; }
     static boolean visible() { return active && enabled() && ConfigManager.profitTrackerHudVisible; }
+    static boolean recentlyGained(String id,long now) { return LEDGER.recentlyGained(id,now); }
 
     public static void tick(Minecraft client) {
         while (toggleHud!=null && toggleHud.consumeClick()) {

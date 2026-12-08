@@ -89,6 +89,23 @@ class ProfitTrackerTest {
         assertEquals(13,ledger.quantity("WOLF_TOOTH",true,true));
     }
 
+    @Test void highlightsRealGainsForTenSecondsWithoutRestartingOnDuplicateReports() {
+        var ledger=new ProfitLedger();
+        ledger.announce(new ProfitChatDrops.Drop("HAMSTER_WHEEL",4),1_000);
+        assertTrue(ledger.recentlyGained("HAMSTER_WHEEL",10_999));
+        ledger.record(INVENTORY,Map.of("HAMSTER_WHEEL",4L),2_000,true);
+        assertEquals(4,ledger.quantity("HAMSTER_WHEEL",true,true));
+        assertFalse(ledger.recentlyGained("HAMSTER_WHEEL",11_000));
+
+        ledger.record(INVENTORY,Map.of("DARK_CLAYMORE",1L),11_100,false);
+        assertFalse(ledger.recentlyGained("DARK_CLAYMORE",11_100));
+        ledger.record(SACK,Map.of("HAMSTER_WHEEL",2L),12_000,true);
+        assertTrue(ledger.recentlyGained("HAMSTER_WHEEL",12_000));
+        assertEquals(6,ledger.quantity("HAMSTER_WHEEL",true,true));
+        ledger.remove("HAMSTER_WHEEL");
+        assertFalse(ledger.recentlyGained("HAMSTER_WHEEL",12_001));
+    }
+
     @Test void observesExactRawPurseAndPiggyBalances() {
         assertEquals(new BigDecimal("83123576.5"),PurseDisplay.balance("§6Purse: §e83,123,576.5 §7(+4)"));
         assertEquals(new BigDecimal("2500"),PurseDisplay.balance("Piggy: 2,500"));
