@@ -27,7 +27,6 @@ import com.customcosmetics.features.sky.skybox.impl.components.*;
 import com.customcosmetics.features.sky.utils.CommonUtils;
 import com.customcosmetics.features.sky.utils.ParserCodecs;
 import com.google.common.collect.ImmutableList;
-import com.mojang.math.Axis;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.client.Minecraft;
@@ -37,7 +36,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
+import org.joml.Quaternionf;
 import org.joml.Vector3fc;
 
 import java.util.List;
@@ -72,6 +71,7 @@ public class SkyLayer {
     private final boolean rotate;
     private final float speed;
     private final int transition;
+    private final Quaternionf rotation = new Quaternionf();
 
     private float alpha = -1.0F;
 
@@ -117,7 +117,8 @@ public class SkyLayer {
         final float finalAlpha = Mth.clamp(this.alpha * weatherAlpha * fadeAlpha, 0.0F, 1.0F);
         if (finalAlpha >= MIN_ALPHA_ALLOWED) {
             if (this.rotate) {
-                modelViewMatrix.rotate(Axis.of((Vector3f) this.axis).rotationDegrees(this.getAngle(level, skyAngle)));
+                final float angle = this.getAngle(level, skyAngle) * Mth.DEG_TO_RAD;
+                modelViewMatrix.rotate(this.rotation.rotationAxis(angle, this.axis));
             }
 
             sink.draw(this.blend,modelViewMatrix,this.blend.getShaderColor(finalAlpha),this.texture);
