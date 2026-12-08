@@ -5,6 +5,7 @@ import com.customcosmetics.features.hud.ProfitTrackerHud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -36,5 +37,13 @@ abstract class ProfitTrackerInventoryMixin implements ProfitTrackerHud.Inventory
 
     @Override public boolean csb$miningProfitRelease(int button) {
         return csb$miningControls != null && csb$miningControls.release(button);
+    }
+
+    @Override public boolean csb$profitScroll(double x,double y,double vertical) {
+        return csb$miningControls != null && csb$miningControls.scroll(x,y,vertical);
+    }
+
+    @Override public boolean csb$profitKey(KeyEvent event) {
+        return csb$miningControls != null && csb$miningControls.key(event);
     }
 }

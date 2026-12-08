@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.*;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
@@ -57,6 +58,8 @@ public final class ProfitTracker {
                 ScreenMouseEvents.allowMouseClick(screen).register((current,event) -> !input.csb$miningProfitClick(event));
                 ScreenMouseEvents.allowMouseDrag(screen).register((current,event,dx,dy) -> !input.csb$miningProfitDragging(event.button()));
                 ScreenMouseEvents.allowMouseRelease(screen).register((current,event) -> !input.csb$miningProfitRelease(event.button()));
+                ScreenMouseEvents.allowMouseScroll(screen).register((current,x,y,horizontal,vertical) -> !input.csb$profitScroll(x,y,vertical));
+                ScreenKeyboardEvents.allowKeyPress(screen).register((current,event) -> !input.csb$profitKey(event));
             }
         });
     }
