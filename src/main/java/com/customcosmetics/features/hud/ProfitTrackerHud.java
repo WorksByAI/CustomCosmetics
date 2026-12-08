@@ -10,7 +10,9 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.input.KeyEvent;
@@ -205,18 +207,19 @@ public final class ProfitTrackerHud {
 
     private enum Option {
         PRICE("Price Source"), SORT("Price Sorting"),
-        NUMBER("Value Format"), DISPLAY("Display Type"), ITEMS("Manage Tracked Items");
+        NUMBER("Value Format"), DISPLAY("Display Type"), ITEMS("Manage Tracked Items"), RESET("Reset Session");
 
         private final String label;
         Option(String label) { this.label=label; }
 
-        String value() {
+        String value(boolean confirmReset) {
             return UiText.tr(switch (this) {
                 case PRICE -> ConfigManager.miningProfitNpcPrices ? "NPC" : "Bazaar / AH";
                 case SORT -> ConfigManager.miningProfitAscending ? "Ascending" : "Descending";
                 case NUMBER -> ConfigManager.miningProfitFullValues ? "Full" : "Short";
                 case DISPLAY -> ConfigManager.miningProfitCompactRows ? "Compact" : "Aligned";
                 case ITEMS -> "Open";
+                case RESET -> confirmReset ? "Confirm Reset" : "Reset";
             });
         }
 
@@ -230,6 +233,10 @@ public final class ProfitTrackerHud {
                     client.execute(() -> ClientUiAccess.setScreen(client,new ProfitTrackerScreen(parent)));
                     return;
                 }
+                case RESET -> {
+                    ProfitTracker.reset();
+                    return;
+                }
             }
             ProfitTracker.displayChanged();
         }
@@ -238,16 +245,18 @@ public final class ProfitTrackerHud {
     public static final class InventoryControls {
         private static final Option[] OPTIONS = Option.values();
         private static final int SEARCH_AREA = 35;
+        private static final int CLEAR_WIDTH = 17;
         private final Minecraft client;
         private final Screen parent;
         private final EditBox search;
+        private final Button clearSearch;
         private List<ProfitTracker.Row> source, results = List.of();
         private Display currentDisplay;
         private int offset;
         private HudEditTarget.Bounds panel;
         private Display drawnDisplay;
         private HudLayout.Options drawnOptions;
-        private boolean leftPressed, rightPressed;
+        private boolean leftPressed, rightPressed, confirmReset;
 
         public InventoryControls(Screen parent) {
             this.client=Minecraft.getInstance(); this.parent=parent;
@@ -258,6 +267,10 @@ public final class ProfitTrackerHud {
                 offset=0;
                 source=null;
             });
+            clearSearch=Button.builder(Component.literal("×"),button -> {
+                search.setValue("");
+                parent.setFocused(search);
+            }).bounds(0,0,CLEAR_WIDTH,17).tooltip(Tooltip.create(UiText.component("Clear Search"))).build();
         }
 
         public void draw(GuiGraphicsExtractor g, int x, int y) {
@@ -265,11 +278,12 @@ public final class ProfitTrackerHud {
             var display=currentDisplay;
             var hud = ProfitTracker.visible() ? visibleBounds(display) : null;
             drawnDisplay=hud==null ? null : display;
-            if (hud == null) { panel=null; unfocusSearch(); return; }
+            if (hud == null) { panel=null; confirmReset=false; unfocusSearch(); return; }
             drawnOptions=options();
             g.nextStratum();
             if (!hud.hit(x,y) && !(panel != null && panel.hit(x,y)) && !search.isFocused()) {
                 panel=null;
+                confirmReset=false;
                 ProfitTrackerHud.draw(g,display,drawnOptions);
                 return;
             }
@@ -278,7 +292,7 @@ public final class ProfitTrackerHud {
             var font = client.font;
             int step = font.lineHeight+4, panelHeight = SEARCH_AREA+OPTIONS.length*step+3;
             int panelWidth = 0;
-            for (var option : OPTIONS) panelWidth = Math.max(panelWidth,font.width(UiText.tr(option.label)+" ["+option.value()+"]"));
+            for (var option : OPTIONS) panelWidth = Math.max(panelWidth,font.width(UiText.tr(option.label)+" ["+option.value(confirmReset)+"]"));
             panelWidth = Math.min(width,Math.max(160,Math.max(panelWidth+10,panel == null ? 0 : panel.width())));
             int left = Math.clamp(hud.x(),0,width-panelWidth);
             int below = hud.y()+hud.height();
@@ -290,8 +304,12 @@ public final class ProfitTrackerHud {
             g.fill(left,top,left+panelWidth,top+panelHeight,0xB0141210);
             search.setX(left+5);
             search.setY(top+4);
-            search.setWidth(Math.max(1,panelWidth-10));
+            search.setWidth(Math.max(1,panelWidth-13-CLEAR_WIDTH));
             search.extractRenderState(g,x,y,0);
+            clearSearch.active=!search.getValue().isEmpty();
+            clearSearch.setX(left+panelWidth-5-CLEAR_WIDTH);
+            clearSearch.setY(top+4);
+            clearSearch.extractRenderState(g,x,y,0);
             if (!results.isEmpty()) {
                 String range=(offset+1)+"–"+Math.min(results.size(),offset+ITEMS_SHOWN)+" / "+results.size();
                 g.text(font,range,left+5,top+23,GRAY,true);
@@ -299,7 +317,7 @@ public final class ProfitTrackerHud {
             for (int i=0; i<OPTIONS.length; i++) {
                 var option = OPTIONS[i];
                 int rowY = top+SEARCH_AREA+i*step;
-                String choice = option.value();
+                String choice = option.value(confirmReset);
                 String label = font.plainSubstrByWidth(UiText.tr(option.label),
                     Math.max(0,panelWidth-13-font.width("["+choice+"]")));
                 boolean hot = x >= left && x < left+panelWidth && y >= rowY && y < rowY+step;
@@ -327,6 +345,7 @@ public final class ProfitTrackerHud {
             if ((!left && !right) || display==null || !ProfitTracker.visible() || visibleBounds(inventory)==null) return false;
             double x=event.x(), y=event.y();
             if (left && panel!=null && search.isMouseOver(x,y)) {
+                confirmReset=false;
                 parent.setFocused(search);
                 search.mouseClicked(event,false);
                 leftPressed=true;
@@ -334,11 +353,22 @@ public final class ProfitTrackerHud {
             }
             unfocusSearch();
             if (panel!=null && panel.hit(x,y)) {
-                if (left && y>=panel.y()+SEARCH_AREA) {
+                if (left && clearSearch.isMouseOver(x,y)) {
+                    confirmReset=false;
+                    clearSearch.mouseClicked(event,false);
+                } else if (left && y>=panel.y()+SEARCH_AREA) {
                     int row=((int)y-panel.y()-SEARCH_AREA)/(client.font.lineHeight+4);
-                    if (row<OPTIONS.length) OPTIONS[row].toggle(client,parent);
+                    if (row<OPTIONS.length) {
+                        var option=OPTIONS[row];
+                        if (option==Option.RESET && !confirmReset) confirmReset=true;
+                        else {
+                            confirmReset=false;
+                            option.toggle(client,parent);
+                        }
+                    }
                 }
             } else {
+                confirmReset=false;
                 int index=itemIndex(display,drawnOptions,x,y);
                 if (index<0) return false;
                 String id=display.lines().get(index).itemId();

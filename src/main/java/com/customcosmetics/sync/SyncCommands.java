@@ -9,6 +9,7 @@ package com.customcosmetics.sync;
 
 import com.customcosmetics.client.ClientEdition;
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.features.hud.ProfitTracker;
 import com.customcosmetics.utils.MessageUtils;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -91,6 +92,11 @@ public final class SyncCommands {
         }
         var registered = dispatcher.register(root);
         dispatcher.register(ClientCommands.literal("csb").executes(registered.getCommand()).redirect(registered));
+        dispatcher.register(ClientCommands.literal("csbresetprofittracker").executes(context -> {
+            ProfitTracker.reset();
+            MessageUtils.sendMessage("Profit Tracker session reset.");
+            return 1;
+        }));
     }
 
     private static void registerCheating(LiteralArgumentBuilder<FabricClientCommandSource> root) {
