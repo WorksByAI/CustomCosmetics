@@ -7,6 +7,7 @@ import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.animations.PresenceWorld;
 import com.customcosmetics.gui.ProfitTrackerScreen;
+import com.customcosmetics.gui.ThemedScreen;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.*;
@@ -51,7 +52,8 @@ public final class ProfitTracker {
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
             Identifier.fromNamespaceAndPath("customcosmetics","profit_tracker"), (graphics, tick) -> {
                 var screen = ClientUiAccess.screen(Minecraft.getInstance());
-                if (visible() && (screen == null || screen instanceof ChatScreen)) ProfitTrackerHud.draw(graphics);
+                if (visible() && (screen==null || screen instanceof ChatScreen
+                    || screen instanceof ThemedScreen themed && themed.keepsHudVisible())) ProfitTrackerHud.draw(graphics);
             });
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (ProfitInventory.isExternalContainer(screen)) {
@@ -68,7 +70,7 @@ public final class ProfitTracker {
             });
             if (screen instanceof AbstractContainerScreen<?> && screen instanceof ProfitTrackerHud.InventoryInput input) {
                 ScreenMouseEvents.allowMouseClick(screen).register((current,event) -> !input.csb$miningProfitClick(event));
-                ScreenMouseEvents.allowMouseDrag(screen).register((current,event,dx,dy) -> !input.csb$miningProfitDragging(event.button()));
+                ScreenMouseEvents.allowMouseDrag(screen).register((current,event,dx,dy) -> !input.csb$miningProfitDragging(event));
                 ScreenMouseEvents.allowMouseRelease(screen).register((current,event) -> !input.csb$miningProfitRelease(event.button()));
                 ScreenMouseEvents.allowMouseScroll(screen).register((current,x,y,horizontal,vertical) -> !input.csb$profitScroll(x,y,vertical));
                 ScreenKeyboardEvents.allowKeyPress(screen).register((current,event) -> !input.csb$profitKey(event));
@@ -245,6 +247,13 @@ public final class ProfitTracker {
         ProfitTrackerHud.clearPausedRate();
         refreshHud();
     }
+
+    static void removePurse() {
+        PURSE.clearTotal();
+        ProfitTrackerHud.forget(ProfitTrackerHud.PURSE_ROW);
+        ProfitTrackerHud.clearPausedRate();
+        refreshHud();
+    }
     public static void reset() {
         LEDGER.clear();
         DUNGEON_REWARDS.reset();
@@ -355,8 +364,16 @@ public final class ProfitTracker {
     }
 
     private static String displayValue(double amount,boolean full) {
-        if (!full) return compact(amount);
+        if (!full) return compactCoins(amount);
         return String.format(Locale.ROOT,amount==Math.rint(amount) ? "%,.0f" : "%,.2f",amount);
+    }
+
+    static String compactCoins(double amount) {
+        double magnitude=Math.abs(amount);
+        if (magnitude>=999_950_000) return String.format(Locale.ROOT,"%.2fb",amount/1_000_000_000);
+        if (magnitude>=999_500) return String.format(Locale.ROOT,"%.1fm",amount/1_000_000);
+        if (magnitude>=1_000) return String.format(Locale.ROOT,"%.0fk",amount/1_000);
+        return compact(amount);
     }
 
 }

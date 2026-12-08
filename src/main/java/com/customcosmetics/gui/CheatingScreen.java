@@ -34,6 +34,7 @@ import java.util.stream.Stream;
 import static com.customcosmetics.gui.PinkUi.*;
 
 public final class CheatingScreen extends ThemedScreen {
+    @Override public boolean keepsHudVisible() { return true; }
     private static final ScreenSession SESSION = new ScreenSession(GameplayModule.Category.GENERAL.name());
     private static final String ENABLED_PAGE = "ENABLED";
     private static final GameplayModule[] MODULES = Arrays.stream(GameplayModule.values())

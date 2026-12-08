@@ -18,6 +18,11 @@
 - new feat: Track net purse changes while excluding bank and market transactions.
 - new feat: Track announced rare drops and Hunting Box shards without duplicating Sack or inventory loot.
 - new feat: Highlight the quantity and value of new Profit Tracker drops in green for ten seconds.
+- new feat: Color Profit Tracker item names by rarity and use unit-specific lowercase abbreviations for coin values.
+- new feat: Hide or clear the Purse Change row with the same controls as item rows.
+- new feat: Drag the scrollbar to browse the Profit Tracker HUD in inventory screens.
+- bug fix: Keep HUDs visible behind the settings panels.
+- bug fix: Reconcile compaction using whole delivered items and keep remaining raw loot in its original form.
 - bug fix: Apply Double or Nothing outcomes only to matching rare-drop chat announcements.
 - bug fix: Keep editor controls clear of the top-left HUDs and allow dragging through overlapping controls.
 - bug fix: Include Profit Tracker in Module HUDs and hide the in-game HUD when there are no tracked drops.

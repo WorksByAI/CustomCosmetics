@@ -43,6 +43,8 @@ final class ProfitChatDrops {
         flush(now,confirmed);
         var drop=read(message,raw);
         if (drop!=null) {
+            var item=ProfitCatalog.item(drop.id());
+            if (item!=null) ProfitCatalog.observeRarity(drop.id(),message,item.name());
             if (pending.size()>=MAX_PENDING) confirmed.accept(pending.removeFirst().drop);
             pending.addLast(new Pending(drop,now));
         } else if (!pending.isEmpty() && (raw.contains("JACKPOT!") || raw.contains("WOMP WOMP!"))) {

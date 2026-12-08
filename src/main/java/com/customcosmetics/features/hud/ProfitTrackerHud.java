@@ -5,6 +5,7 @@ import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.gui.ProfitTrackerScreen;
+import com.customcosmetics.gui.ScrollBarLayout;
 import com.customcosmetics.gui.UiText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -32,7 +33,7 @@ public final class ProfitTrackerHud {
     public interface InventoryInput {
         boolean csb$miningProfitClick(MouseButtonEvent event);
         boolean csb$miningProfitRelease(int button);
-        boolean csb$miningProfitDragging(int button);
+        boolean csb$miningProfitDragging(MouseButtonEvent event);
         boolean csb$profitScroll(double x,double y,double vertical);
         boolean csb$profitKey(KeyEvent event);
         boolean csb$profitCharacter(CharacterEvent event);
@@ -40,14 +41,16 @@ public final class ProfitTrackerHud {
     }
     private static final int X = 8, Y = 48, MAX_WIDTH = 252, GAP = 9;
     private static final int ITEMS_SHOWN = 5;
+    static final String PURSE_ROW="$purse";
     private static final int GRAY = 0xFFAAAAAA, GOLD = 0xFFFFAA00, YELLOW = 0xFFFFFF55, GREEN = 0xFF55FF55;
     private static final int AQUA = 0xFF55FFFF, RED = 0xFFFF5555;
-    private record Line(String label, String value, int labelColor, int valueColor, String itemId, String status, int quantityLength) {
+    private record Line(String label, String value, int labelColor, int valueColor, String itemId, String status,
+                        int quantityLength,int nameColor) {
         Line(String label, String value, int labelColor, int valueColor) {
-            this(label,value,labelColor,valueColor,null,"",0);
+            this(label,value,labelColor,valueColor,null,"",0,labelColor);
         }
         Line(String label, String value, int labelColor, int valueColor, String status) {
-            this(label,value,labelColor,valueColor,null,status,0);
+            this(label,value,labelColor,valueColor,null,status,0,labelColor);
         }
         boolean hidden() { return itemId!=null && hiddenItems.contains(itemId); }
         int valueWidth(Font font) { return font.width(value)+font.width(status); }
@@ -93,7 +96,8 @@ public final class ProfitTrackerHud {
         if (hiddenItems.isEmpty()) live=inventory;
         else {
             var shown=items.stream().filter(row -> !hiddenItems.contains(row.item().id())).limit(ITEMS_SHOWN).toList();
-            live=layout(shown.isEmpty() ? inventorySummary : itemLines(shown,0));
+            var lines=shown.isEmpty() ? inventorySummary : itemLines(shown,0);
+            live=layout(lines.stream().filter(line->!line.hidden()).toList());
         }
     }
 
@@ -102,7 +106,7 @@ public final class ProfitTrackerHud {
         for (var row : rows.subList(offset,Math.min(offset+ITEMS_SHOWN,rows.size()))) {
             String quantity=ProfitTracker.displayQuantity(row.quantity())+"x ";
             lines.add(new Line(quantity+row.item().name(),row.priced() ? ProfitTracker.displayItemValue(row.value()) : UiText.tr("Unpriced"),
-                GRAY,row.priced() ? GOLD : GRAY,row.item().id(),"",quantity.length()));
+                GRAY,row.priced() ? GOLD : GRAY,row.item().id(),"",quantity.length(),ProfitCatalog.rarityColor(row.item().id(),GRAY)));
         }
         if (rows.isEmpty()) lines.add(new Line(UiText.tr("No matching items"),"",GRAY,GRAY));
         lines.addAll(inventorySummary);
@@ -111,9 +115,10 @@ public final class ProfitTrackerHud {
 
     private static List<Line> summary(double total,double rate,long elapsed,boolean paused,boolean npcPrices,double purse) {
         var lines=new ArrayList<Line>(5);
-        if (purse!=0) lines.add(new Line(UiText.tr("Purse Change"),(purse>0 ? "+" : "")+coins(purse),GRAY,purse<0 ? RED : GREEN));
-        lines.add(new Line(UiText.tr("Session Profit"),coins(total),GRAY,total<0 ? RED : GREEN));
-        if (Double.isFinite(rate)) lines.add(new Line(UiText.tr("Profit Per Hour"),coins(rate),GRAY,rate<0 ? RED : GOLD));
+        if (purse!=0) lines.add(new Line(UiText.tr("Purse Change"),(purse>0 ? "+" : "")+coins(purse),
+            YELLOW,purse<0 ? RED : GREEN,PURSE_ROW,"",0,YELLOW));
+        lines.add(new Line(UiText.tr("Session Profit"),coins(total),YELLOW,total<0 ? RED : GREEN));
+        if (Double.isFinite(rate)) lines.add(new Line(UiText.tr("Profit Per Hour"),coins(rate),YELLOW,rate<0 ? RED : GOLD));
         if (npcPrices) lines.add(new Line(UiText.tr("Price Source"),UiText.tr("NPC"),GRAY,YELLOW));
         lines.add(new Line(UiText.tr("Total Uptime"),formatUptime(elapsed),YELLOW,AQUA,
             paused ? " "+UiText.tr("(Paused)") : ""));
@@ -207,14 +212,15 @@ public final class ProfitTrackerHud {
                     if (!line.status().isEmpty()) g.text(font,line.status(),statusX+1,y+1,shadowColor,false);
                 }
                 boolean hidden=line.hidden();
-                boolean recent=!hidden && line.itemId()!=null && ProfitTracker.recentlyGained(line.itemId(),now);
+                boolean item=line.quantityLength()>0;
+                boolean recent=!hidden && item && ProfitTracker.recentlyGained(line.itemId(),now);
                 int labelColor=hidden ? 0xFF808080 : line.labelColor();
                 int valueColor=hidden ? 0xFF808080 : recent && line.valueColor()==GOLD ? GREEN : line.valueColor();
-                if (recent) {
+                if (item && !hidden) {
                     int end=Math.min(line.quantityLength(),label.length());
                     String quantity=label.substring(0,end);
-                    g.text(font,quantity,X,y,HudLayout.tint(GREEN),shadow);
-                    g.text(font,label.substring(end),X+font.width(quantity),y,HudLayout.tint(labelColor),shadow);
+                    g.text(font,quantity,X,y,HudLayout.tint(recent ? GREEN : labelColor),shadow);
+                    g.text(font,label.substring(end),X+font.width(quantity),y,HudLayout.tint(line.nameColor()),shadow);
                 } else g.text(font,label,X,y,HudLayout.tint(labelColor),shadow);
                 g.text(font,line.value(),valueX,y,HudLayout.tint(valueColor),shadow);
                 if (!line.status().isEmpty()) g.text(font,line.status(),statusX,y,HudLayout.tint(RED),shadow);
@@ -294,6 +300,9 @@ public final class ProfitTrackerHud {
         private Display drawnDisplay;
         private HudLayout.Options drawnOptions;
         private boolean leftPressed, rightPressed, confirmReset;
+        private HudEditTarget.Bounds scrollTrack;
+        private boolean draggingScrollbar;
+        private int scrollbarGrabOffset;
 
         public InventoryControls(Screen parent) {
             this.client=Minecraft.getInstance(); this.parent=parent;
@@ -315,13 +324,21 @@ public final class ProfitTrackerHud {
             var display=currentDisplay;
             var hud = ProfitTracker.visible() ? visibleBounds(display) : null;
             drawnDisplay=hud==null ? null : display;
-            if (hud == null) { panel=null; confirmReset=false; unfocusSearch(); return; }
+            scrollTrack=null;
+            if (hud == null) { panel=null; draggingScrollbar=false; confirmReset=false; unfocusSearch(); return; }
             drawnOptions=options();
+            if (results.size()>ITEMS_SHOWN) {
+                int rowHeight=Math.max(1,Math.round(display.step()*drawnOptions.scale()));
+                int xTrack=Math.min(parent.width-7,hud.x()+hud.width()+3);
+                scrollTrack=new HudEditTarget.Bounds(xTrack,hud.y()+rowHeight,5,rowHeight*ITEMS_SHOWN);
+            } else draggingScrollbar=false;
             g.nextStratum();
-            if (!hud.hit(x,y) && !(panel != null && panel.hit(x,y)) && !search.isFocused()) {
+            boolean overScrollbar=scrollTrack!=null && scrollTrack.hit(x,y);
+            if (!hud.hit(x,y) && !overScrollbar && !draggingScrollbar && !(panel != null && panel.hit(x,y)) && !search.isFocused()) {
                 panel=null;
                 confirmReset=false;
                 ProfitTrackerHud.draw(g,display,drawnOptions);
+                drawScrollbar(g,false);
                 return;
             }
 
@@ -340,7 +357,7 @@ public final class ProfitTrackerHud {
             int top = below+panelHeight <= height || height-below >= hud.y() ? below : hud.y()-panelHeight;
             top = Math.clamp(top,0,Math.max(0,height-panelHeight));
             panel = new HudEditTarget.Bounds(left,top,panelWidth,panelHeight);
-            int hovered=panel.hit(x,y) ? -1 : itemIndex(display,drawnOptions,x,y);
+            int hovered=panel.hit(x,y) || overScrollbar || draggingScrollbar ? -1 : itemIndex(display,drawnOptions,x,y);
             ProfitTrackerHud.draw(g,display,drawnOptions,hovered);
             g.fill(left,top,left+panelWidth,top+panelHeight,0xB0141210);
             search.setX(left+5);
@@ -371,11 +388,16 @@ public final class ProfitTrackerHud {
                 g.text(font,choice,at,rowY+2,YELLOW,true);
                 g.text(font,"]",at+font.width(choice),rowY+2,GREEN,true);
             }
+            drawScrollbar(g,overScrollbar || draggingScrollbar);
             if (hovered>=0) {
                 var line=display.lines().get(hovered);
+                boolean purse=PURSE_ROW.equals(line.itemId());
                 g.setTooltipForNextFrame(font,List.of(
-                    UiText.component(line.hidden() ? "Left click to show item" : "Left click to hide item").getVisualOrderText(),
-                    UiText.component("Right click or Ctrl + click to remove from this session").getVisualOrderText()),
+                    UiText.component(purse
+                        ? line.hidden() ? "Left click to show purse change" : "Left click to hide purse change"
+                        : line.hidden() ? "Left click to show item" : "Left click to hide item").getVisualOrderText(),
+                    UiText.component(purse ? "Right click or Ctrl + click to clear purse change"
+                        : "Right click or Ctrl + click to remove from this session").getVisualOrderText()),
                     DefaultTooltipPositioner.INSTANCE,x,y,true);
             }
         }
@@ -386,6 +408,15 @@ public final class ProfitTrackerHud {
             var display=drawnDisplay;
             if ((!left && !right) || display==null || !ProfitTracker.visible() || visibleBounds(inventory)==null) return false;
             double x=event.x(), y=event.y();
+            if (left && scrollTrack!=null && scrollTrack.hit(x,y)) {
+                var bar=scrollbar();
+                int thumb=bar.thumbStart(offset);
+                scrollbarGrabOffset=y>=thumb && y<thumb+bar.thumbLength() ? (int)y-thumb : bar.thumbLength()/2;
+                draggingScrollbar=true;
+                leftPressed=true;
+                setOffset(bar.offsetAtPointer(y,scrollbarGrabOffset));
+                return true;
+            }
             if (left && panel!=null && search.isMouseOver(x,y)) {
                 confirmReset=false;
                 parent.setFocused(search);
@@ -414,7 +445,10 @@ public final class ProfitTrackerHud {
                 int index=itemIndex(display,drawnOptions,x,y);
                 if (index<0) return false;
                 String id=display.lines().get(index).itemId();
-                if (right || event.hasControlDown()) ProfitTracker.remove(id);
+                if (right || event.hasControlDown()) {
+                    if (PURSE_ROW.equals(id)) ProfitTracker.removePurse();
+                    else ProfitTracker.remove(id);
+                }
                 else {
                     if (!hiddenItems.add(id)) hiddenItems.remove(id);
                     ProfitTracker.refreshHud();
@@ -428,11 +462,11 @@ public final class ProfitTrackerHud {
         public boolean scroll(double x,double y,double vertical) {
             if (vertical==0 || !ProfitTracker.visible() || drawnDisplay==null) return false;
             var hud=visibleBounds(drawnDisplay);
-            if (hud==null || (!hud.hit(x,y) && (panel==null || !panel.hit(x,y)))) return false;
+            if (hud==null || (!hud.hit(x,y) && (panel==null || !panel.hit(x,y))
+                    && (scrollTrack==null || !scrollTrack.hit(x,y)))) return false;
             refreshResults();
             if (results.size()<=ITEMS_SHOWN) return false;
-            offset=Math.clamp(offset-(int)Math.signum(vertical),0,results.size()-ITEMS_SHOWN);
-            layoutResults();
+            setOffset(offset-(int)Math.signum(vertical));
             return true;
         }
 
@@ -471,13 +505,40 @@ public final class ProfitTrackerHud {
             currentDisplay=inventory==null ? null : offset==0 && results==source ? inventory : layout(itemLines(results,offset));
         }
 
+        private ScrollBarLayout scrollbar() {
+            return ScrollBarLayout.of(scrollTrack.y(),scrollTrack.height(),ITEMS_SHOWN,results.size(),results.size()-ITEMS_SHOWN);
+        }
+
+        private void drawScrollbar(GuiGraphicsExtractor g,boolean active) {
+            var track=scrollTrack;
+            if (track==null) return;
+            var bar=scrollbar();
+            int thumb=bar.thumbStart(offset);
+            g.fill(track.x(),track.y(),track.x()+track.width(),track.y()+track.height(),0xB0141210);
+            g.fill(track.x(),thumb,track.x()+track.width(),thumb+bar.thumbLength(),active ? 0xFFF2E3FF : 0xFFB8A3DD);
+        }
+
+        private void setOffset(int next) {
+            offset=Math.clamp(next,0,Math.max(0,results.size()-ITEMS_SHOWN));
+            layoutResults();
+        }
+
+        public boolean drag(MouseButtonEvent event) {
+            if (event.button()==ClientInput.MOUSE_LEFT && draggingScrollbar && scrollTrack!=null)
+                setOffset(scrollbar().offsetAtPointer(event.y(),scrollbarGrabOffset));
+            return dragging(event.button());
+        }
+
         public boolean dragging(int button) {
             return button==ClientInput.MOUSE_LEFT ? leftPressed : button==ClientInput.MOUSE_RIGHT && rightPressed;
         }
 
         public boolean release(int button) {
             boolean handled=dragging(button);
-            if (button==ClientInput.MOUSE_LEFT) leftPressed=false;
+            if (button==ClientInput.MOUSE_LEFT) {
+                leftPressed=false;
+                draggingScrollbar=false;
+            }
             if (button==ClientInput.MOUSE_RIGHT) rightPressed=false;
             return handled;
         }

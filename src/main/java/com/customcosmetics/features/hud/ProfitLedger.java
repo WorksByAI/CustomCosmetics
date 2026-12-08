@@ -151,23 +151,35 @@ final class ProfitLedger {
     private boolean compact(Change output,Map<String,List<Change>> removed,long now) {
         double before=quantity(output.id,true,true);
         boolean converted = false;
-        double ratio = 1;
+        long ratio = 1;
         var item = ProfitCatalog.item(output.id);
         for (int depth=0; depth<6 && item!=null && item.ingredient()!=null && output.remaining>0; depth++) {
             ratio*=item.units();
             String ingredient=item.ingredient();
-            for (var input : removed.getOrDefault(ingredient,List.of()).reversed()) {
-                double units=Math.min(output.remaining,input.remaining/ratio);
-                if (units<=0) continue;
-                double sourceUnits=units*ratio;
-                double tracked=take(input.source,ingredient,sourceUnits);
-                tracked+=take(input.source==Source.SACK ? Source.INVENTORY : Source.SACK,ingredient,sourceUnits-tracked);
-                double alreadyCredited=Math.min(units,output.credited);
-                output.credited-=alreadyCredited;
-                output.remaining-=units;
-                input.remaining-=sourceUnits;
-                adjust(output.source,output.id,tracked/ratio-alreadyCredited);
-                converted |= tracked>0;
+            var inputs=removed.getOrDefault(ingredient,List.of()).reversed();
+            long observed=inputs.stream().mapToLong(input->(long)input.remaining).sum();
+            long delivered=Math.min((long)output.remaining,observed/ratio);
+            if (delivered>0) {
+                long available=(long)(count(Source.SACK,ingredient)+count(Source.INVENTORY,ingredient));
+                long convertedItems=Math.min(delivered,available/ratio);
+                long consumed=delivered*ratio;
+                double trackedToConsume=convertedItems*ratio;
+                // Only move tracked raw items when the delivered output accounts for a whole recipe.
+                for (var input : inputs) {
+                    long used=Math.min(consumed,(long)input.remaining);
+                    input.remaining-=used;
+                    consumed-=used;
+                    double target=Math.min(used,trackedToConsume);
+                    double taken=take(input.source,ingredient,target);
+                    taken+=take(input.source==Source.SACK ? Source.INVENTORY : Source.SACK,ingredient,target-taken);
+                    trackedToConsume-=taken;
+                    if (consumed==0) break;
+                }
+                double alreadyCredited=Math.min(delivered,output.credited);
+                output.credited+=convertedItems-alreadyCredited;
+                output.remaining-=delivered;
+                adjust(output.source,output.id,convertedItems-alreadyCredited);
+                converted|=convertedItems>0;
             }
             item=ProfitCatalog.item(ingredient);
         }

@@ -37,8 +37,8 @@ abstract class ProfitTrackerInventoryMixin implements ProfitTrackerHud.Inventory
         return csb$miningControls != null && csb$miningControls.click(event);
     }
 
-    @Override public boolean csb$miningProfitDragging(int button) {
-        return csb$miningControls != null && csb$miningControls.dragging(button);
+    @Override public boolean csb$miningProfitDragging(MouseButtonEvent event) {
+        return csb$miningControls != null && csb$miningControls.drag(event);
     }
 
     @Override public boolean csb$miningProfitRelease(int button) {

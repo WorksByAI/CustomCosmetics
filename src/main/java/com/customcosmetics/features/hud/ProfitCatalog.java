@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.hud;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.StringDecomposer;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -22,6 +26,10 @@ public final class ProfitCatalog {
     private static final class Index { static final Catalog CATALOG = load(); }
     // Encountered items extend the bundled snapshot. They are accessed only by the client thread.
     private static final Map<String,Item> OBSERVED = new HashMap<>();
+    private static final Map<String,Integer> OBSERVED_RARITY=new HashMap<>();
+    private static final Set<Integer> RARITY_RGB=Set.of(0xFFFFFF,0x55FF55,0x5555FF,0xAA00AA,0xFFAA00,
+        0xFF55FF,0x55FFFF,0xFF5555,0xAA0000);
+    private static final class Rarities { static final Map<String,Integer> COLORS=loadRarities(); }
     static final Pattern LEGACY = Pattern.compile("§.");
     private static final Pattern LINE = Pattern.compile("^\\s*([+-])([0-9][0-9,]{0,11})\\s+(.{1,160}?)\\s+\\(([^()]*)\\)\\s*$");
     private ProfitCatalog() {}
@@ -40,6 +48,27 @@ public final class ProfitCatalog {
         var all = new LinkedHashMap<>(Index.CATALOG.items());
         all.putAll(OBSERVED);
         return all.values();
+    }
+
+    static int rarityColor(String id,int fallback) {
+        int color=Rarities.COLORS.getOrDefault(id,OBSERVED_RARITY.getOrDefault(id,fallback));
+        return 0xFF000000|color;
+    }
+
+    static void observeRarity(String id,Component text,String name) {
+        if (Rarities.COLORS.containsKey(id) || OBSERVED_RARITY.containsKey(id) || OBSERVED_RARITY.size()>=2048) return;
+        int start=StringDecomposer.getPlainText(text).indexOf(name);
+        if (start<0) return;
+        int[] offset={0};
+        StringDecomposer.iterateFormatted(text,Style.EMPTY,(index,style,codePoint)->{
+            if (offset[0]>=start) {
+                var tint=style.getColor();
+                if (tint!=null && RARITY_RGB.contains(tint.getValue())) OBSERVED_RARITY.put(id,tint.getValue());
+                return false;
+            }
+            offset[0]+=Character.charCount(codePoint);
+            return true;
+        });
     }
 
     static void observe(String id, String name, Set<Category> categories) {
@@ -154,6 +183,22 @@ public final class ProfitCatalog {
             }
         } catch (IOException error) { throw new UncheckedIOException(error); }
         return new Catalog(Collections.unmodifiableMap(items),Map.copyOf(names));
+    }
+
+    private static Map<String,Integer> loadRarities() {
+        var colors=new HashMap<String,Integer>();
+        try (var reader=new BufferedReader(new InputStreamReader(Objects.requireNonNull(ProfitCatalog.class
+                .getResourceAsStream("/assets/customcosmetics/gameplay/profit-rarity.txt")),StandardCharsets.UTF_8))) {
+            for (String line; (line=reader.readLine())!=null;) {
+                int separator=line.indexOf('\t');
+                if (line.startsWith("#") || separator<1 || separator+2!=line.length()) continue;
+                var format=ChatFormatting.getByCode(line.charAt(separator+1));
+                if (format!=null && format.getColor()!=null) colors.put(line.substring(0,separator),format.getColor());
+            }
+        } catch (IOException error) {
+            throw new UncheckedIOException(error);
+        }
+        return Map.copyOf(colors);
     }
 
     private static boolean present(String value) { return value!=null && !value.isEmpty(); }

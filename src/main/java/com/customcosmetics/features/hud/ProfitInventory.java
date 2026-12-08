@@ -76,7 +76,14 @@ final class ProfitInventory {
         var data=stack.get(DataComponents.CUSTOM_DATA);
         if (data==null) return;
         if (identities.size()>512) identities.clear();
-        var key=identities.computeIfAbsent(data, tag->itemKey(tag.copyTag(),stack));
+        var key=identities.computeIfAbsent(data,tag->{
+            var identity=itemKey(tag.copyTag(),stack);
+            if (identity!=UNKNOWN) {
+                var name=stack.getHoverName();
+                ProfitCatalog.observeRarity(identity.id(),name,name.getString());
+            }
+            return identity;
+        });
         if (key==UNKNOWN) return;
         if (ProfitCatalog.item(key.id())==null) {
             var base=ProfitCatalog.item(key.baseId());

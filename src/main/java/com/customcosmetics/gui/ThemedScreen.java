@@ -36,13 +36,15 @@ public abstract class ThemedScreen extends Screen {
         var active=minecraft.font;
         return active!=null?active:super.font;
     }
+    public boolean keepsHudVisible() { return false; }
     private static Component localizeTitle(Component title){UiLocale.refresh();return UiText.component(title.getString());}
     @Override protected void extractBlurredBackground(GuiGraphicsExtractor graphics) {
         if (ConfigManager.uiBackgroundBlur) super.extractBlurredBackground(graphics);
     }
     @Override public void extractBackground(GuiGraphicsExtractor g,int mx,int my,float dt){
         if(minecraft.level==null)super.extractBackground(g,mx,my,dt);
-        else extractBlurredBackground(g);
+        // The GUI blur also blurs the HUD already submitted beneath the screen.
+        else if (!keepsHudVisible()) extractBlurredBackground(g);
         g.fill(0,0,width,height,ConfigManager.uiGlassTheme ? 0x420B101C : 0x65000000);
     }
 }

@@ -2915,6 +2915,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         } finally { NickRenderUtils.endClickGuiRenderScope();if(opening)g.pose().popMatrix(); }
     }
 
+    @Override public boolean keepsHudVisible() { return true; }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void removed() {
         SESSION.remember(page.name(), scroll);

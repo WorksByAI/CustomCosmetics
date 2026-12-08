@@ -23,6 +23,7 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 
 public final class CheatingConfigScreen extends ThemedScreen implements com.customcosmetics.features.hud.HudManagerPreview {
+    @Override public boolean keepsHudVisible() { return true; }
     private static final int MARGIN = 8;
     private static final int PADDING = 12;
     private static final int CONFIRMATION_HEIGHT = 28;

@@ -260,7 +260,7 @@ class ProfitTrackerTest {
             ConfigManager.miningProfitFullValues=false;
             ConfigManager.profitTrackerFullTotals=true;
             assertEquals("2,364",ProfitTracker.displayQuantity(2364));
-            assertEquals("8.30M",ProfitTracker.displayItemValue(8_300_000));
+            assertEquals("8.3m",ProfitTracker.displayItemValue(8_300_000));
             assertEquals("8,584,923",ProfitTracker.displayTotalValue(8_584_923));
 
             ConfigManager.profitTrackerCompactQuantities=true;
@@ -269,12 +269,33 @@ class ProfitTrackerTest {
             assertEquals("2.36K",ProfitTracker.displayQuantity(2364));
             assertEquals("0.125",ProfitTracker.displayQuantity(.125));
             assertEquals("8,300,000",ProfitTracker.displayItemValue(8_300_000));
-            assertEquals("8.58M",ProfitTracker.displayTotalValue(8_584_923));
+            assertEquals("8.6m",ProfitTracker.displayTotalValue(8_584_923));
         } finally {
             ConfigManager.profitTrackerCompactQuantities=quantities;
             ConfigManager.miningProfitFullValues=itemValues;
             ConfigManager.profitTrackerFullTotals=totals;
         }
+    }
+
+    @Test void coinAbbreviationsUseLowercaseUnitsAndTheirOwnPrecision() {
+        assertEquals("12k",ProfitTracker.compactCoins(12_348));
+        assertEquals("1.0m",ProfitTracker.compactCoins(999_500));
+        assertEquals("4.1m",ProfitTracker.compactCoins(4_149_000));
+        assertEquals("-1.25b",ProfitTracker.compactCoins(-1_250_000_000));
+        assertEquals("1.00b",ProfitTracker.compactCoins(999_950_000));
+    }
+
+    @Test void clearingPurseProfitKeepsTheObservedBalance() {
+        var purse=new ProfitPurse();
+        purse.observe(BigDecimal.valueOf(1_000),1_000);
+        purse.observe(BigDecimal.valueOf(1_100),2_000);
+        purse.observe(BigDecimal.valueOf(1_100),3_500);
+        assertEquals(100,purse.total());
+        purse.clearTotal();
+        assertEquals(0,purse.total());
+        purse.observe(BigDecimal.valueOf(1_120),4_000);
+        assertTrue(purse.observe(BigDecimal.valueOf(1_120),5_500));
+        assertEquals(20,purse.total());
     }
 
     @Test void carriesInventoryCreditAcrossDepositsWithoutAddingASackCredit() {
@@ -319,6 +340,30 @@ class ProfitTrackerTest {
         ledger.record(SACK,Map.of("MITHRIL_ORE",-160L,"ENCHANTED_MITHRIL",1L),3000,true);
         assertEquals(1,ledger.count(SACK,"ENCHANTED_MITHRIL"));
         assertEquals(0,ledger.count(SACK,"MITHRIL_ORE"));
+    }
+
+    @Test void compactionPreservesRawRemaindersUntilWholeSackOutputsAreReported() {
+        var ledger=new ProfitLedger();
+        ledger.record(INVENTORY,Map.of("COBBLESTONE",2643L),1_000,true);
+        ledger.record(INVENTORY,Map.of("COBBLESTONE",-2720L),2_000,false);
+        assertEquals(2643,ledger.quantity("COBBLESTONE",true,true));
+        assertEquals(0,ledger.quantity("ENCHANTED_COBBLESTONE",true,true));
+
+        ledger.record(SACK,Map.of("ENCHANTED_COBBLESTONE",17L),3_000,false);
+        assertEquals(16,ledger.quantity("ENCHANTED_COBBLESTONE",true,true));
+        assertEquals(83,ledger.quantity("COBBLESTONE",true,true));
+    }
+
+    @Test void compactionWaitsForEnoughInputChangesToMatchAWholeRecipe() {
+        var ledger=new ProfitLedger();
+        ledger.record(INVENTORY,Map.of("COBBLESTONE",161L),1_000,true);
+        ledger.record(INVENTORY,Map.of("COBBLESTONE",-70L),1_100,false);
+        ledger.record(SACK,Map.of("ENCHANTED_COBBLESTONE",1L),1_200,false);
+        assertEquals(161,ledger.quantity("COBBLESTONE",true,true));
+        assertEquals(0,ledger.quantity("ENCHANTED_COBBLESTONE",true,true));
+        ledger.record(INVENTORY,Map.of("COBBLESTONE",-90L),1_300,false);
+        assertEquals(1,ledger.quantity("ENCHANTED_COBBLESTONE",true,true));
+        assertEquals(1,ledger.quantity("COBBLESTONE",true,true));
     }
 
     @Test void prefersInstantSellThenAuctionLowestBinAndSupportsLegacyIds() {

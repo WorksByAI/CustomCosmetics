@@ -78,6 +78,12 @@ final class ProfitPurse {
 
     double total() { return total.doubleValue(); }
 
+    void clearTotal() {
+        pending=BigDecimal.ZERO;
+        readyAt=0;
+        total=BigDecimal.ZERO;
+    }
+
     void rebase() {
         previous=null;
         pending=BigDecimal.ZERO;
@@ -87,6 +93,6 @@ final class ProfitPurse {
 
     void reset() {
         rebase();
-        total=BigDecimal.ZERO;
+        clearTotal();
     }
 }
