@@ -33,7 +33,6 @@ import com.customcosmetics.dungeon.utils.skyblock.player.PlayerUtils
 import com.customcosmetics.dungeon.utils.skyblock.player.PlayerUtils.eyePosition
 import com.customcosmetics.dungeon.utils.skyblock.player.SwapManager
 import com.customcosmetics.dungeon.utils.skyblock.player.interact.AuraManager
-import com.customcosmetics.dungeon.utils.ui.textPair
 
 /*
  * TODO:
@@ -45,18 +44,6 @@ object DungeonBreaker : Module(
     "Dungeon Breaker",
     area = Island.Dungeon
 ) {
-    @Suppress("unused")
-    private val chargesHud by textHud("Charges display") {
-        visibleIf { mc.player?.mainHandItem?.skyblockId == "DUNGEONBREAKER" }
-        textPair(
-            string = "Charges:",
-            supplier = { mc.player?.mainHandItem?.let(::getBreakerCharges) ?: 0 },
-            labelColour = colour,
-            shadow = shadow,
-            font = font
-        )
-    }.setting()
-
     private val disableInInventory by switch("Disable in inventory", desc = "Prevents dungeon breaker from working while inside of an inventory.")
     private val preventMineSecrets by switch("Prevent mine secrets", desc = "Prevents Dungeon Breaker from mining protected blocks, except Redstone Keys and boss levers or stone buttons.")
     private val preventMineWithoutCharges by switch("Prevent mine without charges", desc = "Prevents mining blocks with Dungeon Breaker while it has no charges left.")
