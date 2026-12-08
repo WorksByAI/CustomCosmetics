@@ -27,7 +27,7 @@ final class ProfitLedger {
 
     record RewardMatch(double matched,boolean gained) {}
 
-    RewardMatch confirmDungeonReward(ProfitDungeonRewards.Reward reward,double quantity,long since) {
+    RewardMatch confirmReward(ProfitDropReceipts.Reward reward,double quantity,long since,boolean dungeon) {
         double matched=0;
         boolean gained=false;
         for (var changes=recent.descendingIterator();changes.hasNext() && matched<quantity;) {
@@ -39,7 +39,7 @@ final class ProfitLedger {
             double credit=Math.max(0,units-Math.max(0,change.credited-change.confirmedReward));
             change.confirmedReward+=units;
             matched+=units;
-            ProfitCatalog.markDungeonReward(change.id);
+            if (dungeon) ProfitCatalog.markDungeonReward(change.id);
             if (credit>0) {
                 change.credited+=credit;
                 adjust(Source.INVENTORY,change.id,credit);
