@@ -44,6 +44,15 @@ public final class ProfitCatalog {
             OBSERVED.put(id,new Item(id,name,0,categories,null,0,false));
     }
 
+    static void markDungeonReward(String id) {
+        var item=item(id);
+        if (item==null || item.categories().contains(Category.DUNGEONS)) return;
+        var categories=EnumSet.of(Category.DUNGEONS);
+        categories.addAll(item.categories());
+        categories.remove(Category.OTHER);
+        OBSERVED.put(id,new Item(id,item.name(),item.npc(),Set.copyOf(categories),item.ingredient(),item.units(),item.sack()));
+    }
+
     static Map<String,Long> changes(Collection<String> hoverLines) {
         var result = new LinkedHashMap<String,Long>();
         for (String tooltip : new LinkedHashSet<>(hoverLines)) {

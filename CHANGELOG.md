@@ -23,6 +23,7 @@
 - bug fix: Show full HUD names, positions and scales in HUD Manager hover tooltips.
 - bug fix: Remove the Dungeon Breaker charge display, quiz timer and Wither Cloak HUD settings.
 - bug fix: Exclude container withdrawals from inventory profit, including when the menu closes between samples.
+- bug fix: Count confirmed dungeon chest loot and show full item quantities in Profit Tracker.
 
 ## 3.4.1
 

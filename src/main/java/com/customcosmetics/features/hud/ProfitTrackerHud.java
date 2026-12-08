@@ -97,7 +97,7 @@ public final class ProfitTrackerHud {
     private static List<Line> itemLines(List<ProfitTracker.Row> rows,int offset) {
         var lines=new ArrayList<Line>(ITEMS_SHOWN+inventorySummary.size());
         for (var row : rows.subList(offset,Math.min(offset+ITEMS_SHOWN,rows.size()))) {
-            lines.add(new Line(value(row.quantity())+"x "+row.item().name(),
+            lines.add(new Line(ProfitTracker.quantity(row.quantity())+"x "+row.item().name(),
                 row.priced() ? value(row.value()) : UiText.tr("Unpriced"),GRAY,row.priced() ? GOLD : GRAY,row.item().id()));
         }
         if (rows.isEmpty()) lines.add(new Line(UiText.tr("No matching items"),"",GRAY,GRAY));

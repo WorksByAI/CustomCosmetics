@@ -14,7 +14,7 @@ final class ProfitLedger {
         final String id;
         final long time;
         final boolean added;
-        double remaining, credited;
+        double remaining, credited, confirmedReward;
 
         Change(Source source,String id,long delta,long time) {
             this.source=source; this.id=id; this.time=time; added=delta>0;
@@ -24,6 +24,30 @@ final class ProfitLedger {
 
     private final Map<String,Double> sack = new HashMap<>(), inventory = new HashMap<>();
     private final Deque<Change> recent = new ArrayDeque<>();
+
+    record RewardMatch(double matched,boolean gained) {}
+
+    RewardMatch confirmDungeonReward(ProfitDungeonRewards.Reward reward,double quantity,long since) {
+        double matched=0;
+        boolean gained=false;
+        for (var changes=recent.descendingIterator();changes.hasNext() && matched<quantity;) {
+            var change=changes.next();
+            if (change.time<since) break;
+            if (change.source!=Source.INVENTORY || !change.added || change.remaining<=change.confirmedReward
+                    || !reward.matches(change.id)) continue;
+            double units=Math.min(quantity-matched,change.remaining-change.confirmedReward);
+            double credit=Math.max(0,units-Math.max(0,change.credited-change.confirmedReward));
+            change.confirmedReward+=units;
+            matched+=units;
+            ProfitCatalog.markDungeonReward(change.id);
+            if (credit>0) {
+                change.credited+=credit;
+                adjust(Source.INVENTORY,change.id,credit);
+                gained=true;
+            }
+        }
+        return new RewardMatch(matched,gained);
+    }
 
     boolean record(Source source,Map<String,Long> changes,long now,boolean acceptUnmatched) {
         expire(now);

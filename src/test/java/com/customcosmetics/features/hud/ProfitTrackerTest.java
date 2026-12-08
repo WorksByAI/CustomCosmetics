@@ -48,6 +48,43 @@ class ProfitTrackerTest {
         assertEquals(1,ledger.count(INVENTORY,"WOLF_TOOTH"));
     }
 
+    @Test void confirmsOnlyListedRewardsWithActualInventoryGainsInEitherOrder() {
+        var receipts=new ProfitDungeonRewards();
+        var ledger=new ProfitLedger();
+        ledger.record(INVENTORY,Map.of("FUMING_POTATO_BOOK",2L,"DARK_CLAYMORE",1L),1_900,false);
+        assertFalse(receipts.read("    Fuming Potato Book",1_910));
+        assertTrue(receipts.read("  OBSIDIAN CHEST REWARDS\n    RARE REWARD! Fuming Potato Book",2_000));
+        assertTrue(receipts.reconcile(ledger,2_000));
+        assertEquals(1,ledger.count(INVENTORY,"FUMING_POTATO_BOOK"));
+        assertEquals(0,ledger.count(INVENTORY,"DARK_CLAYMORE"));
+        assertTrue(receipts.read("    Enchanted Book (Last Stand I)",2_020));
+        assertFalse(receipts.reconcile(ledger,2_025));
+        ledger.record(INVENTORY,Map.of("ENCHANTMENT_ULTIMATE_LAST_STAND_1",1L),2_100,false);
+        assertTrue(receipts.reconcile(ledger,2_100));
+        assertEquals(1,ledger.count(INVENTORY,"ENCHANTMENT_ULTIMATE_LAST_STAND_1"));
+        assertFalse(receipts.reconcile(ledger,2_150));
+    }
+
+    @Test void aReceiptDoesNotDuplicateAnAlreadyCountedOrExpiredItem() {
+        var receipts=new ProfitDungeonRewards();
+        var ledger=new ProfitLedger();
+        receipts.read("WOOD CHEST REWARDS\n    Fuming Potato Book",1_000);
+        ledger.record(INVENTORY,Map.of("FUMING_POTATO_BOOK",1L),1_100,true);
+        assertFalse(receipts.reconcile(ledger,1_140));
+        ledger.record(INVENTORY,Map.of("FUMING_POTATO_BOOK",1L),1_300,false);
+        assertFalse(receipts.reconcile(ledger,1_300));
+        receipts.read("WOOD CHEST REWARDS\n    Dark Claymore",2_000);
+        ledger.record(INVENTORY,Map.of("DARK_CLAYMORE",1L),5_001,false);
+        assertFalse(receipts.reconcile(ledger,5_001));
+        assertEquals(1,ledger.count(INVENTORY,"FUMING_POTATO_BOOK"));
+        assertEquals(0,ledger.count(INVENTORY,"DARK_CLAYMORE"));
+    }
+
+    @Test void itemQuantitiesAreNeverAbbreviated() {
+        assertEquals("2,364",ProfitTracker.quantity(2364));
+        assertEquals("2,364.125",ProfitTracker.quantity(2364.125));
+    }
+
     @Test void carriesInventoryCreditAcrossDepositsWithoutAddingASackCredit() {
         var ledger=new ProfitLedger();
         ledger.record(INVENTORY,Map.of("CARROT_ITEM",160L),1000,true);

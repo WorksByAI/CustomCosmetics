@@ -28,6 +28,7 @@ public final class ProfitTracker {
     public record Row(ProfitCatalog.Item item, double quantity, double value, boolean priced) {}
     private static final ProfitLedger LEDGER = new ProfitLedger();
     private static final ProfitInventory INVENTORY = new ProfitInventory();
+    private static final ProfitDungeonRewards DUNGEON_REWARDS = new ProfitDungeonRewards();
     private static final ProfitUptime UPTIME = new ProfitUptime();
     private static ProfitMarket.Snapshot bazaar = ProfitMarket.Snapshot.EMPTY, auction = ProfitMarket.Snapshot.EMPTY;
     private static long ignoreSacksUntil, nextBazaar, nextAuction, nextHud;
@@ -39,9 +40,11 @@ public final class ProfitTracker {
     public static void init() {
         toggleHud=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.customcosmetics.profit_tracker_hud",
             InputConstants.UNKNOWN.getValue(),KeyMapping.Category.register(Identifier.fromNamespaceAndPath("customcosmetics","profit_tracker"))));
-        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay && enabled() && active) readMessage(message);
-            return true;
+        });
+        ClientReceiveMessageEvents.GAME_CANCELED.register((message, overlay) -> {
+            if (!overlay && enabled() && active) readMessage(message);
         });
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
             Identifier.fromNamespaceAndPath("customcosmetics","profit_tracker"), (graphics, tick) -> {
@@ -102,7 +105,10 @@ public final class ProfitTracker {
                 ignoreSacksUntil=now+35_000;
         }
         var batch=INVENTORY.sample(client,now);
-        if (batch!=null) record(ProfitLedger.Source.INVENTORY,batch.changes(),now,batch.acceptsPickups());
+        if (batch!=null) {
+            record(ProfitLedger.Source.INVENTORY,batch.changes(),now,batch.acceptsPickups());
+            confirmDungeonRewards(now);
+        }
         if (dirty || now >= nextHud) {
             updateHud(now);
             nextHud = now + 1_000;
@@ -136,6 +142,8 @@ public final class ProfitTracker {
     private static void readMessage(Component message) {
         String text = message.getString();
         long now = System.currentTimeMillis();
+        resetIfIdle(now);
+        if (ConfigManager.profitTrackerInventoryDrops && DUNGEON_REWARDS.read(text,now)) confirmDungeonRewards(now);
         if (text.startsWith("You Supercrafted ")) { INVENTORY.suppressCraftOutputs(now); return; }
         if (text.equals("You have successfully transferred your items from this stash to your sacks!")) {
             ignoreSacksUntil=now+35_000;
@@ -147,8 +155,14 @@ public final class ProfitTracker {
             if (style.getHoverEvent() instanceof HoverEvent.ShowText details) hover.add(details.value().getString());
             return Optional.empty();
         },Style.EMPTY);
-        resetIfIdle(now);
         record(ProfitLedger.Source.SACK,ProfitCatalog.changes(hover),now,now>=ignoreSacksUntil && !INVENTORY.craftingRecently(now));
+    }
+
+    private static void confirmDungeonRewards(long now) {
+        if (ConfigManager.profitTrackerInventoryDrops && DUNGEON_REWARDS.reconcile(LEDGER,now)) {
+            UPTIME.gain(now,idleMillis());
+            dirty=true;
+        }
     }
 
     private static void record(ProfitLedger.Source source,Map<String,Long> deltas,long now,boolean acceptsPickups) {
@@ -192,6 +206,7 @@ public final class ProfitTracker {
     }
     public static void reset() {
         LEDGER.clear();
+        DUNGEON_REWARDS.reset();
         UPTIME.reset();
         ignoreSacksUntil=0;
         ProfitTrackerHud.reset();
@@ -270,6 +285,11 @@ public final class ProfitTracker {
         if (value >= 1_000_000) return String.format(Locale.ROOT,"%.2fM",value/1_000_000);
         if (value >= 1_000) return String.format(Locale.ROOT,"%.2fK",value/1_000);
         return value == Math.rint(value) ? Long.toString((long)value) : String.format(Locale.ROOT,"%.2f",value);
+    }
+
+    public static String quantity(double value) {
+        if (value==Math.rint(value)) return String.format(Locale.ROOT,"%,.0f",value);
+        return String.format(Locale.ROOT,"%,.8f",value).replaceFirst("\\.?0+$","");
     }
 
 }
