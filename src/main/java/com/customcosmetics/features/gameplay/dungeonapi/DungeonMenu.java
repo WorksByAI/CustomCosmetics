@@ -33,6 +33,7 @@ public interface DungeonMenu {
         float scale();
         void setScale(float scale);
         void move(int x,int y,int width,int height);
+        void reset();
     }
     record HudRectangle(int x,int y,int width,int height) {}
     void save();

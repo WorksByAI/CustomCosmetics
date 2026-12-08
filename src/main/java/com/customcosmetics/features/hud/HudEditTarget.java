@@ -15,6 +15,7 @@ public interface HudEditTarget {
     float scale();
     void move(int x,int y,int width,int height);
     void scale(double scroll);
+    default void reset() {}
     default void save() {}
     default void draw(GuiGraphicsExtractor graphics) {}
     default boolean hasPreview() { return false; }

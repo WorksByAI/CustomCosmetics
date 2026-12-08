@@ -10,8 +10,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import java.util.ArrayList;
 import java.util.List;
 
-final class GameplayHudTargets {
+public final class GameplayHudTargets {
     private GameplayHudTargets() {}
+    public static void init() {
+        HudLayoutEditor.installModuleSupport(GameplayHudTargets::entries,parent -> new CheatingConfigScreen(parent,true));
+    }
 
     static List<HudEditTarget> entries() {
         var result=new ArrayList<HudEditTarget>();
@@ -36,6 +39,7 @@ final class GameplayHudTargets {
             hud.setScale(Math.clamp(Math.round((scale()+Math.signum(amount)*.1)*10)/10f,.3f,5f));
         }
         public void save() { menu.save(); }
+        public void reset() { hud.reset(); }
     }
     private record MapTarget(DungeonMenu menu,DungeonMenu.HollowsHud map) implements HudEditTarget {
         public String name() { return "Crystal Hollows Map"; }
@@ -50,6 +54,7 @@ final class GameplayHudTargets {
             map.setScale(Math.clamp(Math.round((scale()+Math.signum(amount)*.1)*10)/10f,.3f,5f));
         }
         public void save() { menu.save(); }
+        public void reset() { map.reset(); }
         public void draw(GuiGraphicsExtractor graphics) { map.drawPreview(graphics); }
         public boolean hasPreview() { return true; }
     }
@@ -82,6 +87,21 @@ final class GameplayHudTargets {
         public void scale(double amount) {
             if (id==2) ConfigManager.enabledModulesScale=Math.clamp(Math.round((scale()+Math.signum(amount)*.1)*10)/10f,.2f,5f);
             else GameplayFeatures.scaleHud(id,amount);
+        }
+        public void reset() {
+            if (id==2) {
+                ConfigManager.enabledModulesX=.8f; ConfigManager.enabledModulesY=.05f; ConfigManager.enabledModulesScale=1;
+                return;
+            }
+            if (id==0) { ConfigManager.f7HudX=.02f; ConfigManager.f7HudY=.08f; }
+            else { ConfigManager.trevorHudX=.02f; ConfigManager.trevorHudY=.26f; }
+            int slot=id==0 ? 0 : 6;
+            var scales=ConfigManager.gameplayHudScales;
+            if (slot<scales.length) {
+                scales=scales.clone();
+                scales[slot]=0;
+                ConfigManager.gameplayHudScales=scales;
+            }
         }
         public void draw(GuiGraphicsExtractor graphics) {
             if (id==2) EnabledModulesHud.draw(graphics,true);

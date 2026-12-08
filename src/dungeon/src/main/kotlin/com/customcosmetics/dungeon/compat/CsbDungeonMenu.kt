@@ -86,6 +86,12 @@ object CsbDungeonMenu : DungeonMenu {
                     hud.rebuild()
                 }
 
+                override fun reset() {
+                    hud.x.reset()
+                    hud.y.reset()
+                    hud.scale.reset()
+                }
+
                 override fun move(x: Int, y: Int, width: Int, height: Int) {
                     val b = bounds(width,height)
                     val anchor = (hud as? TextHud)?.anchorSetting?.selected

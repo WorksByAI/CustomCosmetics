@@ -1,18 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.gui;
 
-import com.customcosmetics.client.ClientEdition;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.hud.*;
 import com.customcosmetics.features.hud.HudEditTarget.Bounds;
 import com.customcosmetics.features.hud.HudLayout.Element;
 import java.util.*;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 
 public final class HudLayoutEditor extends ThemedScreen implements HudManagerPreview {
+    private record ModuleSupport(Supplier<List<HudEditTarget>> entries, Function<Screen,Screen> styleEditor) {}
+    private static ModuleSupport moduleSupport;
+
+    public static void installModuleSupport(Supplier<List<HudEditTarget>> targets,Function<Screen,Screen> styleEditor) {
+        moduleSupport = new ModuleSupport(targets,styleEditor);
+    }
     private final Screen parent;
     private boolean modules;
     private List<HudEditTarget> general = List.of(), extra = List.of();
@@ -26,26 +33,31 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
     public HudLayoutEditor(Screen parent,boolean modules) {
         super(UiText.component("HUD Manager"));
         this.parent = parent;
-        this.modules = modules && ClientEdition.hasCheating();
+        this.modules = modules && moduleSupport != null;
     }
 
     @Override protected void init() {
         selected.clear(); origins.clear(); anchor = namedSelection = null; selecting = false;
         general = Arrays.stream(Element.values()).filter(e -> HudLayout.available() || e == Element.MINING_PROFIT)
             .map(e -> (HudEditTarget)new VanillaTarget(e)).toList();
-        if (ClientEdition.hasCheating()) extra = GameplayHudTargets.entries();
+        var support = moduleSupport;
+        if (support != null) extra = support.entries().get();
         addRenderableWidget(new PinkUi.Action(8,8,78,21,"5 px Grid",false,
             () -> { ConfigManager.hudLayoutGrid = !ConfigManager.hudLayoutGrid; ConfigManager.requestSave(); })
             .selected(() -> ConfigManager.hudLayoutGrid));
-        if (ClientEdition.hasCheating()) {
+        if (support != null) {
             addRenderableWidget(new PinkUi.Action(90,8,96,21,"Module HUDs",false,() -> {
                 finishHudDrag(); selected.clear(); namedSelection = null; modules = !modules;
             }).selected(() -> modules));
             addRenderableWidget(new PinkUi.Action(8,height-55,106,21,"Module List Style",false,
-                () -> { modules=true; ClientUiAccess.setScreen(minecraft, new CheatingConfigScreen(this,true)); }));
+                () -> { modules=true; ClientUiAccess.setScreen(minecraft, support.styleEditor().apply(this)); }));
         }
         addRenderableWidget(new PinkUi.Action(8,height-30,76,21,"Done",true,this::onClose));
         addRenderableWidget(new PinkUi.Action(88,height-30,84,21,"Next HUD",false,this::nextHud));
+        addRenderableWidget(new PinkUi.Action(Math.max(8,width-92),height-55,84,21,"Reset HUD",false,() -> {
+            for (var target:selected) { target.reset(); target.save(); }
+            ConfigManager.requestSave();
+        }));
     }
 
     @Override public boolean previewsModuleHuds() { return modules; }
@@ -224,5 +236,6 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
             HudLayout.set(element,new HudLayout.Options(o.visible(),o.scale()+(float)Math.signum(scroll)*.1f,o.opacity(),o.x(),o.y()));
             move(b.x(),b.y(),width,height);
         }
+        public void reset() { HudLayout.set(element,HudLayout.Options.DEFAULT); }
     }
 }

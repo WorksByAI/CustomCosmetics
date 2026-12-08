@@ -125,6 +125,7 @@ public final class GameplayFeatures {
     }
 
     public static void init() {
+        com.customcosmetics.gui.GameplayHudTargets.init();
         AutoClick.init();
         CrystalHollowsScanner.init();
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
