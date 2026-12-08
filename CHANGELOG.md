@@ -20,6 +20,7 @@
 - bug fix: Restore HUD dragging and Profit Tracker clicks on Minecraft 26.3.
 - bug fix: Route text input to the focused inventory Profit Tracker search on Minecraft 26.3.
 - bug fix: Fix rotating custom sky layers on Minecraft 26.3.
+- bug fix: Show full HUD names, positions and scales in HUD Manager hover tooltips.
 
 ## 3.4.1
 

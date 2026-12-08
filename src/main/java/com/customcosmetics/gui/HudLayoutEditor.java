@@ -10,9 +10,12 @@ import com.customcosmetics.features.hud.HudLayout.Element;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 public final class HudLayoutEditor extends ThemedScreen implements HudManagerPreview {
     private record ModuleSupport(Supplier<List<HudEditTarget>> entries, Function<Screen,Screen> styleEditor) {}
@@ -90,6 +93,20 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         drawPreview(g,x,y);
         g.nextStratum();
         super.extractRenderState(g,x,y,d);
+        if (anchor==null && overlappingPress==null && !selecting) {
+            var hovered=hit(x,y);
+            if (hovered!=null) showHudTooltip(g,hovered,x,y);
+        }
+    }
+
+    private void showHudTooltip(GuiGraphicsExtractor g,HudEditTarget target,int x,int y) {
+        int maxWidth=Math.max(1,Math.min(240,width-16));
+        var lines=new ArrayList<>(font.split(UiText.component(target.name()),maxWidth));
+        var position=bounds(target);
+        String details=String.format(Locale.ROOT,"X: %d  Y: %d  ·  %s %.2f×",
+            position.x(),position.y(),UiText.tr("Scale"),target.scale());
+        lines.addAll(font.split(Component.literal(details).withStyle(ChatFormatting.GRAY),maxWidth));
+        g.setTooltipForNextFrame(font,lines,DefaultTooltipPositioner.INSTANCE,x,y,true);
     }
     void drawPreview(GuiGraphicsExtractor g,int x,int y) {
         if (ConfigManager.hudLayoutGrid) HudGrid.draw(g);
@@ -101,14 +118,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
             else drawHandle(g,entry,entry==hovered || selected.contains(entry));
         }
         for (var entry : selected) if (entry.enabled()) outline(g,bounds(entry));
-        if (hovered != null || namedSelection != null) {
-            var entry = hovered != null ? hovered : namedSelection;
-            outline(g,bounds(entry));
-            String text = String.format(Locale.ROOT,"%s · %.1f×",UiText.tr(entry.name()),entry.scale());
-            int labelWidth = Math.max(0, width - 2 * Math.min(128, width / 3));
-            int xLabel = Math.max((width - labelWidth) / 2, (width - font.width(text)) / 2);
-            PinkUi.text(g,font,text,xLabel,height-24,0xFFF4F7FC,labelWidth);
-        }
+        if (hovered!=null && !selected.contains(hovered)) outline(g,bounds(hovered));
         if (selecting) {
             int l=(int)Math.min(startX,pointerX), t=(int)Math.min(startY,pointerY);
             int r=(int)Math.max(startX,pointerX), b=(int)Math.max(startY,pointerY);
