@@ -2,12 +2,15 @@
 
 ## 3.4.2
 
-- new feat: Track mining sack drops and estimate Bazaar revenue in both editions.
+- new feat: Track drops from all sacks and market-priced inventory pickups using Bazaar and Auction House prices in both editions.
+- new feat: Filter profit by item or category and bind a key to toggle the HUD.
 - new feat: Manage mining, vanilla and edition-specific HUDs from one editor.
 - new feat: Add a compact mining profit HUD with inventory hover controls for prices, gem tiers, idle behavior, sorting and formatting.
 - new feat: Add mining HUD background, opacity and text shadow settings.
 - bug fix: Keep editor controls clear of the top-left HUDs and allow dragging through overlapping controls.
-- bug fix: Include Mining Profit in Module HUDs and hide the in-game HUD when there are no tracked drops.
+- bug fix: Include Profit Tracker in Module HUDs and hide the in-game HUD when there are no tracked drops.
+- bug fix: Reconcile quick crafting and transfers to avoid counting the same loot twice.
+- bug fix: Keep HUD Manager drag targets aligned and give Reset Session enough space for its full label.
 
 ## 3.4.1
 

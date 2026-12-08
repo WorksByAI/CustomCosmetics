@@ -1,0 +1,86 @@
+package com.customcosmetics.features.hud;
+
+import org.junit.jupiter.api.Test;
+import java.util.*;
+
+import static com.customcosmetics.features.hud.ProfitLedger.Source.INVENTORY;
+import static com.customcosmetics.features.hud.ProfitLedger.Source.SACK;
+import static org.junit.jupiter.api.Assertions.*;
+
+class ProfitTrackerTest {
+    @Test void parsesAnySackAndKeepsCategoryInformationForNewItems() {
+        String added="§aAdded items:\n+2,500 Mithril (Mining Sack)\n+3 Pufferfish (Fishing Sack)\n+2 Carrot (Agronomy Sack)"
+            +"\n+1 Uncatalogued Spring Leaf (Foraging Sack)";
+        String removed="Removed items:\n-160 Mithril (Mining Sack)";
+        var changes=ProfitCatalog.changes(List.of(added,added,removed));
+        assertEquals(Map.of("MITHRIL_ORE",2340L,"RAW_FISH-3",3L,"CARROT_ITEM",2L,"SACK/uncatalogued spring leaf",1L),changes);
+        assertTrue(ProfitCatalog.item("RAW_FISH-3").categories().contains(ProfitCatalog.Category.FISHING));
+        assertEquals(Set.of(ProfitCatalog.Category.FORAGING),ProfitCatalog.item("SACK/uncatalogued spring leaf").categories());
+    }
+
+    @Test void inventoryDiffOnlyReportsChangesToCombinedCounts() {
+        assertEquals(Map.of("HYPERION",1L,"CARROT_ITEM",-1L),ProfitInventory.difference(Map.of("CARROT_ITEM",3L,"DIAMOND",2L),
+            Map.of("CARROT_ITEM",2L,"DIAMOND",2L,"HYPERION",1L)));
+    }
+
+    @Test void carriesInventoryCreditAcrossDepositsWithoutAddingASackCredit() {
+        var ledger=new ProfitLedger();
+        ledger.record(INVENTORY,Map.of("CARROT_ITEM",160L),1000,true);
+        ledger.record(SACK,Map.of("CARROT_ITEM",160L),2000,true);
+        ledger.record(INVENTORY,Map.of("CARROT_ITEM",-160L),3000,true);
+        assertEquals(160,ledger.count(INVENTORY,"CARROT_ITEM"));
+        assertEquals(0,ledger.count(SACK,"CARROT_ITEM"));
+    }
+
+    @Test void sackWithdrawalDoesNotCountInInventoryEvenWhenPacketArrivesFirst() {
+        var ledger=new ProfitLedger();
+        ledger.record(INVENTORY,Map.of("CARROT_ITEM",8L),1000,true);
+        ledger.record(SACK,Map.of("CARROT_ITEM",-8L),30_000,true);
+        assertTrue(ledger.isEmpty());
+    }
+
+    @Test void quickCraftReplacesTrackedInventoryInputAndIgnoresPreexistingStock() {
+        var ledger=new ProfitLedger();
+        ledger.record(INVENTORY,Map.of("CARROT_ITEM",160L),1000,true);
+        ledger.record(INVENTORY,Map.of("CARROT_ITEM",-320L),2000,false);
+        ledger.record(SACK,Map.of("ENCHANTED_CARROT",2L),30_000,false);
+        assertEquals(1,ledger.count(SACK,"ENCHANTED_CARROT"));
+        assertEquals(0,ledger.count(INVENTORY,"CARROT_ITEM"));
+    }
+
+    @Test void quickCraftReconcilesWhenTheOutputNotificationArrivesFirst() {
+        var ledger=new ProfitLedger();
+        ledger.record(INVENTORY,Map.of("CARROT_ITEM",160L),1000,true);
+        ledger.record(SACK,Map.of("ENCHANTED_CARROT",1L),2000,false);
+        assertEquals(0,ledger.count(SACK,"ENCHANTED_CARROT"));
+        ledger.record(INVENTORY,Map.of("CARROT_ITEM",-160L),3000,false);
+        assertEquals(1,ledger.count(SACK,"ENCHANTED_CARROT"));
+        assertEquals(0,ledger.count(INVENTORY,"CARROT_ITEM"));
+    }
+
+    @Test void oldUntrackedIngredientsDoNotBecomeProfitWhenCompactedInSack() {
+        var ledger=new ProfitLedger();
+        ledger.record(SACK,Map.of("MITHRIL_ORE",160L),1000,true);
+        ledger.record(SACK,Map.of("MITHRIL_ORE",-160L,"ENCHANTED_MITHRIL",1L),2000,true);
+        ledger.record(SACK,Map.of("MITHRIL_ORE",-160L,"ENCHANTED_MITHRIL",1L),3000,true);
+        assertEquals(1,ledger.count(SACK,"ENCHANTED_MITHRIL"));
+        assertEquals(0,ledger.count(SACK,"MITHRIL_ORE"));
+    }
+
+    @Test void prefersInstantSellThenAuctionLowestBinAndSupportsLegacyIds() {
+        var bazaar=ProfitMarket.parse("""
+            {"success":true,"lastUpdated":42,"products":{
+            "INK_SACK:4":{"sell_summary":[{"pricePerUnit":9}],"buy_summary":[{"pricePerUnit":11}]},
+            "FLAWLESS_JADE_GEM":{"sell_summary":[{"pricePerUnit":4096000}]}}}
+            """);
+        var auction=ProfitMarket.parseAuction("""
+            {"INK_SACK:4":12,"HYPERION":500000000,"INVALID":-4,"NOTE":"example"}
+            """,45);
+        assertEquals(42,bazaar.updatedAt());
+        assertEquals(45,auction.updatedAt());
+        assertEquals(2,auction.prices().size());
+        assertEquals(9,ProfitTracker.marketPrice(ProfitCatalog.item("INK_SACK-4"),bazaar.prices(),auction.prices(),"DEFAULT"));
+        assertEquals(500_000_000,ProfitTracker.marketPrice(ProfitCatalog.item("HYPERION"),bazaar.prices(),auction.prices(),"DEFAULT"));
+        assertEquals(8,ProfitTracker.marketPrice(ProfitCatalog.item("ROUGH_JADE_GEM"),bazaar.prices(),auction.prices(),"FLAWLESS"));
+    }
+}

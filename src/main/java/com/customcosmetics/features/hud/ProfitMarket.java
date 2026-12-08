@@ -10,8 +10,9 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
-final class MiningMarket {
+final class ProfitMarket {
     private static final URI BAZAAR = URI.create("https://api.hypixel.net/v2/skyblock/bazaar");
+    private static final URI AUCTION = URI.create("https://hysky.de/api/auctions/lowestbins");
     private static final int MAX_BYTES = 16 * 1024 * 1024;
     private static final class Client {
         static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
@@ -19,17 +20,22 @@ final class MiningMarket {
     record Snapshot(Map<String,Double> prices, long updatedAt) {
         static final Snapshot EMPTY = new Snapshot(Map.of(), 0);
     }
-    private MiningMarket() {}
+    private ProfitMarket() {}
 
-    static CompletableFuture<Snapshot> refresh() {
-        var request = HttpRequest.newBuilder(BAZAAR).timeout(Duration.ofSeconds(18))
+    static CompletableFuture<Snapshot> bazaar() { return download(BAZAAR).thenApply(ProfitMarket::parse); }
+    static CompletableFuture<Snapshot> auction() {
+        return download(AUCTION).thenApply(body->parseAuction(body,System.currentTimeMillis()));
+    }
+
+    private static CompletableFuture<String> download(URI uri) {
+        var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(18))
             .header("User-Agent", "CustomSkyBlock").GET().build();
         return Client.HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApplyAsync(response -> {
             try (var stream = response.body()) {
-                if (response.statusCode() != 200) throw new IOException("Bazaar HTTP " + response.statusCode());
+                if (response.statusCode() != 200) throw new IOException("Market HTTP " + response.statusCode());
                 byte[] bytes = stream.readNBytes(MAX_BYTES + 1);
-                if (bytes.length > MAX_BYTES) throw new IOException("Bazaar response exceeds limit");
-                return parse(new String(bytes, StandardCharsets.UTF_8));
+                if (bytes.length > MAX_BYTES) throw new IOException("Market response exceeds limit");
+                return new String(bytes, StandardCharsets.UTF_8);
             } catch (IOException error) {
                 throw new java.io.UncheckedIOException(error);
             }
@@ -43,14 +49,26 @@ final class MiningMarket {
         var prices = new HashMap<String,Double>();
         for (var entry : products.entrySet()) {
             String id = entry.getKey();
-            if (MiningProfitData.item(id) == null && !(id.startsWith("FLAWLESS_")
-                    && MiningProfitData.item("FINE_" + id.substring("FLAWLESS_".length())) != null)) continue;
             var product = entry.getValue().getAsJsonObject();
             var bids = product.getAsJsonArray("sell_summary");
             if (bids == null || bids.isEmpty()) continue;
             double bid = bids.get(0).getAsJsonObject().get("pricePerUnit").getAsDouble();
-            if (Double.isFinite(bid) && bid > 0) prices.put(id, bid);
+            putPrice(prices,id,bid);
         }
         return new Snapshot(Map.copyOf(prices), root.get("lastUpdated").getAsLong());
+    }
+
+    static Snapshot parseAuction(String json,long now) {
+        var prices=new HashMap<String,Double>();
+        for (var entry : JsonParser.parseString(json).getAsJsonObject().entrySet()) {
+            if (entry.getValue() instanceof com.google.gson.JsonPrimitive value && value.isNumber())
+                putPrice(prices,entry.getKey(),value.getAsDouble());
+        }
+        if (prices.isEmpty()) throw new IllegalArgumentException("Empty Auction House prices");
+        return new Snapshot(Map.copyOf(prices),now);
+    }
+
+    private static void putPrice(Map<String,Double> prices,String id,double value) {
+        if (Double.isFinite(value) && value>0) prices.put(ProfitCatalog.normalizeId(id),value);
     }
 }

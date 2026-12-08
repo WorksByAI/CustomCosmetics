@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package com.customcosmetics.features.hud;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.customcosmetics.compatibility.ClientUiAccess;
+import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.features.animations.PresenceWorld;
+import com.customcosmetics.gui.ProfitTrackerScreen;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.*;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
+import java.util.*;
+
+public final class ProfitTracker {
+    static final List<String> GEMSTONE_TIERS = List.of("DEFAULT", "ROUGH", "FLAWED", "FINE", "FLAWLESS");
+    private static final long IDLE_MILLIS = 60_000;
+    public record Row(ProfitCatalog.Item item, double quantity, double value, boolean priced) {}
+    private static final ProfitLedger LEDGER = new ProfitLedger();
+    private static final ProfitInventory INVENTORY = new ProfitInventory();
+    private static ProfitMarket.Snapshot bazaar = ProfitMarket.Snapshot.EMPTY, auction = ProfitMarket.Snapshot.EMPTY;
+    private static long lastDrop, activeMillis, ignoreSacksUntil, nextBazaar, nextAuction, nextHud;
+    private static boolean active, fetchingBazaar, fetchingAuction, dirty = true;
+    private static KeyMapping toggleHud;
+    private static Object lastConnection;
+    private ProfitTracker() {}
+
+    public static void init() {
+        toggleHud=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.customcosmetics.profit_tracker_hud",
+            InputConstants.UNKNOWN.getValue(),KeyMapping.Category.register(Identifier.fromNamespaceAndPath("customcosmetics","profit_tracker"))));
+        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
+            if (!overlay && enabled() && active) readMessage(message);
+            return true;
+        });
+        HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
+            Identifier.fromNamespaceAndPath("customcosmetics","profit_tracker"), (graphics, tick) -> {
+                var screen = ClientUiAccess.screen(Minecraft.getInstance());
+                if (visible() && (screen == null || screen instanceof ChatScreen)) ProfitTrackerHud.draw(graphics);
+            });
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (screen instanceof ChatScreen) ScreenMouseEvents.allowMouseClick(screen).register((current,event) -> {
+                if (event.button() != 0 || !visible() || !ProfitTrackerHud.contains(event.x(),event.y())) return true;
+                client.execute(() -> ClientUiAccess.setScreen(client,new ProfitTrackerScreen(current)));
+                return false;
+            });
+            if (screen instanceof AbstractContainerScreen<?> && screen instanceof ProfitTrackerHud.InventoryInput input)
+                ScreenMouseEvents.allowMouseClick(screen).register((current,event) ->
+                    event.button() != 0 || !input.csb$miningProfitClick(event.x(),event.y()));
+        });
+    }
+
+    private static boolean enabled() { return ConfigManager.miningProfitEnabled; }
+    static boolean visible() { return active && enabled() && ConfigManager.profitTrackerHudVisible; }
+
+    public static void tick(Minecraft client) {
+        while (toggleHud!=null && toggleHud.consumeClick()) {
+            if (ClientUiAccess.screen(client)==null && enabled()) {
+                ConfigManager.profitTrackerHudVisible=!ConfigManager.profitTrackerHudVisible;
+                changed();
+            }
+        }
+        if (!enabled()) { active = false; return; }
+        var connection = client.getConnection();
+        if (connection != lastConnection) {
+            if (lastConnection != null) reset();
+            lastConnection = connection;
+            active = false;
+        }
+        if (client.player == null || client.level == null || !PresenceWorld.isHypixel(client)
+                || !PresenceWorld.isSkyblock(client)) { active = false; return; }
+        long now = System.currentTimeMillis();
+        if (!active) { INVENTORY.start(now); active=true; }
+        resetIfIdle(now);
+        if (ClientUiAccess.screen(client) instanceof AbstractContainerScreen<?> screen) {
+            String title = screen.getTitle().getString().toLowerCase(Locale.ROOT);
+            if (title.contains("sack") || title.contains("compactor") || title.contains("bazaar"))
+                ignoreSacksUntil=now+35_000;
+        }
+        var batch=INVENTORY.sample(client,now);
+        if (batch!=null) record(ProfitLedger.Source.INVENTORY,batch.changes(),now,batch.acceptsPickups());
+        if (dirty || now >= nextHud) {
+            updateHud(now);
+            nextHud = now + 1_000;
+            dirty = false;
+        }
+        if (!ConfigManager.offlineMode && (ConfigManager.profitTrackerInventoryDrops || !ConfigManager.miningProfitNpcPrices))
+            refreshPrices(client,now);
+    }
+
+    private static void refreshPrices(Minecraft client,long now) {
+        if (!fetchingBazaar && now>=nextBazaar) {
+            fetchingBazaar=true;
+            ProfitMarket.bazaar().whenComplete((value,error)->client.execute(()->{
+                fetchingBazaar=false;
+                nextBazaar=System.currentTimeMillis()+(error==null ? 60_000 : 120_000);
+                if (error==null) bazaar=value;
+                dirty=true;
+            }));
+        }
+        if (!fetchingAuction && now>=nextAuction) {
+            fetchingAuction=true;
+            ProfitMarket.auction().whenComplete((value,error)->client.execute(()->{
+                fetchingAuction=false;
+                nextAuction=System.currentTimeMillis()+(error==null ? 120_000 : 180_000);
+                if (error==null) auction=value;
+                dirty = true;
+            }));
+        }
+    }
+
+    private static void readMessage(Component message) {
+        String text = message.getString();
+        long now = System.currentTimeMillis();
+        if (text.startsWith("You Supercrafted ")) { INVENTORY.suppressCraftOutputs(now); return; }
+        if (text.equals("You have successfully transferred your items from this stash to your sacks!")) {
+            ignoreSacksUntil=now+35_000;
+            return;
+        }
+        if (!text.startsWith("[Sacks]") && !ProfitCatalog.LEGACY.matcher(text).replaceAll("").startsWith("[Sacks]")) return;
+        var hover = new LinkedHashSet<String>();
+        message.visit((style,value) -> {
+            if (style.getHoverEvent() instanceof HoverEvent.ShowText details) hover.add(details.value().getString());
+            return Optional.empty();
+        },Style.EMPTY);
+        resetIfIdle(now);
+        record(ProfitLedger.Source.SACK,ProfitCatalog.changes(hover),now,now>=ignoreSacksUntil && !INVENTORY.craftingRecently(now));
+    }
+
+    private static void record(ProfitLedger.Source source,Map<String,Long> deltas,long now,boolean acceptsPickups) {
+        if (deltas.isEmpty()) return;
+        if (LEDGER.record(source,deltas,now,acceptsPickups)) {
+            if (lastDrop!=0) activeMillis+=Math.min(IDLE_MILLIS,Math.max(0,now-lastDrop));
+            lastDrop=now;
+        }
+        dirty = true;
+    }
+
+    public static boolean tracked(String id) {
+        return ConfigManager.miningProfitTrackAll != ConfigManager.miningProfitItems.contains(id);
+    }
+    public static boolean matchesCategories(ProfitCatalog.Item item) {
+        return ConfigManager.profitTrackerCategories.isEmpty()
+            || !Collections.disjoint(ConfigManager.profitTrackerCategories,item.categories());
+    }
+    public static void toggleCategory(ProfitCatalog.Category category) {
+        var selection=new HashSet<>(ConfigManager.profitTrackerCategories);
+        if (!selection.add(category)) selection.remove(category);
+        ConfigManager.profitTrackerCategories=Set.copyOf(selection);
+        changed();
+    }
+    public static void allCategories() { ConfigManager.profitTrackerCategories=Set.of(); changed(); }
+    public static void trackAll(boolean value) {
+        ConfigManager.miningProfitTrackAll = value;
+        ConfigManager.miningProfitItems = Set.of();
+        changed();
+    }
+    public static void toggle(String id) {
+        var selected = new HashSet<>(ConfigManager.miningProfitItems);
+        if (!selected.add(id)) selected.remove(id);
+        ConfigManager.miningProfitItems = Set.copyOf(selected);
+        changed();
+    }
+    public static void remove(String id) { LEDGER.remove(id); dirty = true; }
+    public static void reset() {
+        LEDGER.clear();
+        lastDrop = activeMillis = ignoreSacksUntil = 0;
+        ProfitTrackerHud.clear();
+        dirty = true;
+    }
+    private static void changed() { dirty = true; ConfigManager.requestSave(); }
+    private static void resetIfIdle(long now) {
+        if (ConfigManager.miningProfitResetWhenIdle && lastDrop != 0 && now-lastDrop >= IDLE_MILLIS) reset();
+    }
+
+    static void displayChanged() {
+        ConfigManager.requestSave();
+        updateHud(System.currentTimeMillis());
+    }
+
+    public static List<Row> rows(boolean foundOnly) {
+        long now = System.currentTimeMillis();
+        var bids = latest(bazaar,now);
+        var listings = latest(auction,now);
+        var rows = new ArrayList<Row>();
+        Collection<ProfitCatalog.Item> items=foundOnly ? LEDGER.ids().stream().map(ProfitCatalog::item).filter(Objects::nonNull).toList() : ProfitCatalog.items();
+        for (var item : items) {
+            String id=item.id();
+            double priceMarket=marketPrice(item,bids,listings,ConfigManager.miningProfitGemstoneTier);
+            boolean hasMarket=bids.containsKey(id) || listings.containsKey(id);
+            double quantity= ConfigManager.profitTrackerSackDrops ? LEDGER.count(ProfitLedger.Source.SACK,id) : 0;
+            if (ConfigManager.profitTrackerInventoryDrops && hasMarket) quantity+=LEDGER.count(ProfitLedger.Source.INVENTORY,id);
+            if (foundOnly && quantity <= 0) continue;
+            double price=ConfigManager.miningProfitNpcPrices || priceMarket<=0 ? item.npc() : priceMarket;
+            rows.add(new Row(item,quantity,quantity * price,price > 0));
+        }
+        return rows;
+    }
+
+    private static void updateHud(long now) {
+        if (LEDGER.isEmpty()) { ProfitTrackerHud.clear(); return; }
+        var items = rows(true);
+        items.removeIf(row -> !tracked(row.item().id()) || !matchesCategories(row.item()));
+        long elapsed = lastDrop == 0 ? 0 : activeMillis + Math.min(IDLE_MILLIS, Math.max(0,now-lastDrop));
+        ProfitTrackerHud.update(items, elapsed, ConfigManager.miningProfitNpcPrices || (latest(bazaar,now).isEmpty() && latest(auction,now).isEmpty()));
+    }
+
+    private static Map<String,Double> latest(ProfitMarket.Snapshot snapshot,long now) {
+        return now-snapshot.updatedAt()<900_000 ? snapshot.prices() : Map.of();
+    }
+
+    static double marketPrice(ProfitCatalog.Item item,Map<String,Double> bids,Map<String,Double> listings,String tier) {
+        double bazaar=price(item,bids,tier);
+        return bazaar>0 ? bazaar : listings.getOrDefault(item.id(),0d);
+    }
+
+    static double price(ProfitCatalog.Item item, Map<String,Double> prices, String tier) {
+        String id = item.id();
+        int target = tier == null ? -1 : GEMSTONE_TIERS.indexOf(tier);
+        if (target > 0 && id.endsWith("_GEM")) {
+            int separator = id.indexOf('_');
+            int source = GEMSTONE_TIERS.indexOf(id.substring(0,separator));
+            if (source > 0) {
+                Double normalized = prices.get(tier+id.substring(separator));
+                if (normalized != null) return normalized * Math.pow(80, source-target);
+            }
+        }
+        return prices.getOrDefault(id,0d);
+    }
+
+    public static String compact(double value) {
+        if (value >= 1_000_000_000) return String.format(Locale.ROOT,"%.2fB",value/1_000_000_000);
+        if (value >= 1_000_000) return String.format(Locale.ROOT,"%.2fM",value/1_000_000);
+        if (value >= 1_000) return String.format(Locale.ROOT,"%.2fK",value/1_000);
+        return value == Math.rint(value) ? Long.toString((long)value) : String.format(Locale.ROOT,"%.2f",value);
+    }
+
+}

@@ -342,9 +342,10 @@ reference for the CustomSkyBlock item cooldown implementation. SkyHanni is
 licensed under LGPL-2.1.
 https://github.com/SkyHanniStudios/SkyHanni/tree/82df687/src/main/java/at/hannibal2/skyhanni/features/itemabilities/abilitycooldown
 
-The mining profit tracker uses SkyHanni and Feesh as behavior references.
-Mining sack membership and single-ingredient recipes are from the MIT-licensed
+The profit tracker uses SkyHanni and Feesh as behavior references.
+Sack membership and single-ingredient recipes are from the MIT-licensed
 NEU Item Repo revision 2fa8cefc28751bf7a585df84335175f63a54e12e.
-Names and NPC values use the Hypixel public item API.
+Names, NPC values and Bazaar prices use the Hypixel public API.
+Auction House BIN prices use the public hysky.de price feed.
 https://github.com/SkyHanniStudios/SkyHanni/pull/5260
 https://github.com/Sleepy-Panda/Feesh

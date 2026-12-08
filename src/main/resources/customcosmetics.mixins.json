@@ -61,7 +61,7 @@
     "ArmorSubmissionMixin$Modern",
     "UiBlurMixin",
     "InventoryBlurMixin",
-    "MiningProfitInventoryMixin",
+    "ProfitTrackerInventoryMixin",
     "InventoryBlurMixin$Graphics",
     "InventoryBlurMixin$BlurState",
     "ServerScreenMixin",

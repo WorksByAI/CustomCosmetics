@@ -160,19 +160,31 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         return true;
     }
     @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy) {
-        if (overlappingPress!=null && e.button()==0) {
+        return (e.button()==0 && continueGesture(e.x(),e.y())) || super.mouseDragged(e,dx,dy);
+    }
+
+    @Override public void mouseMoved(double x,double y) {
+        if (!continueGesture(x,y)) super.mouseMoved(x,y);
+    }
+
+    private boolean continueGesture(double x,double y) {
+        if (overlappingPress!=null) {
             var press=overlappingPress;
-            if (Math.abs(e.x()-press.x())<2 && Math.abs(e.y()-press.y())<2) return true;
+            if (Math.abs(x-press.x())<2 && Math.abs(y-press.y())<2) return true;
             overlappingPress=null;
             beginHudDrag(press);
         }
-        return dragHud(e) || super.mouseDragged(e,dx,dy);
+        return moveGesture(x,y);
     }
     boolean dragHud(MouseButtonEvent e) {
-        if (e.button()!=0) return false;
-        if (selecting) { pointerX=e.x(); pointerY=e.y(); return true; }
-        if (anchor==null) return false;
-        int dx=(int)Math.round(e.x()-startX), dy=(int)Math.round(e.y()-startY);
+        return e.button()==0 && moveGesture(e.x(),e.y());
+    }
+    private boolean moveGesture(double x,double y) {
+        if (!selecting && anchor==null) return false;
+        if (x==pointerX && y==pointerY) return true;
+        pointerX=x; pointerY=y;
+        if (selecting) return true;
+        int dx=(int)Math.round(x-startX), dy=(int)Math.round(y-startY);
         Bounds base=origins.get(anchor);
         if (ConfigManager.hudLayoutGrid) {
             dx=HudGrid.snap(base.x()+dx)-base.x();
@@ -222,6 +234,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
             return true;
         }
         if (anchor==null) return false;
+        moveGesture(e.x(),e.y());
         finishHudDrag(); return true;
     }
     void finishHudDrag() {
@@ -244,9 +257,12 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         public boolean enabled() { return element==Element.MINING_PROFIT || HudLayout.options(element).visible(); }
         public float scale() { return HudLayout.options(element).scale(); }
         public boolean hasPreview() { return element==Element.MINING_PROFIT; }
-        public void draw(GuiGraphicsExtractor g) { MiningProfitHud.drawPreview(g); }
+        public void draw(GuiGraphicsExtractor g) {
+            var position=bounds(width,height);
+            ProfitTrackerHud.drawPreview(g,position.x(),position.y());
+        }
         private Bounds base(int width,int height) {
-            if (element==Element.MINING_PROFIT) return MiningProfitHud.previewBounds();
+            if (element==Element.MINING_PROFIT) return ProfitTrackerHud.previewBounds();
             int w=Math.min(width,Math.max(58,font.width(UiText.tr(name()))+12)), h=font.lineHeight+9;
             int x=switch(element) {
                 case DEBUG -> 0;

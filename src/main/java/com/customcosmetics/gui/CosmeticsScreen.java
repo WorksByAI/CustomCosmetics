@@ -288,7 +288,10 @@ public final class CosmeticsScreen extends ThemedScreen {
             case SKYBLOCK_LEVEL -> ConfigManager.resetSettings("skyBlockLevelEnabled", "skyBlockLevelValue",
                 "skyBlockLevelColor", "skyBlockLevelColorMode", "skyBlockLevelDigitColors");
             case PURSE_DISPLAY -> ConfigManager.resetSettings("purseDisplay*");
-            case MINING_PROFIT -> ConfigManager.resetSettings("miningProfit*");
+            case MINING_PROFIT -> {
+                ConfigManager.resetSettings("miningProfit*","profitTracker*");
+                resetKeys("key.customcosmetics.profit_tracker_hud");
+            }
             case BLOCKED_CAPES -> ConfigManager.resetSettings("capeBlockedPlayers");
             case BLOCKED_ACCESSORIES -> ConfigManager.resetSettings("accessoriesBlockedPlayers");
             case BLOCKED_SKINS -> ConfigManager.resetSettings("skinBlockedPlayers");
@@ -407,7 +410,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case NICK_HIDER -> "Hider";
             case SKYBLOCK_LEVEL -> "SkyBlock Level";
             case PURSE_DISPLAY -> "Purse Display";
-            case MINING_PROFIT -> "Mining Profit";
+            case MINING_PROFIT -> "Profit Tracker";
             case ANIMATIONS -> "Animations";
             case DAMAGE -> "Damage Splash";
             case EXPERIMENTAL -> "QOL";
@@ -478,7 +481,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         navItem("Item Cooldown", Page.ITEM_COOLDOWN);
         navItem("Item Customization", Page.ITEMS);
         navItem("Map Editor", Page.MAP);
-        navItem("Mining Profit", Page.MINING_PROFIT);
+        navItem("Profit Tracker", Page.MINING_PROFIT);
         navItem("Pack Disabler", Page.PACK_DISABLER);
         navItem("Purse Display", Page.PURSE_DISPLAY);
         navItem("Seymour Analyzer", Page.SEYMOUR);
@@ -855,9 +858,16 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void miningProfit() {
-        toggleRow("Mining Profit","Estimate loot value from Hypixel sack notifications.",()->ConfigManager.miningProfitEnabled,
+        toggleRow("Profit Tracker","Estimate the value of loot added to sacks and your inventory.",()->ConfigManager.miningProfitEnabled,
             value->ConfigManager.miningProfitEnabled=value);
-        fullButton("Manage Tracked Items",() -> ClientUiAccess.setScreen(minecraft,new MiningProfitScreen(this)),true);
+        toggleRow("Track Sack Drops","",()->ConfigManager.profitTrackerSackDrops,value->ConfigManager.profitTrackerSackDrops=value);
+        toggleRow("Track Inventory Drops","Count new inventory items that have a Bazaar or Auction House price.",
+            ()->ConfigManager.profitTrackerInventoryDrops,value->ConfigManager.profitTrackerInventoryDrops=value);
+        toggleRow("Show Profit HUD","Keep tracking drops while the display is hidden.",
+            ()->ConfigManager.profitTrackerHudVisible,value->ConfigManager.profitTrackerHudVisible=value);
+        fullButton("Configure Profit HUD Key",() -> ClientUiAccess.setScreen(minecraft,
+            new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this,minecraft.options)),false);
+        fullButton("Manage Tracked Items",() -> ClientUiAccess.setScreen(minecraft,new ProfitTrackerScreen(this)),true);
         fullButton("Edit HUD Positions",() -> openHudEditor(true),false);
         dropdown("HUD Background",List.of("off","panel","rows"),List.of("Off","Full Panel","Per Row"),
             ()->ConfigManager.miningProfitBackground,value->ConfigManager.miningProfitBackground=value);

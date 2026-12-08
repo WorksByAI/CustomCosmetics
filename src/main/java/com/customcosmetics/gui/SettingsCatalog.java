@@ -77,7 +77,7 @@ public final class SettingsCatalog {
         add(entries, "Optifine Skies", "SKYBOX", "Custom skies", "Optifine Skies");
         add(entries, "HUD Manager", "HUD_LAYOUT", "HUD positioning", "HUD Manager");
         add(entries, "Edit HUD Positions", "HUD_LAYOUT", "Drag HUD", "Move HUD");
-        add(entries, "Mining Profit", "MINING_PROFIT", "Mining sacks compactor gemstone Bazaar earnings", "Mining Profit|Manage Tracked Items");
+        add(entries, "Profit Tracker", "MINING_PROFIT", "sacks inventory loot mining fishing categories compactor Bazaar Auction House earnings", "Profit Tracker|Manage Tracked Items");
         add(entries, "Windowed Fullscreen", "WINDOW", "Window mode borderless window title icon", "Windowed Fullscreen");
         add(entries, "Fast Ping", "FAST_PING", "Server list DNS numeric IP addresses", "Fast Ping");
         add(entries, "Vanilla Fixes", "PREVENT_CLOSING_SCREENS", "Server closes chat pause menu settings", "Prevent Closing Screens");

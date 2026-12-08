@@ -3,7 +3,7 @@ package com.customcosmetics.features.hud;
 
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
-import com.customcosmetics.gui.MiningProfitScreen;
+import com.customcosmetics.gui.ProfitTrackerScreen;
 import com.customcosmetics.gui.UiText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** The mining tracker text and its inventory-only controls. */
-public final class MiningProfitHud {
+public final class ProfitTrackerHud {
     public interface InventoryInput { boolean csb$miningProfitClick(double x,double y); }
     private static final int X = 8, Y = 48, MAX_WIDTH = 252, GAP = 9;
     private static final int GRAY = 0xFFAAAAAA, GOLD = 0xFFFFAA00, YELLOW = 0xFFFFFF55, GREEN = 0xFF55FF55;
@@ -30,15 +30,15 @@ public final class MiningProfitHud {
     private static Display live;
     private static Preview preview;
 
-    private MiningProfitHud() {}
+    private ProfitTrackerHud() {}
     static void clear() { live = null; }
 
-    static void update(List<MiningProfit.Row> items, long elapsed, boolean npcPrices) {
+    static void update(List<ProfitTracker.Row> items, long elapsed, boolean npcPrices) {
         if (items.isEmpty()) { clear(); return; }
-        var byValue = Comparator.comparingDouble(MiningProfit.Row::value);
+        var byValue = Comparator.comparingDouble(ProfitTracker.Row::value);
         if (!ConfigManager.miningProfitAscending) byValue = byValue.reversed();
         items.sort(byValue.thenComparing(row -> row.item().name()));
-        double total = items.stream().mapToDouble(MiningProfit.Row::value).sum();
+        double total = items.stream().mapToDouble(ProfitTracker.Row::value).sum();
         var lines = new ArrayList<Line>();
         for (var row : items.subList(0, Math.min(5,items.size()))) {
             lines.add(new Line(value(row.quantity()) + "x " + row.item().name(),
@@ -52,7 +52,7 @@ public final class MiningProfitHud {
 
     private static String coins(double amount) { return value(amount) + " " + UiText.tr("coins"); }
     private static String value(double amount) {
-        if (!ConfigManager.miningProfitFullValues) return MiningProfit.compact(amount);
+        if (!ConfigManager.miningProfitFullValues) return ProfitTracker.compact(amount);
         return amount == Math.rint(amount) ? String.format(Locale.ROOT, "%,.0f", amount)
             : String.format(Locale.ROOT, "%,.2f", amount);
     }
@@ -60,7 +60,7 @@ public final class MiningProfitHud {
     private static Display layout(List<Line> lines) {
         var font = Minecraft.getInstance().font;
         boolean aligned = !ConfigManager.miningProfitCompactRows;
-        var title = UiText.component("Mining Profit Tracker").withStyle(ChatFormatting.BOLD);
+        var title = UiText.component("Profit Tracker").withStyle(ChatFormatting.BOLD);
         int width = font.width(title);
         for (var line : lines) width = Math.max(width,font.width(line.label()) + GAP + font.width(line.value()));
         return new Display(title,List.copyOf(lines),Math.min(MAX_WIDTH,width),font.lineHeight+2,aligned);
@@ -83,17 +83,21 @@ public final class MiningProfitHud {
     }
 
     public static HudEditTarget.Bounds previewBounds() { return preview().bounds(); }
-    public static void drawPreview(GuiGraphicsExtractor g) { draw(g,preview()); }
+    public static void drawPreview(GuiGraphicsExtractor g,int x,int y) {
+        var o=options();
+        draw(g,preview(),new HudLayout.Options(true,o.scale(),1,x-X*o.scale(),y-Y*o.scale()));
+    }
     static void draw(GuiGraphicsExtractor g) {
-        if (live != null && shown(options())) draw(g,live);
+        var o=options();
+        if (live != null && shown(o)) draw(g,live,o);
     }
 
     private static HudLayout.Options options() { return HudLayout.options(HudLayout.Element.MINING_PROFIT); }
     private static boolean shown(HudLayout.Options options) { return options.visible() && options.opacity() > 0; }
 
-    private static void draw(GuiGraphicsExtractor g, Display display) {
+    private static void draw(GuiGraphicsExtractor g, Display display,HudLayout.Options o) {
         var font = Minecraft.getInstance().font;
-        float old = HudLayout.push(g,options());
+        float old = HudLayout.push(g,o);
         try {
             String background = ConfigManager.miningProfitBackground;
             float opacity = ConfigManager.miningProfitBackgroundOpacity;
@@ -135,7 +139,7 @@ public final class MiningProfitHud {
         return bounds != null && bounds.hit(x,y);
     }
 
-    public static boolean isVisibleInInventory() { return MiningProfit.visible() && visibleBounds() != null; }
+    public static boolean isVisibleInInventory() { return ProfitTracker.visible() && visibleBounds() != null; }
 
     private enum Option {
         GEMSTONE("Gemstone Type"), PRICE("Price Source"), IDLE("Idle Tracker"), SORT("Price Sorting"),
@@ -150,7 +154,7 @@ public final class MiningProfitHud {
                     case "ROUGH" -> "Rough"; case "FLAWED" -> "Flawed"; case "FINE" -> "Fine";
                     case "FLAWLESS" -> "Flawless"; case null, default -> "Drop Tier";
                 };
-                case PRICE -> ConfigManager.miningProfitNpcPrices ? "NPC" : "Bazaar";
+                case PRICE -> ConfigManager.miningProfitNpcPrices ? "NPC" : "Bazaar / AH";
                 case IDLE -> ConfigManager.miningProfitResetWhenIdle ? "Reset after 60s" : "Pause after 60s";
                 case SORT -> ConfigManager.miningProfitAscending ? "Ascending" : "Descending";
                 case NUMBER -> ConfigManager.miningProfitFullValues ? "Full" : "Short";
@@ -162,7 +166,7 @@ public final class MiningProfitHud {
         void toggle(Minecraft client, Screen parent) {
             switch (this) {
                 case GEMSTONE -> {
-                    var tiers = MiningProfit.GEMSTONE_TIERS;
+                    var tiers = ProfitTracker.GEMSTONE_TIERS;
                     var tier = ConfigManager.miningProfitGemstoneTier;
                     int index = tier == null ? -1 : tiers.indexOf(tier);
                     ConfigManager.miningProfitGemstoneTier = tiers.get((index+1)%tiers.size());
@@ -173,11 +177,11 @@ public final class MiningProfitHud {
                 case NUMBER -> ConfigManager.miningProfitFullValues = !ConfigManager.miningProfitFullValues;
                 case DISPLAY -> ConfigManager.miningProfitCompactRows = !ConfigManager.miningProfitCompactRows;
                 case ITEMS -> {
-                    client.execute(() -> ClientUiAccess.setScreen(client,new MiningProfitScreen(parent)));
+                    client.execute(() -> ClientUiAccess.setScreen(client,new ProfitTrackerScreen(parent)));
                     return;
                 }
             }
-            MiningProfit.displayChanged();
+            ProfitTracker.displayChanged();
         }
     }
 
@@ -193,10 +197,10 @@ public final class MiningProfitHud {
         }
 
         public void draw(GuiGraphicsExtractor g, int x, int y) {
-            var hud = MiningProfit.visible() ? visibleBounds() : null;
+            var hud = ProfitTracker.visible() ? visibleBounds() : null;
             if (hud == null) { open=false; panel=null; return; }
             g.nextStratum();
-            MiningProfitHud.draw(g);
+            ProfitTrackerHud.draw(g);
             if (!hud.hit(x,y) && !(open && panel != null && panel.hit(x,y))) { open=false; panel=null; return; }
 
             int width = parent.width, height = parent.height;
@@ -231,7 +235,7 @@ public final class MiningProfitHud {
         }
 
         public boolean click(double x, double y) {
-            if (!open || panel == null || !MiningProfit.visible() || visibleBounds() == null
+            if (!open || panel == null || !ProfitTracker.visible() || visibleBounds() == null
                     || x < panel.x() || x >= panel.x()+panel.width() || y < panel.y()+3) return false;
             int row = ((int)y-panel.y()-3)/(client.font.lineHeight+4);
             if (row >= OPTIONS.length) return false;

@@ -78,6 +78,8 @@ public final class ConfigManager {
         miningProfitFullValues, miningProfitCompactRows;
     public static String miningProfitBackground = "off", miningProfitTextShadow = "vanilla";
     public static float miningProfitBackgroundOpacity = .4f;
+    public static boolean profitTrackerSackDrops = true, profitTrackerInventoryDrops = true, profitTrackerHudVisible = true;
+    public static Set<com.customcosmetics.features.hud.ProfitCatalog.Category> profitTrackerCategories = Set.of();
     public static boolean hudLayoutGrid;
     public static java.util.EnumMap<com.customcosmetics.features.hud.HudLayout.Element,com.customcosmetics.features.hud.HudLayout.Options> hudLayout=
         new java.util.EnumMap<>(com.customcosmetics.features.hud.HudLayout.Element.class);
@@ -489,6 +491,8 @@ public final class ConfigManager {
                 }
             }
             hudLayout.values().removeIf(java.util.Objects::isNull);
+            profitTrackerCategories=profitTrackerCategories.stream().filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
             if(accessories==null)accessories=com.customcosmetics.features.accessories.AccessoriesSettings.NONE;
             uiThemeMode = "dark".equals(uiThemeMode) ? "dark" : "light";
             uiGlassOpacity = Math.clamp(uiGlassOpacity, 0, com.customcosmetics.gui.UiTheme.MAX_GLASS_OPACITY);

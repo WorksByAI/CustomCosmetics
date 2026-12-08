@@ -62,7 +62,7 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
         ModErrors.run(ModErrors.Key.GAMEPLAY, com.customcosmetics.features.gameplay.SeymourColors::init);
         ModErrors.run(ModErrors.Key.GAMEPLAY, com.customcosmetics.features.gameplay.TooltipTweaks::init);
         ModErrors.run(ModErrors.Key.ITEM_COOLDOWN, com.customcosmetics.features.hud.ItemCooldown::init);
-        ModErrors.run(ModErrors.Key.GAMEPLAY, com.customcosmetics.features.hud.MiningProfit::init);
+        ModErrors.run(ModErrors.Key.GAMEPLAY, com.customcosmetics.features.hud.ProfitTracker::init);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> ModErrors.attempt(ModErrors.Key.COMMANDS,()->SyncCommands.register(dispatcher)));
         // Callback objects are built once; ordinary ticks do not allocate guard lambdas.
         var steps = new java.util.ArrayList<>(java.util.List.of(
@@ -73,7 +73,7 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
             new TickStep(ModErrors.Key.FREECAM,com.customcosmetics.features.map.Freecam::tick),
             new TickStep(ModErrors.Key.SNAPLOOK,com.customcosmetics.features.camera.Snaplook::tick),
             new TickStep(ModErrors.Key.DAMAGE,com.customcosmetics.features.damage.DamageSplash::tick),
-            new TickStep(ModErrors.Key.GAMEPLAY,com.customcosmetics.features.hud.MiningProfit::tick),
+            new TickStep(ModErrors.Key.GAMEPLAY,com.customcosmetics.features.hud.ProfitTracker::tick),
             new TickStep(ModErrors.Key.CAPE,c->com.customcosmetics.features.cape.CapeCosmetics.tick()),
             new TickStep(ModErrors.Key.ITEMS,c->com.customcosmetics.features.items.ItemCosmetics.tick()),
             new TickStep(ModErrors.Key.SYNC,c->PresenceSync.tick()),
