@@ -13,7 +13,6 @@
 - new feat: Manage mining, vanilla and edition-specific HUDs from one editor.
 - new feat: Add a compact mining profit HUD with inventory hover controls for prices, gem tiers, idle behavior, sorting and formatting.
 - new feat: Add mining HUD background, opacity and text shadow settings.
-- new feat: Reconcile High Class Archfiend Helmet messages with delivered loot.
 - new feat: Show total active time and the idle pause state in Profit Tracker.
 - new feat: Configure abbreviations separately for item quantities, item values, and session and hourly profit.
 - bug fix: Keep editor controls clear of the top-left HUDs and allow dragging through overlapping controls.

@@ -28,7 +28,7 @@ public final class ProfitTracker {
     public record Row(ProfitCatalog.Item item, double quantity, double value, boolean priced) {}
     private static final ProfitLedger LEDGER = new ProfitLedger();
     private static final ProfitInventory INVENTORY = new ProfitInventory();
-    private static final ProfitDropReceipts DROP_RECEIPTS = new ProfitDropReceipts();
+    private static final ProfitDungeonRewards DUNGEON_REWARDS = new ProfitDungeonRewards();
     private static final ProfitUptime UPTIME = new ProfitUptime();
     private static ProfitMarket.Snapshot bazaar = ProfitMarket.Snapshot.EMPTY, auction = ProfitMarket.Snapshot.EMPTY;
     private static long ignoreSacksUntil, nextBazaar, nextAuction, nextHud;
@@ -107,7 +107,7 @@ public final class ProfitTracker {
         var batch=INVENTORY.sample(client,now);
         if (batch!=null) {
             record(ProfitLedger.Source.INVENTORY,batch.changes(),now,batch.acceptsPickups());
-            confirmDropReceipts(now);
+            confirmDungeonRewards(now);
         }
         if (dirty || now >= nextHud) {
             updateHud(now);
@@ -143,7 +143,7 @@ public final class ProfitTracker {
         String text = message.getString();
         long now = System.currentTimeMillis();
         resetIfIdle(now);
-        if (ConfigManager.profitTrackerInventoryDrops && DROP_RECEIPTS.read(text,now)) confirmDropReceipts(now);
+        if (ConfigManager.profitTrackerInventoryDrops && DUNGEON_REWARDS.read(text,now)) confirmDungeonRewards(now);
         if (text.startsWith("You Supercrafted ")) { INVENTORY.suppressCraftOutputs(now); return; }
         if (text.equals("You have successfully transferred your items from this stash to your sacks!")) {
             ignoreSacksUntil=now+35_000;
@@ -158,8 +158,8 @@ public final class ProfitTracker {
         record(ProfitLedger.Source.SACK,ProfitCatalog.changes(hover),now,now>=ignoreSacksUntil && !INVENTORY.craftingRecently(now));
     }
 
-    private static void confirmDropReceipts(long now) {
-        if (ConfigManager.profitTrackerInventoryDrops && DROP_RECEIPTS.reconcile(LEDGER,now)) {
+    private static void confirmDungeonRewards(long now) {
+        if (ConfigManager.profitTrackerInventoryDrops && DUNGEON_REWARDS.reconcile(LEDGER,now)) {
             UPTIME.gain(now,idleMillis());
             dirty=true;
         }
@@ -206,7 +206,7 @@ public final class ProfitTracker {
     }
     public static void reset() {
         LEDGER.clear();
-        DROP_RECEIPTS.reset();
+        DUNGEON_REWARDS.reset();
         UPTIME.reset();
         ignoreSacksUntil=0;
         ProfitTrackerHud.reset();

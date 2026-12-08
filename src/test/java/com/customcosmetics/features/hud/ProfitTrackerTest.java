@@ -50,7 +50,7 @@ class ProfitTrackerTest {
     }
 
     @Test void confirmsOnlyListedRewardsWithActualInventoryGainsInEitherOrder() {
-        var receipts=new ProfitDropReceipts();
+        var receipts=new ProfitDungeonRewards();
         var ledger=new ProfitLedger();
         ledger.record(INVENTORY,Map.of("FUMING_POTATO_BOOK",2L,"DARK_CLAYMORE",1L),1_900,false);
         assertFalse(receipts.read("    Fuming Potato Book",1_910));
@@ -67,7 +67,7 @@ class ProfitTrackerTest {
     }
 
     @Test void aReceiptDoesNotDuplicateAnAlreadyCountedOrExpiredItem() {
-        var receipts=new ProfitDropReceipts();
+        var receipts=new ProfitDungeonRewards();
         var ledger=new ProfitLedger();
         receipts.read("WOOD CHEST REWARDS\n    Fuming Potato Book",1_000);
         ledger.record(INVENTORY,Map.of("FUMING_POTATO_BOOK",1L),1_100,true);
@@ -81,52 +81,18 @@ class ProfitTrackerTest {
         assertEquals(0,ledger.count(INVENTORY,"DARK_CLAYMORE"));
     }
 
-    @Test void jackpotCountsTheDeliveredQuantityOnceAcrossInventoryAndSackPaths() {
-        var receipts=new ProfitDropReceipts();
+    @Test void countsDeliveredLootWithoutInterpretingHelmetMessages() {
+        var receipts=new ProfitDungeonRewards();
         var ledger=new ProfitLedger();
-        assertTrue(receipts.read("§aJACKPOT! §eYou just §aDOUBLED §ea Wolf Tooth x118!",1_000));
-        ledger.record(INVENTORY,Map.of("WOLF_TOOTH",120L),1_100,false);
-        assertTrue(receipts.reconcile(ledger,1_100));
-        assertEquals(118,ledger.count(INVENTORY,"WOLF_TOOTH"));
+        assertFalse(receipts.read("JACKPOT! You just DOUBLED a Wolf Tooth x118!",1_000));
+        assertFalse(receipts.read("WOMP WOMP! You just DELETED a Jungle Log x8!",1_050));
+        assertTrue(ledger.isEmpty());
+
+        ledger.record(SACK,Map.of("WOLF_TOOTH",118L),1_100,true);
+        ledger.record(INVENTORY,Map.of("WOLF_TOOTH",72L),1_200,true);
         assertFalse(receipts.reconcile(ledger,1_200));
-
-        assertTrue(receipts.read("JACKPOT! You just DOUBLED a Wolf Tooth x72!",5_000));
-        ledger.record(SACK,Map.of("WOLF_TOOTH",72L),5_100,true);
-        assertFalse(receipts.reconcile(ledger,5_100));
-        assertEquals(72,ledger.count(SACK,"WOLF_TOOTH"));
-    }
-
-    @Test void jackpotAndChestReceiptCanArriveInEitherOrder() {
-        String chest="OBSIDIAN CHEST REWARDS\n    Fuming Potato Book";
-        String jackpot="JACKPOT! You just DOUBLED a Fuming Potato Book!";
-        for (boolean chestFirst : List.of(false,true)) {
-            var receipts=new ProfitDropReceipts();
-            var ledger=new ProfitLedger();
-            receipts.read(chestFirst ? chest : jackpot,1_000);
-            ledger.record(INVENTORY,Map.of("FUMING_POTATO_BOOK",2L),1_050,false);
-            assertTrue(receipts.reconcile(ledger,1_050));
-            receipts.read(chestFirst ? jackpot : chest,1_100);
-            receipts.reconcile(ledger,1_100);
-            ledger.record(INVENTORY,Map.of("FUMING_POTATO_BOOK",1L),1_150,false);
-            assertFalse(receipts.reconcile(ledger,1_150));
-            assertEquals(2,ledger.count(INVENTORY,"FUMING_POTATO_BOOK"));
-        }
-    }
-
-    @Test void deletedLootAddsNothingAndDoesNotDeductPreviousDrops() {
-        String chest="OBSIDIAN CHEST REWARDS\n    Dark Claymore";
-        String deletion="WOMP WOMP! You just DELETED a Dark Claymore!";
-        for (boolean chestFirst : List.of(false,true)) {
-            var receipts=new ProfitDropReceipts();
-            var ledger=new ProfitLedger();
-            ledger.record(INVENTORY,Map.of("DARK_CLAYMORE",1L),1_000,true);
-            receipts.read(chestFirst ? chest : deletion,5_000);
-            assertFalse(receipts.reconcile(ledger,5_000));
-            receipts.read(chestFirst ? deletion : chest,5_050);
-            ledger.record(INVENTORY,Map.of("DARK_CLAYMORE",1L),5_100,false);
-            assertFalse(receipts.reconcile(ledger,5_100));
-            assertEquals(1,ledger.count(INVENTORY,"DARK_CLAYMORE"));
-        }
+        assertEquals(118,ledger.count(SACK,"WOLF_TOOTH"));
+        assertEquals(72,ledger.count(INVENTORY,"WOLF_TOOTH"));
     }
 
     @Test void fullItemQuantitiesPreserveGroupingAndFractionalUnits() {

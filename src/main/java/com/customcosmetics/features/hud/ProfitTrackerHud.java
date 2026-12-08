@@ -42,11 +42,15 @@ public final class ProfitTrackerHud {
     private static final int ITEMS_SHOWN = 5;
     private static final int GRAY = 0xFFAAAAAA, GOLD = 0xFFFFAA00, YELLOW = 0xFFFFFF55, GREEN = 0xFF55FF55;
     private static final int AQUA = 0xFF55FFFF, RED = 0xFFFF5555;
-    private record Line(String label, String value, int labelColor, int valueColor, String itemId) {
+    private record Line(String label, String value, int labelColor, int valueColor, String itemId, String status) {
         Line(String label, String value, int labelColor, int valueColor) {
             this(label,value,labelColor,valueColor,null);
         }
+        Line(String label, String value, int labelColor, int valueColor, String itemId) {
+            this(label,value,labelColor,valueColor,itemId,"");
+        }
         boolean hidden() { return itemId!=null && hiddenItems.contains(itemId); }
+        int valueWidth(Font font) { return font.width(value)+font.width(status); }
     }
     private record Display(Component title, List<Line> lines, int width, int step, boolean aligned) {
         HudEditTarget.Bounds bounds() { return new HudEditTarget.Bounds(X,Y,width,step*(lines.size()+1)); }
@@ -109,9 +113,8 @@ public final class ProfitTrackerHud {
         lines.add(new Line(UiText.tr("Session Profit"),coins(total),GRAY,GREEN));
         if (Double.isFinite(rate)) lines.add(new Line(UiText.tr("Profit Per Hour"),coins(rate),GRAY,GOLD));
         if (npcPrices) lines.add(new Line(UiText.tr("Price Source"),UiText.tr("NPC"),GRAY,YELLOW));
-        String uptime=formatUptime(elapsed);
-        if (paused) uptime+=" "+UiText.tr("(Paused)");
-        lines.add(new Line(UiText.tr("Total Uptime"),uptime,YELLOW,paused ? RED : AQUA));
+        lines.add(new Line(UiText.tr("Total Uptime"),formatUptime(elapsed),YELLOW,AQUA,null,
+            paused ? " "+UiText.tr("(Paused)") : ""));
         return List.copyOf(lines);
     }
 
@@ -132,7 +135,7 @@ public final class ProfitTrackerHud {
         boolean aligned = !ConfigManager.miningProfitCompactRows;
         var title = UiText.component("Profit Tracker").withStyle(ChatFormatting.BOLD);
         int width = font.width(title);
-        for (var line : lines) width = Math.max(width,font.width(line.label()) + GAP + font.width(line.value()));
+        for (var line : lines) width = Math.max(width,font.width(line.label()) + GAP + line.valueWidth(font));
         return new Display(title,List.copyOf(lines),Math.min(MAX_WIDTH,width),font.lineHeight+2,aligned);
     }
 
@@ -188,20 +191,23 @@ public final class ProfitTrackerHud {
             int y = Y+display.step();
             for (int i=0; i<display.lines().size(); i++) {
                 var line=display.lines().get(i);
-                int valueWidth = font.width(line.value());
+                int valueWidth = line.valueWidth(font);
                 String label = font.plainSubstrByWidth(line.label(),Math.max(0,display.width() - GAP - valueWidth));
                 int valueX = X + (display.aligned() ? display.width()-valueWidth : font.width(label)+GAP);
+                int statusX = valueX + valueWidth - font.width(line.status());
                 if (rowBackground) g.fill(X-3,y-1,X+display.width()+3,y+display.step()-1,backgroundColor);
                 if (i==hovered) g.fill(X-2,y-1,X+display.width()+2,y+display.step()-1,HudLayout.tint(0x46FFFFFF));
                 if (strong) {
                     int shadowColor = HudLayout.tint(0xD0000000);
                     g.text(font,label,X+1,y+1,shadowColor,false);
                     g.text(font,line.value(),valueX+1,y+1,shadowColor,false);
+                    if (!line.status().isEmpty()) g.text(font,line.status(),statusX+1,y+1,shadowColor,false);
                 }
                 int labelColor=line.hidden() ? 0xFF808080 : line.labelColor();
                 int valueColor=line.hidden() ? 0xFF808080 : line.valueColor();
                 g.text(font,label,X,y,HudLayout.tint(labelColor),shadow);
                 g.text(font,line.value(),valueX,y,HudLayout.tint(valueColor),shadow);
+                if (!line.status().isEmpty()) g.text(font,line.status(),statusX,y,HudLayout.tint(RED),shadow);
                 if (line.hidden() && !label.isEmpty()) g.fill(X,y+font.lineHeight/2,X+font.width(label),y+font.lineHeight/2+1,HudLayout.tint(labelColor));
                 y += display.step();
             }
