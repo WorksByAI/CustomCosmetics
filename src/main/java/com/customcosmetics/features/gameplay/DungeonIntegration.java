@@ -46,6 +46,8 @@ public final class DungeonIntegration {
         if (menu == null) ModErrors.run(ModErrors.Key.DUNGEON, () -> {
             var entrypoint = loader.getEntrypoints("csb-dungeon-menu", DungeonMenu.class).getFirst();
             entrypoint.setToggleNotifier(ModuleNotifications::show);
+            entrypoint.setHudEditor(parent -> new com.customcosmetics.gui.HudLayoutEditor(parent,true),
+                screen -> screen instanceof com.customcosmetics.features.hud.HudManagerPreview editor && editor.previewsModuleHuds());
             menu = entrypoint;
         });
         return menu;

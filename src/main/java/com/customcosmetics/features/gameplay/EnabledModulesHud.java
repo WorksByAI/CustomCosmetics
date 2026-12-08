@@ -4,7 +4,7 @@ package com.customcosmetics.features.gameplay;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.gui.CheatingConfigScreen;
-import com.customcosmetics.gui.GameplayHudEditor;
+import com.customcosmetics.features.hud.HudManagerPreview;
 import com.customcosmetics.gui.UiFonts;
 import com.customcosmetics.gui.UiMotion;
 import com.customcosmetics.features.nickname.AnimationClock;
@@ -120,7 +120,8 @@ public final class EnabledModulesHud {
         }
         if (!preview) {
             var screen = ClientUiAccess.screen(client);
-            if (screen instanceof GameplayHudEditor || screen instanceof CheatingConfigScreen editor && editor.previewsModuleList()) return;
+            if (screen instanceof HudManagerPreview editor && editor.previewsModuleHuds()
+                    || screen instanceof CheatingConfigScreen config && config.previewsModuleList()) return;
         }
         var enabled = moduleNames(true, null);
         if (preview && enabled.isEmpty()) enabled.add(com.customcosmetics.gui.UiText.tr(TITLE));

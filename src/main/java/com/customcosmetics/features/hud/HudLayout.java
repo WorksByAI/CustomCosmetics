@@ -13,7 +13,7 @@ public final class HudLayout {
         ACTION_BAR("Action Bar"), BOSS_BAR("Boss Bar"), SUBTITLES("Subtitles"), CROSSHAIR("Crosshair"),
         DEBUG("Debug Screen"), HOTBAR("Hotbar Group"), ITEM_NAME("Selected Item Name"), TAB("Player List"),
         SCOREBOARD("Scoreboard"), TITLE("Screen Title"), EFFECTS("Status Effects"), TOAST("Toast Messages"),
-        TOOLTIP("Tooltips");
+        TOOLTIP("Tooltips"), MINING_PROFIT("Mining Profit");
         public final String label;
         Element(String label){this.label=label;}
     }

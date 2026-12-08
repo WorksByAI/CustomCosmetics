@@ -1,153 +1,228 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.gui;
 
-import com.customcosmetics.compatibility.ClientInput;
+import com.customcosmetics.client.ClientEdition;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
-import com.customcosmetics.features.hud.HudLayout;
+import com.customcosmetics.features.hud.*;
+import com.customcosmetics.features.hud.HudEditTarget.Bounds;
 import com.customcosmetics.features.hud.HudLayout.Element;
+import java.util.*;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 
-final class HudLayoutEditor extends ThemedScreen {
-    private static final Element[] ELEMENTS = Element.values();
+public final class HudLayoutEditor extends ThemedScreen implements HudManagerPreview {
     private final Screen parent;
-    private Drag drag;
+    private boolean modules;
+    private List<HudEditTarget> general = List.of(), extra = List.of();
+    private final Set<HudEditTarget> selected = new LinkedHashSet<>();
+    private final Map<HudEditTarget,Bounds> origins = new LinkedHashMap<>();
+    private HudEditTarget anchor, namedSelection;
+    private boolean selecting, additive;
+    private double startX,startY,pointerX,pointerY;
 
-    private record Handle(int x, int y, int baseX, int baseY, int width, int height) {
-        boolean contains(double mouseX, double mouseY) {
-            return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
-        }
-    }
-
-    private record Drag(Element element, double grabX, double grabY) {}
-
-    HudLayoutEditor(Screen parent) {
-        super(UiText.component("Edit HUD Positions"));
+    public HudLayoutEditor(Screen parent) { this(parent,false); }
+    public HudLayoutEditor(Screen parent,boolean modules) {
+        super(UiText.component("HUD Manager"));
         this.parent = parent;
+        this.modules = modules && ClientEdition.hasCheating();
     }
 
     @Override protected void init() {
-        drag = null;
-        addRenderableWidget(new PinkUi.Action(8, height - 30, 86, 22, "Done", true, this::onClose));
-        addRenderableWidget(new PinkUi.Action(8, height - 56, 86, 22, "5 px Grid", false, () -> {
-            ConfigManager.hudLayoutGrid = !ConfigManager.hudLayoutGrid;
-            ConfigManager.requestSave();
-        }).selected(() -> ConfigManager.hudLayoutGrid));
-    }
-
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float delta) {
-        if (minecraft.level == null) super.extractBackground(graphics, x, y, delta);
-    }
-
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float delta) {
-        if (ConfigManager.hudLayoutGrid) HudGrid.draw(graphics);
-        graphics.nextStratum();
-        Element active = drag == null ? hit(x, y) : drag.element();
-        for (Element element : ELEMENTS) {
-            if (element != active && visible(element)) drawHandle(graphics, element, false);
+        selected.clear(); origins.clear(); anchor = namedSelection = null; selecting = false;
+        general = Arrays.stream(Element.values()).filter(e -> HudLayout.available() || e == Element.MINING_PROFIT)
+            .map(e -> (HudEditTarget)new VanillaTarget(e)).toList();
+        if (ClientEdition.hasCheating()) extra = GameplayHudTargets.entries();
+        addRenderableWidget(new PinkUi.Action(8,8,78,21,"5 px Grid",false,
+            () -> { ConfigManager.hudLayoutGrid = !ConfigManager.hudLayoutGrid; ConfigManager.requestSave(); })
+            .selected(() -> ConfigManager.hudLayoutGrid));
+        if (ClientEdition.hasCheating()) {
+            addRenderableWidget(new PinkUi.Action(90,8,96,21,"Module HUDs",false,() -> {
+                finishHudDrag(); selected.clear(); namedSelection = null; modules = !modules;
+            }).selected(() -> modules));
+            addRenderableWidget(new PinkUi.Action(8,height-55,106,21,"Module List Style",false,
+                () -> { modules=true; ClientUiAccess.setScreen(minecraft, new CheatingConfigScreen(this,true)); }));
         }
-        if (active != null) drawHandle(graphics, active, true);
-        graphics.nextStratum();
-        super.extractRenderState(graphics, x, y, delta);
+        addRenderableWidget(new PinkUi.Action(8,height-30,76,21,"Done",true,this::onClose));
+        addRenderableWidget(new PinkUi.Action(88,height-30,84,21,"Next HUD",false,this::nextHud));
     }
 
-    private void drawHandle(GuiGraphicsExtractor graphics, Element element, boolean active) {
-        Handle h = handle(element);
-        String label = UiText.tr(element.label);
-        if (active) label += String.format(java.util.Locale.ROOT, "  %.2f×", HudLayout.options(element).scale());
-        PinkUi.outline(graphics, h.x(), h.y(), h.width(), h.height(), 3, active ? PinkUi.PINK : 0xAAA9B7CE,
-            active ? 0xD5222937 : 0x8A222937);
-        PinkUi.text(graphics, font, label, h.x() + 4, h.y() + (h.height() - font.lineHeight) / 2,
-            0xFFF4F7FC, h.width() - 8);
+    @Override public boolean previewsModuleHuds() { return modules; }
+    private List<HudEditTarget> targets() { return modules ? extra : general; }
+    private void nextHud() {
+        var available = targets().stream().filter(HudEditTarget::enabled).toList();
+        if (available.isEmpty()) return;
+        namedSelection = available.get((available.indexOf(namedSelection)+1)%available.size());
+        selected.clear(); selected.add(namedSelection);
     }
-
-    private static boolean visible(Element element) {
-        var options = HudLayout.options(element);
-        return options.visible() && options.opacity() > 0;
+    @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float d) {
+        if (minecraft.level == null) super.extractBackground(g,x,y,d);
     }
-
-    private Element hit(double x, double y) {
-        for (int i = ELEMENTS.length - 1; i >= 0; i--) {
-            Element element = ELEMENTS[i];
-            if (visible(element) && handle(element).contains(x, y)) return element;
+    @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float d) {
+        drawPreview(g,x,y);
+        g.nextStratum();
+        super.extractRenderState(g,x,y,d);
+    }
+    void drawPreview(GuiGraphicsExtractor g,int x,int y) {
+        if (ConfigManager.hudLayoutGrid) HudGrid.draw(g);
+        g.nextStratum();
+        HudEditTarget hovered = anchor == null ? hit(x,y) : anchor;
+        for (var entry : targets()) {
+            if (!entry.enabled()) continue;
+            if (entry.hasPreview()) entry.draw(g);
+            else drawHandle(g,entry,entry==hovered || selected.contains(entry));
+        }
+        for (var entry : selected) if (entry.enabled()) outline(g,bounds(entry));
+        if (hovered != null || namedSelection != null) {
+            var entry = hovered != null ? hovered : namedSelection;
+            outline(g,bounds(entry));
+            String text = String.format(Locale.ROOT,"%s · %.1f×",UiText.tr(entry.name()),entry.scale());
+            int xLabel = Math.min(177, Math.max(8,width-105));
+            PinkUi.text(g,font,text,xLabel,height-26,0xFFF4F7FC,width-xLabel-4);
+        }
+        if (selecting) {
+            int l=(int)Math.min(startX,pointerX), t=(int)Math.min(startY,pointerY);
+            int r=(int)Math.max(startX,pointerX), b=(int)Math.max(startY,pointerY);
+            if (r>l && b>t) PinkUi.outline(g,l,t,r-l,b-t,0,PinkUi.PINK,0x337E9BCF);
+        }
+    }
+    private void drawHandle(GuiGraphicsExtractor g,HudEditTarget entry,boolean highlighted) {
+        var b=bounds(entry);
+        PinkUi.outline(g,b.x(),b.y(),b.width(),b.height(),3,highlighted ? PinkUi.PINK : 0xAAA9B7CE,0xA0222937);
+        PinkUi.text(g,font,UiText.tr(entry.name()),b.x()+4,b.y()+4,0xFFF4F7FC,b.width()-8);
+    }
+    private void outline(GuiGraphicsExtractor g,Bounds b) {
+        PinkUi.outline(g,b.x()-2,b.y()-2,b.width()+4,b.height()+4,0,PinkUi.PINK,0);
+    }
+    private Bounds bounds(HudEditTarget entry) { return entry.bounds(width,height); }
+    private HudEditTarget hit(double x,double y) {
+        if (namedSelection != null && namedSelection.enabled() && bounds(namedSelection).hit(x,y)) return namedSelection;
+        var targets=targets();
+        for (int i=targets.size()-1;i>=0;i--) {
+            var entry=targets.get(i);
+            if (entry.enabled() && bounds(entry).hit(x,y)) return entry;
         }
         return null;
     }
-
-    private Handle handle(Element element) {
-        var options = HudLayout.options(element);
-        int w = Math.min(width, Math.max(58, font.width(UiText.tr(element.label) + "  3.00×") + 12));
-        int h = font.lineHeight + 9;
-        int middle = width / 2 - w / 2, right = width - w - 6;
-        // An element without live content still gets a handle near its normal HUD anchor.
-        int x = switch (element) {
-            case DEBUG, TOOLTIP -> 6;
-            case EFFECTS, SCOREBOARD, SUBTITLES, TOAST -> right;
-            default -> middle;
-        };
-        int y = switch (element) {
-            case DEBUG, EFFECTS -> 6;
-            case BOSS_BAR -> 12;
-            case TAB -> 36;
-            case TOAST -> 42;
-            case TITLE -> height / 2 - 38;
-            case SCOREBOARD, CROSSHAIR -> height / 2 - h / 2;
-            case TOOLTIP -> height / 2 + 24;
-            case ACTION_BAR -> height - 75;
-            case ITEM_NAME -> height - 53;
-            case HOTBAR, SUBTITLES -> height - 25;
-        };
-        // Scale applies about the origin in the live HUD. Keep off-screen handles
-        // reachable at the edge so the user can bring them back into view.
-        int baseX = Math.round(x * options.scale()), baseY = Math.round(y * options.scale());
-        return new Handle(Math.clamp(Math.round(baseX + options.x()), 0, Math.max(0, width - w)),
-            Math.clamp(Math.round(baseY + options.y()), 0, Math.max(0, height - h)), baseX, baseY, w, h);
-    }
-
-    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (super.mouseClicked(event, doubleClick)) return true;
-        if (event.button() != ClientInput.MOUSE_LEFT) return false;
-        Element element = hit(event.x(), event.y());
-        if (element == null) return false;
-        Handle h = handle(element);
-        drag = new Drag(element, event.x() - h.x(), event.y() - h.y());
+    @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) { return super.mouseClicked(e,twice) || beginHudDrag(e); }
+    boolean beginHudDrag(MouseButtonEvent e) {
+        if (e.button()!=0) return false;
+        startX=pointerX=e.x(); startY=pointerY=e.y();
+        var entry=hit(startX,startY);
+        additive=e.hasShiftDown();
+        if (entry==null) {
+            namedSelection=null;
+            if (!additive) selected.clear();
+            selecting=true;
+            return true;
+        }
+        if (additive && selected.remove(entry)) { namedSelection=null; return true; }
+        if (!additive && !selected.contains(entry)) selected.clear();
+        namedSelection=anchor=entry;
+        selected.add(entry);
+        origins.clear();
+        for (var target:selected) if (target.enabled()) origins.put(target,bounds(target));
         return true;
     }
-
-    @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (drag == null || event.button() != ClientInput.MOUSE_LEFT) return super.mouseDragged(event, dx, dy);
-        Handle h = handle(drag.element());
-        var options = HudLayout.options(drag.element());
-        float x = offset(event.x() - drag.grabX(), h.baseX(), width - h.width());
-        float y = offset(event.y() - drag.grabY(), h.baseY(), height - h.height());
-        HudLayout.set(drag.element(), new HudLayout.Options(options.visible(), options.scale(), options.opacity(), x, y));
+    @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy) {
+        return dragHud(e) || super.mouseDragged(e,dx,dy);
+    }
+    boolean dragHud(MouseButtonEvent e) {
+        if (e.button()!=0) return false;
+        if (selecting) { pointerX=e.x(); pointerY=e.y(); return true; }
+        if (anchor==null) return false;
+        int dx=(int)Math.round(e.x()-startX), dy=(int)Math.round(e.y()-startY);
+        Bounds base=origins.get(anchor);
+        if (ConfigManager.hudLayoutGrid) {
+            dx=HudGrid.snap(base.x()+dx)-base.x();
+            dy=HudGrid.snap(base.y()+dy)-base.y();
+        }
+        int minX=-width,maxX=width,minY=-height,maxY=height;
+        for (var b:origins.values()) {
+            minX=Math.max(minX,-b.x()); minY=Math.max(minY,-b.y());
+            maxX=Math.min(maxX,Math.max(0,width-b.width()-b.x()));
+            maxY=Math.min(maxY,Math.max(0,height-b.height()-b.y()));
+        }
+        final int moveX=Math.clamp(dx,minX,maxX), moveY=Math.clamp(dy,minY,maxY);
+        origins.forEach((entry,b)->entry.move(b.x()+moveX,b.y()+moveY,width,height));
         return true;
     }
-
-    private static float offset(double position, int base, int limit) {
-        double delta = position - base;
-        if (ConfigManager.hudLayoutGrid) delta = HudGrid.snap(delta);
-        return (float) Math.clamp(delta, -base, Math.max(0, limit) - base);
+    @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
+        return scaleHudAt(x,y,vertical) || super.mouseScrolled(x,y,horizontal,vertical);
     }
-
-    @Override public boolean mouseReleased(MouseButtonEvent event) {
-        if (drag == null || event.button() != ClientInput.MOUSE_LEFT) return super.mouseReleased(event);
-        drag = null;
+    boolean scaleHudAt(double x,double y,double vertical) {
+        var entry=anchor==null ? hit(x,y) : anchor;
+        if (entry==null || vertical==0) return false;
+        entry.scale(vertical); entry.save(); ConfigManager.requestSave();
+        return true;
+    }
+    @Override public boolean mouseReleased(MouseButtonEvent e) { return endHudDrag(e) || super.mouseReleased(e); }
+    boolean endHudDrag(MouseButtonEvent e) {
+        if (e.button()!=0) return false;
+        if (selecting) {
+            double l=Math.min(startX,e.x()),r=Math.max(startX,e.x()),t=Math.min(startY,e.y()),b=Math.max(startY,e.y());
+            if (l<r && t<b) for (var item:targets()) {
+                if (!item.enabled()) continue;
+                var box=bounds(item);
+                if (box.x()<r && box.x()+box.width()>l && box.y()<b && box.y()+box.height()>t) selected.add(item);
+            }
+            selecting=false;
+            return true;
+        }
+        if (anchor==null) return false;
+        finishHudDrag(); return true;
+    }
+    void finishHudDrag() {
+        selecting=false;
+        if (anchor==null) return;
+        anchor=null;
+        origins.keySet().forEach(HudEditTarget::save);
+        origins.clear();
         ConfigManager.requestSave();
-        return true;
     }
+    @Override public void removed() { finishHudDrag(); super.removed(); }
+    @Override public void onClose() { finishHudDrag(); ClientUiAccess.setScreen(minecraft,parent); }
+    @Override public boolean isPauseScreen() { return false; }
 
-    @Override public void onClose() {
-        ClientUiAccess.setScreen(minecraft, parent);
-    }
-
-    @Override public void removed() {
-        ConfigManager.requestSave();
-    }
-
-    @Override public boolean isPauseScreen() {
-        return false;
+    private final class VanillaTarget implements HudEditTarget {
+        private final Element element;
+        VanillaTarget(Element element) { this.element=element; }
+        public String name() { return element.label; }
+        public boolean enabled() { return element==Element.MINING_PROFIT || HudLayout.options(element).visible(); }
+        public float scale() { return HudLayout.options(element).scale(); }
+        public boolean hasPreview() { return element==Element.MINING_PROFIT; }
+        public void draw(GuiGraphicsExtractor g) { MiningProfit.draw(g,true); }
+        private Bounds base(int width,int height) {
+            if (element==Element.MINING_PROFIT) return new Bounds(MiningProfit.X,MiningProfit.Y,MiningProfit.WIDTH,52);
+            int w=Math.min(width,Math.max(58,font.width(UiText.tr(name()))+12)), h=font.lineHeight+9;
+            int x=switch(element) {
+                case DEBUG, TOOLTIP -> 6;
+                case EFFECTS, SCOREBOARD, SUBTITLES, TOAST -> width-w-6;
+                default -> width/2-w/2;
+            };
+            int y=switch(element) {
+                case DEBUG, EFFECTS -> 6; case BOSS_BAR -> 12; case TAB -> 36; case TOAST -> 42;
+                case TITLE -> height/2-38; case SCOREBOARD, CROSSHAIR -> height/2-h/2; case TOOLTIP -> height/2+24;
+                case ACTION_BAR -> height-75; case ITEM_NAME -> height-53; default -> height-25;
+            };
+            return new Bounds(x,y,w,h);
+        }
+        public Bounds bounds(int width,int height) {
+            var b=base(width,height); var o=HudLayout.options(element);
+            int w=Math.round(b.width()*(hasPreview()?o.scale():1)),h=Math.round(b.height()*(hasPreview()?o.scale():1));
+            return new Bounds(Math.clamp(Math.round(b.x()*o.scale()+o.x()),0,Math.max(0,width-w)),
+                Math.clamp(Math.round(b.y()*o.scale()+o.y()),0,Math.max(0,height-h)),w,h);
+        }
+        public void move(int x,int y,int width,int height) {
+            var b=base(width,height); var o=HudLayout.options(element);
+            HudLayout.set(element,new HudLayout.Options(o.visible(),o.scale(),o.opacity(),x-b.x()*o.scale(),y-b.y()*o.scale()));
+        }
+        public void scale(double scroll) {
+            var o=HudLayout.options(element);
+            var b=bounds(width,height);
+            HudLayout.set(element,new HudLayout.Options(o.visible(),o.scale()+(float)Math.signum(scroll)*.1f,o.opacity(),o.x(),o.y()));
+            move(b.x(),b.y(),width,height);
+        }
     }
 }

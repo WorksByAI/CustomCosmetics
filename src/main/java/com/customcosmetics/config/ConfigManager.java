@@ -71,6 +71,8 @@ public final class ConfigManager {
     public static boolean zoomScroll = true, zoomScrollBelowInitial = true, zoomSensitivity = true, zoomAnimate = true;
     public static double zoomFactor = 4, zoomInSeconds = 0.25, zoomOutSeconds = 0.25;
     public static boolean hudLayoutEnabled=false;
+    public static boolean miningProfitEnabled, miningProfitTrackAll = true;
+    public static Set<String> miningProfitItems = Set.of();
     public static boolean hudLayoutGrid;
     public static java.util.EnumMap<com.customcosmetics.features.hud.HudLayout.Element,com.customcosmetics.features.hud.HudLayout.Options> hudLayout=
         new java.util.EnumMap<>(com.customcosmetics.features.hud.HudLayout.Element.class);

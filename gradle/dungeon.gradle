@@ -35,7 +35,7 @@ if (edition == 'legit') {
             if (path.startsWith('com/customcosmetics/features/gameplay/')) {
                 return !(path.tokenize('/').last().split(/[.$]/)[0] in sharedGameplay)
             }
-            return ['gui/CheatingScreen', 'gui/GameplayHudEditor', 'gui/CheatingConfigScreen', 'mixin/GameplayMixin',
+            return ['gui/CheatingScreen', 'gui/GameplayHudTargets', 'gui/CheatingConfigScreen', 'mixin/GameplayMixin',
                 'mixin/SecretChestMixin', 'mixin/RenderOptimiserMixin'].any { name ->
                 String base = 'com/customcosmetics/' + name
                 path == base + '.class' || path.startsWith(base + '$')

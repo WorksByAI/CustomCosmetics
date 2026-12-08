@@ -41,8 +41,8 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
     if(buttons!=3) throw new AssertionError("Missing config controls");
     ClientUiAccess.setScreen(client,new CheatingConfigScreen(null,true));
     for(var child:ClientUiAccess.screen(client).children()) if(child instanceof AbstractWidget w && (w.getY()<0 || w.getBottom()>client.getWindow().getGuiScaledHeight())) throw new AssertionError("Clipped HUD style control: "+w.getMessage());
-    var ctor=Class.forName("com.customcosmetics.gui.GameplayHudEditor").getDeclaredConstructor(net.minecraft.client.gui.screens.Screen.class);ctor.setAccessible(true);
-    ClientUiAccess.setScreen(client,(net.minecraft.client.gui.screens.Screen)ctor.newInstance((Object)null));
+    var ctor=Class.forName("com.customcosmetics.gui.HudLayoutEditor").getDeclaredConstructor(net.minecraft.client.gui.screens.Screen.class,boolean.class);ctor.setAccessible(true);
+    ClientUiAccess.setScreen(client,(net.minecraft.client.gui.screens.Screen)ctor.newInstance(null,true));
     var editor = ClientUiAccess.screen(client);
     var window = client.getWindow();
     int x = GameplayFeatures.hudX(1, window.getGuiScaledWidth()) + 3;
@@ -519,9 +519,9 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    ConfigManager.hudLayoutGrid = false;
    ConfigManager.uiGlassTheme = true;
    ConfigManager.uiGlassOpacity = 60;
-   var constructor = Class.forName("com.customcosmetics.gui.GameplayHudEditor").getDeclaredConstructor(Screen.class);
+   var constructor = Class.forName("com.customcosmetics.gui.HudLayoutEditor").getDeclaredConstructor(Screen.class,boolean.class);
    constructor.setAccessible(true);
-   ClientUiAccess.setScreen(client, (Screen) constructor.newInstance((Object) null));
+   ClientUiAccess.setScreen(client, (Screen) constructor.newInstance(null,true));
    click(widget(ClientUiAccess.screen(client), "5 px Grid"));
    var window = client.getWindow();
    ConfigManager.enabledModulesX = 50f / window.getGuiScaledWidth();

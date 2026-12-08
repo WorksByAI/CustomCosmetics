@@ -22,7 +22,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 
-public final class CheatingConfigScreen extends ThemedScreen implements DungeonMenu.HollowsPreview {
+public final class CheatingConfigScreen extends ThemedScreen implements com.customcosmetics.features.hud.HudManagerPreview {
     private static final int MARGIN = 8;
     private static final int PADDING = 12;
     private static final int CONFIRMATION_HEIGHT = 28;
@@ -30,7 +30,7 @@ public final class CheatingConfigScreen extends ThemedScreen implements DungeonM
     private static final int MODULE_ROW_HEIGHT = 22;
     private final Screen parent;
     private final boolean style;
-    private final GameplayHudEditor hudEditor;
+    private final HudLayoutEditor hudEditor;
     private String name = "", notice = "";
     private Confirmation confirmation;
     private int page;
@@ -54,12 +54,12 @@ public final class CheatingConfigScreen extends ThemedScreen implements DungeonM
         super(Component.literal(style ? EnabledModulesHud.TITLE : "Config Manager"));
         this.parent = parent;
         this.style = style;
-        hudEditor = style && parent instanceof GameplayHudEditor editor ? editor : null;
+        hudEditor = style && parent instanceof HudLayoutEditor editor ? editor : null;
     }
 
     public boolean previewsModuleList() { return style; }
     public boolean previewsGameplayHud() { return hudEditor != null; }
-    @Override public boolean previewsHollowsMap() { return hudEditor != null && hudEditor.previewsHollowsMap(); }
+    @Override public boolean previewsModuleHuds() { return hudEditor != null && hudEditor.previewsModuleHuds(); }
 
     @Override protected void init() {
         var files = style ? List.<String>of() : CheatingConfigs.list();

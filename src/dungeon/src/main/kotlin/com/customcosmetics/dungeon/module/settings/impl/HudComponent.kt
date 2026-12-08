@@ -23,7 +23,7 @@ import com.customcosmetics.dungeon.utils.ui.hud.HudManager
 import com.customcosmetics.dungeon.utils.ui.hud.HudManager.settings
 import com.customcosmetics.dungeon.utils.ui.popupX
 import com.customcosmetics.dungeon.utils.ui.popupY
-import com.customcosmetics.dungeon.utils.ui.screens.UIScreen.Companion.open
+import com.customcosmetics.dungeon.compat.CsbDungeonMenu
 
 class HudComponent<T : Hud>(
     name: String,
@@ -97,7 +97,7 @@ class HudComponent<T : Hud>(
                     ) {
                         cursor(CursorShape.HAND)
                         onClick(nonSpecific = true) {
-                            open(HudManager.editor())
+                            CsbDungeonMenu.openHudEditor()
                             true
                         }
                     }
@@ -156,7 +156,7 @@ class HudComponent<T : Hud>(
             ) {
                 cursor(CursorShape.HAND)
                 onClick(nonSpecific = true) {
-                    open(HudManager.editor())
+                    CsbDungeonMenu.openHudEditor()
                     true
                 }
             }

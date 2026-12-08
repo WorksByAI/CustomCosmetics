@@ -3,6 +3,8 @@ package com.customcosmetics.dungeon.compat
 import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu
 import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu.*
 import java.util.function.BiConsumer
+import java.util.function.Function
+import java.util.function.Predicate
 import net.minecraft.client.gui.screens.Screen
 import com.customcosmetics.dungeon.DungeonClient
 import com.customcosmetics.dungeon.api.colour.Colour
@@ -22,10 +24,13 @@ import com.customcosmetics.dungeon.module.settings.Setting
 import com.customcosmetics.dungeon.module.settings.UIComponent
 import com.customcosmetics.dungeon.module.settings.impl.*
 import com.customcosmetics.dungeon.utils.ui.hud.HudManager
-import com.customcosmetics.dungeon.utils.ui.screens.UIScreen
+import com.customcosmetics.dungeon.utils.ui.hud.impl.TextHud
+import kotlin.math.roundToInt
 
 object CsbDungeonMenu : DungeonMenu {
     private var toggleNotifier: BiConsumer<String, Boolean>? = null
+    private var editorFactory: Function<Screen,Screen>? = null
+    private var editorPreview: Predicate<Screen>? = null
     private val entries by lazy {
         val options by lazy { controls(DungeonOptions.settings) }
         ModuleManager.modules.map { module ->
@@ -48,12 +53,53 @@ object CsbDungeonMenu : DungeonMenu {
         return entries
     }
 
-    override fun hudEditor(parent: Screen): Screen = UIScreen(HudManager.editor(), parent = parent)
+    override fun setHudEditor(factory: Function<Screen,Screen>, preview: Predicate<Screen>) {
+        editorFactory = factory
+        editorPreview = preview
+    }
+
+    fun openHudEditor() {
+        val screen = GameAccess.screen() ?: return
+        val editor = editorFactory?.apply(screen) ?: return
+        GameAccess.setScreen(editor)
+    }
+
+    fun previewsHuds(): Boolean = GameAccess.screen()?.let { editorPreview?.test(it) } == true
+
+    override fun hudTargets(): List<PositionHud> {
+        DungeonClient.ensureDungeonModules()
+        return HudManager.huds.map { hud ->
+            object : PositionHud {
+                override fun name(): String = "${hud.module.name} · ${hud.name}"
+                override fun scale(): Float = hud.scale.value
+                override fun bounds(width: Int, height: Int): HudRectangle {
+                    val w = (hud.element?.width ?: 0f).roundToInt().coerceAtLeast(100).coerceAtMost(width)
+                    val h = (hud.element?.height ?: 0f).roundToInt().coerceAtLeast(20).coerceAtMost(height)
+                    val anchor = (hud as? TextHud)?.anchorSetting?.selected
+                    val x = (width * hud.x.value / 100f - w * (anchor?.x ?: 0f)).roundToInt()
+                    val y = (height * hud.y.value / 100f - h * (anchor?.y ?: 0f)).roundToInt()
+                    return HudRectangle(x.coerceIn(0,width-w), y.coerceIn(0,height-h), w, h)
+                }
+
+                override fun setScale(scale: Float) {
+                    hud.scale.set(scale.toDouble())
+                    hud.rebuild()
+                }
+
+                override fun move(x: Int, y: Int, width: Int, height: Int) {
+                    val b = bounds(width,height)
+                    val anchor = (hud as? TextHud)?.anchorSetting?.selected
+                    hud.x.value = ((x+b.width()*(anchor?.x ?: 0f))*100f/width).coerceIn(0f,100f)
+                    hud.y.value = ((y+b.height()*(anchor?.y ?: 0f))*100f/height).coerceIn(0f,100f)
+                }
+            }
+        }
+    }
     override fun hollowsHud(): HollowsHud {
         DungeonClient.ensureDungeonModules()
         return CrystalHollowsMap.hudEditorMap
     }
-    override fun save() = Config.save()
+    override fun save() { Config.save(); HudManager.reinit() }
     override fun snapshotConfig(): String { DungeonClient.ensureDungeonModules(); return Config.snapshot() }
     override fun loadConfig(json: String) { Config.load(json); Config.save() }
     override fun deviceGateChanged() { ModuleManager.modules.forEach { it.syncDeviceGate() } }

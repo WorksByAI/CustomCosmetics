@@ -18,7 +18,7 @@ import com.customcosmetics.dungeon.module.settings.UIComponent
 import com.customcosmetics.dungeon.utils.ui.rendering.Font
 import com.customcosmetics.dungeon.utils.ui.rendering.UIRenderer.minecraftFont
 
-inline val inHudEditor get() = com.customcosmetics.dungeon.compat.GameAccess.screen()?.title?.string == "Dungeon HUD Editor"
+inline val inHudEditor get() = com.customcosmetics.dungeon.compat.CsbDungeonMenu.previewsHuds()
 
 inline fun ElementScope<*>.onHover(duration: Float, crossinline block: () -> Unit) {
     var generation = 0

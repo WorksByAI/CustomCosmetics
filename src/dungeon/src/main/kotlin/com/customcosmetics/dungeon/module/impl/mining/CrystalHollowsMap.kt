@@ -5,7 +5,6 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonPrimitive
 import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu.HudBounds
 import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu.HollowsHud
-import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu.HollowsPreview
 import com.customcosmetics.features.gameplay.dungeonapi.HollowsMapOverlay
 import com.customcosmetics.dungeon.utils.ChatUtils.literal
 import com.customcosmetics.dungeon.utils.EntityUtils.renderX
@@ -189,7 +188,7 @@ object CrystalHollowsMap : Module(
         }
 
         on<RenderEvent.Overlay> {
-            if (!inHudEditor && (GameAccess.screen() as? HollowsPreview)?.previewsHollowsMap() != true) {
+            if (!inHudEditor) {
                 drawHud(ctx, live = true)
             }
         }

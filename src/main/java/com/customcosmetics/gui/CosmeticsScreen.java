@@ -43,7 +43,7 @@ import static com.customcosmetics.gui.PinkUi.*;
 public final class CosmeticsScreen extends ThemedScreen {
     public enum Page {
         MAIN, SIZE, NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS, ANIMATIONS, DAMAGE, ITEMS, ACCESSORIES, MAP, PARTY, LOCATION_SHARING, SKINS, SYNC, THEME, MODULES, SEARCH, EXPERIMENTAL,
-        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX, PREVENT_CLOSING_SCREENS;
+        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX, PREVENT_CLOSING_SCREENS, MINING_PROFIT;
 
         boolean qolOption() { return switch (this) {
             case FREECAM, TEXT_REPLACEMENTS -> true;
@@ -166,12 +166,15 @@ public final class CosmeticsScreen extends ThemedScreen {
         contentX = layout.contentX(); contentWidth = layout.contentWidth();
         viewTop = layout.contentTop(); viewBottom = layout.contentBottom();
         boolean cheating = com.customcosmetics.client.ClientEdition.hasCheating();
-        int cheatingY = layout.navigationBottom() - CHEATING_BUTTON_HEIGHT;
-        navTop = layout.navigationTop(); navBottom = cheating ? cheatingY - 7 : layout.navigationBottom();
+        int hudY = layout.navigationBottom() - CHEATING_BUTTON_HEIGHT;
+        int cheatingY = hudY - CHEATING_BUTTON_HEIGHT - 4;
+        navTop = layout.navigationTop(); navBottom = (cheating ? cheatingY : hudY) - 7;
         rowY = viewTop;
         buildNavigation();
         if (cheating) navigation.add(addWidget(new PinkUi.Action(panelX + 8, cheatingY, sideWidth - 18, CHEATING_BUTTON_HEIGHT,
             "Cheating", false, () -> CheatingScreen.open(this)).leftAligned()));
+        navigation.add(addWidget(new PinkUi.Action(panelX + 8, hudY, sideWidth - 18, CHEATING_BUTTON_HEIGHT,
+            "HUD Manager", false, this::openHudEditor).leftAligned()));
         navigation.add(addWidget(new RepositoryButton(panelX + 12, panelY + panelHeight - 42)));
         navigation.add(addWidget(new PinkUi.Action(panelX+47,panelY+panelHeight-42,sideWidth-55,30,"Settings",false,()->open(Page.SYNC)).selected(()->page==Page.SYNC)));
         navigation.add(addWidget(new PinkUi.Action(panelX + panelWidth - 32, panelY + 14, 20, 20, "×", false, this::onClose)));
@@ -205,6 +208,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case NICK_HIDER -> nickHider();
             case SKYBLOCK_LEVEL -> skyBlockLevel();
             case PURSE_DISPLAY -> purseDisplay();
+            case MINING_PROFIT -> miningProfit();
             case RANK -> rank();
             case COLOR -> colors();
             case CHROMA -> chroma();
@@ -284,6 +288,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case SKYBLOCK_LEVEL -> ConfigManager.resetSettings("skyBlockLevelEnabled", "skyBlockLevelValue",
                 "skyBlockLevelColor", "skyBlockLevelColorMode", "skyBlockLevelDigitColors");
             case PURSE_DISPLAY -> ConfigManager.resetSettings("purseDisplay*");
+            case MINING_PROFIT -> ConfigManager.resetSettings("miningProfit*");
             case BLOCKED_CAPES -> ConfigManager.resetSettings("capeBlockedPlayers");
             case BLOCKED_ACCESSORIES -> ConfigManager.resetSettings("accessoriesBlockedPlayers");
             case BLOCKED_SKINS -> ConfigManager.resetSettings("skinBlockedPlayers");
@@ -402,6 +407,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case NICK_HIDER -> "Hider";
             case SKYBLOCK_LEVEL -> "SkyBlock Level";
             case PURSE_DISPLAY -> "Purse Display";
+            case MINING_PROFIT -> "Mining Profit";
             case ANIMATIONS -> "Animations";
             case DAMAGE -> "Damage Splash";
             case EXPERIMENTAL -> "QOL";
@@ -472,6 +478,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         navItem("Item Cooldown", Page.ITEM_COOLDOWN);
         navItem("Item Customization", Page.ITEMS);
         navItem("Map Editor", Page.MAP);
+        navItem("Mining Profit", Page.MINING_PROFIT);
         navItem("Pack Disabler", Page.PACK_DISABLER);
         navItem("Purse Display", Page.PURSE_DISPLAY);
         navItem("Seymour Analyzer", Page.SEYMOUR);
@@ -489,7 +496,7 @@ public final class CosmeticsScreen extends ThemedScreen {
                  BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS -> Section.APPEARANCE;
             case PARTY, LOCATION_SHARING, POSITION_RECIPIENTS -> Section.CONNECTIONS;
             case EXPERIMENTAL, VANILLA_FIX, MOTION_BLUR, PLAYER_SPIN -> Section.QOL;
-            case DAMAGE, ITEMS, MAP, SKYBLOCK_LEVEL, PURSE_DISPLAY, PACK_DISABLER, SEYMOUR, TOOLTIP_TWEAKS, ITEM_COOLDOWN -> Section.SKYBLOCK;
+            case DAMAGE, ITEMS, MAP, SKYBLOCK_LEVEL, PURSE_DISPLAY, PACK_DISABLER, SEYMOUR, TOOLTIP_TWEAKS, ITEM_COOLDOWN, MINING_PROFIT -> Section.SKYBLOCK;
             default -> null;
         };
     }
@@ -818,12 +825,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         }
         toggleRow("HUD Manager","",()->ConfigManager.hudLayoutEnabled,v->ConfigManager.hudLayoutEnabled=v);
         toggleRow("5 px Grid","Show the grid and snap position changes to it.",()->ConfigManager.hudLayoutGrid,v->ConfigManager.hudLayoutGrid=v);
-        fullButton("Edit HUD Positions", () -> {
-            ConfigManager.hudLayoutEnabled = true;
-            com.customcosmetics.config.FeatureModules.set(com.customcosmetics.config.FeatureModules.Feature.HUD_LAYOUT, true);
-            changed();
-            ClientUiAccess.setScreen(minecraft, new HudLayoutEditor(this));
-        }, true);
+        fullButton("Edit HUD Positions", this::openHudEditor, true);
         var elements=List.of(HudLayout.Element.values());
         for(var element:elements)indexOption(element.label,"",rowY);
         dropdown("HUD Element",elements.stream().map(Enum::name).toList(),elements.stream().map(e->e.label).toList(),
@@ -837,6 +839,25 @@ public final class CosmeticsScreen extends ThemedScreen {
             new NumericSetting("Opacity",()->HudLayout.options(element).opacity(),0,1,.05,1,v->{var o=HudLayout.options(element);HudLayout.set(element,new HudLayout.Options(o.visible(),o.scale(),(float)v,o.x(),o.y()));})
         ));
         fullButton("Reset HUD Element",()->{HudLayout.set(element,HudLayout.Options.DEFAULT);changed();rebuildWidgets();},false);
+    }
+
+    private void openHudEditor() {
+        if (HudLayout.available()) {
+            ConfigManager.hudLayoutEnabled = true;
+            com.customcosmetics.config.FeatureModules.set(com.customcosmetics.config.FeatureModules.Feature.HUD_LAYOUT, true);
+            ConfigManager.requestSave();
+        }
+        ClientUiAccess.setScreen(minecraft, new HudLayoutEditor(this));
+    }
+
+    private void miningProfit() {
+        toggleRow("Mining Profit","Estimate loot value from Hypixel sack notifications.",()->ConfigManager.miningProfitEnabled,
+            value->ConfigManager.miningProfitEnabled=value);
+        fullButton("Manage Tracked Items",() -> ClientUiAccess.setScreen(minecraft,new MiningProfitScreen(this)),true);
+        fullButton("Edit HUD Positions",this::openHudEditor,false);
+        int y = row(30);
+        label("Enable Sack Notifications in SkyBlock. Open chat and click the HUD to manage tracked items.",
+            contentX+5,y+4,DIM,contentWidth-10);
     }
 
     private static float hudOffset(double value, int dimension) {

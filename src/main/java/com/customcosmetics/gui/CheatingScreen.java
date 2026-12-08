@@ -777,7 +777,7 @@ public final class CheatingScreen extends ThemedScreen {
     }
 
     private PinkUi.Action hudButton(int x, int y, int width, int height) {
-        var button = new PinkUi.Action(x, y, width, height, "HUD Editor", false, () -> ClientUiAccess.setScreen(minecraft, new GameplayHudEditor(this)));
+        var button = new PinkUi.Action(x, y, width, height, "HUD Manager", false, () -> ClientUiAccess.setScreen(minecraft, new HudLayoutEditor(this,true)));
         button.active = true;
         return button;
     }

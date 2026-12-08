@@ -13,7 +13,8 @@ public interface DungeonMenu {
     }
 
     List<Entry> modules();
-    Screen hudEditor(Screen parent);
+    void setHudEditor(Function<Screen,Screen> factory, Predicate<Screen> preview);
+    List<PositionHud> hudTargets();
     HollowsHud hollowsHud();
 
     interface HollowsHud {
@@ -26,9 +27,14 @@ public interface DungeonMenu {
         void drawPreview(GuiGraphicsExtractor graphics);
     }
     record HudBounds(int x, int y, int size) {}
-    interface HollowsPreview {
-        boolean previewsHollowsMap();
+    interface PositionHud {
+        String name();
+        HudRectangle bounds(int width,int height);
+        float scale();
+        void setScale(float scale);
+        void move(int x,int y,int width,int height);
     }
+    record HudRectangle(int x,int y,int width,int height) {}
     void save();
     String snapshotConfig();
     void loadConfig(String json);

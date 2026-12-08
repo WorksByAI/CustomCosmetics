@@ -221,7 +221,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             click(client, "Close on", false);
             click(client, "+ Visuals", false);
             check(widget(client, "Map scale", false) instanceof PinkUi.Slider, "Nested dungeon setting was lost");
-            check(!widget(client, "HUD Editor", false).active, "Dungeon HUD Editor is clickable");
+            check(!widget(client, "HUD Manager", false).active, "Dungeon HUD Editor is clickable");
             verifyAutoCroesusDefaults(client);
             verifyDungeonModules();
             verifyRouteImport();
@@ -237,7 +237,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             expireCheatingSession();
             click(client, "Cheating", false);
             check(widget(client, "Auto Harp", false).visible, "Expired Cheating screen did not return to General");
-            check(!widget(client, "HUD Editor", false).active, "HUD Editor is clickable");
+            check(!widget(client, "HUD Manager", false).active, "HUD Editor is clickable");
             ClientUiAccess.setScreen(client, null);
             try {
                 var dispatcher = new com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource>();

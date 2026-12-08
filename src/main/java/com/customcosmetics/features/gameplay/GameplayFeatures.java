@@ -448,8 +448,7 @@ public final class GameplayFeatures {
         if (!preview && (client.player == null || !PresenceWorld.isSkyblock(client))) return;
         if (!preview) {
             var screen = ClientUiAccess.screen(client);
-            if (screen instanceof com.customcosmetics.gui.GameplayHudEditor
-                    || screen instanceof com.customcosmetics.gui.CheatingConfigScreen editor && editor.previewsGameplayHud()) return;
+            if (screen instanceof com.customcosmetics.features.hud.HudManagerPreview editor && editor.previewsModuleHuds()) return;
         }
         if (timer) draw(graphics, preview ? HUD_PREVIEWS[0] : hudTimer, 0);
         if (trevor != null) draw(graphics, trevor, 1);
@@ -473,6 +472,7 @@ public final class GameplayFeatures {
 
     public static int hudCount() { return HUD_PREVIEWS.length; }
     public static Component hudPreview(int id) { return HUD_PREVIEWS[id]; }
+    public static void drawHudPreview(GuiGraphicsExtractor graphics,int id) { draw(graphics,HUD_PREVIEWS[id],id); }
 
     public static float hudScale(int id) {
         var scales = ConfigManager.gameplayHudScales;
