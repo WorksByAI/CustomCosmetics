@@ -14,6 +14,8 @@ final class ProfitDungeonRewards {
     private static final Pattern ENCHANTMENT = Pattern.compile("Enchanted Book \\((.+) ([IVX]+)\\)");
     private static final List<String> LEVELS = List.of("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X");
 
+    static int enchantmentLevel(String numeral) { return LEVELS.indexOf(numeral); }
+
     record Reward(String name,String enchantmentSuffix) {
         boolean matches(String id) {
             if (enchantmentSuffix!=null)
@@ -62,7 +64,7 @@ final class ProfitDungeonRewards {
                 var enchantment=ENCHANTMENT.matcher(name);
                 String enchantmentSuffix=null;
                 if (enchantment.matches()) {
-                    int level=LEVELS.indexOf(enchantment.group(2));
+                    int level=enchantmentLevel(enchantment.group(2));
                     if (level<1) continue;
                     enchantmentSuffix=enchantment.group(1).toUpperCase(Locale.ROOT).replace(' ','_')+"_"+level;
                 }

@@ -172,6 +172,12 @@ public final class ProfitTracker {
         resetIfIdle(now);
         excludeTransfer(ProfitPurse.message(text),now);
         if (ConfigManager.profitTrackerInventoryDrops && DUNGEON_REWARDS.read(text,now)) confirmDungeonRewards(now);
+        var rare=ProfitChatDrops.read(message,text);
+        if (rare!=null) {
+            LEDGER.announce(rare,now);
+            UPTIME.gain(now,idleMillis());
+            dirty=true;
+        }
         if (text.startsWith("You Supercrafted ")) { INVENTORY.suppressCraftOutputs(now); return; }
         if (text.equals("You have successfully transferred your items from this stash to your sacks!")) {
             ignoreSacksUntil=now+35_000;
@@ -274,8 +280,7 @@ public final class ProfitTracker {
             String id=item.id();
             double priceMarket=marketPrice(item,bids,listings,ConfigManager.miningProfitGemstoneTier);
             boolean hasMarket=bids.containsKey(id) || listings.containsKey(id);
-            double quantity= ConfigManager.profitTrackerSackDrops ? LEDGER.count(ProfitLedger.Source.SACK,id) : 0;
-            if (ConfigManager.profitTrackerInventoryDrops && hasMarket) quantity+=LEDGER.count(ProfitLedger.Source.INVENTORY,id);
+            double quantity=LEDGER.quantity(id,ConfigManager.profitTrackerSackDrops,ConfigManager.profitTrackerInventoryDrops && hasMarket);
             if (foundOnly && quantity <= 0) continue;
             double price=ConfigManager.miningProfitNpcPrices || priceMarket<=0 ? item.npc() : priceMarket;
             rows.add(new Row(item,quantity,quantity * price,price > 0));

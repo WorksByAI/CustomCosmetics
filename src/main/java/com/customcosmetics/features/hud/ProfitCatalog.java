@@ -27,6 +27,9 @@ public final class ProfitCatalog {
     private ProfitCatalog() {}
 
     static String normalizeId(String id) { return id.toUpperCase(Locale.ROOT).replace(':','-'); }
+    static String identifier(String name) {
+        return name.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+","_").replaceAll("^_|_$","");
+    }
     public static Item item(String id) {
         var observed = OBSERVED.get(id);
         return observed == null ? Index.CATALOG.items().get(id) : observed;
@@ -42,6 +45,28 @@ public final class ProfitCatalog {
     static void observe(String id, String name, Set<Category> categories) {
         if (item(id) == null && OBSERVED.size() < 2048)
             OBSERVED.put(id,new Item(id,name,0,categories,null,0,false));
+    }
+
+    static String rareItem(String name,String petTier) {
+        if (petTier!=null) {
+            String id="LVL_1_"+identifier(name)+"_"+petTier;
+            observe(id,name,Set.of(Category.OTHER));
+            return id;
+        }
+        var candidates=Index.CATALOG.names().get(nameKey(name));
+        if (candidates!=null && !candidates.isEmpty()) return candidates.getFirst().id();
+        if (name.endsWith(" Shard") || name.endsWith(" Shards")) {
+            String singular=name.endsWith(" Shards") ? name.substring(0,name.length()-1) : name;
+            String id="SHARD_"+identifier(singular.substring(0,singular.length()-" Shard".length()));
+            observe(id,singular,Set.of(Category.OTHER));
+            return id;
+        }
+        for (var item : OBSERVED.values()) if (item.name().equalsIgnoreCase(name)) return item.id();
+        String id=identifier(name);
+        var known=item(id);
+        if (id.isEmpty() || known!=null && !known.name().equalsIgnoreCase(name)) id="DROP/"+nameKey(name);
+        observe(id,name,Set.of(Category.OTHER));
+        return id;
     }
 
     static void markDungeonReward(String id) {

@@ -1,6 +1,7 @@
 package com.customcosmetics.features.hud;
 
 import com.customcosmetics.config.ConfigManager;
+import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.util.*;
@@ -10,6 +11,60 @@ import static com.customcosmetics.features.hud.ProfitLedger.Source.SACK;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProfitTrackerTest {
+    private static ProfitChatDrops.Drop rare(String line) {
+        return ProfitChatDrops.read(Component.literal(line),line);
+    }
+
+    @Test void readsRareDropTiersAndHuntingMessagesWithoutCountingBroadcastsOrTransfers() {
+        assertEquals(new ProfitChatDrops.Drop("SHARD_PACKMASTER",1),
+            rare("§5VERY RARE DROP! §6(Packmaster Shard) §b(+133✯ Magic Find)"));
+        assertEquals(new ProfitChatDrops.Drop("WILSON_ENGINEERING_PLANS",1),
+            rare("CRAZY RARE DROP! (Wilson's Engineering Plans) (+133✯ Magic Find)"));
+        assertEquals(new ProfitChatDrops.Drop("ENCHANTED_BLAZE_POWDER",16),
+            rare("PRAY TO RNGESUS DROP! (16x Enchanted Blaze Powder) (+133✯ Magic Find)"));
+        assertEquals(new ProfitChatDrops.Drop("MUTANT_NETHER_STALK",9),
+            rare("RARE DROP! Mutant Nether Wart x9 (+134☘)"));
+        assertEquals(new ProfitChatDrops.Drop("GRIFFIN_FEATHER",1),rare("RARE DROP! You dug out a Griffin Feather!"));
+        assertEquals(new ProfitChatDrops.Drop("SHARD_HIVETHIEF",2),rare("You caught x2 Hivethief Shards!"));
+        assertEquals(new ProfitChatDrops.Drop("SHARD_HONEYBUZZ",1),rare("You caught a Honeybuzz Shard!"));
+        assertEquals(new ProfitChatDrops.Drop("LVL_1_BABY_YETI_EPIC",1),rare("§6§lPET DROP! §r§5Baby Yeti §b(+168✯ Magic Find)"));
+        assertNull(rare("RNG DROP! [MVP+] SomePlayer just found a Wither Shield!"));
+        assertNull(rare("You sent 2 Scarf Shards to your Hunting Box!"));
+        assertNull(rare("RARE DROP! Enchanted Book (+133✯ Magic Find)"));
+        assertNull(rare("JACKPOT! You just DOUBLED a Wolf Tooth x118!"));
+    }
+
+    @Test void deduplicatesAnnouncementsWithInventoryOrDelayedSackDeliveriesInEitherOrder() {
+        for (var source : List.of(INVENTORY,SACK)) {
+            long delivery=source==SACK ? 25_000 : 2_500;
+            for (boolean chatFirst : List.of(false,true)) {
+                var ledger=new ProfitLedger();
+                var drop=new ProfitChatDrops.Drop("WOLF_TOOTH",8);
+                if (chatFirst) ledger.announce(drop,1_000);
+                ledger.record(source,Map.of("WOLF_TOOTH",10L),delivery,true);
+                if (!chatFirst) ledger.announce(drop,delivery+500);
+                assertEquals(10,ledger.quantity("WOLF_TOOTH",true,true));
+                assertEquals(8,ledger.quantity("WOLF_TOOTH",false,false));
+                ledger.remove("WOLF_TOOTH");
+                assertTrue(ledger.isEmpty());
+            }
+        }
+    }
+
+    @Test void carriesUnmatchedHuntingDropsAndMatchesOnlyTheAnnouncedAmount() {
+        var ledger=new ProfitLedger();
+        ledger.announce(new ProfitChatDrops.Drop("SHARD_PACKMASTER",1),1_000);
+        ledger.announce(new ProfitChatDrops.Drop("WOLF_TOOTH",8),2_000);
+        ledger.record(INVENTORY,Map.of("WOLF_TOOTH",2L),2_100,true);
+        ledger.record(SACK,Map.of("WOLF_TOOTH",3L),3_000,true);
+        assertEquals(1,ledger.quantity("SHARD_PACKMASTER",true,true));
+        assertEquals(8,ledger.quantity("WOLF_TOOTH",true,true));
+        ledger.record(INVENTORY,Map.of("WOLF_TOOTH",4L),3_100,true);
+        assertEquals(9,ledger.quantity("WOLF_TOOTH",true,true));
+        ledger.record(INVENTORY,Map.of("WOLF_TOOTH",4L),8_000,true);
+        assertEquals(13,ledger.quantity("WOLF_TOOTH",true,true));
+    }
+
     @Test void observesExactRawPurseAndPiggyBalances() {
         assertEquals(new BigDecimal("83123576.5"),PurseDisplay.balance("§6Purse: §e83,123,576.5 §7(+4)"));
         assertEquals(new BigDecimal("2500"),PurseDisplay.balance("Piggy: 2,500"));
