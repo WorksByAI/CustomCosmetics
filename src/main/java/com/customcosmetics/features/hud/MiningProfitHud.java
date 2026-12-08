@@ -19,6 +19,7 @@ import java.util.Locale;
 
 /** The mining tracker text and its inventory-only controls. */
 public final class MiningProfitHud {
+    public interface InventoryInput { boolean csb$miningProfitClick(double x,double y); }
     private static final int X = 8, Y = 48, MAX_WIDTH = 252, GAP = 9;
     private static final int GRAY = 0xFFAAAAAA, GOLD = 0xFFFFAA00, YELLOW = 0xFFFFFF55, GREEN = 0xFF55FF55;
     private record Line(String label, String value, int labelColor, int valueColor) {}
