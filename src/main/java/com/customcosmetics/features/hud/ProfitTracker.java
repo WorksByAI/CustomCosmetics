@@ -2,6 +2,7 @@
 package com.customcosmetics.features.hud;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.animations.PresenceWorld;
@@ -48,13 +49,13 @@ public final class ProfitTracker {
             });
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof ChatScreen) ScreenMouseEvents.allowMouseClick(screen).register((current,event) -> {
-                if (event.button() != 0 || !visible() || !ProfitTrackerHud.contains(event.x(),event.y())) return true;
+                if (event.button() != ClientInput.MOUSE_LEFT || !visible() || !ProfitTrackerHud.contains(event.x(),event.y())) return true;
                 client.execute(() -> ClientUiAccess.setScreen(client,new ProfitTrackerScreen(current)));
                 return false;
             });
             if (screen instanceof AbstractContainerScreen<?> && screen instanceof ProfitTrackerHud.InventoryInput input)
                 ScreenMouseEvents.allowMouseClick(screen).register((current,event) ->
-                    event.button() != 0 || !input.csb$miningProfitClick(event.x(),event.y()));
+                    event.button() != ClientInput.MOUSE_LEFT || !input.csb$miningProfitClick(event.x(),event.y()));
         });
     }
 

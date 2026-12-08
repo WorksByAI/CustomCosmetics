@@ -12,6 +12,7 @@
 - bug fix: Include Profit Tracker in Module HUDs and hide the in-game HUD when there are no tracked drops.
 - bug fix: Reconcile quick crafting and transfers to avoid counting the same loot twice.
 - bug fix: Keep HUD Manager drag targets aligned and give Reset Session enough space for its full label.
+- bug fix: Restore HUD dragging and Profit Tracker clicks on Minecraft 26.3.
 
 ## 3.4.1
 

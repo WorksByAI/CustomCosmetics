@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.gui;
 
+import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.hud.*;
@@ -133,7 +134,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         return null;
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) {
-        if (e.button()==0 && getChildAt(e.x(),e.y()).isPresent() && hit(e.x(),e.y())!=null) {
+        if (e.button()==ClientInput.MOUSE_LEFT && getChildAt(e.x(),e.y()).isPresent() && hit(e.x(),e.y())!=null) {
             overlappingPress=e;
             overlappingDoubleClick=twice;
             return true;
@@ -141,7 +142,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         return super.mouseClicked(e,twice) || beginHudDrag(e);
     }
     boolean beginHudDrag(MouseButtonEvent e) {
-        if (e.button()!=0) return false;
+        if (e.button()!=ClientInput.MOUSE_LEFT) return false;
         startX=pointerX=e.x(); startY=pointerY=e.y();
         var entry=hit(startX,startY);
         additive=e.hasShiftDown();
@@ -160,7 +161,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         return true;
     }
     @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy) {
-        return (e.button()==0 && continueGesture(e.x(),e.y())) || super.mouseDragged(e,dx,dy);
+        return (e.button()==ClientInput.MOUSE_LEFT && continueGesture(e.x(),e.y())) || super.mouseDragged(e,dx,dy);
     }
 
     @Override public void mouseMoved(double x,double y) {
@@ -177,7 +178,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         return moveGesture(x,y);
     }
     boolean dragHud(MouseButtonEvent e) {
-        return e.button()==0 && moveGesture(e.x(),e.y());
+        return e.button()==ClientInput.MOUSE_LEFT && moveGesture(e.x(),e.y());
     }
     private boolean moveGesture(double x,double y) {
         if (!selecting && anchor==null) return false;
@@ -210,7 +211,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         return true;
     }
     @Override public boolean mouseReleased(MouseButtonEvent e) {
-        if (overlappingPress!=null && e.button()==0) {
+        if (overlappingPress!=null && e.button()==ClientInput.MOUSE_LEFT) {
             var press=overlappingPress;
             overlappingPress=null;
             if (getChildAt(press.x(),press.y()).equals(getChildAt(e.x(),e.y()))) {
@@ -222,7 +223,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         return endHudDrag(e) || super.mouseReleased(e);
     }
     boolean endHudDrag(MouseButtonEvent e) {
-        if (e.button()!=0) return false;
+        if (e.button()!=ClientInput.MOUSE_LEFT) return false;
         if (selecting) {
             double l=Math.min(startX,e.x()),r=Math.max(startX,e.x()),t=Math.min(startY,e.y()),b=Math.max(startY,e.y());
             if (l<r && t<b) for (var item:targets()) {
