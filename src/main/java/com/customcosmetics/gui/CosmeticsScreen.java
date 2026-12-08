@@ -860,7 +860,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         fullButton("Manage Tracked Items",() -> ClientUiAccess.setScreen(minecraft,new MiningProfitScreen(this)),true);
         fullButton("Edit HUD Positions",() -> openHudEditor(true),false);
         int y = row(30);
-        label("Enable Sack Notifications in SkyBlock. Open chat and click the HUD to manage tracked items.",
+        label("Enable Sack Notifications in SkyBlock. Hover over the profit HUD in your inventory for options.",
             contentX+5,y+4,DIM,contentWidth-10);
     }
 

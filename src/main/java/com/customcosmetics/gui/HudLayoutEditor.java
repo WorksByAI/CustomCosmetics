@@ -244,9 +244,9 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         public boolean enabled() { return element==Element.MINING_PROFIT || HudLayout.options(element).visible(); }
         public float scale() { return HudLayout.options(element).scale(); }
         public boolean hasPreview() { return element==Element.MINING_PROFIT; }
-        public void draw(GuiGraphicsExtractor g) { MiningProfit.draw(g,true); }
+        public void draw(GuiGraphicsExtractor g) { MiningProfitHud.drawPreview(g); }
         private Bounds base(int width,int height) {
-            if (element==Element.MINING_PROFIT) return new Bounds(MiningProfit.X,MiningProfit.Y,MiningProfit.WIDTH,52);
+            if (element==Element.MINING_PROFIT) return MiningProfitHud.previewBounds();
             int w=Math.min(width,Math.max(58,font.width(UiText.tr(name()))+12)), h=font.lineHeight+9;
             int x=switch(element) {
                 case DEBUG -> 0;

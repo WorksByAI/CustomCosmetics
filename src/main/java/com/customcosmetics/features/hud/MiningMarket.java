@@ -41,13 +41,15 @@ final class MiningMarket {
         if (!root.get("success").getAsBoolean()) throw new IllegalArgumentException("Invalid Bazaar response");
         var products = root.getAsJsonObject("products");
         var prices = new HashMap<String,Double>();
-        for (var item : MiningProfitData.items()) {
-            var product = products.getAsJsonObject(item.id());
-            if (product == null) continue;
+        for (var entry : products.entrySet()) {
+            String id = entry.getKey();
+            if (MiningProfitData.item(id) == null && !(id.startsWith("FLAWLESS_")
+                    && MiningProfitData.item("FINE_" + id.substring("FLAWLESS_".length())) != null)) continue;
+            var product = entry.getValue().getAsJsonObject();
             var bids = product.getAsJsonArray("sell_summary");
             if (bids == null || bids.isEmpty()) continue;
             double bid = bids.get(0).getAsJsonObject().get("pricePerUnit").getAsDouble();
-            if (Double.isFinite(bid) && bid > 0) prices.put(item.id(), bid);
+            if (Double.isFinite(bid) && bid > 0) prices.put(id, bid);
         }
         return new Snapshot(Map.copyOf(prices), root.get("lastUpdated").getAsLong());
     }

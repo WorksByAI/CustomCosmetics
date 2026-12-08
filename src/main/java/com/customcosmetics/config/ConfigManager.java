@@ -73,6 +73,9 @@ public final class ConfigManager {
     public static boolean hudLayoutEnabled=false;
     public static boolean miningProfitEnabled, miningProfitTrackAll = true;
     public static Set<String> miningProfitItems = Set.of();
+    public static String miningProfitGemstoneTier = "DEFAULT";
+    public static boolean miningProfitNpcPrices, miningProfitResetWhenIdle, miningProfitAscending,
+        miningProfitFullValues, miningProfitCompactRows;
     public static boolean hudLayoutGrid;
     public static java.util.EnumMap<com.customcosmetics.features.hud.HudLayout.Element,com.customcosmetics.features.hud.HudLayout.Options> hudLayout=
         new java.util.EnumMap<>(com.customcosmetics.features.hud.HudLayout.Element.class);
