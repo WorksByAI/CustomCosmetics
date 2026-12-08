@@ -49,6 +49,12 @@ public final class ProfitTracker {
                 if (visible() && (screen == null || screen instanceof ChatScreen)) ProfitTrackerHud.draw(graphics);
             });
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (ProfitInventory.isExternalContainer(screen)) {
+                if (enabled()) INVENTORY.guardContainer(System.currentTimeMillis());
+                ScreenEvents.remove(screen).register(removed -> {
+                    if (enabled()) INVENTORY.guardContainer(System.currentTimeMillis());
+                });
+            }
             if (screen instanceof ChatScreen) ScreenMouseEvents.allowMouseClick(screen).register((current,event) -> {
                 if (event.button() != ClientInput.MOUSE_LEFT || !visible() || !ProfitTrackerHud.contains(event.x(),event.y())) return true;
                 client.execute(() -> ClientUiAccess.setScreen(client,new ProfitTrackerScreen(current)));

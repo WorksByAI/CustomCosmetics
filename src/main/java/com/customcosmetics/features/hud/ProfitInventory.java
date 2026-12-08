@@ -14,6 +14,7 @@ import net.minecraft.world.item.component.CustomData;
 import java.util.*;
 
 final class ProfitInventory {
+    private static final long CONTAINER_SETTLE_MILLIS = 1_250;
     record Batch(Map<String,Long> changes,boolean acceptsPickups) {}
     private record ItemKey(String id,String baseId) {}
     private static final ItemKey UNKNOWN = new ItemKey("", "");
@@ -26,15 +27,12 @@ final class ProfitInventory {
         if (now<nextSample || client.player==null) return null;
         nextSample=now+200;
         var screen=ClientUiAccess.screen(client);
-        boolean crafting=false, guarded=false;
-        if (screen instanceof AbstractContainerScreen<?> && !(screen instanceof InventoryScreen)) {
-            String title=screen.getTitle().getString().toLowerCase(Locale.ROOT);
-            crafting=title.contains("craft");
-            guarded=!crafting && !isRewardScreen(title);
-        }
-        if (guarded || crafting) settleUntil=now+1_250;
-        craftingNow=crafting;
         var player=client.player;
+        boolean externalMenu=player.containerMenu!=player.inventoryMenu || isExternalContainer(screen);
+        boolean crafting=externalMenu && screen instanceof AbstractContainerScreen<?>
+            && screen.getTitle().getString().toLowerCase(Locale.ROOT).contains("craft");
+        if (externalMenu) guardContainer(now);
+        craftingNow=crafting;
         var slots=player.getInventory();
         var current=new HashMap<String,Long>();
         for (int i=0; i<slots.getContainerSize(); i++) add(current,slots.getItem(i));
@@ -46,13 +44,16 @@ final class ProfitInventory {
         if (baseline==null) return null;
         var delta=difference(baseline,current);
         if (crafting && delta.values().stream().anyMatch(count->count<0)) suppressCraftOutputs(now);
-        return new Batch(delta,!guarded && !crafting && now>=settleUntil);
+        return new Batch(delta,acceptsPickups(now));
     }
 
-    static boolean isRewardScreen(String title) {
-        return title.contains("reward") || title.contains("loot chest") || title.contains("bedrock chest")
-            || title.contains("obsidian chest") || title.contains("dungeon chest");
+    static boolean isExternalContainer(net.minecraft.client.gui.screens.Screen screen) {
+        return screen instanceof AbstractContainerScreen<?> && !(screen instanceof InventoryScreen);
     }
+
+    // Screen events also catch menus opened and closed between two inventory samples.
+    void guardContainer(long now) { settleUntil=Math.max(settleUntil,now+CONTAINER_SETTLE_MILLIS); }
+    boolean acceptsPickups(long now) { return now>=settleUntil; }
 
     boolean craftingRecently(long now) { return craftingNow || now<craftUntil; }
     void suppressCraftOutputs(long now) { craftUntil=now+35_000; }

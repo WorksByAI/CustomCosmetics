@@ -22,6 +22,7 @@
 - bug fix: Fix rotating custom sky layers on Minecraft 26.3.
 - bug fix: Show full HUD names, positions and scales in HUD Manager hover tooltips.
 - bug fix: Remove the Dungeon Breaker charge display, quiz timer and Wither Cloak HUD settings.
+- bug fix: Exclude container withdrawals from inventory profit, including when the menu closes between samples.
 
 ## 3.4.1
 

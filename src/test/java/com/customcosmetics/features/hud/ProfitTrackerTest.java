@@ -35,6 +35,19 @@ class ProfitTrackerTest {
             Map.of("CARROT_ITEM",2L,"DIAMOND",2L,"HYPERION",1L)));
     }
 
+    @Test void fastContainerTransfersCannotAddProfitOrKeepTrackingPaused() {
+        var inventory=new ProfitInventory();
+        var ledger=new ProfitLedger();
+        inventory.start(0);
+        assertTrue(inventory.acceptsPickups(2_000));
+        inventory.guardContainer(2_050);
+        inventory.guardContainer(2_120);
+        assertFalse(ledger.record(INVENTORY,Map.of("DARK_CLAYMORE",1L),2_200,inventory.acceptsPickups(2_200)));
+        assertTrue(ledger.isEmpty());
+        assertTrue(ledger.record(INVENTORY,Map.of("WOLF_TOOTH",1L),3_370,inventory.acceptsPickups(3_370)));
+        assertEquals(1,ledger.count(INVENTORY,"WOLF_TOOTH"));
+    }
+
     @Test void carriesInventoryCreditAcrossDepositsWithoutAddingASackCredit() {
         var ledger=new ProfitLedger();
         ledger.record(INVENTORY,Map.of("CARROT_ITEM",160L),1000,true);
