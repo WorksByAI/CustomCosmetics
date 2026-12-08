@@ -4,6 +4,7 @@ package com.customcosmetics.features.hud;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.StringDecomposer;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -193,7 +194,8 @@ public final class ProfitCatalog {
                 int separator=line.indexOf('\t');
                 if (line.startsWith("#") || separator<1 || separator+2!=line.length()) continue;
                 var format=ChatFormatting.getByCode(line.charAt(separator+1));
-                if (format!=null && format.getColor()!=null) colors.put(line.substring(0,separator),format.getColor());
+                var color=format==null ? null : TextColor.fromLegacyFormat(format);
+                if (color!=null) colors.put(line.substring(0,separator),color.getValue());
             }
         } catch (IOException error) {
             throw new UncheckedIOException(error);
