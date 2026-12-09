@@ -8,6 +8,8 @@ import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.animations.PresenceWorld;
 import com.customcosmetics.gui.ProfitTrackerScreen;
 import com.customcosmetics.gui.ThemedScreen;
+import com.customcosmetics.gui.UiText;
+import com.customcosmetics.utils.MessageUtils;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.*;
@@ -40,6 +42,7 @@ public final class ProfitTracker {
     private static long marketRevision;
     private static long ignoreSacksUntil, nextBazaar, nextAuction, nextHud;
     private static boolean active, fetchingBazaar, fetchingAuction, dirty = true;
+    private static boolean bazaarFailureReported, auctionFailureReported;
     private static KeyMapping toggleHud;
     private static Object lastConnection, lastPlayer;
     private ProfitTracker() {}
@@ -184,20 +187,35 @@ public final class ProfitTracker {
     private static void refreshPrices(Minecraft client,long now) {
         if (!fetchingBazaar && now>=nextBazaar) {
             fetchingBazaar=true;
-            ProfitMarket.bazaar().whenComplete((value,error)->client.execute(()->{
-                fetchingBazaar=false;
-                nextBazaar=System.currentTimeMillis()+(error==null ? 60_000 : 120_000);
-                if (error==null) applyPrices(value,true);
-            }));
+            ProfitMarket.bazaar().whenComplete((value,error)->client.execute(()->completePriceRequest(true,value,error)));
         }
         if (!fetchingAuction && now>=nextAuction) {
             fetchingAuction=true;
-            ProfitMarket.auction().whenComplete((value,error)->client.execute(()->{
-                fetchingAuction=false;
-                nextAuction=System.currentTimeMillis()+(error==null ? 120_000 : 180_000);
-                if (error==null) applyPrices(value,false);
-            }));
+            ProfitMarket.auction().whenComplete((value,error)->client.execute(()->completePriceRequest(false,value,error)));
         }
+    }
+
+    private static void completePriceRequest(boolean bazaarFeed,ProfitMarket.Snapshot prices,Throwable error) {
+        long now=System.currentTimeMillis();
+        if (bazaarFeed) {
+            fetchingBazaar=false;
+            nextBazaar=now+(error==null ? 60_000 : 120_000);
+        } else {
+            fetchingAuction=false;
+            nextAuction=now+(error==null ? 120_000 : 180_000);
+        }
+        if (error==null) {
+            if (bazaarFeed) bazaarFailureReported=false;
+            else auctionFailureReported=false;
+            applyPrices(prices,bazaarFeed);
+            return;
+        }
+        if (!active || !enabled() || ConfigManager.offlineMode
+                || (bazaarFeed ? bazaarFailureReported : auctionFailureReported)) return;
+        if (bazaarFeed) bazaarFailureReported=true;
+        else auctionFailureReported=true;
+        String message=bazaarFeed ? "Failed to download Bazaar prices." : "Failed to download Auction House prices.";
+        MessageUtils.sendMessage(UiText.tr(message) + " (" + UiText.tr(ProfitMarket.failureDescription(error)) + ")");
     }
 
     private static void applyPrices(ProfitMarket.Snapshot prices,boolean bazaarFeed) {

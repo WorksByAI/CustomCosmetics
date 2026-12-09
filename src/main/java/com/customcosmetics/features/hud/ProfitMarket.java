@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.hud;
 
+import com.customcosmetics.sync.SyncFailure;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -24,7 +26,23 @@ final class ProfitMarket {
     record Snapshot(Map<String,Double> prices, long updatedAt) {
         static final Snapshot EMPTY = new Snapshot(Map.of(), 0);
     }
+    private static final class HttpStatusException extends IOException {
+        final int status;
+        HttpStatusException(int status) {
+            super("Profit data HTTP " + status);
+            this.status=status;
+        }
+    }
     private ProfitMarket() {}
+
+    static String failureDescription(Throwable error) {
+        while (error instanceof CompletionException && error.getCause()!=null) error=error.getCause();
+        if (error instanceof HttpStatusException http) return "HTTP " + http.status;
+        if (error instanceof TimeoutException || error instanceof HttpTimeoutException) return "connection timed out";
+        if (error instanceof JsonParseException || error instanceof IllegalArgumentException
+                || error instanceof IllegalStateException || error instanceof NullPointerException) return "invalid server response";
+        return SyncFailure.fromException(error,SyncFailure.Stage.DOWNLOAD).description();
+    }
 
     static CompletableFuture<Snapshot> bazaar() { return download(BAZAAR).thenApply(ProfitMarket::parse); }
     static CompletableFuture<Snapshot> auction() {
@@ -46,7 +64,7 @@ final class ProfitMarket {
                 if (error instanceof TimeoutException) response.cancel(true);
             }).thenApply(result -> {
                 if (result.statusCode()!=200)
-                    throw new UncheckedIOException(new IOException("Profit data HTTP " + result.statusCode()));
+                    throw new CompletionException(new HttpStatusException(result.statusCode()));
                 return new String(result.body(),StandardCharsets.UTF_8);
             });
     }

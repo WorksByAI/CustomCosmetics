@@ -1,4 +1,6 @@
 {
+  "customcosmetics.ui.profit_bazaar_download_failed": "无法下载 Bazaar 价格。",
+  "customcosmetics.ui.profit_auction_download_failed": "无法下载拍卖行价格。",
   "customcosmetics.ui.mineshaft_announce": "矿井尸体播报",
   "customcosmetics.ui.send_the_shaft_id_and_corpse_counts_to_party_chat_after_entering_from_the_dwarven_mines": "从矮人矿井进入冰川矿井后，向队伍聊天发送矿井编号和尸体数量。",
   "customcosmetics.ui.mining_profit": "收益追踪",

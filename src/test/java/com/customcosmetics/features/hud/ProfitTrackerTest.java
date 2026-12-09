@@ -41,6 +41,9 @@ class ProfitTrackerTest {
                 exchange.getResponseBody().write('2');
             }
         });
+        server.createContext("/error",exchange -> {
+            try (exchange) { exchange.sendResponseHeaders(503,-1); }
+        });
         server.start();
         try {
             var root = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
@@ -48,8 +51,12 @@ class ProfitTrackerTest {
             assertTrue(bodyStarted.await(2,TimeUnit.SECONDS));
             var error = assertThrows(ExecutionException.class,() -> request.get(5,TimeUnit.SECONDS));
             assertInstanceOf(TimeoutException.class,error.getCause());
+            assertEquals("connection timed out",ProfitMarket.failureDescription(error.getCause()));
             releaseBody.countDown();
             assertEquals("2",ProfitMarket.download(root.resolve("/ready")).get(5,TimeUnit.SECONDS));
+            var unavailable = assertThrows(ExecutionException.class,
+                () -> ProfitMarket.download(root.resolve("/error")).get(5,TimeUnit.SECONDS));
+            assertEquals("HTTP 503",ProfitMarket.failureDescription(unavailable.getCause()));
         } finally {
             releaseBody.countDown();
             server.stop(0);
