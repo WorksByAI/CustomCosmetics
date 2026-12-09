@@ -37,6 +37,7 @@ public final class ProfitTracker {
     private static ProfitCatalog.Catalog pendingCatalog;
     private static boolean catalogLoading, catalogCacheChecked, catalogOnlineChecked;
     private static int catalogRevision;
+    private static long marketRevision;
     private static long ignoreSacksUntil, nextBazaar, nextAuction, nextHud;
     private static boolean active, fetchingBazaar, fetchingAuction, dirty = true;
     private static KeyMapping toggleHud;
@@ -153,6 +154,11 @@ public final class ProfitTracker {
 
     public static int catalogRevision() { return catalogRevision; }
 
+    public static long marketRevision() {
+        long now=System.currentTimeMillis();
+        return marketRevision << 2 | (latest(bazaar,now).isEmpty() ? 0 : 1) | (latest(auction,now).isEmpty() ? 0 : 2);
+    }
+
     private static void endObservation() {
         if (active) {
             PURSE.rebase();
@@ -181,8 +187,7 @@ public final class ProfitTracker {
             ProfitMarket.bazaar().whenComplete((value,error)->client.execute(()->{
                 fetchingBazaar=false;
                 nextBazaar=System.currentTimeMillis()+(error==null ? 60_000 : 120_000);
-                if (error==null) bazaar=value;
-                dirty=true;
+                if (error==null) applyPrices(value,true);
             }));
         }
         if (!fetchingAuction && now>=nextAuction) {
@@ -190,10 +195,18 @@ public final class ProfitTracker {
             ProfitMarket.auction().whenComplete((value,error)->client.execute(()->{
                 fetchingAuction=false;
                 nextAuction=System.currentTimeMillis()+(error==null ? 120_000 : 180_000);
-                if (error==null) auction=value;
-                dirty = true;
+                if (error==null) applyPrices(value,false);
             }));
         }
+    }
+
+    private static void applyPrices(ProfitMarket.Snapshot prices,boolean bazaarFeed) {
+        var current=bazaarFeed ? bazaar : auction;
+        if (prices.updatedAt()<current.updatedAt() || prices.equals(current)) return;
+        if (bazaarFeed) bazaar=prices;
+        else auction=prices;
+        marketRevision++;
+        dirty=true;
     }
 
     private static void readMessage(Component message) {

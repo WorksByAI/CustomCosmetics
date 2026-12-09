@@ -3,6 +3,7 @@
 ## Unreleased
 
 - new feat: Announce Glacite Mineshaft IDs and corpse counts in party chat.
+- bug fix: Refresh open Profit Tracker lists when market prices change and retry stalled price downloads.
 
 ## 3.4.3
 

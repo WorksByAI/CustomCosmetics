@@ -3,9 +3,17 @@ package com.customcosmetics.features.hud;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.waypoint.SkyblockIslands;
 import com.google.gson.JsonParser;
+import com.sun.net.httpserver.HttpServer;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.*;
 
 import static com.customcosmetics.features.hud.ProfitLedger.Source.INVENTORY;
@@ -13,6 +21,41 @@ import static com.customcosmetics.features.hud.ProfitLedger.Source.SACK;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProfitTrackerTest {
+    @Test void retriesCanProceedAfterAMarketResponseStallsMidBody() throws Exception {
+        var bodyStarted = new CountDownLatch(1);
+        var releaseBody = new CountDownLatch(1);
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        server.createContext("/stalled",exchange -> {
+            try (exchange) {
+                exchange.sendResponseHeaders(200,2);
+                exchange.getResponseBody().write('1');
+                exchange.getResponseBody().flush();
+                bodyStarted.countDown();
+                try { releaseBody.await(); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            }
+        });
+        server.createContext("/ready",exchange -> {
+            try (exchange) {
+                exchange.sendResponseHeaders(200,1);
+                exchange.getResponseBody().write('2');
+            }
+        });
+        server.start();
+        try {
+            var root = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+            var request = ProfitMarket.download(root.resolve("/stalled"),Duration.ofSeconds(2));
+            assertTrue(bodyStarted.await(2,TimeUnit.SECONDS));
+            var error = assertThrows(ExecutionException.class,() -> request.get(5,TimeUnit.SECONDS));
+            assertInstanceOf(TimeoutException.class,error.getCause());
+            releaseBody.countDown();
+            assertEquals("2",ProfitMarket.download(root.resolve("/ready")).get(5,TimeUnit.SECONDS));
+        } finally {
+            releaseBody.countDown();
+            server.stop(0);
+        }
+    }
+
     @Test void refreshesItemMetadataFromTheLiveFeedsWithoutLosingCompactionRecipes() {
         var items=JsonParser.parseString("""
             {"success":true,"items":[

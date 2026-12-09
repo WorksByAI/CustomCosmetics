@@ -3,17 +3,21 @@ package com.customcosmetics.features.hud;
 
 import com.google.gson.JsonParser;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 final class ProfitMarket {
     private static final URI BAZAAR = URI.create("https://api.hypixel.net/v2/skyblock/bazaar");
     private static final URI AUCTION = URI.create("https://hysky.de/api/auctions/lowestbins");
     private static final int MAX_BYTES = 16 * 1024 * 1024;
+    private static final Duration DOWNLOAD_TIMEOUT = Duration.ofSeconds(18);
     private static final class Client {
         static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
     }
@@ -28,18 +32,23 @@ final class ProfitMarket {
     }
 
     static CompletableFuture<String> download(URI uri) {
-        var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(18))
+        return download(uri,DOWNLOAD_TIMEOUT);
+    }
+
+    static CompletableFuture<String> download(URI uri,Duration timeout) {
+        var request = HttpRequest.newBuilder(uri).timeout(timeout)
             .header("User-Agent", "CustomSkyBlock").GET().build();
-        return Client.HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApplyAsync(response -> {
-            try (var stream = response.body()) {
-                if (response.statusCode() != 200) throw new IOException("Profit data HTTP " + response.statusCode());
-                byte[] bytes = stream.readNBytes(MAX_BYTES + 1);
-                if (bytes.length > MAX_BYTES) throw new IOException("Profit data response exceeds limit");
-                return new String(bytes, StandardCharsets.UTF_8);
-            } catch (IOException error) {
-                throw new java.io.UncheckedIOException(error);
-            }
-        });
+        // Keep the HTTP future pending until the bounded response body has arrived.
+        var response = Client.HTTP.sendAsync(request,info -> HttpResponse.BodySubscribers.limiting(
+            HttpResponse.BodySubscribers.ofByteArray(),MAX_BYTES));
+        return response.copy().orTimeout(timeout.toMillis(),TimeUnit.MILLISECONDS)
+            .whenComplete((result,error) -> {
+                if (error instanceof TimeoutException) response.cancel(true);
+            }).thenApply(result -> {
+                if (result.statusCode()!=200)
+                    throw new UncheckedIOException(new IOException("Profit data HTTP " + result.statusCode()));
+                return new String(result.body(),StandardCharsets.UTF_8);
+            });
     }
 
     static Snapshot parse(String json) {

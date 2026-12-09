@@ -26,6 +26,7 @@ public final class ProfitTrackerScreen extends ThemedScreen {
     private boolean session = true, categories, confirmReset, draggingScrollbar;
     private int left, top, panelWidth, offset, scrollbarGrabOffset, catalogRevision;
     private double scrollbarPointerY;
+    private long marketRevision;
 
     public ProfitTrackerScreen(Screen parent) {
         super(UiText.component("Profit Tracker"));
@@ -92,6 +93,7 @@ public final class ProfitTrackerScreen extends ThemedScreen {
 
     private void refresh() {
         catalogRevision=ProfitTracker.catalogRevision();
+        marketRevision=ProfitTracker.marketRevision();
         itemControls.forEach(widget -> show(widget,!categories));
         categoryControls.forEach(widget -> show(widget,categories));
         if (categories) {
@@ -112,7 +114,7 @@ public final class ProfitTrackerScreen extends ThemedScreen {
 
     @Override public void tick() {
         super.tick();
-        if (catalogRevision!=ProfitTracker.catalogRevision()) refresh();
+        if (catalogRevision!=ProfitTracker.catalogRevision() || marketRevision!=ProfitTracker.marketRevision()) refresh();
     }
 
     private void setOffset(int value) {
