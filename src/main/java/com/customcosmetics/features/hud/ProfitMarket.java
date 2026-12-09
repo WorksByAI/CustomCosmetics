@@ -27,14 +27,14 @@ final class ProfitMarket {
         return download(AUCTION).thenApply(body->parseAuction(body,System.currentTimeMillis()));
     }
 
-    private static CompletableFuture<String> download(URI uri) {
+    static CompletableFuture<String> download(URI uri) {
         var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(18))
             .header("User-Agent", "CustomSkyBlock").GET().build();
         return Client.HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApplyAsync(response -> {
             try (var stream = response.body()) {
-                if (response.statusCode() != 200) throw new IOException("Market HTTP " + response.statusCode());
+                if (response.statusCode() != 200) throw new IOException("Profit data HTTP " + response.statusCode());
                 byte[] bytes = stream.readNBytes(MAX_BYTES + 1);
-                if (bytes.length > MAX_BYTES) throw new IOException("Market response exceeds limit");
+                if (bytes.length > MAX_BYTES) throw new IOException("Profit data response exceeds limit");
                 return new String(bytes, StandardCharsets.UTF_8);
             } catch (IOException error) {
                 throw new java.io.UncheckedIOException(error);

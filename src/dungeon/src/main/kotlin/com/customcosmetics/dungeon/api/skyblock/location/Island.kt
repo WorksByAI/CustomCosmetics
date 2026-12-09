@@ -43,7 +43,7 @@ enum class Island(val displayName: String, val command: String? = null) : Area {
     Rift("The Rift", "rift"),
 
     // mining
-    GoldMine("Gold Mine", "gold"),
+    GoldMine("Golemforge", "gold"),
     DeepCaverns("Deep Caverns", "deep"),
     DwarvenMines("Dwarven Mines", "mines"),
     CrystalHollows("Crystal Hollows", "ch"),

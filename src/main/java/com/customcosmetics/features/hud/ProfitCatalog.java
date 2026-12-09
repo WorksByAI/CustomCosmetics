@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.hud;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -23,17 +25,24 @@ public final class ProfitCatalog {
     }
     public record Item(String id, String name, double npc, Set<Category> categories, String ingredient, int units,
                        boolean sack) {}
-    private record Catalog(Map<String,Item> items, Map<String,List<Item>> names) {}
+    record Catalog(Map<String,Item> items, Map<String,List<Item>> names, Map<String,String> aliases, Map<String,Integer> colors) {}
     private static final class Index { static final Catalog CATALOG = load(); }
+    private static Catalog refreshed;
     // Encountered items extend the bundled snapshot. They are accessed only by the client thread.
     private static final Map<String,Item> OBSERVED = new HashMap<>();
     private static final Map<String,Integer> OBSERVED_RARITY=new HashMap<>();
     private static final Set<Integer> RARITY_RGB=Set.of(0xFFFFFF,0x55FF55,0x5555FF,0xAA00AA,0xFFAA00,
         0xFF55FF,0x55FFFF,0xFF5555,0xAA0000);
-    private static final class Rarities { static final Map<String,Integer> COLORS=loadRarities(); }
     static final Pattern LEGACY = Pattern.compile("§.");
     private static final Pattern LINE = Pattern.compile("^\\s*([+-])([0-9][0-9,]{0,11})\\s+(.{1,160}?)\\s+\\(([^()]*)\\)\\s*$");
     private ProfitCatalog() {}
+
+    private static Catalog catalog() { return refreshed==null ? Index.CATALOG : refreshed; }
+
+    static void install(Catalog catalog) {
+        refreshed=catalog;
+        OBSERVED.keySet().removeIf(catalog.items()::containsKey);
+    }
 
     static String normalizeId(String id) { return id.toUpperCase(Locale.ROOT).replace(':','-'); }
     static String identifier(String name) {
@@ -41,23 +50,23 @@ public final class ProfitCatalog {
     }
     public static Item item(String id) {
         var observed = OBSERVED.get(id);
-        return observed == null ? Index.CATALOG.items().get(id) : observed;
+        return observed == null ? catalog().items().get(id) : observed;
     }
 
     public static Collection<Item> items() {
-        if (OBSERVED.isEmpty()) return Index.CATALOG.items().values();
-        var all = new LinkedHashMap<>(Index.CATALOG.items());
+        if (OBSERVED.isEmpty()) return catalog().items().values();
+        var all = new LinkedHashMap<>(catalog().items());
         all.putAll(OBSERVED);
         return all.values();
     }
 
     static int rarityColor(String id,int fallback) {
-        int color=Rarities.COLORS.getOrDefault(id,OBSERVED_RARITY.getOrDefault(id,fallback));
+        int color=catalog().colors().getOrDefault(id,OBSERVED_RARITY.getOrDefault(id,fallback));
         return 0xFF000000|color;
     }
 
     static void observeRarity(String id,Component text,String name) {
-        if (Rarities.COLORS.containsKey(id) || OBSERVED_RARITY.containsKey(id) || OBSERVED_RARITY.size()>=2048) return;
+        if (catalog().colors().containsKey(id) || OBSERVED_RARITY.containsKey(id) || OBSERVED_RARITY.size()>=2048) return;
         int start=StringDecomposer.getPlainText(text).indexOf(name);
         if (start<0) return;
         int[] offset={0};
@@ -83,7 +92,7 @@ public final class ProfitCatalog {
             observe(id,name,Set.of(Category.OTHER));
             return id;
         }
-        var candidates=Index.CATALOG.names().get(nameKey(name));
+        var candidates=catalog().names().get(nameKey(name));
         if (candidates!=null && !candidates.isEmpty()) return candidates.getFirst().id();
         if (name.endsWith(" Shard") || name.endsWith(" Shards")) {
             String singular=name.endsWith(" Shards") ? name.substring(0,name.length()-1) : name;
@@ -130,7 +139,7 @@ public final class ProfitCatalog {
     }
 
     private static String sackItem(String name, Category category) {
-        var candidates = Index.CATALOG.names().getOrDefault(nameKey(name),List.of());
+        var candidates = catalog().names().getOrDefault(nameKey(name),List.of());
         var item = candidates.stream().filter(i -> i.sack() && i.categories().contains(category)).findFirst()
             .or(() -> candidates.stream().filter(Item::sack).findFirst()).orElseGet(() -> candidates.isEmpty() ? null : candidates.getFirst());
         if (item != null) {
@@ -165,7 +174,7 @@ public final class ProfitCatalog {
 
     private static Catalog load() {
         var items = new LinkedHashMap<String,Item>();
-        var names = new HashMap<String,List<Item>>();
+        var aliases = new HashMap<String,String>();
         try (var reader = new BufferedReader(new InputStreamReader(Objects.requireNonNull(ProfitCatalog.class
                 .getResourceAsStream("/assets/customcosmetics/gameplay/profit-catalog.txt")),StandardCharsets.UTF_8))) {
             String line;
@@ -178,12 +187,100 @@ public final class ProfitCatalog {
                     Set.copyOf(categories),present(fields[4]) ? fields[4] : null,
                     present(fields[5]) ? Integer.parseInt(fields[5]) : 0,"s".equals(fields[7]));
                 items.put(item.id(),item);
-                addName(names,item.name(),item);
-                if (present(fields[6])) addName(names,fields[6],item);
-                addName(names,item.id().replace('_',' '),item);
+                if (present(fields[6])) aliases.put(item.id(),fields[6]);
             }
         } catch (IOException error) { throw new UncheckedIOException(error); }
-        return new Catalog(Collections.unmodifiableMap(items),Map.copyOf(names));
+        return index(items,aliases,loadRarities());
+    }
+
+    static Catalog merge(JsonObject official,JsonObject repository) {
+        var bundled=Index.CATALOG;
+        var items=new LinkedHashMap<>(bundled.items());
+        var aliases=new HashMap<>(bundled.aliases());
+        var colors=new HashMap<>(bundled.colors());
+        var sacks=new HashMap<String,EnumSet<Category>>();
+        if (repository!=null) for (var entry : repository.getAsJsonObject("sacks").entrySet()) {
+            var category=sackCategory(entry.getKey());
+            if (!entry.getValue().isJsonObject()) continue;
+            var contents=entry.getValue().getAsJsonObject().get("contents");
+            if (contents==null || !contents.isJsonArray()) continue;
+            for (var token : contents.getAsJsonArray()) {
+                String id=feedId(token);
+                if (!id.isEmpty()) sacks.computeIfAbsent(id,ignored->EnumSet.noneOf(Category.class)).add(category);
+            }
+        }
+        if (official!=null) for (var element : official.getAsJsonArray("items")) {
+            if (!element.isJsonObject()) continue;
+            var entry=element.getAsJsonObject();
+            String id=feedId(entry.get("id"));
+            String name=LEGACY.matcher(string(entry.get("name"))).replaceAll("").strip();
+            if (id.isEmpty() || name.isEmpty() || name.length()>160 || name.codePoints().anyMatch(Character::isISOControl)) continue;
+            var previous=items.get(id);
+            if (previous!=null && !previous.name().equals(name)) aliases.putIfAbsent(id,previous.name());
+            double npc=0;
+            var price=entry.get("npc_sell_price");
+            if (price!=null && price.isJsonPrimitive() && price.getAsJsonPrimitive().isNumber()) npc=price.getAsDouble();
+            if (!Double.isFinite(npc) || npc<0) npc=0;
+            var groups=previous==null ? Set.of(equipmentCategory(string(entry.get("category")))) : previous.categories();
+            items.put(id,new Item(id,name,npc,groups,previous==null ? null : previous.ingredient(),
+                previous==null ? 0 : previous.units(),previous!=null && previous.sack()));
+            var color=rarity(string(entry.get("tier")));
+            if (color!=null) colors.put(id,color);
+        }
+        sacks.forEach((id,groups)->{
+            var item=items.get(id);
+            if (item==null) return;
+            groups.addAll(item.categories());
+            if (groups.size()>1) groups.remove(Category.OTHER);
+            items.put(id,new Item(id,item.name(),item.npc(),Set.copyOf(groups),item.ingredient(),item.units(),true));
+        });
+        return index(items,aliases,colors);
+    }
+
+    private static Catalog index(Map<String,Item> items,Map<String,String> aliases,Map<String,Integer> colors) {
+        var names=new HashMap<String,List<Item>>();
+        for (var item : items.values()) {
+            addName(names,item.name(),item);
+            var alias=aliases.get(item.id());
+            if (alias!=null) addName(names,alias,item);
+            addName(names,item.id().replace('_',' '),item);
+        }
+        return new Catalog(Collections.unmodifiableMap(items),Map.copyOf(names),Map.copyOf(aliases),Map.copyOf(colors));
+    }
+
+    private static String string(JsonElement value) {
+        return value!=null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString() ? value.getAsString() : "";
+    }
+
+    private static String feedId(JsonElement value) {
+        String id=normalizeId(string(value));
+        return id.length()>128 || id.codePoints().anyMatch(Character::isISOControl) ? "" : id;
+    }
+
+    private static Category equipmentCategory(String category) {
+        return switch(category) {
+            case "FISHING_ROD","FISHING_WEAPON" -> Category.FISHING;
+            case "HOE","FARMING_TOOL","VACUUM" -> Category.FARMING;
+            case "PICKAXE","DRILL","MINING_TOOL" -> Category.MINING;
+            case "AXE","FORAGING_TOOL" -> Category.FORAGING;
+            case "SWORD","BOW","WAND","HELMET","CHESTPLATE","LEGGINGS","BOOTS","GAUNTLET","GLOVES","CLOAK","BELT","NECKLACE","LONGSWORD" -> Category.COMBAT;
+            default -> Category.OTHER;
+        };
+    }
+
+    private static Integer rarity(String tier) {
+        return switch(tier) {
+            case "COMMON" -> 0xFFFFFF;
+            case "UNCOMMON" -> 0x55FF55;
+            case "RARE" -> 0x5555FF;
+            case "EPIC" -> 0xAA00AA;
+            case "LEGENDARY" -> 0xFFAA00;
+            case "MYTHIC" -> 0xFF55FF;
+            case "DIVINE" -> 0x55FFFF;
+            case "SPECIAL","VERY_SPECIAL" -> 0xFF5555;
+            case "SUPREME","ULTIMATE","ADMIN" -> 0xAA0000;
+            default -> null;
+        };
     }
 
     private static Map<String,Integer> loadRarities() {

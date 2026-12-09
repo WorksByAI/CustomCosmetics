@@ -11,7 +11,7 @@ public final class SkyblockIslands {
             new Island("hub", "Hub"), new Island("farming_1", "The Farming Islands"),
             new Island("foraging_1", "The Park"), new Island("combat_1", "Spider's Den"),
             new Island("combat_2", "Blazing Fortress"), new Island("combat_3", "The End"),
-            new Island("crimson_isle", "Crimson Isle"), new Island("mining_1", "Gold Mine"),
+            new Island("crimson_isle", "Crimson Isle"), new Island("mining_1", "Golemforge"),
             new Island("mining_2", "Deep Caverns"), new Island("mining_3", "Dwarven Mines"),
             new Island("fishing_1", "Backwater Bayou"), new Island("dungeon_hub", "Dungeon Hub"),
             new Island("winter", "Jerry's Workshop"), new Island("rift", "The Rift"),

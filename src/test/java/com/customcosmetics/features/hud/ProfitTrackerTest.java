@@ -1,6 +1,8 @@
 package com.customcosmetics.features.hud;
 
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.features.waypoint.SkyblockIslands;
+import com.google.gson.JsonParser;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
@@ -11,6 +13,35 @@ import static com.customcosmetics.features.hud.ProfitLedger.Source.SACK;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProfitTrackerTest {
+    @Test void refreshesItemMetadataFromTheLiveFeedsWithoutLosingCompactionRecipes() {
+        var items=JsonParser.parseString("""
+            {"success":true,"items":[
+              {"id":"COBBLESTONE","name":"Cobblestone","npc_sell_price":2,"tier":"COMMON"},
+              {"id":"ENCHANTED_COBBLESTONE","name":"Enchanted Cobblestone","npc_sell_price":320},
+              {"id":"G_TEST_FISH","name":"Golemforge Test Fish","npc_sell_price":12.5,"tier":"RARE"}
+            ]}""").getAsJsonObject();
+        var sacks=JsonParser.parseString("""
+            {"sacks":{"Fishing Sack":{"contents":["G_TEST_FISH"]}}}""").getAsJsonObject();
+        var refreshed=ProfitCatalog.merge(ProfitCatalogSync.parse(items,true),ProfitCatalogSync.parse(sacks,false));
+        var fish=refreshed.items().get("G_TEST_FISH");
+        assertEquals(12.5,fish.npc());
+        assertTrue(fish.sack());
+        assertEquals(Set.of(ProfitCatalog.Category.FISHING),fish.categories());
+        assertEquals(0x5555FF,refreshed.colors().get("G_TEST_FISH"));
+        assertEquals(fish,refreshed.names().get("golemforge test fish").getFirst());
+        var compressed=refreshed.items().get("ENCHANTED_COBBLESTONE");
+        assertEquals("COBBLESTONE",compressed.ingredient());
+        assertEquals(160,compressed.units());
+        assertThrows(IllegalArgumentException.class,()->ProfitCatalogSync.parse(new com.google.gson.JsonObject(),true));
+    }
+
+    @Test void bundledUpdatesAndExistingIslandScopeWorkOffline() {
+        assertNotNull(ProfitCatalog.item("SALMON_GENERATOR_1"));
+        assertNotNull(ProfitCatalog.item("ENDLESS_BUSHEL"));
+        assertEquals("Golemforge",SkyblockIslands.name("hypixel:mining_1"));
+        assertEquals("mining_1",SkyblockIslands.normalize("mining_1"));
+    }
+
     private static ProfitChatDrops.Drop rare(String line) {
         return ProfitChatDrops.read(Component.literal(line),line);
     }

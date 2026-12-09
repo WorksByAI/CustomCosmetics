@@ -24,7 +24,7 @@ public final class ProfitTrackerScreen extends ThemedScreen {
     private List<Row> rows = List.of();
     private String search = "";
     private boolean session = true, categories, confirmReset, draggingScrollbar;
-    private int left, top, panelWidth, offset, scrollbarGrabOffset;
+    private int left, top, panelWidth, offset, scrollbarGrabOffset, catalogRevision;
     private double scrollbarPointerY;
 
     public ProfitTrackerScreen(Screen parent) {
@@ -91,6 +91,7 @@ public final class ProfitTrackerScreen extends ThemedScreen {
     }
 
     private void refresh() {
+        catalogRevision=ProfitTracker.catalogRevision();
         itemControls.forEach(widget -> show(widget,!categories));
         categoryControls.forEach(widget -> show(widget,categories));
         if (categories) {
@@ -107,6 +108,11 @@ public final class ProfitTrackerScreen extends ThemedScreen {
                 : Comparator.comparing(row -> row.item().name(), String.CASE_INSENSITIVE_ORDER))
             .toList();
         setOffset(offset);
+    }
+
+    @Override public void tick() {
+        super.tick();
+        if (catalogRevision!=ProfitTracker.catalogRevision()) refresh();
     }
 
     private void setOffset(int value) {

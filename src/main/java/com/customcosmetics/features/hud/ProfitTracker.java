@@ -34,6 +34,9 @@ public final class ProfitTracker {
     private static final ProfitPurse PURSE = new ProfitPurse();
     private static final ProfitChatDrops CHAT_DROPS = new ProfitChatDrops();
     private static ProfitMarket.Snapshot bazaar = ProfitMarket.Snapshot.EMPTY, auction = ProfitMarket.Snapshot.EMPTY;
+    private static ProfitCatalog.Catalog pendingCatalog;
+    private static boolean catalogLoading, catalogCacheChecked, catalogOnlineChecked;
+    private static int catalogRevision;
     private static long ignoreSacksUntil, nextBazaar, nextAuction, nextHud;
     private static boolean active, fetchingBazaar, fetchingAuction, dirty = true;
     private static KeyMapping toggleHud;
@@ -90,6 +93,7 @@ public final class ProfitTracker {
             }
         }
         if (!enabled()) { endObservation(); return; }
+        refreshCatalog(client);
         var connection = client.getConnection();
         if (connection != lastConnection) {
             if (lastConnection != null) reset();
@@ -130,6 +134,24 @@ public final class ProfitTracker {
         if (!ConfigManager.offlineMode && (ConfigManager.profitTrackerInventoryDrops || !ConfigManager.miningProfitNpcPrices))
             refreshPrices(client,now);
     }
+
+    private static void refreshCatalog(Minecraft client) {
+        if (pendingCatalog!=null && LEDGER.isEmpty()) {
+            ProfitCatalog.install(pendingCatalog);
+            pendingCatalog=null;
+            catalogRevision++;
+            dirty=true;
+        }
+        boolean offline=ConfigManager.offlineMode;
+        if (catalogLoading || (offline ? catalogCacheChecked : catalogOnlineChecked)) return;
+        catalogCacheChecked=true;
+        if (!offline) catalogOnlineChecked=true;
+        catalogLoading=true;
+        ProfitCatalogSync.load(offline,catalog->client.execute(()->pendingCatalog=catalog))
+            .whenComplete((ignored,error)->client.execute(()->catalogLoading=false));
+    }
+
+    public static int catalogRevision() { return catalogRevision; }
 
     private static void endObservation() {
         if (active) {

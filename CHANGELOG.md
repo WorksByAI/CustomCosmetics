@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.3
+
+- new feat: Refresh Profit Tracker item metadata and Sack categories in the background and cache them for offline use.
+- bug fix: Update the bundled Profit Tracker item catalog for the current SkyBlock items.
+- bug fix: Show Golemforge in island lists while preserving its existing waypoint scope.
+
 ## 3.4.2
 
 - new feat: Track drops from all sacks and market-priced inventory pickups using Bazaar and Auction House prices in both editions.
