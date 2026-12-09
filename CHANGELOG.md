@@ -1,14 +1,11 @@
 # Changelog
 
-## Unreleased
+## 3.4.3
 
 - new feat: Announce Glacite Mineshaft IDs and corpse counts in party chat.
 - new feat: Report Profit Tracker price download failures in chat once per source until recovery.
-- bug fix: Refresh open Profit Tracker lists when market prices change and retry stalled price downloads.
-
-## 3.4.3
-
 - new feat: Refresh Profit Tracker item metadata and Sack categories in the background and cache them for offline use.
+- bug fix: Refresh open Profit Tracker lists when market prices change and retry stalled price downloads.
 - bug fix: Update the bundled Profit Tracker item catalog for the current SkyBlock items.
 - bug fix: Show Golemforge in island lists while preserving its existing waypoint scope.
 
