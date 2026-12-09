@@ -44,7 +44,7 @@ import static com.customcosmetics.gui.PinkUi.*;
 public final class CosmeticsScreen extends ThemedScreen {
     public enum Page {
         MAIN, SIZE, NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS, ANIMATIONS, DAMAGE, ITEMS, ACCESSORIES, MAP, PARTY, LOCATION_SHARING, SKINS, SYNC, THEME, MODULES, SEARCH, EXPERIMENTAL,
-        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX, PREVENT_CLOSING_SCREENS, MINING_PROFIT;
+        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX, PREVENT_CLOSING_SCREENS, MINING_PROFIT, MINESHAFT_ANNOUNCE;
 
         boolean qolOption() { return switch (this) {
             case FREECAM, TEXT_REPLACEMENTS -> true;
@@ -245,6 +245,9 @@ public final class CosmeticsScreen extends ThemedScreen {
             case PLAYER_SPIN -> playerSpin();
             case TOOLTIP_TWEAKS -> tooltipTweaks();
             case ITEM_COOLDOWN -> itemCooldown();
+            case MINESHAFT_ANNOUNCE -> toggleRow("Mineshaft Announce",
+                "Send the shaft ID and corpse counts to party chat after entering from the Dwarven Mines.",
+                () -> ConfigManager.mineshaftAnnounceEnabled, value -> ConfigManager.mineshaftAnnounceEnabled = value);
             case DROP_2D -> {toggleRow("2D Drop","Render dropped items as flat sprites facing the camera.",()->ConfigManager.droppedItems2dEnabled,v->ConfigManager.droppedItems2dEnabled=v);}
             case ITEMS -> itemCosmetics();
             case MAP -> mapEditor();
@@ -380,6 +383,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             }
             case SEYMOUR -> ConfigManager.resetSettings("seymour*");
             case ITEM_COOLDOWN -> ConfigManager.resetSettings("itemCooldown*");
+            case MINESHAFT_ANNOUNCE -> ConfigManager.resetSettings("mineshaftAnnounceEnabled");
             case TOOLTIP_TWEAKS -> {
                 ConfigManager.resetSettings("tooltip*", "missingEnchants*");
                 resetKeys("key.customcosmetics.tooltip_hex");
@@ -436,6 +440,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case PLAYER_SPIN -> "Player Spin";
             case TOOLTIP_TWEAKS -> "Tooltip Tweaks";
             case ITEM_COOLDOWN -> "Item Cooldown";
+            case MINESHAFT_ANNOUNCE -> "Mineshaft Announce";
             case DROP_2D -> "2D Drop";
             case ITEMS -> "Item Customization";
             case MAP -> "Map Editor";
@@ -482,6 +487,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         navItem("Item Cooldown", Page.ITEM_COOLDOWN);
         navItem("Item Customization", Page.ITEMS);
         navItem("Map Editor", Page.MAP);
+        navItem("Mineshaft Announce", Page.MINESHAFT_ANNOUNCE);
         navItem("Pack Disabler", Page.PACK_DISABLER);
         navItem("Profit Tracker", Page.MINING_PROFIT);
         navItem("Purse Display", Page.PURSE_DISPLAY);
@@ -500,7 +506,7 @@ public final class CosmeticsScreen extends ThemedScreen {
                  BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS -> Section.APPEARANCE;
             case PARTY, LOCATION_SHARING, POSITION_RECIPIENTS -> Section.CONNECTIONS;
             case EXPERIMENTAL, VANILLA_FIX, MOTION_BLUR, PLAYER_SPIN -> Section.QOL;
-            case DAMAGE, ITEMS, MAP, SKYBLOCK_LEVEL, PURSE_DISPLAY, PACK_DISABLER, SEYMOUR, TOOLTIP_TWEAKS, ITEM_COOLDOWN, MINING_PROFIT -> Section.SKYBLOCK;
+            case DAMAGE, ITEMS, MAP, SKYBLOCK_LEVEL, PURSE_DISPLAY, PACK_DISABLER, SEYMOUR, TOOLTIP_TWEAKS, ITEM_COOLDOWN, MINING_PROFIT, MINESHAFT_ANNOUNCE -> Section.SKYBLOCK;
             default -> null;
         };
     }

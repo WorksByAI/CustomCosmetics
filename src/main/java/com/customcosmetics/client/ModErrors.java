@@ -18,7 +18,7 @@ public final class ModErrors {
         REALTIME("Real-time Connection"),SKINS("Skins"),DEBUG("Debug"),ANIMATIONS("Animations"),BLOCKHIT("Blockhit"),
         APPEARANCE("Peer Appearance"),WAYPOINTS("Waypoints"),SHORTCUTS("Shortcuts"),COMMANDS("Commands"),
         PACK("Pack Disabler"), GAMEPLAY("Gameplay Features"), MOTION_BLUR("Motion Blur"), DUNGEON("Dungeon"),
-        NICK_HIDER("Nick Hider"), MODERATION("Moderation"), ITEM_COOLDOWN("Item Cooldown");
+        NICK_HIDER("Nick Hider"), MODERATION("Moderation"), ITEM_COOLDOWN("Item Cooldown"), MINESHAFT_ANNOUNCE("Mineshaft Announce");
         public final String label;Key(String label){this.label=label;}
     }
     private record Notice(Key key,String error){}

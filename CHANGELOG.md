@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- new feat: Announce Glacite Mineshaft IDs and corpse counts in party chat.
+
 ## 3.4.3
 
 - new feat: Refresh Profit Tracker item metadata and Sack categories in the background and cache them for offline use.

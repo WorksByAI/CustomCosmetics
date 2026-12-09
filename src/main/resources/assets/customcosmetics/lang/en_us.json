@@ -1,4 +1,6 @@
 {
+  "customcosmetics.ui.mineshaft_announce": "Mineshaft Announce",
+  "customcosmetics.ui.send_the_shaft_id_and_corpse_counts_to_party_chat_after_entering_from_the_dwarven_mines": "Send the shaft ID and corpse counts to party chat after entering from the Dwarven Mines.",
   "customcosmetics.ui.mining_profit": "Profit Tracker",
   "customcosmetics.ui.profit_sacks": "Track Sack Drops",
   "customcosmetics.ui.profit_inventory": "Track Inventory Drops",

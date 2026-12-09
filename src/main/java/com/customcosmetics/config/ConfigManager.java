@@ -108,6 +108,7 @@ public final class ConfigManager {
     public static boolean purseDisplayEnabled;
     public static String purseDisplayOffset = "0";
     public static boolean itemCooldownEnabled, itemCooldownReady;
+    public static boolean mineshaftAnnounceEnabled;
     public static String itemCooldownDecimals = "final", itemCooldownDisplay = "text";
     public static int itemCooldownX, itemCooldownY, itemCooldownColor = 0xFFFF55;
     public static int itemCooldownBackgroundColor = 0xFFFF55;
