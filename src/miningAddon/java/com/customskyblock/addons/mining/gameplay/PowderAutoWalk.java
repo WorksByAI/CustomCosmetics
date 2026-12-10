@@ -656,6 +656,11 @@ public final class PowderAutoWalk {
     }
 
     private float turnToward(LocalPlayer player, float yaw) {
+        if (!AddonConfig.INSTANCE.miningTurnCamera) {
+            trackingYaw = false;
+            rotation.reset();
+            return Math.abs(Mth.wrapDegrees(yaw - player.getYRot()));
+        }
         rotation.aim(player, this, yaw, player.getXRot());
         yawTo = player.getYRot();
         trackingYaw = true;

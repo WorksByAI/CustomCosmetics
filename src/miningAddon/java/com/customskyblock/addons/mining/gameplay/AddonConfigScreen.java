@@ -74,6 +74,11 @@ final class AddonConfigScreen {
          true
       );
       Category mining = eb.category(Component.literal(Lang.s("挖矿", "Mining")));
+      mining.addEntry(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.miningTurnCamera)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.miningTurnCamera = value));
+      mining.addEntry(eb.startBooleanToggle(Lang.t("允许遮挡目标", "Allow Obstructed Targets"), cfg.miningAllowObstructedTargets)
+         .setTooltip(Lang.t("仅适用于单人世界。", "Available in singleplayer worlds."))
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.miningAllowObstructedTargets = value));
       mining.addEntry(eb.startIntSlider(Lang.t("最短转头时间", "Min Head Rotation Time"), cfg.headRotationTimeMin, 100, 1500)
          .setDefaultValue(300)
          .setTextGetter(value -> Component.literal(value + " ms"))
@@ -246,24 +251,6 @@ final class AddonConfigScreen {
             )
             .setTextGetter(value -> value <= 1 ? Component.literal(Lang.s("关", "Off")) : Component.literal(value + Lang.s(" tick / 块", " ticks / block")))
             .setSaveConsumer(value -> cfg.holdTargetTicks = value)
-
-      );
-      powderAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("显示发包速率", "Show packet rate")), cfg.nukeStats)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "在屏幕上的统计面板显示实时发包速率（pkt/s），不再占用 ActionBar。",
-                           "Shows the live packet rate (pkt/s) on a dedicated HUD panel, no longer using the ActionBar."
-                        )
-                        + Lang.s("所有挖掘模式共用 20 pkt/s 的滚动上限。", "All mining modes share a rolling limit of 20 pkt/s.")
-                        + Lang.s("　按 H 键可拖动面板位置", "  Press H to drag the panel")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.nukeStats = value)
 
       );
       powderAdv.add(
@@ -1106,27 +1093,6 @@ final class AddonConfigScreen {
 
       );
       crystalAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("显示速率", "Show rate")), cfg.crystalStats)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "在屏幕上的统计面板显示 实测/上限 · 未挖穿 · 空转 · 等对准，不再占用 ActionBar。",
-                           "Shows measured/ceiling, misses, idle and aiming on a dedicated HUD panel, no longer using the ActionBar."
-                        )
-                        + Lang.s(
-                           "「实测/上限」才是判断依据：4.8/5.0 = 贴上限，3.1/5.0 = 还有 38% 的空隙。",
-                           "The measured/ceiling pair is what matters: 4.8/5.0 means at the cap, 3.1/5.0 means 38% left on the table."
-                        )
-                        + Lang.s("　按 H 键可拖动面板位置", "  Press H to drag the panel")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.crystalStats = value)
-
-      );
-      crystalAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("同类优先", "Prefer same type")), cfg.crystalStickyType)
             .setDefaultValue(true)
             .setTooltip(
@@ -1203,7 +1169,7 @@ final class AddonConfigScreen {
       Category visual = eb.category(Component.literal(Lang.s("视觉", "Visual")));
       List<Entry<?>> radar = new ArrayList<>();
       radar.add(backgroundOpacity(eb, cfg.radarBackgroundOpacity, value -> cfg.radarBackgroundOpacity = value));
-      addGroup(visual, eb, Lang.s("采矿统计 HUD", "Mining Stats HUD"),
+      addGroup(visual, eb, Lang.s("区域 HUD 背景", "Region HUD Background"),
          Lang.s("在 HUD 编辑器调整位置和大小。", "Move and resize in the HUD Editor."),
          List.of(eb.startBooleanToggle(Lang.t("背景板", "Backdrop"), cfg.statsBackground)
             .setDefaultValue(true).setSaveConsumer(value -> cfg.statsBackground = value),

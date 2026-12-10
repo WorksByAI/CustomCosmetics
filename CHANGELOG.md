@@ -12,9 +12,12 @@
 - new feat: Add background opacity controls for the addon HUDs.
 - new feat: Add optional automatic fishing casts with an adjustable delay.
 - new feat: Add decimal mining reach controls up to 6.5 blocks.
+- new feat: Add camera rotation controls and optional obstructed mining in singleplayer.
 - new feat: Add numeric input fields to settings sliders.
 - new feat: Replace head textures for all copies of a SkyBlock item by item ID.
 - bug fix: Keep addon HUDs visible in chat, inventory and mod settings.
+- bug fix: Require the mining crosshair to hit the selected block before digging.
+- bug fix: Remove the mining statistics HUD and its tool warning overlay.
 - bug fix: Remove Nearby Mining and the unused latency setting.
 - bug fix: Remove the retired addon categories, corpse overlay and structure radar.
 - bug fix: Consolidate addon mining settings and follow the configured GUI translucency.

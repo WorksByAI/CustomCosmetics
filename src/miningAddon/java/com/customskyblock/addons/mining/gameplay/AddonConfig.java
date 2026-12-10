@@ -61,6 +61,8 @@ public class AddonConfig {
    }
 
    public double softNukerRadius = 4.0;
+   public boolean miningTurnCamera = true;
+   public boolean miningAllowObstructedTargets = false;
 
    public boolean powderNuker = false;
    public boolean powderAutoWalk = false;
@@ -75,7 +77,6 @@ public class AddonConfig {
    public double nukerRadius = 6;
    public int nukesPerTick = 1;
    public int holdTargetTicks = 1;
-   public boolean nukeStats = true;
    public boolean nukeTargetOutline = true;
    public int skipChancePercent = 0;
    public int sameBlockCooldownMs = 0;
@@ -167,7 +168,6 @@ public class AddonConfig {
    public int crystalAimTolerance = 20;
    public boolean crystalStayInCluster = true;
    public boolean crystalStickyType = true;
-   public boolean crystalStats = true;
    public boolean xray = false;
    public int xrayOpacity = 65;
    public int xrayMode = 1;

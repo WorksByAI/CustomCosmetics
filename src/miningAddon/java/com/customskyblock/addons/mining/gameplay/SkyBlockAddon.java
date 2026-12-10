@@ -64,7 +64,7 @@ public class SkyBlockAddon implements CheatingAddon {
    @Override public void saveSettings() { AddonConfig.save(); }
 
    @Override public List<Hud> huds() {
-      return List.of(new Hud(AddonHud.RADAR, AddonHud.RADAR::render), new Hud(AddonHud.STATS, AddonHud.STATS::render));
+      return List.of(new Hud(AddonHud.RADAR, AddonHud.RADAR::render), new Hud(AddonHud.REGION, AddonHud.REGION::render));
    }
 
    @Override public List<ModuleStatus> modules() {

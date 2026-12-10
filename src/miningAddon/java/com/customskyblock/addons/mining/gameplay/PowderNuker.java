@@ -59,7 +59,6 @@ public final class PowderNuker {
    private static float packetsPerSecond = 0.0F;
    private static float skipsPerSecond = 0.0F;
    private static long windowStartMs = 0L;
-   private static String statsLine = null;
    private static final Long2LongOpenHashMap cooldown = new Long2LongOpenHashMap();
    private static final Long2LongOpenHashMap inFlight = new Long2LongOpenHashMap();
    private static final Long2LongOpenHashMap deferredWalkBlocks = new Long2LongOpenHashMap();
@@ -69,7 +68,6 @@ public final class PowderNuker {
    private static float chestsPerSecond = 0.0F;
    private static boolean gateOpen = false;
    private static boolean gateTool = true;
-   private static boolean hudGateTool = true;
    private static long lastNukeMs = 0L;
    private static int recentNukes = 0;
    private static final long MINING_WINDOW_MS = 6000L;
@@ -137,7 +135,6 @@ public final class PowderNuker {
             windowStartMs = 0L;
          } else {
             gateTool = holdingTool(p, cfg);
-            syncGateHud(cfg);
             boolean chestAction = active && cfg.powderOpenChest && PowderChests.tick(mc, cfg);
             boolean defending = PowderDefense.tick(mc, active && !chestAction && cfg.powderAutoDefend);
             if (!gateTool) {
@@ -155,7 +152,7 @@ public final class PowderNuker {
                   if (digDown != null && cfg.powderAutoWalk && ClientUiAccess.screen(mc) == null && p.onGround()
                      && p.blockPosition().below().equals(digDown) && !isProtected(mc.level, digDown)
                      && isHardStone(mc.level.getBlockState(digDown))) {
-                     sendStart(p, cfg, digDown, Direction.UP);
+                     sendStart(mc, p, cfg, digDown);
                   } else {
                      tickMining(mc, cfg);
                   }
@@ -203,54 +200,8 @@ public final class PowderNuker {
             chestsPerSecond = chestsInWindow * 1000.0F / (float)elapsed;
             chestsInWindow = 0;
             windowStartMs = now;
-            statsLine = statsIfNeeded(cfg);
          }
       }
-   }
-
-   private static String buildStatsLine(AddonConfig cfg) {
-      StringBuilder sb = new StringBuilder(Lang.s("§b挖矿 §f", "§bNuke §f"))
-         .append(String.format(Locale.ROOT, "%.1f", packetsPerSecond))
-         .append(Lang.s(" §7包/秒", " §7pkt/s"));
-      if (cfg.powderOpenChest) {
-         sb.append(String.format(Lang.s(" §8· §d箱 §f%.1f§7/秒", " §8· §dchest §f%.1f§7/s"), chestsPerSecond));
-      }
-
-      if (cfg.skipChancePercent > 0) {
-         sb.append(Lang.s(" §8· 跳包 §f", " §8· §7skip §f"))
-            .append(String.format(Locale.ROOT, "%.1f", skipsPerSecond))
-            .append(Lang.s("§7/秒 §8(§f", "§7/s §8(§f"))
-            .append(cfg.skipChancePercent)
-            .append("%§8)");
-      }
-
-      if (!gateTool) {
-         sb.insert(0, toolBadge());
-      } else if (cfg.powderOpenChest && !PowderChests.canLoot(Minecraft.getInstance(), cfg)) {
-         sb.append(Lang.s(" §8· §7箱 待机(未挖掘)", " §8· §7chest idle (not mining)"));
-      }
-
-      return sb.toString();
-   }
-
-   private static String toolBadge() {
-      if (heldName.isEmpty()) {
-         return Lang.s("§c⚠ 空手 §8· ", "§c⚠ empty hand §8· ");
-      }
-
-      String n = heldName.length() > 18 ? heldName.substring(0, 18) + "…" : heldName;
-      return Lang.s("§c⚠ 手持物不符 §8· §7", "§c⚠ no mining tool §8· §7") + n + " §8· ";
-   }
-
-   private static void syncGateHud(AddonConfig cfg) {
-      if (gateTool != hudGateTool) {
-         hudGateTool = gateTool;
-         statsLine = statsIfNeeded(cfg);
-      }
-   }
-
-   private static String statsIfNeeded(AddonConfig cfg) {
-      return !cfg.nukeStats && gateTool ? null : buildStatsLine(cfg);
    }
 
    private static void notifyGate(LocalPlayer p) {
@@ -259,10 +210,6 @@ public final class PowderNuker {
          lastGateMsgMs = now;
          p.sendSystemMessage(Component.literal("[csb addon] Holding Wrong Item!").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
       }
-   }
-
-   public static String statsLine() {
-      return statsLine;
    }
 
    public static boolean blocked() {
@@ -341,7 +288,7 @@ public final class PowderNuker {
 
    private static void sendStart(Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos pos) {
       Direction face;
-      if (cfg.lineOfSightCheck && cfg.powderAutoWalk && Region.inCrystalHollows()) {
+      if (!CrystalMiner.allowsObstructed(mc, cfg) || cfg.lineOfSightCheck) {
          BlockHitResult hit = visibleMiningFace(mc, p, pos);
          if (hit == null) {
             return;
@@ -550,7 +497,7 @@ public final class PowderNuker {
       BlockPos pp = p.blockPosition();
       long nowMs = System.currentTimeMillis();
       long cd = cfg.sameBlockCooldownMs;
-      boolean losCheck = cfg.lineOfSightCheck;
+      boolean losCheck = !CrystalMiner.allowsObstructed(mc, cfg) || cfg.lineOfSightCheck;
       int playerY = pp.getY();
       int scanned = 0;
 

@@ -6,13 +6,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 final class AddonHud implements HudEditTarget {
    static final AddonHud RADAR = new AddonHud(true);
-   static final AddonHud STATS = new AddonHud(false);
+   static final AddonHud REGION = new AddonHud(false);
    private final boolean radar;
 
    private AddonHud(boolean radar) { this.radar = radar; }
 
    @Override public String name() {
-      return radar ? Lang.s("玩家雷达", "Player Radar") : Lang.s("采矿统计", "Mining Stats");
+      return radar ? Lang.s("玩家雷达", "Player Radar") : Lang.s("区域 HUD", "Region HUD");
    }
 
    @Override public boolean enabled() { return true; }
@@ -20,7 +20,8 @@ final class AddonHud implements HudEditTarget {
    @Override public void draw(GuiGraphicsExtractor graphics) { panel(graphics, true); }
 
    void render(GuiGraphicsExtractor graphics) {
-      if (!radar || AddonConfig.INSTANCE.playerRadar) panel(graphics, false);
+      var cfg = AddonConfig.INSTANCE;
+      if (radar ? cfg.playerRadar : cfg.regionHud) panel(graphics, false);
    }
 
    @Override public Bounds bounds(int width, int height) {
@@ -79,6 +80,6 @@ final class AddonHud implements HudEditTarget {
       int opacity = radar ? cfg.radarBackgroundOpacity : cfg.statsBackgroundOpacity;
       int background = backdrop ? Math.round(Math.clamp(opacity, 0, 100) * 255 / 100f) << 24 : 0;
       return radar ? PlayerRadar.drawAt(graphics, x(), y(), scale(), background, preview)
-         : StatsHud.drawAt(graphics, x(), y(), scale(), background, preview);
+         : RegionHud.drawAt(graphics, x(), y(), scale(), background, preview);
    }
 }

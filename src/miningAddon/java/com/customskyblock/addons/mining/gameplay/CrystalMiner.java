@@ -20,7 +20,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
@@ -34,6 +33,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public final class CrystalMiner {
@@ -154,15 +154,6 @@ public final class CrystalMiner {
    private static long nextRescanMs = 0L;
    private static final Long2ObjectOpenHashMap<CrystalMiner.Confirm> confirm = new Long2ObjectOpenHashMap();
    private static final long CONFIRM_MS = 600L;
-   private static int blocksInWindow = 0;
-   private static int missInWindow = 0;
-   private static int idleTicks = 0;
-   private static int waitTicks = 0;
-   private static int activeTicks = 0;
-   private static String statsLine = null;
-   private static float blocksPerSecond = 0.0F;
-   private static float missPercent = 0.0F;
-   private static long windowStartMs = 0L;
    private static int pendingLead = 1;
    private static boolean pendingAim = false;
    private static final Object2IntOpenHashMap<CrystalMiner.Group> extraTicks = new Object2IntOpenHashMap();
@@ -300,11 +291,9 @@ public final class CrystalMiner {
                BlockState st = mc.level.getBlockState(BlockPos.of(key));
                boolean gone = !allowed(cfg, st, profileOf(st));
                if (gone) {
-                  blocksInWindow++;
                   onHit(cfg, c.group());
                   it.remove();
                } else if (now >= c.deadlineMs()) {
-                  missInWindow++;
                   onMiss(cfg, c.group(), c.gen(), c.baseTicks());
                   it.remove();
                }
@@ -320,7 +309,7 @@ public final class CrystalMiner {
          if (active() && ClientUiAccess.screen(mc) == null) {
             BlockPos aim = pendingAim && pending != null ? pending : target;
             boolean turn = pendingAim && pending != null ? pendingTurn : targetTurn;
-            if (aim != null && turn) {
+            if (aim != null && turn && cfg.miningTurnCamera) {
                if (visActive) {
                   visFromYaw = visToYaw;
                   visFromPitch = visToPitch;
@@ -392,15 +381,6 @@ public final class CrystalMiner {
       return !gateTool;
    }
 
-   private static String gateLine() {
-      if (!AddonConfig.INSTANCE.crystalRequireTool) {
-         return null;
-      }
-
-      String held = heldName.isEmpty() ? Lang.s("空手", "empty hand") : heldName;
-      return Lang.s("§c⚠ 手持物不符 §8· §7", "§c⚠ no mining tool §8· §7") + held + " §8· §7" + Lang.s("不挖", "idle");
-   }
-
    public static void onTick(Minecraft mc) {
       LocalPlayer p = mc.player;
       AddonConfig cfg = AddonConfig.INSTANCE;
@@ -411,12 +391,10 @@ public final class CrystalMiner {
          heldName = "";
          reset();
       } else {
-         updateStats(mc, System.currentTimeMillis());
          pollConfirm(mc, cfg, System.currentTimeMillis());
          gateTool = holdingTool(p, cfg);
          if (!gateTool) {
             abortTarget();
-            statsLine = gateLine();
             notifyGate(p);
          } else if (ClientUiAccess.screen(mc) == null) {
             if (target != null) {
@@ -428,7 +406,6 @@ public final class CrystalMiner {
                boolean expired = !gone && !tooFar && sent && outputTicks >= targetTicks;
                if (gone) {
                   if (sent) {
-                     blocksInWindow++;
                      onHit(cfg, targetProf.group());
                      onEarlyBreak(mc, cfg, targetProf, outputTicks);
                   }
@@ -468,14 +445,12 @@ public final class CrystalMiner {
                } else {
                   long now = System.currentTimeMillis();
                   if (now < nextRescanMs) {
-                     idleTicks++;
                      return;
                   }
 
                   target = pickNext(mc, p, cfg, null);
                   if (target == null) {
                      nextRescanMs = now + 80L;
-                     idleTicks++;
                      return;
                   }
                }
@@ -490,17 +465,26 @@ public final class CrystalMiner {
             }
 
             if (!sent) {
-               if (targetTurn && (!ROTATION.ready(target) || angleTo(p,target) > Math.max(1,cfg.crystalAimTolerance))) {
-                  waitTicks++;
+               boolean turning = targetTurn && cfg.miningTurnCamera;
+               if (turning && (!ROTATION.ready(target) || angleTo(p,target) > Math.max(1,cfg.crystalAimTolerance))) {
                   return;
                }
 
-               sendStart(p, target);
+               double reach = taskRadius(cfg, taskOf(targetProf.group()));
+               var hit = miningHit(mc, p, cfg, target, reach, p.getYRot(), p.getXRot());
+               if (!hits(hit, target)) {
+                  if (!turning || !allowsObstructed(mc, cfg) && !canSee(mc, p, target)) abortTarget();
+                  return;
+               }
+               if (turning && viewSmoothingActive()
+                     && !hits(miningHit(mc, p, cfg, target, reach, visFromYaw, visFromPitch), target)) {
+                  return;
+               }
+               sendStart(p, hit);
                sent = true;
                outputTicks = 0;
             }
 
-            activeTicks++;
             outputTicks++;
             int leadCap = cfg.crystalLeadTicks;
             if (leadCap > 0 && pending == null && target != null && outputTicks >= 1) {
@@ -585,6 +569,8 @@ public final class CrystalMiner {
       int r = (int)Math.ceil(radius);
       double radiusSq = radius * radius;
       long now = System.currentTimeMillis();
+      boolean unobstructedOnly = !allowsObstructed(mc, cfg);
+      BlockHitResult aimed = unobstructedOnly ? lookHit(mc, p, radius, yaw, pitch) : null;
       int scanned = 0;
 
       for (BlockPos pos : BlockPos.betweenClosed(pp.offset(-r, -r, -r), pp.offset(r, r, r))) {
@@ -604,7 +590,8 @@ public final class CrystalMiner {
                      double dy = pos.getY() + 0.5 - eye.y;
                      double dz = pos.getZ() + 0.5 - eye.z;
                      float angle = angleOf(dx, dy, dz, yaw, pitch);
-                     if (!(angle > 100.0F) && canSee(mc, p, pos)) {
+                     if (angle <= 100.0F && (needTurn(cfg, prof.group()) ? !unobstructedOnly || canSee(mc, p, pos)
+                           : hits(unobstructedOnly ? aimed : miningHit(mc, p, cfg, pos, pr, yaw, pitch), pos))) {
                         boolean shortBudget = tickBudget(cfg, prof) <= 5;
                         double angleWeight = shortBudget ? 0.3 : 0.12;
                         double score = Math.sqrt(d2) + angle * angleWeight;
@@ -634,27 +621,36 @@ public final class CrystalMiner {
    private static boolean canSee(Minecraft mc, LocalPlayer p, BlockPos pos) {
       BlockHitResult hit = mc.level
          .clip(new ClipContext(p.getEyePosition(), Vec3.atCenterOf(pos), net.minecraft.world.level.ClipContext.Block.OUTLINE, Fluid.NONE, p));
-      return hit.getBlockPos().equals(pos);
+      return hits(hit, pos);
    }
 
-   private static void sendStart(LocalPlayer p, BlockPos pos) {
-      p.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK, pos, pickNearestFace(p, pos), MiningSequence.next()));
-   }
-
-   private static Direction pickNearestFace(LocalPlayer p, BlockPos pos) {
-      double dx = p.getX() - (pos.getX() + 0.5);
-      double dy = p.getEyeY() - (pos.getY() + 0.5);
-      double dz = p.getZ() - (pos.getZ() + 0.5);
-      double ax = Math.abs(dx);
-      double ay = Math.abs(dy);
-      double az = Math.abs(dz);
-      if (ax >= ay && ax >= az) {
-         return dx > 0.0 ? Direction.EAST : Direction.WEST;
-      } else if (ay >= az) {
-         return dy > 0.0 ? Direction.UP : Direction.DOWN;
-      } else {
-         return dz > 0.0 ? Direction.SOUTH : Direction.NORTH;
+   private static BlockHitResult miningHit(Minecraft client, LocalPlayer player, AddonConfig cfg, BlockPos target,
+                                          double reach, float yaw, float pitch) {
+      if (allowsObstructed(client, cfg)) {
+         Vec3 eye = player.getEyePosition();
+         Vec3 end = eye.add(Vec3.directionFromRotation(pitch, yaw).scale(reach));
+         return client.level.getBlockState(target).getShape(client.level, target).clip(eye, end, target);
       }
+      return lookHit(client, player, reach, yaw, pitch);
+   }
+
+   private static BlockHitResult lookHit(Minecraft client, LocalPlayer player, double reach, float yaw, float pitch) {
+      Vec3 eye = player.getEyePosition();
+      Vec3 end = eye.add(Vec3.directionFromRotation(pitch, yaw).scale(reach));
+      return client.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, Fluid.NONE, player));
+   }
+
+   static boolean allowsObstructed(Minecraft client, AddonConfig cfg) {
+      return cfg.miningAllowObstructedTargets && client.hasSingleplayerServer();
+   }
+
+   private static boolean hits(BlockHitResult hit, BlockPos target) {
+      return hit != null && hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(target);
+   }
+
+   private static void sendStart(LocalPlayer player, BlockHitResult hit) {
+      player.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK,
+         hit.getBlockPos(), hit.getDirection(), MiningSequence.next()));
    }
 
    private static void turnToward(LocalPlayer player, BlockPos pos) {
@@ -778,7 +774,7 @@ public final class CrystalMiner {
    }
 
    private static boolean needTurn(AddonConfig cfg, CrystalMiner.Group g) {
-      return switch (g) {
+      return cfg.miningTurnCamera && switch (g) {
          case PURE_ORE -> cfg.crystalTurnPureOres;
          case OBSIDIAN -> cfg.crystalTurnObsidian;
          default -> true;
@@ -841,69 +837,6 @@ public final class CrystalMiner {
       }
    }
 
-   private static void updateStats(Minecraft mc, long now) {
-      if (windowStartMs == 0L) {
-         windowStartMs = now;
-      } else {
-         long span = now - windowStartMs;
-         if (span >= 1000L) {
-            blocksPerSecond = blocksInWindow * 1000.0F / (float)span;
-            int total = blocksInWindow + missInWindow;
-            missPercent = total > 0 ? missInWindow * 100.0F / total : 0.0F;
-            int tickTotal = idleTicks + waitTicks + activeTicks;
-            float idlePct = tickTotal > 0 ? idleTicks * 100.0F / tickTotal : 0.0F;
-            float waitPct = tickTotal > 0 ? waitTicks * 100.0F / tickTotal : 0.0F;
-            blocksInWindow = 0;
-            missInWindow = 0;
-            idleTicks = 0;
-            waitTicks = 0;
-            activeTicks = 0;
-            windowStartMs = now;
-            AddonConfig cfg = AddonConfig.INSTANCE;
-            if (!gateTool) {
-               statsLine = gateLine();
-            } else if (cfg.crystalStats && mc.player != null) {
-               float ceiling = 20.0F / Math.max(1, targetTicks);
-               StringBuilder sb = new StringBuilder(64);
-               sb.append(String.format(Lang.s("§b水晶 §f%.1f§8/§f%.1f §7块/秒", "§bCrystal §f%.1f§8/§f%.1f §7blk/s"), blocksPerSecond, ceiling));
-               if (missPercent >= 1.0F) {
-                  sb.append(
-                     String.format(
-                        Lang.s(" §8· §%c%.0f%% §7未挖穿", " §8· §%c%.0f%% §7missed"), Character.valueOf((char)(missPercent >= 20.0F ? 'c' : 'e')), missPercent
-                     )
-                  );
-               }
-
-               if (cfg.crystalAutoTune && target != null && mc.level != null) {
-                  CrystalMiner.Profile tpf = profileOf(mc.level.getBlockState(target));
-                  int ex = extraTicks.getInt(tpf.group());
-                  if (ex > 0) {
-                     sb.append(String.format(" §8· §a+%dt", ex));
-                     if (ex >= 2) {
-                        int base = baseBudget(cfg, tpf);
-                        sb.append(String.format("§8(§a%d%%§8)", base * 100 / (base + ex)));
-                     }
-                  } else if (ex < 0) {
-                     sb.append(String.format(" §8· §a%dt", ex));
-                  }
-               }
-
-               if (idlePct >= 5.0F) {
-                  sb.append(String.format(Lang.s(" §8· §e空转 %.0f%%", " §8· §eidle %.0f%%"), idlePct));
-               }
-
-               if (waitPct >= 5.0F) {
-                  sb.append(String.format(Lang.s(" §8· §e等对准 %.0f%%", " §8· §eaiming %.0f%%"), waitPct));
-               }
-
-               statsLine = sb.toString();
-            } else {
-               statsLine = null;
-            }
-         }
-      }
-   }
-
    public static String describe(BlockState st) {
       CrystalMiner.Profile p = profileOf(st);
       if (p.group() == CrystalMiner.Group.NONE) {
@@ -923,10 +856,6 @@ public final class CrystalMiner {
             + Lang.s("半径", "r")
             + taskRadius(AddonConfig.INSTANCE, t)
             + "]";
-   }
-
-   public static String statsLine() {
-      return statsLine;
    }
 
    public static String tuningReport() {
@@ -987,15 +916,6 @@ public final class CrystalMiner {
       recent.clear();
       confirm.clear();
       nextRescanMs = 0L;
-      blocksInWindow = 0;
-      missInWindow = 0;
-      idleTicks = 0;
-      waitTicks = 0;
-      activeTicks = 0;
-      statsLine = null;
-      blocksPerSecond = 0.0F;
-      missPercent = 0.0F;
-      windowStartMs = 0L;
       extraTicks.clear();
       hitStreak.clear();
       budgetGen.clear();

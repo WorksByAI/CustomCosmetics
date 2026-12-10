@@ -148,7 +148,9 @@ public final class SoftBlockNuker {
 
    private static boolean stillValid(Minecraft mc, LocalPlayer p, BlockPos pos) {
       double reach = AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius);
-      return isTargetBlock(mc.level.getBlockState(pos)) && distSq(p, pos) <= reach * reach;
+      var cfg = AddonConfig.INSTANCE;
+      return isTargetBlock(mc.level.getBlockState(pos)) && distSq(p, pos) <= reach * reach
+         && (CrystalMiner.allowsObstructed(mc, cfg) && !cfg.lineOfSightCheck || hasLineOfSight(mc, p, pos));
    }
 
    private static void refill(Minecraft mc, LocalPlayer p, boolean random) {
@@ -157,7 +159,8 @@ public final class SoftBlockNuker {
       BlockPos pp = p.blockPosition();
       long nowMs = System.currentTimeMillis();
       long cd = AddonConfig.INSTANCE.softNukerCooldownMs;
-      boolean losCheck = AddonConfig.INSTANCE.lineOfSightCheck;
+      var cfg = AddonConfig.INSTANCE;
+      boolean losCheck = !CrystalMiner.allowsObstructed(mc, cfg) || cfg.lineOfSightCheck;
       double reach = AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius);
       int radius = (int)Math.ceil(reach);
 
