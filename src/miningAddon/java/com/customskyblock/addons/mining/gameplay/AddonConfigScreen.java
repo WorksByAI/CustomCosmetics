@@ -101,669 +101,126 @@ final class AddonConfigScreen {
       mining.addEntry(eb.startSubCategory(Lang.t("粉末 Nuker", "Powder Nuker"), powder));
       List<Entry<?>> soft = new ArrayList<>();
       soft.add(keybind(eb, SkyBlockAddon.toggleSoftNukerKey));
+      soft.add(eb.startBooleanToggle(Lang.t("启用软方块 Nuker", "Enable Soft Block Nuker"), cfg.softBlockNuker)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.softBlockNuker = value));
       soft.add(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.softTurnCamera)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.softTurnCamera = value));
       soft.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.softMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.softMineThroughWalls = value));
       soft.add(miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.softNukerRadius, 4,
          value -> cfg.softNukerRadius = value));
-      soft.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("启用软方块 Nuker", "Enable Soft Block Nuker")), cfg.softBlockNuker)
-            .setDefaultValue(false)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                        "自动挖掘沙子/红沙/沙砾/菌丝。可配置半径，允许挖脚下方块。",
-                        "Auto-mines sand / red sand / gravel / mycelium. Configurable radius, may mine the block under you."
-                     )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.softBlockNuker = value)
+      soft.add(eb.startBooleanToggle(Lang.t("挖沙子", "Mine sand"), cfg.nukeSand)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeSand = value));
+      soft.add(eb.startBooleanToggle(Lang.t("挖红沙", "Mine red sand"), cfg.nukeRedSand)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeRedSand = value));
+      soft.add(eb.startBooleanToggle(Lang.t("挖沙砾", "Mine gravel"), cfg.nukeGravel)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeGravel = value));
+      soft.add(eb.startBooleanToggle(Lang.t("挖菌丝", "Mine mycelium"), cfg.nukeMycelium)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeMycelium = value));
+      soft.add(eb.startBooleanToggle(Lang.t("允许空中挖掘", "Allow mid-air mining"), cfg.softNukerAllowMidAir)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.softNukerAllowMidAir = value));
+      soft.add(eb.startIntSlider(Lang.t("同方块冷却（软方块）", "Same-block cooldown (soft)"), cfg.softNukerCooldownMs, 0, 2000)
+         .setDefaultValue(0)
+         .setTextGetter(value -> value == 0 ? Lang.t("关", "Off") : Component.literal(value + " ms"))
+         .setSaveConsumer(value -> cfg.softNukerCooldownMs = value));
+      mining.addEntry(eb.startSubCategory(Lang.t("软方块 Nuker", "Soft Block Nuker"), soft));
 
-      );
-      soft.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("挖沙子", "Mine sand")), cfg.nukeSand)
-            .setDefaultValue(true)
-            .setTooltip(new Component[]{Component.literal(Lang.s("把沙子列为目标方块", "Treat sand as a target block"))})
-            .setSaveConsumer(value -> cfg.nukeSand = value)
-
-      );
-      soft.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("挖红沙", "Mine red sand")), cfg.nukeRedSand)
-            .setDefaultValue(true)
-            .setTooltip(new Component[]{Component.literal(Lang.s("把红沙列为目标方块", "Treat red sand as a target block"))})
-            .setSaveConsumer(value -> cfg.nukeRedSand = value)
-
-      );
-      soft.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("挖沙砾", "Mine gravel")), cfg.nukeGravel)
-            .setDefaultValue(true)
-            .setTooltip(new Component[]{Component.literal(Lang.s("把沙砾列为目标方块", "Treat gravel as a target block"))})
-            .setSaveConsumer(value -> cfg.nukeGravel = value)
-
-      );
-      soft.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("挖菌丝", "Mine mycelium")), cfg.nukeMycelium)
-            .setDefaultValue(true)
-            .setTooltip(new Component[]{Component.literal(Lang.s("把菌丝列为目标方块", "Treat mycelium as a target block"))})
-            .setSaveConsumer(value -> cfg.nukeMycelium = value)
-
-      );
-      soft.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("允许空中挖掘", "Allow mid-air mining")), cfg.softNukerAllowMidAir)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                        "允许空中挖掘。挖脚下会持续下落，关掉会变成挖一下停一下",
-                        "Allow mid-air mining. Mining underfoot makes you fall endlessly; turning this off gives mine-pause-mine"
-                     )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.softNukerAllowMidAir = value)
-
-      );
-      soft.add(
-         eb.startIntSlider(Component.literal(Lang.s("同方块冷却（软方块）", "Same-block cooldown (soft)")), cfg.softNukerCooldownMs, 0, 2000)
-            .setDefaultValue(0)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                        "同方块冷却（毫秒）。默认 0：沙子/沙砾可再生，挖掉后能立刻重挖。调高则降低重复发包频率",
-                        "Same-block cooldown (ms). Default 0: sand/gravel regenerate, so a block can be re-mined at once. Raising it lowers the repeat packet rate"
-                     )
-                  )
-               }
-            )
-            .setTextGetter(value -> value == 0 ? Component.literal(Lang.s("关", "Off")) : Component.literal(value + Lang.s(" 毫秒", " ms")))
-            .setSaveConsumer(value -> cfg.softNukerCooldownMs = value)
-
-      );
-      addGroup(
-         mining,
-         eb,
-         Lang.s("软方块 Nuker", "Soft Block Nuker"),
-         Lang.s("沙子 / 红沙 / 沙砾 / 菌丝，可配置半径，可挖脚下", "Sand / red sand / gravel / mycelium, configurable radius, may mine underfoot"),
-         soft
-      );
-      List<Entry<?>> dwarven = new ArrayList<>();
-      dwarven.add(keybind(eb, SkyBlockAddon.dwarvenMinerKey));
-      dwarven.add(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.dwarvenTurnCamera)
+      List<Entry<?>> mithril = new ArrayList<>();
+      mithril.add(keybind(eb, SkyBlockAddon.dwarvenMinerKey));
+      mithril.add(eb.startBooleanToggle(Lang.t("启用秘银", "Enable Mithril"), cfg.dwarvenMiner)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.dwarvenMiner = value));
+      mithril.add(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.dwarvenTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.dwarvenTurnCamera = value));
-      dwarven.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.dwarvenMineThroughWalls)
+      mithril.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.dwarvenMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.dwarvenMineThroughWalls = value));
-      dwarven.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("启用矮人矿工", "Enable Dwarven Miner")), cfg.dwarvenMiner)
-            .setDefaultValue(false)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "矮人矿洞（Mithril / Titanium）：定 tick 轮转挖掘，每块只发一个 START + 平滑转头。",
-                           "Dwarven Mines (Mithril / Titanium): fixed-tick rotation, one START per block plus smooth turning."
-                        )
-                        + Lang.s(
-                           "⚠ 不要和 Powder Nuker / 软方块 Nuker 同时开", "WARNING do not run this with Powder Nuker / Soft Block Nuker"
-                        )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.dwarvenMiner = value)
+      mithril.add(miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.dwarvenMinerRadius, 4,
+         value -> cfg.dwarvenMinerRadius = value));
+      mining.addEntry(eb.startSubCategory(Lang.t("秘银", "Mithril"), mithril));
 
-      );
-      dwarven.add(
-         miningDistance(
-            eb,
-            Lang.s("扫描半径", "Scan radius"),
-            cfg.dwarvenMinerRadius,
-            4,
-            value -> cfg.dwarvenMinerRadius = value
-         )
-      );
-      addGroup(
-         mining,
-         eb,
-         Lang.s("矮人矿工", "Dwarven Miner"),
-         Lang.s(
-            "Mithril（青陶土 / 灰羊毛 / 海晶石 / 淡蓝羊毛）+ Titanium（磨制闪长岩）",
-            "Mithril (cyan terracotta / gray wool / prismarine / light blue wool) + Titanium (polished diorite)."
-         ),
-         dwarven
-      );
       List<Entry<?>> gems = new ArrayList<>();
       gems.add(keybind(eb, SkyBlockAddon.gemMinerKey));
+      gems.add(eb.startBooleanToggle(Lang.t("启用宝石", "Enable Gemstone"), cfg.gemMiner)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.gemMiner = value));
       gems.add(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.gemTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.gemTurnCamera = value));
       gems.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.gemMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.gemMineThroughWalls = value));
-      gems.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("启用宝石矿工", "Enable Gem Miner")), cfg.gemMiner)
-            .setDefaultValue(false)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "宝石：客户端表现为 12 种颜色的玻璃 / 玻璃板，BlockStrength 2300~5200。",
-                           "Gemstones: shown as stained glass / panes in 12 colours, BlockStrength 2300~5200."
-                        )
-                        + Lang.s(
-                           "红=Ruby 橙=Amber 黄=Topaz 黄绿=Jade 淡蓝=Sapphire 紫=Amethyst ",
-                           "Red=Ruby Orange=Amber Yellow=Topaz Lime=Jade Light Blue=Sapphire Purple=Amethyst "
-                        )
-                        + Lang.s(
-                           "品红=Jasper 白=Opal 黑=Onyx 蓝=Aquamarine 棕=Citrine 绿=Peridot。",
-                           "Magenta=Jasper White=Opal Black=Onyx Blue=Aquamarine Brown=Citrine Green=Peridot."
-                        )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.gemMiner = value)
+      gems.add(miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.gemMinerRadius, 4,
+         value -> cfg.gemMinerRadius = value));
+      mining.addEntry(eb.startSubCategory(Lang.t("宝石", "Gemstone"), gems));
 
-      );
-      gems.add(
-         miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.gemMinerRadius, 4, value -> cfg.gemMinerRadius = value)
-      );
-      addGroup(mining, eb, Lang.s("宝石矿工", "Gem Miner"), Lang.s("12 色宝石（彩色玻璃 / 玻璃板）", "The 12 gemstones (stained glass / panes)."), gems);
       List<Entry<?>> ores = new ArrayList<>();
       ores.add(keybind(eb, SkyBlockAddon.oreMinerKey));
+      ores.add(eb.startBooleanToggle(Lang.t("启用矿块", "Enable Ore"), cfg.oreMiner)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.oreMiner = value));
       ores.add(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.oreTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.oreTurnCamera = value));
       ores.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.oreMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.oreMineThroughWalls = value));
-      ores.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("启用矿块矿工", "Enable Ore Miner")), cfg.oreMiner)
-            .setDefaultValue(false)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(Lang.s("矿块（Pure Ore，BS 600）+ 黑曜石（BS 500）。", "Pure ore blocks (BS 600) + obsidian (BS 500)."))
-               }
-            )
-            .setSaveConsumer(value -> cfg.oreMiner = value)
+      ores.add(miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.oreMinerRadius, 4,
+         value -> cfg.oreMinerRadius = value));
+      ores.add(eb.startEnumSelector(Lang.t("矿块种类", "Ore type"), AddonConfig.PureOre.class, cfg.crystalPureOre)
+         .setDefaultValue(AddonConfig.PureOre.ALL)
+         .setEnumNameProvider(value -> switch (value) {
+            case OFF -> Lang.t("关", "Off");
+            case ALL -> Lang.t("全部矿块", "All ore blocks");
+            case DIAMOND -> Lang.t("钻石", "Diamond");
+            case GOLD -> Lang.t("金", "Gold");
+            case EMERALD -> Lang.t("绿宝石", "Emerald");
+            case IRON -> Lang.t("铁", "Iron");
+            case COAL -> Lang.t("煤", "Coal");
+            case LAPIS -> Lang.t("青金石", "Lapis");
+            case REDSTONE -> Lang.t("红石", "Redstone");
+            case QUARTZ -> Lang.t("石英", "Quartz");
+            case COPPER -> Lang.t("铜", "Copper");
+            case NETHERITE -> Lang.t("下界合金", "Netherite");
+         })
+         .setSaveConsumer(value -> cfg.crystalPureOre = value));
+      ores.add(eb.startBooleanToggle(Lang.t("黑曜石", "Obsidian"), cfg.crystalObsidian)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.crystalObsidian = value));
+      mining.addEntry(eb.startSubCategory(Lang.t("矿块", "Ore"), ores));
 
-      );
-      ores.add(
-         miningDistance(
-            eb, Lang.s("扫描半径", "Scan Radius"), cfg.oreMinerRadius, 4, value -> cfg.oreMinerRadius = value
-         )
-      );
-      ores.add(
-         eb.startEnumSelector(Component.literal(Lang.s("矿块种类", "Ore type")), AddonConfig.PureOre.class, cfg.crystalPureOre)
-            .setDefaultValue(AddonConfig.PureOre.ALL)
-            .setEnumNameProvider(e -> {
-               return Component.literal(switch ((AddonConfig.PureOre)e) {
-                  case OFF -> Lang.s("关（不挖矿块）", "Off (no ore blocks)");
-                  case ALL -> Lang.s("全部矿块", "All ore blocks");
-                  case DIAMOND -> Lang.s("钻石", "Diamond");
-                  case GOLD -> Lang.s("金", "Gold");
-                  case EMERALD -> Lang.s("绿宝石", "Emerald");
-                  case IRON -> Lang.s("铁", "Iron");
-                  case COAL -> Lang.s("煤", "Coal");
-                  case LAPIS -> Lang.s("青金石", "Lapis");
-                  case REDSTONE -> Lang.s("红石", "Redstone");
-                  case QUARTZ -> Lang.s("石英", "Quartz");
-                  case COPPER -> Lang.s("铜", "Copper");
-                  case NETHERITE -> Lang.s("下界合金", "Netherite");
-               });
-            })
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("★ 只挖这一种矿块，其余的直接跳过不碰。", "Mine only this one ore type; everything else is skipped.")
-                        + Lang.s(
-                           "挖矿点位上常常好几种矿混在一起，全挖会连带啃掉旁边的、白费耐久还拖慢节奏。",
-                           "Mining spots usually mix several ores; mining them all eats the neighbours, wastes durability and slows you down."
-                        )
-                        + Lang.s("All = 和以前一样全挖；Off = 不挖矿块。", "All = mine everything as before; Off = no ore blocks.")
-                        + Lang.s("粗矿块（Raw Iron/Copper/Gold Block）算在对应金属名下。", "Raw blocks (Raw Iron/Copper/Gold) count as their metal.")
-                        + Lang.s("BlockStrength 全部 600，最软的一档", "All BlockStrength 600, the softest tier")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.crystalPureOre = value)
-
-      );
-      ores.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("黑曜石", "Obsidian")), cfg.crystalObsidian)
-            .setDefaultValue(true)
-            .setTooltip(new Component[]{Component.literal(Lang.s("黑曜石，BlockStrength 500。归在矿块这一组下", "Obsidian, BlockStrength 500. Lives under the ore group"))})
-            .setSaveConsumer(value -> cfg.crystalObsidian = value)
-
-      );
-      addGroup(mining, eb, Lang.s("矿块矿工", "Ore Miner"), Lang.s("矿物块（可选种类）+ 黑曜石", "Pure ore blocks (type-selectable) + obsidian."), ores);
       List<Entry<?>> metal = new ArrayList<>();
       metal.add(keybind(eb, SkyBlockAddon.metalMinerKey));
+      metal.add(eb.startBooleanToggle(Lang.t("启用金属", "Enable Metal"), cfg.metalMiner)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.metalMiner = value));
       metal.add(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.metalTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.metalTurnCamera = value));
       metal.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.metalMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.metalMineThroughWalls = value));
-      metal.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("启用冰洞矿工", "Enable Metal Miner")), cfg.metalMiner)
-            .setDefaultValue(false)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("冰洞 / 冰川矿井（Glacite Tunnels & Mineshafts）：Glacite / Umber / Tungsten。", "Glacite Tunnels & Mineshafts: Glacite / Umber / Tungsten.")
-                        + Lang.s(
-                           "⚠ 默认关闭：Umber / Tungsten 的外观（陶土 / 黏土 / 圆石）在主世界和自己的岛上到处都是，",
-                           "WARNING off by default: Umber / Tungsten look like terracotta / clay / cobblestone, which is everywhere in the overworld,"
-                        )
-                        + Lang.s("打开后走路会把脚下一片圆石挖掉。下冰洞时再开", "so walking around would strip the cobble under your feet. Enable it only while you are down there")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.metalMiner = value)
+      metal.add(miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.metalMinerRadius, 4,
+         value -> cfg.metalMinerRadius = value));
+      metal.add(eb.startBooleanToggle(Component.literal("Umber"), cfg.metalUmber)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.metalUmber = value));
+      metal.add(eb.startBooleanToggle(Component.literal("Tungsten"), cfg.metalTungsten)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.metalTungsten = value));
+      metal.add(eb.startBooleanToggle(Lang.t("Tungsten 的圆石形态", "Tungsten's cobblestone form"), cfg.metalTungstenCobble)
+         .setDefaultValue(false)
+         .setTooltip(Lang.t("冰川矿井中的钨可能是圆石台阶或楼梯。开启后也可能把普通圆石识别为钨。",
+            "Mineshaft tungsten can appear as cobblestone stairs or slabs. This option can also target ordinary cobblestone."))
+         .setSaveConsumer(value -> cfg.metalTungstenCobble = value));
+      metal.add(eb.startBooleanToggle(Component.literal("Glacite"), cfg.metalGlacite)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.metalGlacite = value));
+      mining.addEntry(eb.startSubCategory(Lang.t("金属", "Metal"), metal));
 
-      );
-      metal.add(
-         miningDistance(
-            eb,
-            Lang.s("扫描半径", "Scan radius"),
-            cfg.metalMinerRadius,
-            4,
-            value -> cfg.metalMinerRadius = value
-         )
-      );
-      metal.add(eb.startTextDescription(Component.literal(Lang.s("—— 冰洞目标 ——", "—— Targets ——"))));
-      metal.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("Umber（陶土 / 棕陶土 / 红砂岩）", "Umber (terracotta / brown terracotta / red sandstone)")), cfg.metalUmber)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "Umber 的三种外观：硬化粘土（×1）、棕色硬化粘土（×2）、红砂岩系（×3）。BS 5600。",
-                           "Umber looks like hardened clay (x1), brown hardened clay (x2) or red sandstone family (x3). BS 5600."
-                        )
-                        + Lang.s(
-                           "红砂岩把 smooth / cut / chiseled 变体也一起收了 —— wiki 只写 Red Sandstone，漏一种就等于那块矿永远挖不到",
-                           "The whole red sandstone family is included: the wiki only says Red Sandstone, and missing one variant means that ore never gets mined"
-                        )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.metalUmber = value)
-
-      );
-      metal.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("Tungsten（黏土 / 圆石系）", "Tungsten (clay / cobblestone family)")), cfg.metalTungsten)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("Tungsten 的外观：黏土（×3，最划算）、圆石（×1），", "Tungsten looks like clay (x3, best yield) or cobblestone (x1),")
-                        + Lang.s(
-                           "★ 在冰川矿井里还会是**圆石台阶 / 圆石楼梯**（是完全不同的方块，只写圆石会漏掉）。",
-                           "and in Mineshafts also cobblestone slabs / stairs, which are entirely different blocks - listing only cobblestone misses them."
-                        )
-                        + Lang.s("苔石家族一并收了。BS 5600", "Mossy variants are included too. BS 5600")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.metalTungsten = value)
-
-      );
-      metal.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("Tungsten 的圆石形态也挖", "Also mine Tungsten's cobblestone form")), cfg.metalTungstenCobble)
-            .setDefaultValue(false)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "★ 默认关：冰洞里黏土才是钨，周围的圆石是普通环境方块。",
-                           "★ Off by default: in the tunnels clay is the tungsten, and the surrounding cobblestone is just terrain."
-                        )
-                        + Lang.s(
-                           "开着会连旁边一片原石一起啃，白掉耐久还挡视线。", "Leaving it on chews through a whole patch of plain stone, wasting durability and blocking your view."
-                        )
-                        + Lang.s(
-                           "只有做矿井里的钨任务（那时钨确实长成圆石台阶/楼梯）才需要打开。",
-                           "Only turn it on for Mineshaft tungsten tasks, where tungsten really does take cobblestone slab/stairs forms."
-                        )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.metalTungstenCobble = value)
-
-      );
-      metal.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("Glacite（浮冰）", "Glacite (packed ice)")), cfg.metalGlacite)
-            .setDefaultValue(false)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("Glacite = 浮冰，BlockStrength 6000（全服最硬）。", "Glacite = packed ice, BlockStrength 6000 (the hardest block in the game).")
-                        + Lang.s(
-                           "★ 默认关：冰洞里到处是冰，开了会一直在啃冰，把时间花在不想要的东西上",
-                           "Off by default: the tunnels are full of ice, so this would spend all your time on the wrong thing"
-                        )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.metalGlacite = value)
-
-      );
-      addGroup(
-         mining,
-         eb,
-         Lang.s("冰洞矿工", "Metal Miner"),
-         Lang.s("Glacite / Umber / Tungsten，三种可分别勾选", "Glacite / Umber / Tungsten, each selectable."),
-         metal
-      );
       List<Entry<?>> crystal = new ArrayList<>();
-      crystal.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("只在手持工具时挖", "Only mine while holding a tool")), cfg.crystalRequireTool)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("手上没有钻头 / 拳套 / 镐就一块都不挖（四个矿工共用这一项）。", "Mines nothing unless a Drill / Gauntlet / pickaxe is held (shared by all four miners).")
-                        + Lang.s(
-                           "矿工会**主动转头**，空手站着时视角自己一格一格扫过去、还对着空气发破坏包，",
-                           "The miners turn the camera on their own; bare-handed that means the view sweeps around while destroy packets"
-                        )
-                        + Lang.s("这个形状比 Nuker 更反常，而且挖矿石本来就必须有工具。", "fly at nothing - stranger than Nuker, and mining ore requires a tool anyway.")
-                        + Lang.s(
-                           "关键词和 Nuker 共用（drill / gauntlet / pickaxe），被拦时聊天栏 + HUD 都会说明手上是什么。",
-                           "Keywords are shared with Nuker (drill / gauntlet / pickaxe); when blocked the chat and HUD say what you are holding."
-                        )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.crystalRequireTool = value)
-
-      );
-      crystal.add(
-         eb.startTextDescription(
-               Component.literal(Lang.s("§8下面这些是四个矿工共用的：换算基准、安全余量、转头开关", "§8Shared by all four miners: the speed basis, safety margin and turning switches"))
-            )
-
-      );
-      crystal.add(
-         eb.startIntField(Component.literal(Lang.s("挖掘速度", "Mining Speed")), cfg.crystalMiningSpeed)
-            .setMin(100)
-            .setMax(60000)
-            .setDefaultValue(8000)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("★ 你的面板 Mining Speed，整个功能的换算基准。", "Your panel Mining Speed - the basis of every calculation here.")
-                        + Lang.s(
-                           "Hypixel 公式：ticks = floor(BlockStrength × 30 / MiningSpeed)，", "Hypixel formula: ticks = floor(BlockStrength x 30 / MiningSpeed),"
-                        )
-                        + Lang.s("填对这一个数，所有矿物和宝石的 tick 就都自动算出来了。", "get this one number right and every ore and gem tick count is derived for you.")
-                        + Lang.s(
-                           "⚠ 填静息面板值（不含临时增益）—— 填高了会「没挖穿就切走」，一块都挖不出来",
-                           "WARNING enter your resting panel value (no temporary buffs) - too high and you leave before the break lands, so nothing comes out"
-                        )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.crystalMiningSpeed = value)
-
-      );
-      crystal.add(
-         eb.startIntSlider(Component.literal(Lang.s("tick 余量", "Tick margin")), cfg.crystalTickMargin, 0, 10)
-            .setDefaultValue(1)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "安全余量，直接加到算出来的 tick 上。公式是理论值，实际会因 ping 多出 1~2 tick。",
-                           "Safety margin added on top of the computed ticks. The formula is theoretical; ping usually adds 1~2 ticks."
-                        )
-                        + Lang.s(
-                           "★ 对已经被软下限（4 tick）夹住的方块不生效 —— 下限是确定值，没有误差需要补。",
-                           "Not applied to blocks already clamped by the 4-tick softcap - a hard floor has no estimation error to cover."
-                        )
-                        + Lang.s(
-                           "开了「自动校正 tick」之后它只是**起点**：实测不需要会被自动还回去",
-                           "With Auto-tune on this is only a starting point: unused margin is given back automatically"
-                        )
-                  )
-               }
-            )
-            .setTextGetter(value -> value == 0 ? Component.literal(Lang.s("+0（理论值）", "+0 (theoretical)")) : Component.literal("+" + value + " tick"))
-            .setSaveConsumer(value -> cfg.crystalTickMargin = value)
-
-      );
-      crystal.add(
-         eb.startIntSlider(Component.literal(Lang.s("秒破方块额外余量", "Softcap extra margin")), cfg.crystalSoftCapMargin, 0, 4)
-            .setDefaultValue(1)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "公式算出「秒破」的方块（灰陶土、淡蓝羊毛、金块…）实际被服务端 4 tick 地板节流。",
-                           "Blocks the formula says are insta-mineable (cyan terracotta, light blue wool, gold...) are actually throttled by the server's 4-tick floor."
-                        )
-                        + Lang.s(
-                           "4 tick 是硬性节流，而发包永远落在 tick 中途 → 真实耗时在 4/5 tick 之间摆动，",
-                           "That floor is hard, and packets always land mid-tick, so the real cost oscillates between 4 and 5 ticks;"
-                        )
-                        + Lang.s(
-                           "落在 4 的那次差一口气，一块都不掉 —— 这就是「装备越好越容易 skip 失败」的原因。",
-                           "on the 4-tick outcome it falls just short and no block drops - that is why better gear causes more skipped blocks."
-                        )
-                        + Lang.s("多给 1 tick 只亏 20% 速度，一次 miss 亏 100%。", "One extra tick costs 20% speed, one miss costs 100%.")
-                  )
-               }
-            )
-            .setTextGetter(
-               value -> value == 0
-                  ? Component.literal(Lang.s("+0（4 tick，会零星漏块）", "+0 (4 ticks, occasional misses)"))
-                  : Component.literal("+" + value + " tick")
-            )
-            .setSaveConsumer(value -> cfg.crystalSoftCapMargin = value)
-
-      );
-      crystal.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("相邻优先", "Prefer adjacent")), cfg.crystalNeighborFirst)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("先用 3 格小球找目标，球里一块都没有才扩大到完整半径。", "Search a 3-block sphere first, only expand to the full radius when it has no candidates at all.")
-                        + Lang.s(
-                           "解决的是一对互相放大的症状：选中 4~5 格外的方块 → 镜头每 200ms 大甩一次；",
-                           "Fixes two symptoms that feed each other: picking a block 4-5 blocks away makes the camera swing hard every 200ms,"
-                        )
-                        + Lang.s(
-                           "而远处的方块留给转头的时间不够（短预算方块只有 3 tick）→ 漏 tick。",
-                           "and a distant block leaves too little time to turn (short-budget blocks only have 3 ticks) - so ticks get skipped."
-                        )
-                        + Lang.s("短预算方块成片分布，局部吃完再换位置完全不亏产量。", "Short-budget blocks come in patches, so eating a patch before moving on costs nothing.")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.crystalNeighborFirst = value)
-
-      );
-      crystal.add(eb.startTextDescription(Component.literal(Lang.s("—— 转头 ——", "—— Turning ——"))));
-      crystal.add(
-         eb.startTextDescription(
-               Component.literal(
-                  Lang.s("§8宝石 / 矮人矿洞 / 冰洞 强制转头（密集目标，视角必须精确落点）", "§8Gems / Dwarven Mines / Glacite Tunnels always turn (dense targets need precise aiming)")
-               )
-            )
-
-      );
-      crystal.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("矿块转头", "Turn for ore blocks")), cfg.crystalTurnPureOres)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "矿物块是否转头。关掉 = 视角保持自由、看到就挖，挖得更快。",
-                           "Whether to turn for pure ore blocks. Off = keep the camera free and mine whatever you see, which is faster."
-                        )
-                        + Lang.s(
-                           "⚠ 代价是服务端会看到「视角没对着方块却发出 START」的几何矛盾，",
-                           "WARNING the server then sees a START for a block you are not looking at - a geometric contradiction,"
-                        )
-                        + Lang.s("纯从检测角度看更显眼，自己权衡", "which is more conspicuous from a detection standpoint. Your call.")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.crystalTurnPureOres = value)
-
-      );
-      crystal.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("黑曜石转头", "Turn for obsidian")), cfg.crystalTurnObsidian)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("黑曜石是否转头。同上一项：关掉更快，但几何矛盾更明显", "Whether to turn for obsidian. Same trade-off: off is faster, but the contradiction is more obvious")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.crystalTurnObsidian = value)
-
-      );
-      List<Entry<?>> crystalAdv = new ArrayList<>();
-      crystalAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("平滑视角", "Smooth camera")), cfg.crystalViewSmooth)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "相机帧级插值：把 20Hz 的 tick 台阶补成连续转动，视觉上不再一格一格跳。",
-                           "Per-frame camera interpolation: turns the 20Hz tick staircase into continuous motion, no more snapping."
-                        )
-                        + Lang.s(
-                           "只改本地渲染，发包角度不变 —— 服务端看到的还是 tick 边界的真实视角",
-                           "Render-only; packet angles are unchanged - the server still sees the real tick-boundary view"
-                        )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.crystalViewSmooth = value)
-
-      );
-      crystalAdv.add(
-         eb.startIntSlider(Component.literal(Lang.s("抢跑上限", "Max lead")), cfg.crystalLeadTicks, 0, 15)
-            .setDefaultValue(3)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("最多提前几个 tick 把视角转向下一块。", "How many ticks early the camera may swing to the next block.")
-                        + Lang.s(
-                           "这是本功能唯一真正的提速来源 —— 转头和挖掘并行，切块瞬间角度已对准，",
-                           "This is the only real speed source here - turning runs in parallel with mining, so the camera is already on target,"
-                        )
-                        + Lang.s("同一 tick 就能发下一个包。", "and the next packet goes out on the same tick.")
-                        + Lang.s(
-                           "实际提前量按「当前视线到下一块的夹角 ÷ 转头速度」现算，这里只是上限。",
-                           "The actual lead is computed from the angle to the next block divided by turn speed; this is only the cap."
-                        )
-                        + Lang.s("填 0 则退回串行（省下的 RTT 会被转头吃掉，等于没效果）", "0 falls back to serial (the saved RTT gets eaten by turning, so there is no net gain)")
-                  )
-               }
-            )
-            .setTextGetter(
-               value -> value == 0 ? Component.literal(Lang.s("关（串行）", "Off (serial)")) : Component.literal(Lang.s("最多 ", "Up to ") + value + " tick")
-            )
-            .setSaveConsumer(value -> cfg.crystalLeadTicks = value)
-
-      );
-      crystalAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("自动校正 tick", "Auto-tune ticks")), cfg.crystalAutoTune)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "按实测结果自动校正每一类的 tick 预算：没挖穿就加 tick，提前挖穿了就把 tick 还回去。",
-                           "Auto-corrects each group's tick budget from measured results: add ticks on a miss, hand them back when the block breaks early."
-                        )
-                        + Lang.s(
-                           "回收可以低于 0 —— 安全余量「tick 余量」只是起点，不需要就还回去，每块省 1 tick 就是 20% 产量。",
-                           "It can go below 0 - the tick margin is only a starting point and gets handed back when it is not needed, and 1 tick per block is 20% more output."
-                        )
-                        + Lang.s(
-                           "★ 冰洞里 Cold 让 Mining Speed 每点 -0.5%（满值 -100 = 速度减半、tick 翻倍）。",
-                           "★ In the Glacite Tunnels each point of Cold costs 0.5% Mining Speed (-100 = half speed = double ticks)."
-                        )
-                        + Lang.s(
-                           "这里不读服务端的 Cold 文本，只跟着实测走 —— Cold 涨它就自动加，回暖它就自动还。",
-                           "This never reads the server's Cold text, it just follows measurements - it rises with Cold and gives the ticks back when you warm up."
-                        )
-                        + Lang.s(
-                           "HUD 上的 +Nt 是当前补偿量，括号里的百分比是等效产量；掉到 50% 就该回暖了。",
-                           "The +Nt on the HUD is the current offset and the percentage is effective output; at 50% it is time to warm up."
-                        )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.crystalAutoTune = value)
-
-      );
-      crystalAdv.add(
-         eb.startIntSlider(Component.literal(Lang.s("对准阈值", "Aim tolerance")), cfg.crystalAimTolerance, 0, 90)
-            .setDefaultValue(20)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("允许发包的最大视线夹角。没转到位就继续转、不发包 —— ", "Max view angle allowed before sending. Until aligned it keeps turning and sends nothing - ")
-                        + Lang.s(
-                           "服务端判「你是不是在看着这块」靠的就是这个角，45 以上真人不会出现",
-                           "this is exactly the angle a server would use to judge whether you are looking at the block; a human never exceeds 45"
-                        )
-                  )
-               }
-            )
-            .setTextGetter(value -> Component.literal("≤ " + value + "°"))
-            .setSaveConsumer(value -> cfg.crystalAimTolerance = value)
-
-      );
-      crystalAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("贴簇挖掘", "Stay in cluster")), cfg.crystalStayInCluster)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("贴簇模式：优先挖离「上一个目标」最近的，而不是离玩家最近的。", "Cluster mode: prefer blocks nearest the previous target rather than nearest to you.")
-                        + Lang.s("宝石成簇分布，关掉会在两簇之间反复来回转头", "Gems come in clusters; turning this off makes the camera swing back and forth between two clusters")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.crystalStayInCluster = value)
-
-      );
-      crystalAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("同类优先", "Prefer same type")), cfg.crystalStickyType)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "上一块挖的是什么，就优先继续挖同一类（异类候选 +0.8 分 ≈ 多走半格）。",
-                           "Keep mining the same type you were just mining (other types score 0.8 higher, about half a block of distance)."
-                        )
-                        + Lang.s(
-                           "★ 专治冰洞里 Umber 和 Tungsten 交错分布时「目标两边跳」。",
-                           "★ Fixes the target ping-ponging between interleaved Umber and Tungsten in the Glacite Tunnels."
-                        )
-                        + Lang.s(
-                           "只是降权不是排除：明显更近的异类照样会挖（挖秘银不会为此外放过手边的钛）",
-                           "It only biases, it never excludes: a clearly closer block of another type still wins (so you will not skip nearby Titanium while mining Mithril)"
-                        )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.crystalStickyType = value)
-
-      );
-      crystal.addAll(crystalAdv);
-      addGroup(mining,eb,Lang.s("采矿设置","Mining Settings"),
-         Lang.s("四种矿工共用的设置。","Settings shared by the four miners."),crystal);
+      crystal.add(eb.startBooleanToggle(Lang.t("仅限工具", "Tools only"), cfg.crystalRequireTool)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.crystalRequireTool = value));
+      crystal.add(eb.startIntField(Lang.t("挖掘速度", "Mining Speed"), cfg.crystalMiningSpeed)
+         .setMin(100).setMax(60000).setDefaultValue(8000).setSaveConsumer(value -> cfg.crystalMiningSpeed = value));
+      crystal.add(eb.startIntSlider(Lang.t("提前转头上限", "Max lead"), cfg.crystalLeadTicks, 0, 15)
+         .setDefaultValue(3).setTextGetter(value -> Component.literal(value + " ticks"))
+         .setSaveConsumer(value -> cfg.crystalLeadTicks = value));
+      crystal.add(eb.startBooleanToggle(Lang.t("自动校正 tick", "Auto-tune ticks"), cfg.crystalAutoTune)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.crystalAutoTune = value));
+      crystal.add(eb.startIntSlider(Lang.t("对准阈值", "Aim tolerance"), cfg.crystalAimTolerance, 0, 90)
+         .setDefaultValue(20).setTextGetter(value -> Component.literal("≤ " + value + "°"))
+         .setSaveConsumer(value -> cfg.crystalAimTolerance = value));
+      crystal.add(eb.startBooleanToggle(Lang.t("贴簇挖掘", "Stay in cluster"), cfg.crystalStayInCluster)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.crystalStayInCluster = value));
+      crystal.add(eb.startBooleanToggle(Lang.t("同类优先", "Prefer same type"), cfg.crystalStickyType)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.crystalStickyType = value));
+      mining.addEntry(eb.startSubCategory(Lang.t("采矿设置", "Mining Settings"), crystal));
       Category fishing = eb.category(Component.literal(Lang.s("钓鱼", "Fishing")));
       List<Entry<?>> fish = new ArrayList<>();
       fish.add(

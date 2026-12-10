@@ -71,8 +71,6 @@ public final class PowderNuker {
    private static final long MINING_WINDOW_MS = 6000L;
    private static final int MINING_MIN_PACKETS = 6;
    private static final List<String> MINING_TOOL_KEYWORDS = List.of("drill", "gauntlet", "pickaxe");
-   private static final long GATE_MSG_INTERVAL_MS = 20000L;
-   private static long lastGateMsgMs = 0L;
    private static final int OUTLINE_COLOR = -7350017;
    private static final long OUTLINE_HOLD_MS = 140L;
    private static final Long2LongOpenHashMap outlineUntil = new Long2LongOpenHashMap();
@@ -140,7 +138,6 @@ public final class PowderNuker {
                   gateOpen = false;
                }
 
-               notifyGate(p);
                updatePacketStats(mc, cfg);
             } else {
                gateOpen = true;
@@ -190,13 +187,6 @@ public final class PowderNuker {
       }
    }
 
-   private static void notifyGate(LocalPlayer p) {
-      long now = System.currentTimeMillis();
-      if (now - lastGateMsgMs >= 20000L) {
-         lastGateMsgMs = now;
-         p.sendSystemMessage(Component.literal("[csb addon] Holding Wrong Item!").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
-      }
-   }
 
    public static boolean blocked() {
       return !gateTool;

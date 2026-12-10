@@ -2,12 +2,16 @@
 package com.customskyblock.addons.mining.gameplay;
 
 import com.customcosmetics.compatibility.ClientUiAccess;
+import com.customcosmetics.config.ConfigManager;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.customcosmetics.features.gameplay.AddonSettings;
 import com.customcosmetics.features.gameplay.CheatingAddon;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -66,6 +70,18 @@ public class SkyBlockAddon implements CheatingAddon {
       return List.of(new Hud(AddonHud.RADAR, AddonHud.RADAR::render));
    }
 
+   private static void migrateHiddenMiningModules() {
+      var hidden = new HashSet<>(ConfigManager.enabledModulesHidden);
+      Map.of("Dwarven Miner", "Mithril", "Gem Miner", "Gemstone", "Ore Miner", "Ore", "Metal Miner", "Metal")
+         .forEach((previous, current) -> {
+            if (hidden.remove(previous)) hidden.add(current);
+         });
+      if (!hidden.equals(ConfigManager.enabledModulesHidden)) {
+         ConfigManager.enabledModulesHidden = Set.copyOf(hidden);
+         ConfigManager.requestSave();
+      }
+   }
+
    @Override public List<ModuleStatus> modules() {
       var cfg = AddonConfig.INSTANCE;
       var other = com.customcosmetics.features.gameplay.GameplayModule.Category.OTHER;
@@ -74,10 +90,10 @@ public class SkyBlockAddon implements CheatingAddon {
          new ModuleStatus("Powder Nuker", other, () -> cfg.powderNuker),
          new ModuleStatus("Open Chests", other, () -> cfg.powderNuker && cfg.powderOpenChest),
          new ModuleStatus("Soft Block Nuker", other, () -> cfg.softBlockNuker),
-         new ModuleStatus("Dwarven Miner", other, () -> cfg.dwarvenMiner),
-         new ModuleStatus("Gem Miner", other, () -> cfg.gemMiner),
-         new ModuleStatus("Ore Miner", other, () -> cfg.oreMiner),
-         new ModuleStatus("Metal Miner", other, () -> cfg.metalMiner),
+         new ModuleStatus("Mithril", other, () -> cfg.dwarvenMiner),
+         new ModuleStatus("Gemstone", other, () -> cfg.gemMiner),
+         new ModuleStatus("Ore", other, () -> cfg.oreMiner),
+         new ModuleStatus("Metal", other, () -> cfg.metalMiner),
          new ModuleStatus("Auto Fish", other, () -> cfg.autoFish),
          new ModuleStatus("Xray", render, () -> cfg.xray),
          new ModuleStatus("Chest ESP", render, () -> cfg.chestEsp),
@@ -86,6 +102,7 @@ public class SkyBlockAddon implements CheatingAddon {
 
    @Override public void init() {
       AddonConfig.load();
+      migrateHiddenMiningModules();
       ChestEsp.register();
       PowderNuker.register();
       toggleSoftNukerKey = registerKey("key.csb_nearby_mining.toggle_soft_nuker");

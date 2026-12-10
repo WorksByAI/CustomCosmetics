@@ -20,7 +20,6 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.util.Mth;
@@ -149,6 +148,9 @@ public final class CrystalMiner {
    private static final Long2LongOpenHashMap recent = new Long2LongOpenHashMap();
    private static long nextRescanMs = 0L;
    private static final Long2ObjectOpenHashMap<CrystalMiner.Confirm> confirm = new Long2ObjectOpenHashMap();
+   private static final int TICK_MARGIN = 1;
+   private static final int SOFTCAP_EXTRA_MARGIN = 1;
+   private static final int NEARBY_SEARCH_RADIUS = 3;
    private static final long CONFIRM_MS = 600L;
    private static int pendingLead = 1;
    private static boolean pendingAim = false;
@@ -159,8 +161,6 @@ public final class CrystalMiner {
    private static final Object2FloatOpenHashMap<CrystalMiner.Group> slackEma = new Object2FloatOpenHashMap();
    private static final EnumSet<CrystalMiner.Group> slackSeen = EnumSet.noneOf(CrystalMiner.Group.class);
    private static boolean gateTool = true;
-   private static final long GATE_MSG_INTERVAL_MS = 20000L;
-   private static long lastGateMsgMs = 0L;
    private static float visFromYaw = 0.0F;
    private static float visFromPitch = 0.0F;
    private static float visToYaw = 0.0F;
@@ -212,7 +212,7 @@ public final class CrystalMiner {
       if (cfg.crystalAutoTune && g != CrystalMiner.Group.NONE) {
          int s = hitStreak.getInt(g) + 1;
          if (s >= relaxNeed(extraTicks.getInt(g))) {
-            int floor = -Math.max(0, cfg.crystalTickMargin);
+            int floor = -TICK_MARGIN;
             int cur = extraTicks.getInt(g);
             if (cur > floor) {
                extraTicks.put(g, cur - 1);
@@ -239,7 +239,7 @@ public final class CrystalMiner {
                   slackSeen.add(g);
                   ema += (err - ema) * 0.35F;
                   if (ema <= -2.0F) {
-                     int floor = -Math.max(0, cfg.crystalTickMargin);
+                     int floor = -TICK_MARGIN;
                      int cur = extraTicks.getInt(g);
                      if (cur > floor) {
                         extraTicks.put(g, cur - 1);
@@ -343,13 +343,6 @@ public final class CrystalMiner {
       stopViewSmoothing();
    }
 
-   private static void notifyGate(LocalPlayer p) {
-      long now = System.currentTimeMillis();
-      if (now - lastGateMsgMs >= 20000L) {
-         lastGateMsgMs = now;
-         p.sendSystemMessage(Component.literal("[csb addon] Holding Wrong Item!").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
-      }
-   }
 
    public static boolean blocked() {
       return !gateTool;
@@ -368,7 +361,6 @@ public final class CrystalMiner {
          gateTool = holdingTool(p, cfg);
          if (!gateTool) {
             abortTarget();
-            notifyGate(p);
          } else if (ClientUiAccess.screen(mc) == null) {
             if (target != null) {
                BlockState st = mc.level.getBlockState(target);
@@ -489,7 +481,7 @@ public final class CrystalMiner {
          }
 
          int raw = (int)(prof.blockStrength() * 30L / speed);
-         return raw < 4 ? 4 + Math.max(0, cfg.crystalSoftCapMargin) : Mth.clamp(raw, 4, 60) + Math.max(0, cfg.crystalTickMargin);
+         return raw < 4 ? 4 + SOFTCAP_EXTRA_MARGIN : Mth.clamp(raw, 4, 60) + TICK_MARGIN;
       } else {
          return 4;
       }
@@ -522,7 +514,7 @@ public final class CrystalMiner {
       float yaw = p.getYRot();
       float pitch = p.getXRot();
       Vec3 anchorCenter = anchor == null ? null : Vec3.atCenterOf(anchor);
-      double rNear = cfg.crystalNeighborFirst ? Math.min(3, rFull) : rFull;
+      double rNear = Math.min(NEARBY_SEARCH_RADIUS, rFull);
       BlockPos best = pickWithin(mc, p, cfg, exclude, pp, rNear, eye, yaw, pitch, anchorCenter);
       if (best == null && rNear < rFull) {
          best = pickWithin(mc, p, cfg, exclude, pp, rFull, eye, yaw, pitch, anchorCenter);
@@ -611,7 +603,7 @@ public final class CrystalMiner {
    }
 
    public static boolean viewSmoothingActive() {
-      return visActive && active() && AddonConfig.INSTANCE.crystalViewSmooth;
+      return visActive && active();
    }
 
    public static float smoothYaw(float fallback, float partialTick) {
@@ -725,8 +717,7 @@ public final class CrystalMiner {
 
    private static boolean needTurn(AddonConfig cfg, CrystalMiner.Group group) {
       return switch (group) {
-         case PURE_ORE -> cfg.oreTurnCamera && cfg.crystalTurnPureOres;
-         case OBSIDIAN -> cfg.oreTurnCamera && cfg.crystalTurnObsidian;
+         case PURE_ORE, OBSIDIAN -> cfg.oreTurnCamera;
          case MITHRIL, TITANIUM -> cfg.dwarvenTurnCamera;
          case GEM -> cfg.gemTurnCamera;
          case GLACITE, UMBER, TUNGSTEN -> cfg.metalTurnCamera;

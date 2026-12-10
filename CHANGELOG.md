@@ -22,6 +22,7 @@
 - bug fix: Move addon keybinds into their module settings and remove the HUD layout shortcut.
 - bug fix: Simplify Powder Nuker settings and group chest controls at the bottom.
 - bug fix: Apply the optional obstructed-target setting on multiplayer servers.
+- bug fix: Simplify mining settings and remove the wrong-item chat notice.
 - bug fix: Require the mining crosshair to hit the selected block before digging.
 - bug fix: Remove the mining statistics HUD, its tool warning overlay, and the Region HUD settings.
 - bug fix: Remove Nearby Mining and the unused latency setting.

@@ -143,13 +143,8 @@ public class AddonConfig {
    @Deprecated
    public int crystalRadius = 4;
    public AddonConfig.PureOre crystalPureOre = AddonConfig.PureOre.ALL;
-   public boolean crystalTurnPureOres = true;
-   public boolean crystalTurnObsidian = true;
    public boolean crystalRequireTool = true;
    public int crystalMiningSpeed = 8000;
-   public int crystalTickMargin = 1;
-   public int crystalSoftCapMargin = 1;
-   public boolean crystalNeighborFirst = true;
    public int crystalLeadTicks = 3;
    public boolean crystalAutoTune = true;
    static final int MIN_HEAD_ROTATION_TIME_MS = 50;
@@ -165,7 +160,6 @@ public class AddonConfig {
    public int maximumHeadRotationTime() {
       return Math.clamp(Math.max(headRotationTimeMin, headRotationTimeMax), MIN_HEAD_ROTATION_TIME_MS, MAX_HEAD_ROTATION_TIME_MS);
    }
-   public boolean crystalViewSmooth = true;
    public int crystalAimTolerance = 20;
    public boolean crystalStayInCluster = true;
    public boolean crystalStickyType = true;
