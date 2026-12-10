@@ -1,18 +1,6 @@
 name: Build client JARs
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/build-client.yml'
-      - 'src/**'
-      - '!src/miningAddon/**'
-      - 'gradle/**'
-      - 'gradlew*'
-      - '*.gradle'
-      - 'gradle.properties'
-      - 'README.md'
-      - 'CHANGELOG.md'
   workflow_dispatch:
 
 permissions:

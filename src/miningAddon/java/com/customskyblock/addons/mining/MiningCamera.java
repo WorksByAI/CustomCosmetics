@@ -8,12 +8,14 @@ import net.minecraft.world.entity.Entity;
 /** Render interpolation for the last mining turn. Entity rotation stays on the client tick. */
 public final class MiningCamera {
     private static LocalPlayer player;
+    private static int tick;
     private static float fromYaw, fromPitch, toYaw, toPitch;
 
     private MiningCamera() {}
 
     public static void record(LocalPlayer target,float oldYaw,float oldPitch,float yaw,float pitch) {
         player=target;
+        tick=target.tickCount;
         fromYaw=oldYaw;
         fromPitch=oldPitch;
         toYaw=yaw;
@@ -31,7 +33,7 @@ public final class MiningCamera {
     }
 
     private static boolean applies(Entity entity) {
-        return player != null && entity == player && !player.isPassenger()
+        return player != null && entity == player && player.tickCount == tick && !player.isPassenger()
             && Math.abs(Mth.wrapDegrees(player.getYRot()-toYaw)) < .01f && Math.abs(player.getXRot()-toPitch) < .01f;
     }
 

@@ -61,10 +61,11 @@ public class AddonConfig {
    }
 
    public double softNukerRadius = 4.0;
-   public boolean miningTurnCamera = true;
-   public boolean miningAllowObstructedTargets = false;
+   private Boolean miningTurnCamera;
+   private Boolean miningAllowObstructedTargets;
 
    public boolean powderNuker = false;
+   public boolean powderTurnCamera = false;
    public boolean powderAutoWalk = false;
    public boolean powderAutoRecover = false;
    public boolean powderAutoRefuel = false;
@@ -81,9 +82,6 @@ public class AddonConfig {
    public boolean playerFacingFace = true;
    public boolean powderMineThroughWalls = false;
 
-   boolean powderAllowsObstructedTargets() {
-      return miningAllowObstructedTargets || powderMineThroughWalls;
-   }
    public int configVersion = 0;
    public boolean nukeRequireTool = true;
    public boolean chestRequireMining = true;
@@ -105,6 +103,8 @@ public class AddonConfig {
    public boolean radarHideNpc = true;
    public boolean radarShowHeight = true;
    public boolean softBlockNuker = false;
+   public boolean softTurnCamera = false;
+   public boolean softMineThroughWalls = false;
    public boolean nukeSand = true;
    public boolean nukeRedSand = true;
    public boolean nukeGravel = true;
@@ -112,12 +112,20 @@ public class AddonConfig {
    public boolean softNukerAllowMidAir = true;
    public int softNukerCooldownMs = 0;
    public boolean dwarvenMiner = false;
+   public boolean dwarvenTurnCamera = true;
+   public boolean dwarvenMineThroughWalls = false;
    public double dwarvenMinerRadius = 4;
    public boolean gemMiner = false;
+   public boolean gemTurnCamera = true;
+   public boolean gemMineThroughWalls = false;
    public double gemMinerRadius = 4;
    public boolean oreMiner = false;
+   public boolean oreTurnCamera = true;
+   public boolean oreMineThroughWalls = false;
    public double oreMinerRadius = 4;
    public boolean metalMiner = false;
+   public boolean metalTurnCamera = true;
+   public boolean metalMineThroughWalls = false;
    public double metalMinerRadius = 4;
    public boolean metalUmber = true;
    public boolean metalTungsten = true;
@@ -264,6 +272,22 @@ public class AddonConfig {
                autoFishCastDelay = null;
             }
             configVersion = 10;
+         }
+         changed = true;
+      }
+
+      if (configVersion < 11) {
+         if (!dryRun) {
+            if (miningTurnCamera != null) {
+               dwarvenTurnCamera = gemTurnCamera = oreTurnCamera = metalTurnCamera = miningTurnCamera;
+               miningTurnCamera = null;
+            }
+            if (Boolean.TRUE.equals(miningAllowObstructedTargets)) {
+               powderMineThroughWalls = softMineThroughWalls = true;
+               dwarvenMineThroughWalls = gemMineThroughWalls = oreMineThroughWalls = metalMineThroughWalls = true;
+            }
+            miningAllowObstructedTargets = null;
+            configVersion = 11;
          }
          changed = true;
       }

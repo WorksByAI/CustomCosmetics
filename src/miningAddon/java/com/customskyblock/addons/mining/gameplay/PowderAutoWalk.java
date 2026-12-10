@@ -371,7 +371,7 @@ public final class PowderAutoWalk {
     private static BlockPos passageBlocker(Minecraft client, LocalPlayer player, ClientLevel level, BlockPos stand,
                                            AddonConfig cfg) {
         for (BlockPos pos : List.of(stand.above(), stand)) {
-            if (!isClear(level, pos) && (cfg.powderAllowsObstructedTargets() || PowderNuker.hasLineOfSight(client, player, pos))) {
+            if (!isClear(level, pos) && (cfg.powderMineThroughWalls || PowderNuker.hasLineOfSight(client, player, pos))) {
                 return pos;
             }
         }
@@ -656,7 +656,7 @@ public final class PowderAutoWalk {
     }
 
     private float turnToward(LocalPlayer player, float yaw) {
-        if (!AddonConfig.INSTANCE.miningTurnCamera) {
+        if (!AddonConfig.INSTANCE.powderTurnCamera) {
             trackingYaw = false;
             rotation.reset();
             return Math.abs(Mth.wrapDegrees(yaw - player.getYRot()));

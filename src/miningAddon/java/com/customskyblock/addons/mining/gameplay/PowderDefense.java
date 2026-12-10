@@ -51,6 +51,9 @@ final class PowderDefense {
 
         var nearby = client.level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(RANGE),
             entity -> entity instanceof Enemy && entity.isAlive() && entity.distanceToSqr(player) <= RANGE * RANGE);
+        boolean rotate = AddonConfig.INSTANCE.powderTurnCamera;
+        Vec3 eye = player.getEyePosition();
+        Vec3 lookEnd = eye.add(player.getViewVector(1).scale(RANGE));
         struck.removeIf(id -> nearby.stream().noneMatch(entity -> entity.getUUID().equals(id)));
         LivingEntity target = null;
         double nearest = Double.POSITIVE_INFINITY;
@@ -58,6 +61,7 @@ final class PowderDefense {
             double distance = player.distanceToSqr(enemy);
             if (distance < nearest && !struck.contains(enemy.getUUID()) && enemy.isAttackable()
                 && !enemy.isInvisibleTo(player) && player.canAttack(enemy)
+                && (rotate || enemy.getBoundingBox().clip(eye, lookEnd).isPresent())
                 && player.isWithinEntityInteractionRange(enemy, 0.0) && player.hasLineOfSight(enemy)) {
                 target = enemy;
                 nearest = distance;
@@ -82,13 +86,17 @@ final class PowderDefense {
         }
 
         engaged = true;
-        Vec3 delta = target.getBoundingBox().getCenter().subtract(player.getEyePosition());
-        float yaw = (float)(Math.atan2(delta.z, delta.x) * Mth.RAD_TO_DEG) - 90.0F;
-        float pitch = (float)(-Math.atan2(delta.y, delta.horizontalDistance()) * Mth.RAD_TO_DEG);
-        float previousYaw = player.getYRot(), previousPitch = player.getXRot();
-        boolean ready = ROTATION.aim(player,target.getUUID(),yaw,pitch);
-        MiningCamera.record(player,previousYaw,previousPitch,player.getYRot(),player.getXRot());
-        if (!ready) return true;
+        if (rotate) {
+            Vec3 delta = target.getBoundingBox().getCenter().subtract(eye);
+            float yaw = (float)(Math.atan2(delta.z, delta.x) * Mth.RAD_TO_DEG) - 90.0F;
+            float pitch = (float)(-Math.atan2(delta.y, delta.horizontalDistance()) * Mth.RAD_TO_DEG);
+            float previousYaw = player.getYRot(), previousPitch = player.getXRot();
+            boolean ready = ROTATION.aim(player,target.getUUID(),yaw,pitch);
+            MiningCamera.record(player,previousYaw,previousPitch,player.getYRot(),player.getXRot());
+            if (!ready) return true;
+        } else {
+            ROTATION.reset();
+        }
 
         inventory.setSelectedSlot(sword);
         try {

@@ -50,6 +50,7 @@ public final class PowderNuker {
    private static final long ONE_SECOND_NS = 1_000_000_000L;
    private static final ArrayDeque<Long> miningPacketTimes = new ArrayDeque<>(MAX_PACKETS_PER_SECOND);
    private static final List<BlockPos> cache = new ArrayList<>();
+   private static final MiningAim AIM = new MiningAim();
    private static int cacheIdx = 0;
    private static long lastRefillMs = 0L;
    private static BlockPos heldPos = null;
@@ -148,7 +149,8 @@ public final class PowderNuker {
                   if (digDown != null && cfg.powderAutoWalk && ClientUiAccess.screen(mc) == null && p.onGround()
                      && p.blockPosition().below().equals(digDown) && !isProtected(mc.level, digDown)
                      && isHardStone(mc.level.getBlockState(digDown))) {
-                     sendStart(mc, p, cfg, digDown);
+                     if (cfg.powderTurnCamera) tickAimed(mc, p, cfg, digDown);
+                     else sendStart(mc, p, cfg, digDown);
                   } else {
                      tickMining(mc, cfg);
                   }
@@ -202,15 +204,24 @@ public final class PowderNuker {
 
    private static void tickMining(Minecraft mc, AddonConfig cfg) {
       LocalPlayer player = mc.player;
-      if (!player.onGround()) return;
+      if (!player.onGround()) {
+         AIM.reset();
+         return;
+      }
       int budget = Math.min(cfg.nukesPerTick, remainingPacketBudget(System.nanoTime()));
       if (Region.inCrystalHollows()) budget = Math.min(1, budget);
       if (budget <= 0) return;
 
       BlockPos front = cfg.powderAutoWalk && player.input instanceof PowderAutoWalk.ViewYaw walk
          ? walk.csb_gameplay$forwardObstruction() : null;
-      if (front != null && stillValid(mc, player, front)
-            && (cfg.powderAllowsObstructedTargets() || hasLineOfSight(mc, player, front))) {
+      if (front != null && (!stillValid(mc, player, front)
+            || !cfg.powderMineThroughWalls && !hasLineOfSight(mc, player, front))) front = null;
+      if (cfg.powderTurnCamera) {
+         tickAimed(mc, player, cfg, front);
+         return;
+      }
+      AIM.reset();
+      if (front != null) {
          sendStart(mc, player, cfg, front);
       } else if (cfg.holdTargetTicks > 1) {
          tickHold(mc, player, cfg);
@@ -218,6 +229,35 @@ public final class PowderNuker {
          for (BlockPos pos : acquireBatch(mc, player, budget)) {
             if (isTargetBlock(mc.level.getBlockState(pos))) sendStart(mc, player, cfg, pos);
          }
+      }
+   }
+
+   private static void tickAimed(Minecraft client, LocalPlayer player, AddonConfig cfg, BlockPos preferred) {
+      if (ClientUiAccess.screen(client) != null || !client.isWindowActive()) {
+         AIM.reset();
+         return;
+      }
+      if ((preferred != null && !preferred.equals(heldPos)) || heldPos == null
+            || heldTicks >= cfg.holdTargetTicks || !canHold(client, player, heldPos)) {
+         heldPos = preferred;
+         heldTicks = 0;
+         if (heldPos == null) {
+            List<BlockPos> candidates = acquireBatch(client, player, 1);
+            if (candidates.isEmpty()) return;
+            heldPos = candidates.getFirst();
+         }
+      }
+      BlockHitResult visible = cfg.powderMineThroughWalls ? null : visibleMiningFace(client, player, heldPos);
+      if (!cfg.powderMineThroughWalls && visible == null) {
+         heldPos = null;
+         return;
+      }
+      Vec3 point = visible == null ? Vec3.atCenterOf(heldPos) : visible.getLocation();
+      double reach = AddonConfig.miningDistance(cfg.nukerRadius);
+      var hit = AIM.turnAndHit(client, player, heldPos, point, reach, cfg.powderMineThroughWalls);
+      if (hit != null) {
+         sendStart(player, cfg, heldPos, hit.getDirection());
+         heldTicks++;
       }
    }
 
@@ -248,7 +288,7 @@ public final class PowderNuker {
 
    private static void sendStart(Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos pos) {
       Direction face;
-      if (!cfg.powderAllowsObstructedTargets()) {
+      if (!cfg.powderMineThroughWalls) {
          BlockHitResult hit = visibleMiningFace(mc, p, pos);
          if (hit == null) {
             return;
@@ -426,6 +466,7 @@ public final class PowderNuker {
    }
 
    private static void resetMining() {
+      AIM.reset();
       cache.clear();
       cacheIdx = 0;
       lastRefillMs = 0L;
@@ -454,7 +495,7 @@ public final class PowderNuker {
       int r = (int)Math.ceil(AddonConfig.miningDistance(cfg.nukerRadius));
       BlockPos pp = p.blockPosition();
       long nowMs = System.currentTimeMillis();
-      boolean losCheck = !cfg.powderAllowsObstructedTargets();
+      boolean losCheck = !cfg.powderMineThroughWalls;
       for (BlockPos pos : BlockPos.betweenClosed(pp.offset(-r, 0, -r), pp.offset(r, 4, r))) {
          if (inMiningRange(pos, p.getX(), p.getEyeY(), p.getZ()) && isAvailableTarget(mc, pos)
                && (!losCheck || hasLineOfSight(mc, p, pos))) {
@@ -572,7 +613,7 @@ public final class PowderNuker {
       int radius = (int)Math.ceil(range);
       for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-radius, 0, -radius), feet.offset(radius, 4, radius))) {
          if (distSq(player, pos) <= range * range && client.level.hasChunkAt(pos) && isAvailableTarget(client, pos)
-            && (cfg.powderAllowsObstructedTargets() || hasLineOfSight(client, player, pos))) {
+            && (cfg.powderMineThroughWalls || hasLineOfSight(client, player, pos))) {
             return;
          }
       }

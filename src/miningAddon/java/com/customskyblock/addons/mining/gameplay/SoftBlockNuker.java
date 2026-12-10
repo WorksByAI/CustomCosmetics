@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
+import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.compatibility.SwingAccess;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import java.util.ArrayList;
@@ -26,6 +27,8 @@ public final class SoftBlockNuker {
    private static final List<SoftBlockNuker.Cand> cache = new ArrayList<>();
    private static int cacheIdx = 0;
    private static final Long2LongOpenHashMap cooldown = new Long2LongOpenHashMap();
+   private static final MiningAim AIM = new MiningAim();
+   private static BlockPos aimTarget;
 
    public static void onTick(Minecraft mc) {
       var cfg = AddonConfig.INSTANCE;
@@ -34,17 +37,49 @@ public final class SoftBlockNuker {
          return;
       }
       LocalPlayer player = mc.player;
-      if (!cfg.softNukerAllowMidAir && !player.onGround()) return;
+      if (!cfg.softNukerAllowMidAir && !player.onGround()) {
+         AIM.reset();
+         return;
+      }
 
       long now = System.currentTimeMillis();
+      if (cfg.softTurnCamera) {
+         tickAimed(mc, player, cfg, now);
+         return;
+      }
+      AIM.reset();
+      aimTarget = null;
       for (Cand candidate : acquireBatch(mc, player, cfg.nukesPerTick)) {
          BlockPos pos = candidate.pos();
-         if (now < cooldown.getOrDefault(pos.asLong(), 0L)) continue;
          Direction face = cfg.playerFacingFace ? pickPlayerFacingFace(player, pos) : pickNearestFace(player, pos);
-         player.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK, pos, face, MiningSequence.next()));
-         if (cfg.softNukerCooldownMs > 0) cooldown.put(pos.asLong(), now + cfg.softNukerCooldownMs);
-         SwingAccess.swingMainHand(player);
+         sendStart(player, cfg, pos, face, now);
       }
+   }
+
+   private static void tickAimed(Minecraft client, LocalPlayer player, AddonConfig cfg, long now) {
+      if (ClientUiAccess.screen(client) != null || !client.isWindowActive()) {
+         AIM.reset();
+         return;
+      }
+      if (aimTarget == null || !stillValid(client, player, aimTarget)) {
+         aimTarget = null;
+         List<Cand> candidates = acquireBatch(client, player, 1);
+         if (candidates.isEmpty()) return;
+         aimTarget = candidates.getFirst().pos();
+      }
+      var hit = AIM.turnAndHit(client, player, aimTarget, Vec3.atCenterOf(aimTarget),
+         AddonConfig.miningDistance(cfg.softNukerRadius), cfg.softMineThroughWalls);
+      if (hit != null) {
+         sendStart(player, cfg, aimTarget, hit.getDirection(), now);
+         aimTarget = null;
+      }
+   }
+
+   private static void sendStart(LocalPlayer player, AddonConfig cfg, BlockPos pos, Direction face, long now) {
+      if (now < cooldown.getOrDefault(pos.asLong(), 0L)) return;
+      player.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK, pos, face, MiningSequence.next()));
+      if (cfg.softNukerCooldownMs > 0) cooldown.put(pos.asLong(), now + cfg.softNukerCooldownMs);
+      SwingAccess.swingMainHand(player);
    }
 
    private static Direction pickPlayerFacingFace(LocalPlayer p, BlockPos pos) {
@@ -129,6 +164,8 @@ public final class SoftBlockNuker {
    }
 
    private static void reset() {
+      AIM.reset();
+      aimTarget = null;
       cache.clear();
       cacheIdx = 0;
       cooldown.clear();
@@ -138,7 +175,7 @@ public final class SoftBlockNuker {
       double reach = AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius);
       var cfg = AddonConfig.INSTANCE;
       return isTargetBlock(mc.level.getBlockState(pos)) && distSq(p, pos) <= reach * reach
-         && (cfg.miningAllowObstructedTargets || hasLineOfSight(mc, p, pos));
+         && (cfg.softMineThroughWalls || hasLineOfSight(mc, p, pos));
    }
 
    private static void refill(Minecraft mc, LocalPlayer p) {
@@ -148,7 +185,7 @@ public final class SoftBlockNuker {
       long nowMs = System.currentTimeMillis();
       long cd = AddonConfig.INSTANCE.softNukerCooldownMs;
       var cfg = AddonConfig.INSTANCE;
-      boolean losCheck = !cfg.miningAllowObstructedTargets;
+      boolean losCheck = !cfg.softMineThroughWalls;
       double reach = AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius);
       int radius = (int)Math.ceil(reach);
 

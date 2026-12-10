@@ -31,10 +31,6 @@ final class AddonConfigScreen {
          ClientUiAccess.setScreen(client,new com.customcosmetics.gui.HudLayoutEditor(ClientUiAccess.screen(client),true));
       }));
       Category mining = eb.category(Component.literal(Lang.s("挖矿", "Mining")));
-      mining.addEntry(eb.startBooleanToggle(Lang.t("自动瞄准", "TriggerBot"), cfg.miningTurnCamera)
-         .setDefaultValue(true).setSaveConsumer(value -> cfg.miningTurnCamera = value));
-      mining.addEntry(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.miningAllowObstructedTargets)
-         .setDefaultValue(false).setSaveConsumer(value -> cfg.miningAllowObstructedTargets = value));
       mining.addEntry(eb.startIntSlider(Lang.t("最短转头时间", "Min Head Rotation Time"), cfg.headRotationTimeMin,
             AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
          .setDefaultValue(300)
@@ -54,6 +50,10 @@ final class AddonConfigScreen {
             "Insta mining hardstones and ores while in Crystal Hollows. (Without Rotation!)"))
          .setSaveConsumer(value -> cfg.powderNuker = value));
       powder.add(keybind(eb, SkyBlockAddon.toggleNukerKey));
+      powder.add(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.powderTurnCamera)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.powderTurnCamera = value));
+      powder.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.powderMineThroughWalls)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.powderMineThroughWalls = value));
 
       powder.add(eb.startBooleanToggle(Lang.t("自动寻路", "PathFinder"), cfg.powderAutoWalk)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.powderAutoWalk = value));
@@ -87,11 +87,6 @@ final class AddonConfigScreen {
          .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeTargetOutline = value));
       powder.add(eb.startBooleanToggle(Lang.t("朝玩家一侧选面", "Face toward player"), cfg.playerFacingFace)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.playerFacingFace = value));
-      powder.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Mining Through Walls"), cfg.powderMineThroughWalls)
-         .setDefaultValue(false)
-         .setTooltip(Lang.t("可单独为此模块设置。", "Configure this option for Powder Nuker separately."))
-         .setSaveConsumer(value -> cfg.powderMineThroughWalls = value));
-
       powder.add(eb.startBooleanToggle(Lang.t("自动开箱", "Open Chests"), cfg.powderOpenChest)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.powderOpenChest = value));
       powder.add(keybind(eb, SkyBlockAddon.toggleChestKey));
@@ -106,6 +101,10 @@ final class AddonConfigScreen {
       mining.addEntry(eb.startSubCategory(Lang.t("粉末 Nuker", "Powder Nuker"), powder));
       List<Entry<?>> soft = new ArrayList<>();
       soft.add(keybind(eb, SkyBlockAddon.toggleSoftNukerKey));
+      soft.add(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.softTurnCamera)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.softTurnCamera = value));
+      soft.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.softMineThroughWalls)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.softMineThroughWalls = value));
       soft.add(miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.softNukerRadius, 4,
          value -> cfg.softNukerRadius = value));
       soft.add(
@@ -194,6 +193,10 @@ final class AddonConfigScreen {
       );
       List<Entry<?>> dwarven = new ArrayList<>();
       dwarven.add(keybind(eb, SkyBlockAddon.dwarvenMinerKey));
+      dwarven.add(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.dwarvenTurnCamera)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.dwarvenTurnCamera = value));
+      dwarven.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.dwarvenMineThroughWalls)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.dwarvenMineThroughWalls = value));
       dwarven.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用矮人矿工", "Enable Dwarven Miner")), cfg.dwarvenMiner)
             .setDefaultValue(false)
@@ -234,6 +237,10 @@ final class AddonConfigScreen {
       );
       List<Entry<?>> gems = new ArrayList<>();
       gems.add(keybind(eb, SkyBlockAddon.gemMinerKey));
+      gems.add(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.gemTurnCamera)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.gemTurnCamera = value));
+      gems.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.gemMineThroughWalls)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.gemMineThroughWalls = value));
       gems.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用宝石矿工", "Enable Gem Miner")), cfg.gemMiner)
             .setDefaultValue(false)
@@ -264,6 +271,10 @@ final class AddonConfigScreen {
       addGroup(mining, eb, Lang.s("宝石矿工", "Gem Miner"), Lang.s("12 色宝石（彩色玻璃 / 玻璃板）", "The 12 gemstones (stained glass / panes)."), gems);
       List<Entry<?>> ores = new ArrayList<>();
       ores.add(keybind(eb, SkyBlockAddon.oreMinerKey));
+      ores.add(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.oreTurnCamera)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.oreTurnCamera = value));
+      ores.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.oreMineThroughWalls)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.oreMineThroughWalls = value));
       ores.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用矿块矿工", "Enable Ore Miner")), cfg.oreMiner)
             .setDefaultValue(false)
@@ -326,6 +337,10 @@ final class AddonConfigScreen {
       addGroup(mining, eb, Lang.s("矿块矿工", "Ore Miner"), Lang.s("矿物块（可选种类）+ 黑曜石", "Pure ore blocks (type-selectable) + obsidian."), ores);
       List<Entry<?>> metal = new ArrayList<>();
       metal.add(keybind(eb, SkyBlockAddon.metalMinerKey));
+      metal.add(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.metalTurnCamera)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.metalTurnCamera = value));
+      metal.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.metalMineThroughWalls)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.metalMineThroughWalls = value));
       metal.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用冰洞矿工", "Enable Metal Miner")), cfg.metalMiner)
             .setDefaultValue(false)
