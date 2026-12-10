@@ -19,7 +19,7 @@
 - bug fix: Use the HUD Editor for Player Radar positioning and default its scale to 100%.
 - bug fix: Style the Player Radar settings hint with the active theme.
 - bug fix: Require the mining crosshair to hit the selected block before digging.
-- bug fix: Remove the mining statistics HUD and its tool warning overlay.
+- bug fix: Remove the mining statistics HUD, its tool warning overlay, and the Region HUD settings.
 - bug fix: Remove Nearby Mining and the unused latency setting.
 - bug fix: Remove the retired addon categories, corpse overlay and structure radar.
 - bug fix: Consolidate addon mining settings and follow the configured GUI translucency.

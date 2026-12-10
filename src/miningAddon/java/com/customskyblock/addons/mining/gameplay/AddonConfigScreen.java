@@ -1169,12 +1169,6 @@ final class AddonConfigScreen {
       Category visual = eb.category(Component.literal(Lang.s("视觉", "Visual")));
       List<Entry<?>> radar = new ArrayList<>();
       radar.add(backgroundOpacity(eb, cfg.radarBackgroundOpacity, value -> cfg.radarBackgroundOpacity = value));
-      addGroup(visual, eb, Lang.s("区域 HUD 背景", "Region HUD Background"),
-         Lang.s("在 HUD 编辑器调整位置和大小。", "Move and resize in the HUD Editor."),
-         List.of(eb.startBooleanToggle(Lang.t("背景板", "Backdrop"), cfg.statsBackground)
-            .setDefaultValue(true).setSaveConsumer(value -> cfg.statsBackground = value),
-            backgroundOpacity(eb, cfg.statsBackgroundOpacity, value -> cfg.statsBackgroundOpacity = value)));
-
       radar.add(
          eb.startTextDescription(
                Lang.t("在 HUD 编辑器里调整位置和大小。", "Move and resize in the HUD Editor.")
@@ -1484,35 +1478,6 @@ final class AddonConfigScreen {
          Lang.s("Xray 透视", "Xray"),
          Lang.s("非目标方块完全不渲染，矿石六面全露。按 X 键开关", "Non-target blocks are not rendered at all, so ores expose every face. X to toggle"),
          xray
-      );
-      List<Entry<?>> region = new ArrayList<>();
-      region.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("在 HUD 上显示当前区域", "Show current area on the HUD")), cfg.regionHud)
-            .setDefaultValue(false)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "读侧边栏里带 ⏣ 的那一行，显示你当前在哪个区域（如 Crystal Hollows）。",
-                           "Reads the sidebar line with the ⏣ marker and shows which area you are in (e.g. Crystal Hollows)."
-                        )
-                        + Lang.s(
-                           "★ 这个功能只显示，不拦任何东西：解析失败就是「未知」，挖矿/透视照常工作。",
-                           "★ Display only - nothing is gated. If parsing fails it just shows 'unknown' and everything else keeps working."
-                        )
-                        + Lang.s(
-                           "★ 为什么不做闸门：2026-10-22 那版拿侧边栏当挖矿闸门，误判两次都让整个 Nuker 静默罢工。",
-                           "★ Why not gated: the 2026-10-22 build used the sidebar as a mining gate, got it wrong twice and silently killed the whole Nuker."
-                        )
-                        + Lang.s("用 /csb addons area 可以打出判定结果和侧边栏原文，方便核对。", "Use /csb addons area to print the verdict plus the raw sidebar lines.")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.regionHud = value)
-
-      );
-      addGroup(
-         visual, eb, Lang.s("区域探测", "Area detection"), Lang.s("只读展示当前区域，不参与任何功能判断", "Read-only display of the current area - never gates anything"), region
       );
       return eb.categories();
    }

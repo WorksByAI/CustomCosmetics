@@ -241,19 +241,6 @@ public final class Region {
       return subAreaAt(p.x, p.y, p.z);
    }
 
-   public static String hudLine() {
-      if (!AddonConfig.INSTANCE.regionHud) {
-         return null;
-      }
-
-      if (area.isEmpty()) {
-         return Lang.s("§7区域 §8未知", "§7Area §8unknown");
-      }
-
-      String sub = inCrystalHollows() ? coordSubArea(Minecraft.getInstance()) : "";
-      return "§7" + Lang.s("区域 ", "Area ") + (inCrystalHollows() ? "§a" : "§f") + area + (sub.isEmpty() ? "" : " §8· §f" + sub);
-   }
-
    public static String statusLine() {
       if (area.isEmpty()) {
          return Lang.s("§7未知 §8(侧边栏里没读到区域行)", "§7unknown §8(no area line in sidebar)");

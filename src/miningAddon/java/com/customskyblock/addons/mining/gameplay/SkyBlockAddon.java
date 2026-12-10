@@ -64,7 +64,7 @@ public class SkyBlockAddon implements CheatingAddon {
    @Override public void saveSettings() { AddonConfig.save(); }
 
    @Override public List<Hud> huds() {
-      return List.of(new Hud(AddonHud.RADAR, AddonHud.RADAR::render), new Hud(AddonHud.REGION, AddonHud.REGION::render));
+      return List.of(new Hud(AddonHud.RADAR, AddonHud.RADAR::render));
    }
 
    @Override public List<ModuleStatus> modules() {
@@ -82,8 +82,7 @@ public class SkyBlockAddon implements CheatingAddon {
          new ModuleStatus("Auto Fish", other, () -> cfg.autoFish),
          new ModuleStatus("Xray", render, () -> cfg.xray),
          new ModuleStatus("Chest ESP", render, () -> cfg.chestEsp),
-         new ModuleStatus("Player Radar", render, () -> cfg.playerRadar),
-         new ModuleStatus("Region HUD", render, () -> cfg.regionHud));
+         new ModuleStatus("Player Radar", render, () -> cfg.playerRadar));
    }
 
    @Override public void init() {

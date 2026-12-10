@@ -109,11 +109,6 @@ public class AddonConfig {
    public int radarBackgroundOpacity = 63;
    public boolean radarHideNpc = true;
    public boolean radarShowHeight = true;
-   public int statsOffsetX = 8;
-   public int statsOffsetY = 60;
-   public int statsScalePercent = 100;
-   public boolean statsBackground = true;
-   public int statsBackgroundOpacity = 63;
    public boolean softBlockNuker = false;
    public boolean nukeSand = true;
    public boolean nukeRedSand = true;
@@ -176,7 +171,6 @@ public class AddonConfig {
    public boolean xrayShowSpecial = true;
    public boolean xrayShowMetal = false;
    public boolean xrayHideGrayClay = true;
-   public boolean regionHud = false;
    public boolean autoFish = false;
    public boolean autoFishCast = false;
    public int autoFishCastDelay = 12;
