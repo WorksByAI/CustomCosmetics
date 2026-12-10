@@ -33,7 +33,7 @@ final class AddonConfigScreen {
       Category mining = eb.category(Component.literal(Lang.s("挖矿", "Mining")));
       mining.addEntry(eb.startBooleanToggle(Lang.t("自动瞄准", "TriggerBot"), cfg.miningTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.miningTurnCamera = value));
-      mining.addEntry(eb.startBooleanToggle(Lang.t("允许遮挡目标", "Allow Obstructed Targets"), cfg.miningAllowObstructedTargets)
+      mining.addEntry(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Through Walls"), cfg.miningAllowObstructedTargets)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.miningAllowObstructedTargets = value));
       mining.addEntry(eb.startIntSlider(Lang.t("最短转头时间", "Min Head Rotation Time"), cfg.headRotationTimeMin,
             AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
@@ -88,7 +88,9 @@ final class AddonConfigScreen {
       powder.add(eb.startBooleanToggle(Lang.t("朝玩家一侧选面", "Face toward player"), cfg.playerFacingFace)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.playerFacingFace = value));
       powder.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Mining Through Walls"), cfg.powderMineThroughWalls)
-         .setDefaultValue(false).setSaveConsumer(value -> cfg.powderMineThroughWalls = value));
+         .setDefaultValue(false)
+         .setTooltip(Lang.t("可单独为此模块设置。", "Configure this option for Powder Nuker separately."))
+         .setSaveConsumer(value -> cfg.powderMineThroughWalls = value));
 
       powder.add(eb.startBooleanToggle(Lang.t("自动开箱", "Open Chests"), cfg.powderOpenChest)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.powderOpenChest = value));
