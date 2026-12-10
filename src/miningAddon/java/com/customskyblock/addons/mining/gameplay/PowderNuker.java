@@ -194,7 +194,7 @@ public final class PowderNuker {
       BlockPos front = cfg.powderAutoWalk && player.input instanceof PowderAutoWalk.ViewYaw walk
          ? walk.csb_gameplay$forwardObstruction() : null;
       if (front != null && (!stillValid(mc, player, front)
-            || !cfg.powderMineThroughWalls && !hasLineOfSight(mc, player, front))) front = null;
+            || !cfg.powderMineThroughWalls && !hasMiningAim(mc, player, front, cfg))) front = null;
       if (cfg.powderTurnCamera) {
          tickAimed(mc, player, cfg, front);
          return;
@@ -226,14 +226,21 @@ public final class PowderNuker {
             heldPos = candidates.getFirst();
          }
       }
-      BlockHitResult visible = cfg.powderMineThroughWalls ? null : visibleMiningFace(client, player, heldPos);
-      if (!cfg.powderMineThroughWalls && visible == null) {
+      double reach = AddonConfig.miningDistance(cfg.nukerRadius);
+      Vec3 point;
+      if (cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION) {
+         point = MiningAim.collisionAimPoint(client, player, heldPos, reach, cfg.powderMineThroughWalls);
+      } else if (cfg.powderMineThroughWalls) {
+         point = Vec3.atCenterOf(heldPos);
+      } else {
+         var visible = visibleMiningFace(client, player, heldPos);
+         point = visible == null ? null : visible.getLocation();
+      }
+      if (point == null) {
          heldPos = null;
          return;
       }
-      Vec3 point = visible == null ? Vec3.atCenterOf(heldPos) : visible.getLocation();
       MiningTargetOutline.Source.POWDER.select(heldPos);
-      double reach = AddonConfig.miningDistance(cfg.nukerRadius);
       var hit = AIM.turnAndHit(client, player, heldPos, point, reach, cfg.powderMineThroughWalls);
       if (hit != null) {
          sendStart(player, cfg, heldPos, hit.getDirection());
@@ -449,7 +456,7 @@ public final class PowderNuker {
       boolean losCheck = !cfg.powderMineThroughWalls;
       for (BlockPos pos : BlockPos.betweenClosed(pp.offset(-r, 0, -r), pp.offset(r, 4, r))) {
          if (inMiningRange(pos, p.getX(), p.getEyeY(), p.getZ()) && isAvailableTarget(mc, pos)
-               && (!losCheck || hasLineOfSight(mc, p, pos))) {
+               && (!losCheck || hasMiningAim(mc, p, pos, cfg))) {
             cache.add(pos.immutable());
          }
       }
@@ -458,6 +465,13 @@ public final class PowderNuker {
       if (inFlight.size() > 4096) {
          inFlight.long2LongEntrySet().removeIf(e -> nowMs >= e.getLongValue());
       }
+   }
+
+   private static boolean hasMiningAim(Minecraft mc, LocalPlayer p, BlockPos pos, AddonConfig cfg) {
+      if (cfg.powderTurnCamera && cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION) {
+         return MiningAim.collisionAimPoint(mc, p, pos, AddonConfig.miningDistance(cfg.nukerRadius), false) != null;
+      }
+      return hasLineOfSight(mc, p, pos);
    }
 
    static boolean hasLineOfSight(Minecraft mc, LocalPlayer p, BlockPos pos) {

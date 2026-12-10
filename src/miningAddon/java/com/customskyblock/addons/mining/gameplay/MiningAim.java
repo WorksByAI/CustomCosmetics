@@ -11,6 +11,9 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 final class MiningAim {
    private final MiningRotation rotation = new MiningRotation();
@@ -34,8 +37,44 @@ final class MiningAim {
                              double reach, float yaw, float pitch) {
       Vec3 eye = player.getEyePosition();
       Vec3 end = eye.add(Vec3.directionFromRotation(pitch, yaw).scale(reach));
+      return hit(client, player, target, throughWalls, eye, end);
+   }
+
+   static VoxelShape collisionShape(Minecraft client, LocalPlayer player, BlockPos target) {
+      return client.level.getBlockState(target).getCollisionShape(client.level, target, CollisionContext.of(player));
+   }
+
+   static Vec3 collisionAimPoint(Minecraft client, LocalPlayer player, BlockPos target,
+                                 double reach, boolean throughWalls) {
+      var shape = collisionShape(client, player, target);
+      if (shape.isEmpty()) return null;
+
+      Vec3 eye = player.getEyePosition();
+      Vec3 center = Vec3.atCenterOf(target);
+      double reachSquared = reach * reach;
+      if (shape == Shapes.block()) {
+         var result = hit(client, player, target, throughWalls, eye, center);
+         return hits(result, target) && eye.distanceToSqr(result.getLocation()) <= reachSquared ? center : null;
+      }
+      Vec3 closest = null;
+      double distance = Double.POSITIVE_INFINITY;
+      for (var box : shape.toAabbs()) {
+         Vec3 point = box.getCenter().add(target.getX(), target.getY(), target.getZ());
+         double nextDistance = eye.distanceToSqr(point);
+         if (nextDistance >= distance) continue;
+         var result = hit(client, player, target, throughWalls, eye, point);
+         if (hits(result, target) && eye.distanceToSqr(result.getLocation()) <= reachSquared) {
+            closest = point;
+            distance = nextDistance;
+         }
+      }
+      return closest;
+   }
+
+   private static BlockHitResult hit(Minecraft client, LocalPlayer player, BlockPos target,
+                                     boolean throughWalls, Vec3 eye, Vec3 end) {
       if (throughWalls) {
-         return client.level.getBlockState(target).getShape(client.level, target).clip(eye, end, target);
+         return client.level.getBlockState(target).getShape(client.level, target, CollisionContext.of(player)).clip(eye, end, target);
       }
       return client.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
    }

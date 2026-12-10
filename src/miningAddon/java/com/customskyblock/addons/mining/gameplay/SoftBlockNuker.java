@@ -68,9 +68,16 @@ public final class SoftBlockNuker {
          if (candidates.isEmpty()) return;
          aimTarget = candidates.getFirst().pos();
       }
+      double reach = AddonConfig.miningDistance(cfg.softNukerRadius);
+      Vec3 point = cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION
+         ? MiningAim.collisionAimPoint(client, player, aimTarget, reach, cfg.softMineThroughWalls) : Vec3.atCenterOf(aimTarget);
+      if (point == null) {
+         aimTarget = null;
+         AIM.reset();
+         return;
+      }
       MiningTargetOutline.Source.SOFT.select(aimTarget);
-      var hit = AIM.turnAndHit(client, player, aimTarget, Vec3.atCenterOf(aimTarget),
-         AddonConfig.miningDistance(cfg.softNukerRadius), cfg.softMineThroughWalls);
+      var hit = AIM.turnAndHit(client, player, aimTarget, point, reach, cfg.softMineThroughWalls);
       if (hit != null) {
          sendStart(player, cfg, aimTarget, hit.getDirection(), now);
          aimTarget = null;
@@ -210,6 +217,10 @@ public final class SoftBlockNuker {
    }
 
    private static boolean hasLineOfSight(Minecraft mc, LocalPlayer p, BlockPos pos) {
+      var cfg = AddonConfig.INSTANCE;
+      if (cfg.softTurnCamera && cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION) {
+         return MiningAim.collisionAimPoint(mc, p, pos, AddonConfig.miningDistance(cfg.softNukerRadius), false) != null;
+      }
       Vec3 from = p.getEyePosition();
       Vec3 to = new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
       BlockHitResult hit = mc.level.clip(new ClipContext(from, to, Block.OUTLINE, Fluid.NONE, p));

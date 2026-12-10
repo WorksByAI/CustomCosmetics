@@ -85,6 +85,7 @@ public class AddonConfig {
    public boolean miningTargetOutline = false;
    public int miningTargetOutlineColor = DEFAULT_MINING_OUTLINE_COLOR;
    public double miningTargetOutlineWidth = DEFAULT_MINING_OUTLINE_WIDTH;
+   public MiningTargetShape miningTargetShape = MiningTargetShape.FULL_BLOCK;
    private Boolean nukeTargetOutline;
 
    double miningOutlineWidth() {
@@ -306,6 +307,14 @@ public class AddonConfig {
       }
 
       return changed;
+   }
+
+   public enum MiningTargetShape {
+      FULL_BLOCK("Full Block"),
+      COLLISION("Collision Shape");
+
+      final String label;
+      MiningTargetShape(String label) { this.label = label; }
    }
 
    public enum PureOre {

@@ -304,7 +304,14 @@ public final class CrystalMiner {
          AddonConfig cfg = AddonConfig.INSTANCE;
          if (active() && ClientUiAccess.screen(mc) == null) {
             BlockPos aim = pendingAim && pending != null ? pending : target;
-            if (aim != null && needTurn(cfg, profileOf(mc.level.getBlockState(aim)).group())) {
+            var group = aim == null ? Group.NONE : profileOf(mc.level.getBlockState(aim)).group();
+            Vec3 point = null;
+            if (aim != null && needTurn(cfg, group)) {
+               point = cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION
+                  ? MiningAim.collisionAimPoint(mc, p, aim, taskRadius(cfg, taskOf(group)), throughWalls(cfg, group))
+                  : Vec3.atCenterOf(aim);
+            }
+            if (point != null) {
                if (visActive) {
                   visFromYaw = visToYaw;
                   visFromPitch = visToPitch;
@@ -313,7 +320,7 @@ public final class CrystalMiner {
                   visFromPitch = p.getXRot();
                }
 
-               turnToward(p,aim);
+               turnToward(p, aim, point);
                visToYaw = p.getYRot();
                visToPitch = p.getXRot();
                visActive = true;
@@ -433,14 +440,20 @@ public final class CrystalMiner {
             if (!sent) {
                boolean turning = needTurn(cfg, targetProf.group());
                boolean throughWalls = throughWalls(cfg, targetProf.group());
-               if (turning && (!ROTATION.ready(target) || angleTo(p,target) > AIM_TOLERANCE_DEGREES)) {
+               boolean collision = cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION;
+               double reach = taskRadius(cfg, taskOf(targetProf.group()));
+               if (turning && collision && !visActive
+                     && MiningAim.collisionAimPoint(mc, p, target, reach, throughWalls) == null) {
+                  abortTarget();
+                  return;
+               }
+               if (turning && (!ROTATION.ready(target) || !collision && angleTo(p,target) > AIM_TOLERANCE_DEGREES)) {
                   return;
                }
 
-               double reach = taskRadius(cfg, taskOf(targetProf.group()));
                var hit = MiningAim.hit(mc, p, target, throughWalls, reach, p.getYRot(), p.getXRot());
                if (!hits(hit, target)) {
-                  if (!turning || !throughWalls && !canSee(mc, p, target)) abortTarget();
+                  if (!turning || !canAim(mc, p, cfg, target, reach, throughWalls)) abortTarget();
                   return;
                }
                if (turning && viewSmoothingActive()
@@ -555,7 +568,7 @@ public final class CrystalMiner {
                      double dz = pos.getZ() + 0.5 - eye.z;
                      float angle = angleOf(dx, dy, dz, yaw, pitch);
                      boolean throughWalls = throughWalls(cfg, prof.group());
-                     if (angle <= 100.0F && (needTurn(cfg, prof.group()) ? throughWalls || canSee(mc, p, pos)
+                     if (angle <= 100.0F && (needTurn(cfg, prof.group()) ? canAim(mc, p, cfg, pos, pr, throughWalls)
                            : hits(throughWalls ? MiningAim.hit(mc, p, pos, true, pr, yaw, pitch) : aimed, pos))) {
                         boolean shortBudget = tickBudget(cfg, prof) <= 5;
                         double angleWeight = shortBudget ? 0.3 : 0.12;
@@ -583,7 +596,11 @@ public final class CrystalMiner {
       return best;
    }
 
-   private static boolean canSee(Minecraft mc, LocalPlayer p, BlockPos pos) {
+   private static boolean canAim(Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos pos, double reach, boolean throughWalls) {
+      if (cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION) {
+         return MiningAim.collisionAimPoint(mc, p, pos, reach, throughWalls) != null;
+      }
+      if (throughWalls) return true;
       BlockHitResult hit = mc.level
          .clip(new ClipContext(p.getEyePosition(), Vec3.atCenterOf(pos), net.minecraft.world.level.ClipContext.Block.OUTLINE, Fluid.NONE, p));
       return hits(hit, pos);
@@ -598,8 +615,8 @@ public final class CrystalMiner {
          hit.getBlockPos(), hit.getDirection(), MiningSequence.next()));
    }
 
-   private static void turnToward(LocalPlayer player, BlockPos pos) {
-      Vec3 delta = Vec3.atCenterOf(pos).subtract(player.getEyePosition());
+   private static void turnToward(LocalPlayer player, BlockPos pos, Vec3 point) {
+      Vec3 delta = point.subtract(player.getEyePosition());
       float yaw = (float)(Math.atan2(delta.z,delta.x)*Mth.RAD_TO_DEG)-90;
       float pitch = (float)(-Math.atan2(delta.y,delta.horizontalDistance())*Mth.RAD_TO_DEG);
       ROTATION.aim(player,pos,yaw,pitch);

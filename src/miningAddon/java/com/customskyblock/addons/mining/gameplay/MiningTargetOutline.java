@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.function.Predicate;
 
@@ -80,11 +81,19 @@ final class MiningTargetOutline {
         }
         if (VISIBLE.isEmpty()) return;
 
-        var style = GizmoStyle.stroke(0xFF000000 | (config.miningTargetOutlineColor & 0xFFFFFF), (float) config.miningOutlineWidth());
+        int color = 0xFF000000 | (config.miningTargetOutlineColor & 0xFFFFFF);
+        float width = (float) config.miningOutlineWidth();
+        var style = GizmoStyle.stroke(color, width);
         var positions = VISIBLE.iterator();
         while (positions.hasNext()) {
             var position = BlockPos.of(positions.nextLong());
-            if (!client.level.isEmptyBlock(position)) {
+            if (client.level.isEmptyBlock(position)) continue;
+            if (config.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION) {
+                var shape = MiningAim.collisionShape(client, client.player, position);
+                shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> Gizmos.line(
+                    new Vec3(position.getX() + x1, position.getY() + y1, position.getZ() + z1),
+                    new Vec3(position.getX() + x2, position.getY() + y2, position.getZ() + z2), color, width));
+            } else {
                 Gizmos.cuboid(new AABB(position).inflate(0.002), style);
             }
         }

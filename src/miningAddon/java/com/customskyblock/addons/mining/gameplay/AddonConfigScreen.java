@@ -47,6 +47,11 @@ final class AddonConfigScreen {
          .setDefaultValue(AddonConfig.DEFAULT_MINING_OUTLINE_WIDTH)
          .setTextGetter(value -> Component.literal(String.format(Locale.ROOT, "%.1f px", value)))
          .setSaveConsumer(value -> cfg.miningTargetOutlineWidth = value));
+      mining.addEntry(eb.startEnumSelector(Component.literal("Target Shape"), AddonConfig.MiningTargetShape.class,
+            cfg.miningTargetShape == null ? AddonConfig.MiningTargetShape.FULL_BLOCK : cfg.miningTargetShape)
+         .setEnumNameProvider(value -> Component.literal(value.label))
+         .setTooltip(Component.literal("Use the full block or its collision shape for aiming and the target outline."))
+         .setSaveConsumer(value -> cfg.miningTargetShape = value));
       mining.addEntry(eb.startIntSlider(Component.literal("Min Head Rotation Time"), cfg.headRotationTimeMin,
             AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
          .setDefaultValue(300)
