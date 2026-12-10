@@ -112,10 +112,8 @@ public final class AddonSettingsScreen extends ThemedScreen {
                             : value -> Long.toString(Math.round(value)), value -> {
                             if (decimal) update((AddonSettings.Entry<Double>)entry, Math.round(value * 10) / 10.0);
                             else updateNumber(entry, Math.round(value));
-                        });
+                        }, text -> text.matches(decimal ? "[0-9]{1,2}([.,][0-9]?)?" : "[0-9]+"));
                     var input = controls.field();
-                    if (decimal) input.setFilter(text -> text.matches("[0-9]{0,2}([.,][0-9]?)?"));
-                    else input.setFilter(text -> text.matches("[0-9]*"));
                     addWidget(input);
                     rows.add(new Row(y + 5, input.getX(), input.getWidth(), 21, "", input));
                     widget = controls.slider().showValue(value -> entry.text().getString());

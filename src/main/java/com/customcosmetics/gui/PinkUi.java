@@ -221,6 +221,12 @@ public final class PinkUi {
     public static SliderInput sliderInput(Font font, int x, int y, int width, String label, double value,
                                           double min, double max, double step, DoubleFunction<String> format,
                                           DoubleConsumer setter) {
+        return sliderInput(font, x, y, width, label, value, min, max, step, format, setter, ignored -> true);
+    }
+
+    static SliderInput sliderInput(Font font, int x, int y, int width, String label, double value, double min,
+                                   double max, double step, DoubleFunction<String> format, DoubleConsumer setter,
+                                   java.util.function.Predicate<String> validFormat) {
         int fieldWidth = Math.clamp(width / 4, 24, 60);
         var field = new Field(font, x + width - fieldWidth, y + 5, fieldWidth, label, 21);
         field.setMaxLength(20);
@@ -236,7 +242,7 @@ public final class PinkUi {
             if (!field.isFocused()) return;
             try {
                 double next = Double.parseDouble(text.replace(',', '.'));
-                boolean valid = Double.isFinite(next) && next >= min && next <= max;
+                boolean valid = validFormat.test(text) && Double.isFinite(next) && next >= min && next <= max;
                 field.invalid(!valid);
                 if (valid) slider.setActual(next);
             } catch (NumberFormatException error) {
