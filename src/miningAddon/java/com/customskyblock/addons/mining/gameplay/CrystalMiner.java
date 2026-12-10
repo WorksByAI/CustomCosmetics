@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
+import com.customcosmetics.compatibility.SwingAccess;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -24,7 +25,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ClipContext;
@@ -515,7 +515,7 @@ public final class CrystalMiner {
                      target = null;
                   }
 
-                  p.swing(InteractionHand.MAIN_HAND);
+                  SwingAccess.swingMainHand(p);
                   waitTicks++;
                   return;
                }
@@ -543,7 +543,7 @@ public final class CrystalMiner {
             }
 
             pendingAim = pending != null && targetTicks - outputTicks <= pendingLead;
-            p.swing(InteractionHand.MAIN_HAND);
+            SwingAccess.swingMainHand(p);
          }
       }
    }

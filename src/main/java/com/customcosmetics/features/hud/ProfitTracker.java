@@ -44,7 +44,8 @@ public final class ProfitTracker {
     private static boolean active, fetchingBazaar, fetchingAuction, dirty = true;
     private static boolean bazaarFailureReported, auctionFailureReported;
     private static KeyMapping toggleHud;
-    private static Object lastConnection, lastPlayer;
+    private static Object lastConnection;
+    private static net.minecraft.client.player.LocalPlayer lastPlayer;
     private ProfitTracker() {}
 
     public static void init() {

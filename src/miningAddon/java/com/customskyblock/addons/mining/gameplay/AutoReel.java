@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
+import com.customcosmetics.compatibility.SwingAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
@@ -39,7 +40,7 @@ public class AutoReel {
             if (reelDelay <= 0) {
                pendingReel = false;
                cooldown = Math.max(10, cfg.reelCooldown);
-               client.player.swing(InteractionHand.MAIN_HAND);
+               SwingAccess.swingMainHand(client.player);
                client.gameMode.useItem(client.player, InteractionHand.MAIN_HAND);
             }
          }

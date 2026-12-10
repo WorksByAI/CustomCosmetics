@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
+import com.customcosmetics.compatibility.SwingAccess;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -49,7 +49,7 @@ public class AutoClicker {
             client.gameMode.startDestroyBlock(blockHit.getBlockPos(), blockHit.getDirection());
          }
 
-         client.player.swing(InteractionHand.MAIN_HAND);
+         SwingAccess.swingMainHand(client.player);
       }
    }
 }

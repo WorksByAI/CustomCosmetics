@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
+import com.customcosmetics.compatibility.SwingAccess;
 import com.customskyblock.addons.mining.gameplay.mixin.FishingHookAccessor;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -39,7 +40,7 @@ public final class AutoFish {
             if (reelDelay <= 0) {
                pendingReel = false;
                cooldown = 12;
-               client.player.swing(InteractionHand.MAIN_HAND);
+               SwingAccess.swingMainHand(client.player);
                client.gameMode.useItem(client.player, InteractionHand.MAIN_HAND);
             }
          }

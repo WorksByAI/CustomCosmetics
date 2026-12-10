@@ -27,7 +27,6 @@ import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.ClipContext.Block;
@@ -387,7 +386,7 @@ public final class PowderNuker {
 
       lastNukeMs = nowMs;
       recentNukes++;
-      p.swing(InteractionHand.MAIN_HAND, false);
+      AddonSwing.local(p);
       outlineUntil.put(pos.asLong(), nowMs + 140L);
    }
 

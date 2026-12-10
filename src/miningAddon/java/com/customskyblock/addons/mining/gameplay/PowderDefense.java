@@ -14,7 +14,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
@@ -88,7 +87,7 @@ final class PowderDefense {
         inventory.setSelectedSlot(sword);
         try {
             client.gameMode.attack(player, target);
-            player.swing(InteractionHand.MAIN_HAND, false);
+            AddonSwing.local(player);
             struck.add(target.getUUID());
         } finally {
             inventory.setSelectedSlot(previous);

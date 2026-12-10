@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
+import com.customcosmetics.compatibility.SwingAccess;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.ClipContext.Block;
 import net.minecraft.world.level.ClipContext.Fluid;
@@ -54,7 +54,7 @@ public final class SoftBlockNuker {
                            Direction f = cfg.playerFacingFace ? pickPlayerFacingFace(p, pos) : pickNearestFace(p, pos);
                            p.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK, pos, f, MiningSequence.next()));
                            cooldown.put(pos.asLong(), nowMs + cfg.softNukerCooldownMs);
-                           p.swing(InteractionHand.MAIN_HAND);
+                           SwingAccess.swingMainHand(p);
                         }
                      }
                   }
