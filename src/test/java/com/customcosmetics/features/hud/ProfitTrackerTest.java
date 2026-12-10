@@ -263,6 +263,31 @@ class ProfitTrackerTest {
         assertEquals(Set.of(ProfitCatalog.Category.FORAGING),ProfitCatalog.item("SACK/uncatalogued spring leaf").categories());
     }
 
+    @Test void separatesDocumentedDropsFromCraftingSmeltingAndForgeRecipes() {
+        for (String id : List.of("COBBLESTONE","WHEAT","HAMSTER_WHEEL","ENCHANTED_COBBLESTONE")) {
+            var drop = ProfitCatalog.item(id);
+            assertNotNull(drop,id);
+            assertTrue(ProfitItemSources.includes(drop,false,true,false),id);
+            assertFalse(ProfitItemSources.includes(drop,false,false,true),id);
+        }
+        for (String id : List.of("HYPERION","ASPECT_OF_THE_VOID","GLASS","TITANIUM_DRILL_1")) {
+            var craft = ProfitCatalog.item(id);
+            assertNotNull(craft,id);
+            assertFalse(ProfitItemSources.includes(craft,false,true,false),id);
+            assertTrue(ProfitItemSources.includes(craft,false,false,true),id);
+        }
+    }
+
+    @Test void anExplicitDungeonRewardStillCountsWhenUnverifiedPickupsDoNot() {
+        var ledger = new ProfitLedger();
+        ledger.record(INVENTORY,Map.of("DARK_CLAYMORE",2L),1_100,true);
+        var reward = new ProfitDungeonRewards.Reward("Dark Claymore",null);
+        assertEquals(1,ledger.confirmDungeonReward(reward,1,1_000,1_200).matched());
+        assertEquals(1d,ledger.quantity("DARK_CLAYMORE",false,false,true,true));
+        assertEquals(0d,ledger.quantity("DARK_CLAYMORE",false,false,false,false));
+        assertEquals(2d,ledger.quantity("DARK_CLAYMORE",false,true,true,true));
+    }
+
     @Test void ignoresARejectedThrowAndCountsAnyAdditionalPickup() {
         var inventory = new ProfitInventory();
         inventory.expectDrop("WOLF_TOOTH",2,100);

@@ -257,14 +257,14 @@ public final class ProfitTracker {
 
     private static void confirmDungeonRewards(long now) {
         if (ConfigManager.profitTrackerInventoryDrops && DUNGEON_REWARDS.reconcile(LEDGER,now)) {
-            UPTIME.gain(now,idleMillis());
+            if (ConfigManager.profitTrackerNaturalDrops) UPTIME.gain(now,idleMillis());
             dirty=true;
         }
     }
 
     private static void recordChatDrop(ProfitChatDrops.Drop drop,long now) {
         LEDGER.announce(drop,now);
-        UPTIME.gain(now,idleMillis());
+        if (ConfigManager.profitTrackerNaturalDrops) UPTIME.gain(now,idleMillis());
         dirty=true;
     }
 
@@ -272,8 +272,17 @@ public final class ProfitTracker {
         if (deltas.isEmpty()) return;
         boolean sourceEnabled=source==ProfitLedger.Source.SACK ? ConfigManager.profitTrackerSackDrops
             : ConfigManager.profitTrackerInventoryDrops;
-        if (LEDGER.record(source,deltas,now,acceptsPickups) && sourceEnabled) UPTIME.gain(now,idleMillis());
+        if (LEDGER.record(source,deltas,now,acceptsPickups) && sourceEnabled
+                && deltas.entrySet().stream().anyMatch(entry -> entry.getValue()>0 && includeSource(
+                    ProfitCatalog.item(entry.getKey()),source==ProfitLedger.Source.SACK))) {
+            UPTIME.gain(now,idleMillis());
+        }
         dirty = true;
+    }
+
+    private static boolean includeSource(ProfitCatalog.Item item, boolean sackEvent) {
+        return ProfitItemSources.includes(item,sackEvent,ConfigManager.profitTrackerNaturalDrops,
+            ConfigManager.profitTrackerCraftedItems);
     }
 
     public static boolean tracked(String id) {
@@ -357,7 +366,11 @@ public final class ProfitTracker {
             String id=item.id();
             double priceMarket=marketPrice(item,bids,listings,ConfigManager.miningProfitGemstoneTier);
             boolean hasMarket=bids.containsKey(id) || listings.containsKey(id);
-            double quantity=LEDGER.quantity(id,ConfigManager.profitTrackerSackDrops,ConfigManager.profitTrackerInventoryDrops && hasMarket);
+            boolean trackInventory = ConfigManager.profitTrackerInventoryDrops && hasMarket;
+            boolean naturalDrops = ConfigManager.profitTrackerNaturalDrops;
+            double quantity = LEDGER.quantity(id,
+                ConfigManager.profitTrackerSackDrops && includeSource(item,true),
+                trackInventory && includeSource(item,false),naturalDrops,trackInventory && naturalDrops);
             if (foundOnly && quantity <= 0) continue;
             double price=ConfigManager.miningProfitNpcPrices || priceMarket<=0 ? item.npc() : priceMarket;
             rows.add(new Row(item,quantity,quantity * price,price > 0));

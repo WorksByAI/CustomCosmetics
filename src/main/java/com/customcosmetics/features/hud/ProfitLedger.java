@@ -25,6 +25,7 @@ final class ProfitLedger {
     }
 
     private final Map<String,Double> sack = new HashMap<>(), inventory = new HashMap<>();
+    private final Map<String,Double> dungeonRewards = new HashMap<>();
     private final Deque<Change> recent = new ArrayDeque<>();
     private final Map<String,Double> rareDrops=new HashMap<>(), rareInSack=new HashMap<>(), rareInInventory=new HashMap<>();
     private final Deque<Announcement> announcements=new ArrayDeque<>();
@@ -89,6 +90,7 @@ final class ProfitLedger {
             double units=Math.min(quantity-matched,change.remaining-change.confirmedReward);
             double credit=Math.max(0,units-Math.max(0,change.credited-change.confirmedReward));
             change.confirmedReward+=units;
+            dungeonRewards.merge(change.id,units,Double::sum);
             matched+=units;
             ProfitCatalog.markDungeonReward(change.id);
             if (credit>0) {
@@ -207,11 +209,18 @@ final class ProfitLedger {
 
     double count(Source source,String id) { return amounts(source).getOrDefault(id,0d); }
     double quantity(String id,boolean useSack,boolean useInventory) {
-        double sackCount=useSack ? count(Source.SACK,id) : 0;
-        double inventoryCount=useInventory ? count(Source.INVENTORY,id) : 0;
-        double duplicate=Math.min(sackCount,rareInSack.getOrDefault(id,0d))
-            +Math.min(inventoryCount,rareInInventory.getOrDefault(id,0d));
-        return sackCount+inventoryCount+Math.max(0,rareDrops.getOrDefault(id,0d)-duplicate);
+        return quantity(id,useSack,useInventory,true,false);
+    }
+
+    double quantity(String id, boolean useSack, boolean useInventory, boolean includeDrops, boolean includeDungeonRewards) {
+        double sackCount = useSack ? count(Source.SACK,id) : 0;
+        double inventoryTotal = count(Source.INVENTORY,id);
+        double confirmed = Math.min(inventoryTotal,dungeonRewards.getOrDefault(id,0d));
+        double inventoryCount = useInventory ? inventoryTotal : includeDungeonRewards ? confirmed : 0;
+        double duplicate = Math.min(sackCount,rareInSack.getOrDefault(id,0d))
+            + Math.min(inventoryCount,rareInInventory.getOrDefault(id,0d));
+        if (includeDrops) return sackCount + inventoryCount + Math.max(0,rareDrops.getOrDefault(id,0d)-duplicate);
+        return Math.max(0,sackCount + inventoryCount - duplicate - (useInventory ? confirmed : 0));
     }
     private void markGain(String id,double before,long now) {
         if (quantity(id,true,true)>before+0.0000001) lastGain.put(id,now);
@@ -229,14 +238,14 @@ final class ProfitLedger {
         return ids;
     }
     void remove(String id) {
-        sack.remove(id); inventory.remove(id);
+        sack.remove(id); inventory.remove(id); dungeonRewards.remove(id);
         lastGain.remove(id);
         rareDrops.remove(id); rareInSack.remove(id); rareInInventory.remove(id);
         recent.removeIf(change->change.id.equals(id));
         announcements.removeIf(announcement->announcement.id.equals(id));
     }
     void clear() {
-        sack.clear(); inventory.clear(); recent.clear();
+        sack.clear(); inventory.clear(); recent.clear(); dungeonRewards.clear();
         lastGain.clear();
         rareDrops.clear(); rareInSack.clear(); rareInInventory.clear(); announcements.clear();
     }

@@ -224,6 +224,8 @@ for the CC0 legal text. No Hypixel resource pack files are included.
 https://github.com/Noamm9/PackDisabler/tree/cbf53d76457be5346fa636191aa4e3cc65940b7e
 UUID-based armor dye and manifest prefetch follow PackDisabler 1.1.4 (62840c8).
 NEU repository metadata: MIT License, Copyright (c) 2020 Moulberry.
+Profit Tracker source metadata also includes activity drop lists from
+https://github.com/SkyHanniStudios/SkyHanni-REPO (MIT License, Copyright (c) 2022 hannibal2).
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

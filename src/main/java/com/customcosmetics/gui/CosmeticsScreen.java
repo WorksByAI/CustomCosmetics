@@ -872,6 +872,16 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Track Sack Drops","",()->ConfigManager.profitTrackerSackDrops,value->ConfigManager.profitTrackerSackDrops=value);
         toggleRow("Track Inventory Drops","Count new inventory items that have a Bazaar or Auction House price.",
             ()->ConfigManager.profitTrackerInventoryDrops,value->ConfigManager.profitTrackerInventoryDrops=value);
+        toggleRow("Track Natural Drops","Count gathered materials, mob drops and verified rewards.",
+            ()->ConfigManager.profitTrackerNaturalDrops,value->{
+                ConfigManager.profitTrackerNaturalDrops=value;
+                ProfitTracker.displayChanged();
+            });
+        toggleRow("Track Crafted Items","Count newly observed items primarily obtained through crafting, smelting or forging.",
+            ()->ConfigManager.profitTrackerCraftedItems,value->{
+                ConfigManager.profitTrackerCraftedItems=value;
+                ProfitTracker.displayChanged();
+            });
         toggleRow("Track Purse Changes","Count coins gained or spent outside bank and market transactions.",
             ()->ConfigManager.profitTrackerTrackPurse,ProfitTracker::trackPurse);
         toggleRow("Show Profit HUD","Keep tracking drops while the display is hidden.",
