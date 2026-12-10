@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.gui;
+import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.accessories.*;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import java.util.*;
 import java.util.function.Consumer;
@@ -20,6 +22,7 @@ public final class WardrobeScreen extends ThemedScreen {
     public WardrobeScreen(Screen parent,String slot){this(parent);if(!AccessoryCatalog.known(slot))throw new IllegalArgumentException(slot);this.slot=slot;}
     public WardrobeScreen(Screen parent,String slot,AccessoryCatalog.Collection collection){this(parent,slot);this.collection=Objects.requireNonNull(collection);}
     @Override protected void init(){
+        turning = false;
         widgets.clear();w=Math.min(740,width-16);h=Math.min(436,height-16);x=(width-w)/2;y=(height-h)/2;
         int side=w<480?84:112;contentX=x+side+20;contentW=w-side-36;
         var categories=AccessoryCatalog.slots(collection);if(categories.stream().noneMatch(category->category.id().equals(slot)))slot=categories.getFirst().id();
@@ -89,9 +92,26 @@ public final class WardrobeScreen extends ThemedScreen {
     }
     @Override public boolean isPauseScreen(){return false;}
     private boolean insidePreview(double mx,double my){return previewH>0?mx>=contentX&&mx<contentX+contentW&&my>=previewTop&&my<previewTop+previewH:mx>=x+10&&mx<contentX-20&&my>=y+122&&my<y+h-39;}
-    @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,boolean twice){if(event.button()==0&&insidePreview(event.x(),event.y())){CosmeticsScreen.childInteraction();turning=true;if(twice)camera=WardrobeCamera.DEFAULT;return true;}return super.mouseClicked(event,twice);}
-    @Override public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event,double dx,double dy){if(turning){CosmeticsScreen.childInteraction();camera=camera.drag(dx,dy);return true;}return super.mouseDragged(event,dx,dy);}
-    @Override public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event){turning=false;return super.mouseReleased(event);}
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        if (event.button() != ClientInput.MOUSE_LEFT || !insidePreview(event.x(), event.y())) {
+            return super.mouseClicked(event, twice);
+        }
+        CosmeticsScreen.childInteraction();
+        turning = true;
+        if (twice) camera = WardrobeCamera.DEFAULT;
+        return true;
+    }
+    @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (!turning || event.button() != ClientInput.MOUSE_LEFT) return super.mouseDragged(event, dx, dy);
+        CosmeticsScreen.childInteraction();
+        camera = camera.drag(dx, dy);
+        return true;
+    }
+    @Override public boolean mouseReleased(MouseButtonEvent event) {
+        if (!turning || event.button() != ClientInput.MOUSE_LEFT) return super.mouseReleased(event);
+        turning = false;
+        return true;
+    }
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){if(insidePreview(mx,my)){CosmeticsScreen.childInteraction();camera=camera.zoom(vertical);return true;}return super.mouseScrolled(mx,my,horizontal,vertical);}
     @Override public void onClose(){ConfigManager.requestSave();ClientUiAccess.setScreen(minecraft,parent);}
 }
