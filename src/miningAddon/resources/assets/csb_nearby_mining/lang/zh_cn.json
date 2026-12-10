@@ -1,7 +1,7 @@
 {
   "key.csb_nearby_mining.open_config": "打开配置菜单",
   "key.csb_nearby_mining.toggle_nuker": "切换粉末 Nuker",
-  "key.csb_nearby_mining.toggle_chest": "切换自动开箱",
+  "key.csb_nearby_mining.toggle_chest": "切换开箱",
   "key.csb_nearby_mining.toggle_chest_esp": "切换箱子透视",
   "key.csb_nearby_mining.toggle_radar": "切换玩家雷达",
   "key.csb_nearby_mining.toggle_soft_nuker": "切换软方块 Nuker",

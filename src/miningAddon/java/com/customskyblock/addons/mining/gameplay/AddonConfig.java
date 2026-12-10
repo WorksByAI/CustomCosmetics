@@ -78,22 +78,17 @@ public class AddonConfig {
    public int nukesPerTick = 1;
    public int holdTargetTicks = 1;
    public boolean nukeTargetOutline = true;
-   public int skipChancePercent = 0;
-   public int sameBlockCooldownMs = 0;
-   public boolean randomTarget = true;
    public boolean playerFacingFace = true;
-   public boolean dontMineMidAir = false;
-   public boolean lineOfSightCheck = false;
+   public boolean powderMineThroughWalls = false;
+
+   boolean powderAllowsObstructedTargets() {
+      return miningAllowObstructedTargets || powderMineThroughWalls;
+   }
    public int configVersion = 0;
    public boolean nukeRequireTool = true;
-   public String nukeToolKeywords = "drill, gauntlet, pickaxe";
    public boolean chestRequireMining = true;
-   public int chestMinDelay = 0;
-   public int chestMaxDelay = 0;
    public double chestRadius = 6;
    public boolean chestRequireNoScreen = true;
-   public boolean chestAutoClose = true;
-   public int chestCloseDelay = 0;
    public boolean chestEsp = false;
    public int chestEspRadius = 32;
    public boolean chestEspThroughWall = true;
@@ -236,10 +231,6 @@ public class AddonConfig {
 
       if (this.configVersion < 7) {
          if (!dryRun) {
-            if (this.chestMinDelay == 1 && this.chestMaxDelay == 2) {
-               this.chestMinDelay = 0;
-               this.chestMaxDelay = 0;
-            }
             this.configVersion = 7;
          }
          changed = true;

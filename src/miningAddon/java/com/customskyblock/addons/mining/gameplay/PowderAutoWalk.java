@@ -371,7 +371,7 @@ public final class PowderAutoWalk {
     private static BlockPos passageBlocker(Minecraft client, LocalPlayer player, ClientLevel level, BlockPos stand,
                                            AddonConfig cfg) {
         for (BlockPos pos : List.of(stand.above(), stand)) {
-            if (!isClear(level, pos) && (!cfg.lineOfSightCheck || PowderNuker.hasLineOfSight(client, player, pos))) {
+            if (!isClear(level, pos) && (cfg.powderAllowsObstructedTargets() || PowderNuker.hasLineOfSight(client, player, pos))) {
                 return pos;
             }
         }

@@ -55,11 +55,8 @@ public final class PowderNuker {
    private static BlockPos heldPos = null;
    private static int heldTicks = 0;
    private static int sentInWindow = 0;
-   private static int skippedInWindow = 0;
    private static float packetsPerSecond = 0.0F;
-   private static float skipsPerSecond = 0.0F;
    private static long windowStartMs = 0L;
-   private static final Long2LongOpenHashMap cooldown = new Long2LongOpenHashMap();
    private static final Long2LongOpenHashMap inFlight = new Long2LongOpenHashMap();
    private static final Long2LongOpenHashMap deferredWalkBlocks = new Long2LongOpenHashMap();
    private static final long IN_FLIGHT_MIN_MS = 1000L;
@@ -72,7 +69,7 @@ public final class PowderNuker {
    private static int recentNukes = 0;
    private static final long MINING_WINDOW_MS = 6000L;
    private static final int MINING_MIN_PACKETS = 6;
-   private static String heldName = "";
+   private static final List<String> MINING_TOOL_KEYWORDS = List.of("drill", "gauntlet", "pickaxe");
    private static final long GATE_MSG_INTERVAL_MS = 20000L;
    private static long lastGateMsgMs = 0L;
    private static final int OUTLINE_COLOR = -7350017;
@@ -125,7 +122,6 @@ public final class PowderNuker {
             resetMining();
             chestsInWindow = 0;
             sentInWindow = 0;
-            skippedInWindow = 0;
             packetsPerSecond = 0.0F;
             chestsPerSecond = 0.0F;
             gateOpen = false;
@@ -162,27 +158,17 @@ public final class PowderNuker {
       }
    }
 
-   static boolean holdingTool(LocalPlayer p, AddonConfig cfg) {
-      ItemStack stack = p.getMainHandItem();
-      heldName = stack.isEmpty() ? "" : stack.getHoverName().getString();
-      if (!cfg.nukeRequireTool) {
-         return true;
+   static boolean holdingTool(LocalPlayer player, AddonConfig cfg) {
+      return !cfg.nukeRequireTool || isMiningTool(player.getMainHandItem());
+   }
+
+   static boolean isMiningTool(ItemStack stack) {
+      if (stack.isEmpty()) return false;
+      String name = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
+      String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+      for (String keyword : MINING_TOOL_KEYWORDS) {
+         if (name.contains(keyword) || id.contains(keyword)) return true;
       }
-
-      if (stack.isEmpty()) {
-         return false;
-      }
-
-      String display = heldName.toLowerCase(Locale.ROOT);
-      String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().toLowerCase(Locale.ROOT);
-
-      for (String raw : cfg.nukeToolKeywords.split(",")) {
-         String k = raw.trim().toLowerCase(Locale.ROOT);
-         if (!k.isEmpty() && (display.contains(k) || id.contains(k))) {
-            return true;
-         }
-      }
-
       return false;
    }
 
@@ -195,8 +181,6 @@ public final class PowderNuker {
          if (elapsed >= 1000L) {
             packetsPerSecond = sentInWindow * 1000.0F / (float)elapsed;
             sentInWindow = 0;
-            skipsPerSecond = skippedInWindow * 1000.0F / (float)elapsed;
-            skippedInWindow = 0;
             chestsPerSecond = chestsInWindow * 1000.0F / (float)elapsed;
             chestsInWindow = 0;
             windowStartMs = now;
@@ -217,65 +201,41 @@ public final class PowderNuker {
    }
 
    private static void tickMining(Minecraft mc, AddonConfig cfg) {
-      LocalPlayer p = mc.player;
+      LocalPlayer player = mc.player;
+      if (!player.onGround()) return;
       int budget = Math.min(cfg.nukesPerTick, remainingPacketBudget(System.nanoTime()));
-      if (Region.inCrystalHollows()) {
-         budget = Math.min(1, budget);
-      }
-      if (budget <= 0) {
-         return;
-      }
-      if (!cfg.dontMineMidAir || p.onGround()) {
-         int skipPct = cfg.skipChancePercent;
-         if (skipPct > 0 && ThreadLocalRandom.current().nextInt(100) < skipPct) {
-            skippedInWindow++;
-         } else {
-            long nowMs = System.currentTimeMillis();
-            BlockPos front = cfg.powderAutoWalk && p.input instanceof PowderAutoWalk.ViewYaw walk
-               ? walk.csb_gameplay$forwardObstruction() : null;
-            if (front != null && stillValid(mc, p, front) && (!cfg.lineOfSightCheck || hasLineOfSight(mc, p, front))) {
-               sendStart(mc, p, cfg, front);
-            } else if (cfg.holdTargetTicks > 1) {
-               tickHold(mc, p, cfg, nowMs);
-            } else {
-               List<BlockPos> picks = acquireBatch(mc, p, budget, cfg.randomTarget);
-               if (!picks.isEmpty()) {
-                  for (BlockPos pos : picks) {
-                     long next = cooldown.getOrDefault(pos.asLong(), 0L);
-                     if (nowMs >= next) {
-                        BlockState state = mc.level.getBlockState(pos);
-                        if (isTargetBlock(state)) {
-                           sendStart(mc, p, cfg, pos);
-                        }
-                     }
-                  }
-               }
-            }
+      if (Region.inCrystalHollows()) budget = Math.min(1, budget);
+      if (budget <= 0) return;
+
+      BlockPos front = cfg.powderAutoWalk && player.input instanceof PowderAutoWalk.ViewYaw walk
+         ? walk.csb_gameplay$forwardObstruction() : null;
+      if (front != null && stillValid(mc, player, front)
+            && (cfg.powderAllowsObstructedTargets() || hasLineOfSight(mc, player, front))) {
+         sendStart(mc, player, cfg, front);
+      } else if (cfg.holdTargetTicks > 1) {
+         tickHold(mc, player, cfg);
+      } else {
+         for (BlockPos pos : acquireBatch(mc, player, budget)) {
+            if (isTargetBlock(mc.level.getBlockState(pos))) sendStart(mc, player, cfg, pos);
          }
       }
    }
 
-   private static void tickHold(Minecraft mc, LocalPlayer p, AddonConfig cfg, long nowMs) {
-      int hold = cfg.holdTargetTicks;
-      if (heldPos != null && heldTicks < hold && canHold(mc, p, heldPos)) {
-         sendStart(mc, p, cfg, heldPos);
+   private static void tickHold(Minecraft mc, LocalPlayer player, AddonConfig cfg) {
+      if (heldPos != null && heldTicks < cfg.holdTargetTicks && canHold(mc, player, heldPos)) {
+         sendStart(mc, player, cfg, heldPos);
          heldTicks++;
-      } else {
-         heldPos = null;
-         heldTicks = 0;
-         List<BlockPos> one = acquireBatch(mc, p, 1, cfg.randomTarget);
-         if (!one.isEmpty()) {
-            BlockPos pos = one.get(0);
-            if (nowMs >= cooldown.getOrDefault(pos.asLong(), 0L)) {
-               BlockState state = mc.level.getBlockState(pos);
-               if (isTargetBlock(state)) {
-                  heldPos = pos.immutable();
-                  heldTicks = 1;
-                  sendStart(mc, p, cfg, heldPos);
-               }
-            }
-         }
+         return;
       }
+      heldPos = null;
+      heldTicks = 0;
+      List<BlockPos> candidates = acquireBatch(mc, player, 1);
+      if (candidates.isEmpty()) return;
+      BlockPos candidate = candidates.getFirst();
+      if (!isTargetBlock(mc.level.getBlockState(candidate))) return;
+      heldPos = candidate.immutable();
+      heldTicks = 1;
+      sendStart(mc, player, cfg, heldPos);
    }
 
    private static boolean canHold(Minecraft mc, LocalPlayer p, BlockPos pos) {
@@ -288,7 +248,7 @@ public final class PowderNuker {
 
    private static void sendStart(Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos pos) {
       Direction face;
-      if (!CrystalMiner.allowsObstructed(mc, cfg) || cfg.lineOfSightCheck) {
+      if (!cfg.powderAllowsObstructedTargets()) {
          BlockHitResult hit = visibleMiningFace(mc, p, pos);
          if (hit == null) {
             return;
@@ -316,8 +276,7 @@ public final class PowderNuker {
       miningPacketTimes.addLast(System.nanoTime());
       PowderRecovery.observeBreak(p, cfg, pos);
       long nowMs = System.currentTimeMillis();
-      inFlight.put(pos.asLong(), nowMs + Math.max(cfg.sameBlockCooldownMs, 1000L));
-      cooldown.put(pos.asLong(), nowMs + cfg.sameBlockCooldownMs);
+      inFlight.put(pos.asLong(), nowMs + 1000L);
       sentInWindow++;
       if (nowMs - lastNukeMs > 6000L) {
          recentNukes = 0;
@@ -427,7 +386,7 @@ public final class PowderNuker {
       }
    }
 
-   private static List<BlockPos> acquireBatch(Minecraft mc, LocalPlayer p, int maxN, boolean random) {
+   private static List<BlockPos> acquireBatch(Minecraft mc, LocalPlayer p, int maxN) {
       List<BlockPos> out = new ArrayList<>();
       if (maxN <= 0) {
          return out;
@@ -457,7 +416,7 @@ public final class PowderNuker {
          }
 
          lastRefillMs = now;
-         refill(mc, p, random);
+         refill(mc, p);
          if (cache.isEmpty()) {
             break;
          }
@@ -472,7 +431,6 @@ public final class PowderNuker {
       lastRefillMs = 0L;
       heldPos = null;
       heldTicks = 0;
-      cooldown.clear();
       inFlight.clear();
    }
 
@@ -489,44 +447,21 @@ public final class PowderNuker {
       return inMiningRange(pos, p.getX(), p.getEyeY(), p.getZ());
    }
 
-   private static void refill(Minecraft mc, LocalPlayer p, boolean random) {
+   private static void refill(Minecraft mc, LocalPlayer p) {
       cache.clear();
       cacheIdx = 0;
       AddonConfig cfg = AddonConfig.INSTANCE;
       int r = (int)Math.ceil(AddonConfig.miningDistance(cfg.nukerRadius));
       BlockPos pp = p.blockPosition();
       long nowMs = System.currentTimeMillis();
-      long cd = cfg.sameBlockCooldownMs;
-      boolean losCheck = !CrystalMiner.allowsObstructed(mc, cfg) || cfg.lineOfSightCheck;
-      int playerY = pp.getY();
-      int scanned = 0;
-
+      boolean losCheck = !cfg.powderAllowsObstructedTargets();
       for (BlockPos pos : BlockPos.betweenClosed(pp.offset(-r, 0, -r), pp.offset(r, 4, r))) {
-         if (++scanned > 12000) {
-            break;
-         }
-
-         if (pos.getY() >= playerY) {
-            long key = pos.asLong();
-            if (cd <= 0L || nowMs >= cooldown.getOrDefault(key, 0L)) {
-               if (inMiningRange(pos, p.getX(), p.getEyeY(), p.getZ())) {
-                  if (isAvailableTarget(mc, pos) && (!losCheck || hasLineOfSight(mc, p, pos))) {
-                     cache.add(pos.immutable());
-                  }
-               }
-            }
+         if (inMiningRange(pos, p.getX(), p.getEyeY(), p.getZ()) && isAvailableTarget(mc, pos)
+               && (!losCheck || hasLineOfSight(mc, p, pos))) {
+            cache.add(pos.immutable());
          }
       }
-
-      if (random) {
-         Collections.shuffle(cache, ThreadLocalRandom.current());
-      } else {
-         cache.sort((a, b) -> Double.compare(distSq(p, a), distSq(p, b)));
-      }
-
-      if (cooldown.size() > 4096) {
-         cooldown.long2LongEntrySet().removeIf(e -> nowMs >= e.getLongValue());
-      }
+      Collections.shuffle(cache, ThreadLocalRandom.current());
 
       if (inFlight.size() > 4096) {
          inFlight.long2LongEntrySet().removeIf(e -> nowMs >= e.getLongValue());
@@ -628,8 +563,7 @@ public final class PowderNuker {
       AddonConfig cfg = AddonConfig.INSTANCE;
       LocalPlayer player = client.player;
       long now = System.currentTimeMillis();
-      if (cfg.nukesPerTick <= 0 || inFlight.getOrDefault(floor.asLong(), 0L) > now
-         || cooldown.getOrDefault(floor.asLong(), 0L) > now) {
+      if (cfg.nukesPerTick <= 0 || inFlight.getOrDefault(floor.asLong(), 0L) > now) {
          return;
       }
 
@@ -638,7 +572,7 @@ public final class PowderNuker {
       int radius = (int)Math.ceil(range);
       for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-radius, 0, -radius), feet.offset(radius, 4, radius))) {
          if (distSq(player, pos) <= range * range && client.level.hasChunkAt(pos) && isAvailableTarget(client, pos)
-            && (!cfg.lineOfSightCheck || hasLineOfSight(client, player, pos))) {
+            && (cfg.powderAllowsObstructedTargets() || hasLineOfSight(client, player, pos))) {
             return;
          }
       }

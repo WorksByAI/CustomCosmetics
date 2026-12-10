@@ -31,10 +31,9 @@ final class AddonConfigScreen {
          ClientUiAccess.setScreen(client,new com.customcosmetics.gui.HudLayoutEditor(ClientUiAccess.screen(client),true));
       }));
       Category mining = eb.category(Component.literal(Lang.s("挖矿", "Mining")));
-      mining.addEntry(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.miningTurnCamera)
+      mining.addEntry(eb.startBooleanToggle(Lang.t("自动瞄准", "TriggerBot"), cfg.miningTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.miningTurnCamera = value));
       mining.addEntry(eb.startBooleanToggle(Lang.t("允许遮挡目标", "Allow Obstructed Targets"), cfg.miningAllowObstructedTargets)
-         .setTooltip(Lang.t("仅适用于单人世界。", "Available in singleplayer worlds."))
          .setDefaultValue(false).setSaveConsumer(value -> cfg.miningAllowObstructedTargets = value));
       mining.addEntry(eb.startIntSlider(Lang.t("最短转头时间", "Min Head Rotation Time"), cfg.headRotationTimeMin,
             AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
@@ -49,395 +48,60 @@ final class AddonConfigScreen {
          .setTextGetter(value -> Component.literal(value + " ms"))
          .setSaveConsumer(value -> cfg.headRotationTimeMax = value));
       List<Entry<?>> powder = new ArrayList<>();
+      powder.add(eb.startBooleanToggle(Lang.t("启用粉末 Nuker", "Enable Powder Nuker"), cfg.powderNuker)
+         .setDefaultValue(false)
+         .setTooltip(Lang.t("在水晶洞窟瞬挖硬石和矿石，无需转头。",
+            "Insta mining hardstones and ores while in Crystal Hollows. (Without Rotation!)"))
+         .setSaveConsumer(value -> cfg.powderNuker = value));
       powder.add(keybind(eb, SkyBlockAddon.toggleNukerKey));
+
+      powder.add(eb.startBooleanToggle(Lang.t("自动寻路", "PathFinder"), cfg.powderAutoWalk)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.powderAutoWalk = value));
+      powder.add(eb.startEnumSelector(Lang.t("寻路区域", "PathFinder Area"), PowderWalkRegion.class,
+            cfg.powderWalkRegion == null ? PowderWalkRegion.ANY : cfg.powderWalkRegion)
+         .setDefaultValue(PowderWalkRegion.ANY)
+         .setEnumNameProvider(value -> Component.literal(value.displayName()))
+         .setSaveConsumer(value -> cfg.powderWalkRegion = value));
+      powder.add(eb.startBooleanToggle(Lang.t("卡住时重进", "Rejoin when stuck"), cfg.powderAutoRecover)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.powderAutoRecover = value));
+      powder.add(eb.startBooleanToggle(Lang.t("钻头没油时自动补油", "Auto Refuel Empty Drill"), cfg.powderAutoRefuel)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.powderAutoRefuel = value));
+      powder.add(eb.startBooleanToggle(Lang.t("避开附近玩家", "Avoid Nearby Players"), cfg.powderAvoidPlayers)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.powderAvoidPlayers = value));
+      powder.add(eb.startBooleanToggle(Lang.t("攻击怪物", "Hit Mobs"), cfg.powderAutoDefend)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.powderAutoDefend = value));
+      powder.add(eb.startBooleanToggle(Lang.t("释放鼠标", "Ungrab Mouse"), cfg.powderUngrabMouse)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.powderUngrabMouse = value));
+
+      powder.add(eb.startBooleanToggle(Lang.t("只在手持工具时挖", "Mining tool required"), cfg.nukeRequireTool)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeRequireTool = value));
+      powder.add(miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.nukerRadius, 6, value -> cfg.nukerRadius = value));
+      powder.add(eb.startIntSlider(Lang.t("每 tick 包数", "Packets per tick"), cfg.nukesPerTick, 1, 5)
+         .setDefaultValue(1).setSaveConsumer(value -> cfg.nukesPerTick = value));
+      powder.add(eb.startIntSlider(Lang.t("同目标连续 tick", "Hold ticks per target"), cfg.holdTargetTicks, 1, 20)
+         .setDefaultValue(1)
+         .setTooltip(Lang.t("同一方块最多挖几个 tick，挖掉就换。1 表示不持续挖同一块。",
+            "Keep mining the same block for up to this many ticks. At 1, the target is not held."))
+         .setSaveConsumer(value -> cfg.holdTargetTicks = value));
+      powder.add(eb.startBooleanToggle(Lang.t("目标描边", "Target outline"), cfg.nukeTargetOutline)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeTargetOutline = value));
+      powder.add(eb.startBooleanToggle(Lang.t("朝玩家一侧选面", "Face toward player"), cfg.playerFacingFace)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.playerFacingFace = value));
+      powder.add(eb.startBooleanToggle(Lang.t("隔墙挖掘", "Mining Through Walls"), cfg.powderMineThroughWalls)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.powderMineThroughWalls = value));
+
+      powder.add(eb.startBooleanToggle(Lang.t("自动开箱", "Open Chests"), cfg.powderOpenChest)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.powderOpenChest = value));
       powder.add(keybind(eb, SkyBlockAddon.toggleChestKey));
-      powder.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("启用粉末 Nuker", "Enable Powder Nuker")), cfg.powderNuker)
-            .setDefaultValue(false)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                        "总开关：自动挖掘周围石头/矿石 + 自动开启附近箱子。",
-                        "Master switch: auto-mines nearby stone/ores and auto-opens nearby chests."
-                     )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.powderNuker = value)
-
-      );
-      powder.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("└ 自动寻路", "└ Auto Walk")), cfg.powderAutoWalk)
-            .setDefaultValue(false)
-            .setTooltip(Component.literal(Lang.s(
-               "优先走到能覆盖更多新硬石的位置，兼顾沿途箱子。前路受阻时先尝试开路，挖不动就换路线。",
-               "Walks toward better mining coverage and favors chests along the way. Tries mining through a blocked path and reroutes if it stays blocked."
-            )))
-            .setSaveConsumer(value -> cfg.powderAutoWalk = value)
-
-      );
-      powder.add(
-         eb.startEnumSelector(Component.literal(Lang.s("└ 寻路区域", "└ Auto Walk area")), PowderWalkRegion.class,
-               cfg.powderWalkRegion == null ? PowderWalkRegion.ANY : cfg.powderWalkRegion)
-            .setDefaultValue(PowderWalkRegion.ANY)
-            .setEnumNameProvider(value -> Component.literal(((PowderWalkRegion)value).displayName()))
-            .setTooltip(Component.literal(Lang.s(
-               "锁定自动挖掘的区域。开启自动进区与重进后，离开锁定区会自动走回去。",
-               "Lock the mining area. Auto Travel and Rejoin walks back after leaving the chosen area."
-            )))
-            .setSaveConsumer(value -> cfg.powderWalkRegion = value)
-
-      );
-      powder.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("└ 自动进区与重进", "└ Auto Travel and Rejoin")), cfg.powderAutoRecover)
-            .setDefaultValue(false)
-            .setTooltip(Component.literal(Lang.s(
-               "已在锁定区就直接开挖。在同一个水晶洞窟时先尝试步行，找不到路才用 /warp cn。死亡或长时间挖不到方块时先回 Hub，4 秒后重进。",
-               "Mine immediately in the chosen area. Try walking there within the same Crystal Hollows lobby, with /warp cn as a fallback. On death or a mining stall, rejoin through Hub after 4 seconds."
-            )))
-            .setSaveConsumer(value -> cfg.powderAutoRecover = value)
-
-      );
-      powder.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("└ 钻头没油时自动补油", "└ Auto Refuel Empty Drill")), cfg.powderAutoRefuel)
-            .setDefaultValue(false)
-            .setTooltip(Component.literal(Lang.s(
-               "钻头没油时通过 /call jotraeline 打开 Drill Anvil，使用背包里的一份 Oil Barrel 或 Volta，补完后切回钻头。",
-               "Use /call jotraeline to open Drill Anvil when the selected drill is empty. Add one Oil Barrel or Volta from inventory, then reselect the drill."
-            )))
-            .setSaveConsumer(value -> cfg.powderAutoRefuel = value)
-
-      );
-      powder.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("└ 避开附近玩家", "└ Avoid Nearby Players")), cfg.powderAvoidPlayers)
-            .setDefaultValue(true)
-            .setTooltip(Component.literal(Lang.s(
-               "自动寻路优先离其他玩家远一些，沿用玩家雷达的 NPC 判定。开启自动进区与重进后，玩家挡路会自动换大厅。",
-               "Auto Walk prefers routes farther from other players and uses the radar's NPC filter. With Auto Travel and Rejoin enabled, a player blocking the path triggers a lobby switch."
-            )))
-            .setSaveConsumer(value -> cfg.powderAvoidPlayers = value)
-
-      );
-      powder.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("└ 近身怪物切剑", "└ Defend with SkyBlock Sword")), cfg.powderAutoDefend)
-            .setDefaultValue(false)
-            .setTooltip(Component.literal(Lang.s("用快捷栏里的 SkyBlock SWORD 打附近能打到的怪物一下，然后切回原槽位。",
-               "Hit a nearby reachable hostile once with a SkyBlock SWORD from the hotbar, then restore the original slot.")))
-            .setSaveConsumer(value -> cfg.powderAutoDefend = value)
-
-      );
-      powder.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("└ 释放鼠标", "└ Ungrab Mouse")), cfg.powderUngrabMouse)
-            .setDefaultValue(false)
-            .setTooltip(Component.literal(Lang.s("粉末 Nuker 工作时释放鼠标，停止时恢复游戏鼠标捕获。",
-               "Release the mouse while Powder Nuker is working and restore the game cursor lock when it stops.")))
-            .setSaveConsumer(value -> cfg.powderUngrabMouse = value)
-
-      );
-      powder.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("└ 自动开箱", "└ Auto chest")), cfg.powderOpenChest)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(Lang.s("总开关的子项：是否连带自动开箱。", "Sub-switch of the master: also auto-open chests."))
-               }
-            )
-            .setSaveConsumer(value -> cfg.powderOpenChest = value)
-
-      );
-      powder.add(
-         eb.startIntSlider(Component.literal(Lang.s("└ 最大开箱角度", "└ Maximum chest angle")), cfg.chestMaxAngle, 30, 360)
-            .setDefaultValue(360)
-            .setTextGetter(value -> Component.literal(value + "°"))
-            .setTooltip(Component.literal(Lang.s("以朝向为中心的水平总角度。360° 包含身后，180° 仅前半圈。",
-               "Total horizontal angle centered on your heading. 360° includes behind you. 180° covers the front half.")))
-            .setSaveConsumer(value -> cfg.chestMaxAngle = value)
-
-      );
-      powder.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("└ 只在手持工具时挖", "└ Mining tool required")), cfg.nukeRequireTool)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("★ 只有主手拿着 Drill / 拳套 / 镐子时才挖石头和矿石。", "Only mines stone and ores while a Drill / Gauntlet / pickaxe is in your main hand.")
-                        + Lang.s(
-                           "空手也照挖的话，一秒 20 次挥拳既不合物理直觉，也是最容易被盯上的形状。",
-                           "Punching 20 times a second with an empty hand defies physics and is the easiest pattern to flag."
-                        )
-                        + Lang.s("只拦挖矿，不拦开箱", "Mining only; chest opening is unaffected")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.nukeRequireTool = value)
-
-      );
-      powder.add(
-         miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.nukerRadius, 6, value -> cfg.nukerRadius = value)
-      );
-      powder.add(
-         eb.startIntSlider(Component.literal(Lang.s("每 tick 包数", "Packets per tick")), cfg.nukesPerTick, 1, 5)
-            .setDefaultValue(1)
-            .setTooltip(Component.literal(Lang.s(
-               "常规挖掘每 tick 的包数。水晶洞窟每 tick 最多 1 个，所有挖掘模式任意一秒内最多 20 个。",
-               "Mining packets per tick. Crystal Hollows caps this at 1 per tick. All mining modes share a limit of 20 in any one-second window."
-            )))
-            .setSaveConsumer(value -> cfg.nukesPerTick = value)
-
-      );
-      List<Entry<?>> powderAdv = new ArrayList<>();
-      powderAdv.add(eb.startTextDescription(Component.literal(Lang.s("—— 挖矿 ——", "—— Mining ——"))));
-      powderAdv.add(
-         eb.startIntSlider(Component.literal(Lang.s("同目标连续 tick", "Hold ticks per target")), cfg.holdTargetTicks, 1, 20)
-            .setDefaultValue(1)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "连续多少个 tick 怼同一块，碎了立刻换。1 = 关闭（每 tick 换一块）。",
-                           "How many ticks to keep hitting the same block; switches as soon as it breaks. 1 = off (a new block every tick)."
-                        )
-                        + Lang.s(
-                           "★ 用来实测服务端是「每个 START 独立结算」还是「按当前目标累积计时」——",
-                           "Use this to probe whether the server settles each START on its own, or accumulates progress on the current target -"
-                        )
-                        + Lang.s(
-                           "如果是后者，频繁换目标会让计时反复清零、每块都差一点挖不动，",
-                           "if it is the latter, switching targets constantly resets the timer and every block ends up just short -"
-                        )
-                        + Lang.s("改成 5~10 会明显变快。开启时 Nukes Per Tick 不生效", "5~10 will be clearly faster. While enabled, Packets Per Tick is ignored.")
-                  )
-               }
-            )
-            .setTextGetter(value -> value <= 1 ? Component.literal(Lang.s("关", "Off")) : Component.literal(value + Lang.s(" tick / 块", " ticks / block")))
-            .setSaveConsumer(value -> cfg.holdTargetTicks = value)
-
-      );
-      powderAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("目标描边", "Target outline")), cfg.nukeTargetOutline)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("给正在挖的方块画一圈浅蓝描边。", "Draws a light-blue outline around the blocks being mined.")
-                        + Lang.s(
-                           "裸包模式不产生任何挖掘反馈（没进度、没裂纹粒子），没有它就只能看到方块凭空消失，",
-                           "Bare packets produce no mining feedback at all (no progress, no crack particles); without this the blocks just vanish,"
-                        )
-                        + Lang.s("选错目标或站桩空转也发现不了。", "and you cannot tell a wrong target from standing still.")
-                        + Lang.s("保留约 140ms，连续挖掘时会连成一条扫过去的线。", "It lingers about 140ms, so continuous mining reads as a sweeping line.")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.nukeTargetOutline = value)
-
-      );
-      powderAdv.add(
-         eb.startIntSlider(Component.literal(Lang.s("跳 tick 概率", "Skip chance")), cfg.skipChancePercent, 0, 50)
-            .setDefaultValue(0)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "跳 tick 概率：每个 tick 有 p% 的概率整 tick 不发包（模拟「手抖漏一拍」）。0 = 不跳，最快。",
-                           "Chance that a whole tick sends nothing (simulates a missed swing). 0 = never skip, fastest."
-                        )
-                        + Lang.s(
-                           "★ 这个功能天生不显眼 —— 20 pkt/s 下 12% 只是偶尔把 50ms 的间隔拉成 100ms，",
-                           "This feature is inherently subtle - at 20 pkt/s, 12% only occasionally stretches a 50ms gap into 100ms,"
-                        )
-                        + Lang.s("单看挖矿手感基本察觉不到，只能看吞吐。", "which you basically cannot feel; only throughput shows it.")
-                        + Lang.s("实际吞吐 ≈ 20 × (1 − p)。", "Real throughput is roughly 20 x (1 - p).")
-                        + Lang.s("要确认它真的生效，打开上面那个 Show Packet Rate，", "To confirm it is actually running, enable Show Packet Rate above;")
-                        + Lang.s(
-                           "会显示「skip N/s」的实测次数 —— 和这里的设定值对不上就说明没生效",
-                           "it reports a measured skip rate - if that does not match this setting, it is not taking effect"
-                        )
-                  )
-               }
-            )
-            .setTextGetter(
-               value -> value == 0
-                  ? Component.literal(Lang.s("关（20 包/秒）", "Off (20 pkt/s)"))
-                  : Component.literal(value + " %  →  " + Math.round(20.0 * (100 - value) / 100.0) + Lang.s(" 包/秒", " pkt/s"))
-            )
-            .setSaveConsumer(value -> cfg.skipChancePercent = value)
-
-      );
-      powderAdv.add(
-         eb.startIntSlider(Component.literal(Lang.s("同方块冷却", "Same-block cooldown")), cfg.sameBlockCooldownMs, 0, 5000)
-            .setDefaultValue(0)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                        "同方块冷却（毫秒）。冷却内不重复挖，避免「破坏不存在的方块」特征。0 = 关闭",
-                        "Same-block cooldown (ms). Will not re-mine the same block inside this window, avoiding the 'breaking a block that is not there' signature. 0 = off"
-                     )
-                  )
-               }
-            )
-            .setTextGetter(value -> value == 0 ? Component.literal(Lang.s("关", "Off")) : Component.literal(value + Lang.s(" 毫秒", " ms")))
-            .setSaveConsumer(value -> cfg.sameBlockCooldownMs = value)
-
-      );
-      powderAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("随机选目标", "Random targets")), cfg.randomTarget)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("随机选目标而非最近。打散破坏点云，避免规则形状", "Pick random targets instead of the nearest. Scatters the break pattern instead of a regular shape")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.randomTarget = value)
-
-      );
-      powderAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("朝玩家一侧选面", "Face toward player")), cfg.playerFacingFace)
-            .setDefaultValue(true)
-            .setTooltip(new Component[]{Component.literal(Lang.s("只在朝向玩家那一侧选面，更接近真人挖掘", "Only pick faces pointing at you - closer to how a human mines"))})
-            .setSaveConsumer(value -> cfg.playerFacingFace = value)
-
-      );
-      powderAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("禁止空中挖掘", "No mid-air mining")), cfg.dontMineMidAir)
-            .setDefaultValue(false)
-            .setTooltip(new Component[]{Component.literal(Lang.s("脚不沾地时暂停挖掘，减少不合物理直觉的行为", "Pause while airborne, avoiding behaviour that defies physics"))})
-            .setSaveConsumer(value -> cfg.dontMineMidAir = value)
-
-      );
-      powderAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("视线检查", "Line-of-sight check")), cfg.lineOfSightCheck)
-            .setDefaultValue(false)
-            .setTooltip(
-               new Component[]{Component.literal(Lang.s("关 = 穿墙挖（墙后方块也能挖）；开 = 只挖看得见的方块", "Off = mine through walls; On = only mine blocks you can see"))}
-            )
-            .setSaveConsumer(value -> cfg.lineOfSightCheck = value)
-
-      );
-      powderAdv.add(eb.startTextDescription(Component.literal(Lang.s("—— 安全闸门 ——", "—— Safety gates ——"))));
-      powderAdv.add(
-         eb.startStrField(Component.literal(Lang.s("工具关键词", "Tool keywords")), cfg.nukeToolKeywords)
-            .setDefaultValue("drill, gauntlet, pickaxe")
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "逗号分隔，对手持物的**显示名**和**注册名**同时做忽略大小写的子串匹配。",
-                           "Comma separated. Case-insensitive substring match against both the item's display name and its registry id."
-                        )
-                        + Lang.s(
-                           "用关键词而不是物品 ID：Hypixel 的钻头有几十种，白名单永远追不上。",
-                           "Keywords instead of item ids: Hypixel has dozens of drills, a whitelist can never keep up."
-                        )
-                        + Lang.s("默认 drill / gauntlet / pickaxe 已覆盖 Drill、拳套、各种镐", "The defaults cover Drills, Gauntlets and every pickaxe")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.nukeToolKeywords = value)
-
-      );
-      powderAdv.add(eb.startTextDescription(Component.literal(Lang.s("—— 开箱 ——", "—— Chests ——"))));
-      powderAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("仅在挖矿或寻路时开箱", "Open chests only while mining or walking")), cfg.chestRequireMining)
-            .setDefaultValue(true)
-            .setTooltip(Component.literal(Lang.s(
-               "最近有粉末挖矿操作，或在水晶洞窟步行、寻路或收到 Great Explorer 解锁提示时，才自动开箱。",
-               "Loot chests after recent powder mining or while walking, using Auto Walk, or seeing a Great Explorer unlock in the Crystal Hollows."
-            )))
-            .setSaveConsumer(value -> cfg.chestRequireMining = value)
-
-      );
-      powderAdv.add(
-         miningDistance(eb, Lang.s("开箱距离", "Chest Reach"), cfg.chestRadius, 6, value -> cfg.chestRadius = value)
-      );
-      powderAdv.add(
-         eb.startIntSlider(Component.literal(Lang.s("开箱最短延迟", "Chest min delay")), cfg.chestMinDelay, 0, 10)
-            .setDefaultValue(0)
-            .setTextGetter(value -> Component.literal(value + " tick"))
-            .setSaveConsumer(value -> cfg.chestMinDelay = value)
-
-      );
-      powderAdv.add(
-         eb.startIntSlider(Component.literal(Lang.s("开箱最长延迟", "Chest max delay")), cfg.chestMaxDelay, 0, 10)
-            .setDefaultValue(0)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("每个箱子的额外等待时间。最短和最长都设为 0 时可以逐 tick 尝试。", "Extra wait per chest. Set both delays to 0 to allow an attempt each tick.")
-                  )
-               }
-            )
-            .setTextGetter(value -> Component.literal(value + " tick"))
-            .setSaveConsumer(value -> cfg.chestMaxDelay = value)
-
-      );
-      powderAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("开完自动关界面", "Auto-close chest screen")), cfg.chestAutoClose)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("★ 开箱吞吐的关键。不开的话界面一弹出就再也不会关：", "The key to chest throughput. Without it the screen never closes:")
-                        + Lang.s(
-                           "玩家不能走、不能转头，而「界面打开时暂停」又会把开箱整个停住 ——",
-                           "you cannot move or look around, and 'pause while a screen is open' stops the feature entirely -"
-                        )
-                        + Lang.s(
-                           "弹出的普通箱子界面会自动关掉，下一个箱子最早在下一 tick 尝试。",
-                           "An ordinary chest screen closes automatically. The next chest can be attempted on a later tick."
-                        )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.chestAutoClose = value)
-
-      );
-      powderAdv.add(
-         eb.startIntSlider(Component.literal(Lang.s("关界面延迟", "Close delay")), cfg.chestCloseDelay, 0, 10)
-            .setDefaultValue(0)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "界面出现后等几个 tick 再关，留给服务端结算战利品。0 = 立刻关（最快）。",
-                           "How many ticks to wait after the screen appears before closing, giving the server time to settle loot. 0 = close at once (fastest)."
-                        )
-                        + Lang.s("如果发现「开了但没拿到东西」，调到 2~3", "If you notice a chest opening without giving loot, raise it to 2~3")
-                  )
-               }
-            )
-            .setTextGetter(value -> value == 0 ? Component.literal(Lang.s("立刻", "Instant")) : Component.literal(value + " tick"))
-            .setSaveConsumer(value -> cfg.chestCloseDelay = value)
-
-      );
-      powderAdv.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("界面打开时暂停", "Pause while a screen is open")), cfg.chestRequireNoScreen)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                        "只在「开完自动关界面」关闭时有意义 —— 自动关一开，界面弹出就被关掉，停不住",
-                        "Only matters when Auto-close is off - with auto-close on, the screen is closed the moment it appears, so it never stalls"
-                     )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.chestRequireNoScreen = value)
-
-      );
-      powder.addAll(powderAdv);
-      addGroup(
-         mining,
-         eb,
-         Lang.s("粉末 Nuker", "Powder Nuker"),
-         Lang.s("挖石头/矿石 + 开箱子，一个总开关（M），开箱可单独用 G 切", "Mines stone/ores + opens chests behind one switch (M); chest opening has its own key (G)"),
-         powder
-      );
+      powder.add(eb.startIntSlider(Lang.t("最大开箱角度", "Maximum chest angle"), cfg.chestMaxAngle, 30, 360)
+         .setDefaultValue(360).setTextGetter(value -> Component.literal(value + "°"))
+         .setSaveConsumer(value -> cfg.chestMaxAngle = value));
+      powder.add(eb.startBooleanToggle(Lang.t("仅在挖矿或寻路时开箱", "Open chests only while mining or walking"), cfg.chestRequireMining)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.chestRequireMining = value));
+      powder.add(miningDistance(eb, Lang.s("开箱距离", "Chest Reach"), cfg.chestRadius, 6, value -> cfg.chestRadius = value));
+      powder.add(eb.startBooleanToggle(Lang.t("界面打开时暂停", "Pause while a screen is open"), cfg.chestRequireNoScreen)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.chestRequireNoScreen = value));
+      mining.addEntry(eb.startSubCategory(Lang.t("粉末 Nuker", "Powder Nuker"), powder));
       List<Entry<?>> soft = new ArrayList<>();
       soft.add(keybind(eb, SkyBlockAddon.toggleSoftNukerKey));
       soft.add(miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.softNukerRadius, 4,

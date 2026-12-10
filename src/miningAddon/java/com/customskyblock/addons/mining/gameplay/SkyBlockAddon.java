@@ -72,7 +72,7 @@ public class SkyBlockAddon implements CheatingAddon {
       var render = com.customcosmetics.features.gameplay.GameplayModule.Category.RENDER;
       return List.of(
          new ModuleStatus("Powder Nuker", other, () -> cfg.powderNuker),
-         new ModuleStatus("Powder Auto Chest", other, () -> cfg.powderNuker && cfg.powderOpenChest),
+         new ModuleStatus("Open Chests", other, () -> cfg.powderNuker && cfg.powderOpenChest),
          new ModuleStatus("Soft Block Nuker", other, () -> cfg.softBlockNuker),
          new ModuleStatus("Dwarven Miner", other, () -> cfg.dwarvenMiner),
          new ModuleStatus("Gem Miner", other, () -> cfg.gemMiner),

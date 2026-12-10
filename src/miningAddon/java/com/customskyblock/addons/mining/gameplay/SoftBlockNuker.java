@@ -28,34 +28,22 @@ public final class SoftBlockNuker {
    private static final Long2LongOpenHashMap cooldown = new Long2LongOpenHashMap();
 
    public static void onTick(Minecraft mc) {
-      if (mc.player != null && mc.level != null) {
-         AddonConfig cfg = AddonConfig.INSTANCE;
-         if (!cfg.softBlockNuker) {
-            reset();
-         } else {
-            LocalPlayer p = mc.player;
-            if (cfg.softNukerAllowMidAir || p.onGround()) {
-               int skipPct = cfg.skipChancePercent;
-               if (skipPct <= 0 || ThreadLocalRandom.current().nextInt(100) >= skipPct) {
-                  int budget = cfg.nukesPerTick;
-                  List<SoftBlockNuker.Cand> picks = acquireBatch(mc, p, budget, cfg.randomTarget);
-                  if (!picks.isEmpty()) {
-                     long nowMs = System.currentTimeMillis();
+      var cfg = AddonConfig.INSTANCE;
+      if (!cfg.softBlockNuker || mc.player == null || mc.level == null) {
+         reset();
+         return;
+      }
+      LocalPlayer player = mc.player;
+      if (!cfg.softNukerAllowMidAir && !player.onGround()) return;
 
-                     for (SoftBlockNuker.Cand c : picks) {
-                        BlockPos pos = c.pos();
-                        long next = cooldown.getOrDefault(pos.asLong(), 0L);
-                        if (nowMs >= next) {
-                           Direction f = cfg.playerFacingFace ? pickPlayerFacingFace(p, pos) : pickNearestFace(p, pos);
-                           p.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK, pos, f, MiningSequence.next()));
-                           cooldown.put(pos.asLong(), nowMs + cfg.softNukerCooldownMs);
-                           SwingAccess.swingMainHand(p);
-                        }
-                     }
-                  }
-               }
-            }
-         }
+      long now = System.currentTimeMillis();
+      for (Cand candidate : acquireBatch(mc, player, cfg.nukesPerTick)) {
+         BlockPos pos = candidate.pos();
+         if (now < cooldown.getOrDefault(pos.asLong(), 0L)) continue;
+         Direction face = cfg.playerFacingFace ? pickPlayerFacingFace(player, pos) : pickNearestFace(player, pos);
+         player.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK, pos, face, MiningSequence.next()));
+         if (cfg.softNukerCooldownMs > 0) cooldown.put(pos.asLong(), now + cfg.softNukerCooldownMs);
+         SwingAccess.swingMainHand(player);
       }
    }
 
@@ -107,7 +95,7 @@ public final class SoftBlockNuker {
       }
    }
 
-   private static List<SoftBlockNuker.Cand> acquireBatch(Minecraft mc, LocalPlayer p, int maxN, boolean random) {
+   private static List<SoftBlockNuker.Cand> acquireBatch(Minecraft mc, LocalPlayer p, int maxN) {
       List<SoftBlockNuker.Cand> out = new ArrayList<>();
       if (maxN <= 0) {
          return out;
@@ -131,7 +119,7 @@ public final class SoftBlockNuker {
          }
 
          refilled = true;
-         refill(mc, p, random);
+         refill(mc, p);
          if (cache.isEmpty()) {
             break;
          }
@@ -150,17 +138,17 @@ public final class SoftBlockNuker {
       double reach = AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius);
       var cfg = AddonConfig.INSTANCE;
       return isTargetBlock(mc.level.getBlockState(pos)) && distSq(p, pos) <= reach * reach
-         && (CrystalMiner.allowsObstructed(mc, cfg) && !cfg.lineOfSightCheck || hasLineOfSight(mc, p, pos));
+         && (cfg.miningAllowObstructedTargets || hasLineOfSight(mc, p, pos));
    }
 
-   private static void refill(Minecraft mc, LocalPlayer p, boolean random) {
+   private static void refill(Minecraft mc, LocalPlayer p) {
       cache.clear();
       cacheIdx = 0;
       BlockPos pp = p.blockPosition();
       long nowMs = System.currentTimeMillis();
       long cd = AddonConfig.INSTANCE.softNukerCooldownMs;
       var cfg = AddonConfig.INSTANCE;
-      boolean losCheck = !CrystalMiner.allowsObstructed(mc, cfg) || cfg.lineOfSightCheck;
+      boolean losCheck = !cfg.miningAllowObstructedTargets;
       double reach = AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius);
       int radius = (int)Math.ceil(reach);
 
@@ -174,11 +162,7 @@ public final class SoftBlockNuker {
          }
       }
 
-      if (random) {
-         Collections.shuffle(cache, ThreadLocalRandom.current());
-      } else {
-         cache.sort((a, b) -> Double.compare(distSq(p, a.pos()), distSq(p, b.pos())));
-      }
+      Collections.shuffle(cache, ThreadLocalRandom.current());
 
       if (cooldown.size() > 4096) {
          cooldown.long2LongEntrySet().removeIf(e -> nowMs >= e.getLongValue());

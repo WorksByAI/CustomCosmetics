@@ -13,7 +13,6 @@ import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
@@ -25,7 +24,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.ClipContext.Fluid;
@@ -163,7 +161,6 @@ public final class CrystalMiner {
    private static final Object2FloatOpenHashMap<CrystalMiner.Group> slackEma = new Object2FloatOpenHashMap();
    private static final EnumSet<CrystalMiner.Group> slackSeen = EnumSet.noneOf(CrystalMiner.Group.class);
    private static boolean gateTool = true;
-   private static String heldName = "";
    private static final long GATE_MSG_INTERVAL_MS = 20000L;
    private static long lastGateMsgMs = 0L;
    private static float visFromYaw = 0.0F;
@@ -333,28 +330,8 @@ public final class CrystalMiner {
       }
    }
 
-   private static boolean holdingTool(LocalPlayer p, AddonConfig cfg) {
-      ItemStack stack = p.getMainHandItem();
-      heldName = stack.isEmpty() ? "" : stack.getHoverName().getString();
-      if (!cfg.crystalRequireTool) {
-         return true;
-      }
-
-      if (stack.isEmpty()) {
-         return false;
-      }
-
-      String display = heldName.toLowerCase(Locale.ROOT);
-      String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().toLowerCase(Locale.ROOT);
-
-      for (String raw : cfg.nukeToolKeywords.split(",")) {
-         String k = raw.trim().toLowerCase(Locale.ROOT);
-         if (!k.isEmpty() && (display.contains(k) || id.contains(k))) {
-            return true;
-         }
-      }
-
-      return false;
+   private static boolean holdingTool(LocalPlayer player, AddonConfig cfg) {
+      return !cfg.crystalRequireTool || PowderNuker.isMiningTool(player.getMainHandItem());
    }
 
    private static void abortTarget() {
@@ -388,7 +365,6 @@ public final class CrystalMiner {
          reset();
       } else if (!active()) {
          gateTool = true;
-         heldName = "";
          reset();
       } else {
          pollConfirm(mc, cfg, System.currentTimeMillis());
@@ -473,7 +449,7 @@ public final class CrystalMiner {
                double reach = taskRadius(cfg, taskOf(targetProf.group()));
                var hit = miningHit(mc, p, cfg, target, reach, p.getYRot(), p.getXRot());
                if (!hits(hit, target)) {
-                  if (!turning || !allowsObstructed(mc, cfg) && !canSee(mc, p, target)) abortTarget();
+                  if (!turning || !cfg.miningAllowObstructedTargets && !canSee(mc, p, target)) abortTarget();
                   return;
                }
                if (turning && viewSmoothingActive()
@@ -569,7 +545,7 @@ public final class CrystalMiner {
       int r = (int)Math.ceil(radius);
       double radiusSq = radius * radius;
       long now = System.currentTimeMillis();
-      boolean unobstructedOnly = !allowsObstructed(mc, cfg);
+      boolean unobstructedOnly = !cfg.miningAllowObstructedTargets;
       BlockHitResult aimed = unobstructedOnly ? lookHit(mc, p, radius, yaw, pitch) : null;
       int scanned = 0;
 
@@ -626,7 +602,7 @@ public final class CrystalMiner {
 
    private static BlockHitResult miningHit(Minecraft client, LocalPlayer player, AddonConfig cfg, BlockPos target,
                                           double reach, float yaw, float pitch) {
-      if (allowsObstructed(client, cfg)) {
+      if (cfg.miningAllowObstructedTargets) {
          Vec3 eye = player.getEyePosition();
          Vec3 end = eye.add(Vec3.directionFromRotation(pitch, yaw).scale(reach));
          return client.level.getBlockState(target).getShape(client.level, target).clip(eye, end, target);
@@ -638,10 +614,6 @@ public final class CrystalMiner {
       Vec3 eye = player.getEyePosition();
       Vec3 end = eye.add(Vec3.directionFromRotation(pitch, yaw).scale(reach));
       return client.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, Fluid.NONE, player));
-   }
-
-   static boolean allowsObstructed(Minecraft client, AddonConfig cfg) {
-      return cfg.miningAllowObstructedTargets && client.hasSingleplayerServer();
    }
 
    private static boolean hits(BlockHitResult hit, BlockPos target) {

@@ -46,9 +46,6 @@ final class PowderChests {
     private static int lastSent = -MENU_WINDOW_TICKS - 1;
     private static BlockPos awaitingMenu;
     private static ChestMenu ownedMenu;
-    private static int closeAt;
-    private static BlockPos delayedChest;
-    private static int readyAt;
 
     private PowderChests() {}
 
@@ -77,7 +74,6 @@ final class PowderChests {
     }
 
     static void pause() {
-        delayedChest = null;
         awaitingMenu = null;
         ownedMenu = null;
         lastSent = tick - MENU_WINDOW_TICKS - 1;
@@ -107,7 +103,7 @@ final class PowderChests {
 
         if (ClientUiAccess.screen(client) instanceof AbstractContainerScreen && client.player.containerMenu instanceof ChestMenu menu) {
             observeMenu(menu);
-            if (cfg.chestAutoClose && ownedMenu == menu && tick >= closeAt) {
+            if (ownedMenu == menu) {
                 ClientUiAccess.screen(client).onClose();
                 ownedMenu = null;
                 lastSent = tick - MENU_WINDOW_TICKS - 1;
@@ -121,7 +117,6 @@ final class PowderChests {
         }
         if (!canLoot(client, cfg) || client.gameMode == null || client.player.isSpectator()
             || (cfg.chestRequireNoScreen && ClientUiAccess.screen(client) != null)) {
-            delayedChest = null;
             return false;
         }
 
@@ -137,21 +132,9 @@ final class PowderChests {
         BlockHitResult aimed = aimedChest(player, eye, cfg);
         BlockHitResult target = findTarget(player, eye, aimed, cfg);
         if (target == null) {
-            delayedChest = null;
             return false;
         }
         BlockPos pos = target.getBlockPos().immutable();
-        if (!pos.equals(delayedChest)) {
-            delayedChest = pos;
-            int min = Math.clamp(cfg.chestMinDelay, 0, 10);
-            int max = Math.clamp(cfg.chestMaxDelay, min, 10);
-            readyAt = tick + min + level.getRandom().nextInt(max - min + 1);
-        }
-        if (tick < readyAt) {
-            return false;
-        }
-
-        delayedChest = null;
         boolean directlyAimed = target == aimed;
         int count = retryCount(attempts.get(pos), eye, directlyAimed);
         attempts.put(pos, new Attempt(count + 1, tick, false, eye, directlyAimed));
@@ -320,7 +303,6 @@ final class PowderChests {
             return;
         }
         ownedMenu = menu;
-        closeAt = tick + Math.max(0, AddonConfig.INSTANCE.chestCloseDelay);
         if (awaitingMenu != null) {
             confirm(awaitingMenu);
             awaitingMenu = null;
