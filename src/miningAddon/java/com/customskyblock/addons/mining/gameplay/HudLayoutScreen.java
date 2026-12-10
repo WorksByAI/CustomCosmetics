@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
+import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import java.util.ArrayList;
 import java.util.List;
@@ -105,11 +106,11 @@ public class HudLayoutScreen extends Screen {
       boolean hotRadar = this.drag == 1 || this.drag == 0 && inside(mouseX, mouseY, this.rx, this.ry, this.radarBox);
       boolean hotStats = this.drag == 2 || this.drag == 0 && inside(mouseX, mouseY, this.sx, this.sy, this.statsBox);
       boolean hotNotify = this.drag == 3 || this.drag == 0 && inside(mouseX, mouseY, this.nx, this.ny, this.notifyBox);
-      boolean hotNav = this.drag == 4 || this.drag == 0 && inside(mouseX, mouseY, this.navBox[0], this.navBox[1], this.navBox);
+      boolean hotNav = this.drag == 4 || this.drag == 0 && this.overNavigation(mouseX, mouseY);
       this.outline(g, this.rx, this.ry, this.radarBox, hotRadar);
       this.outline(g, this.sx, this.sy, this.statsBox, hotStats);
       this.outline(g, this.nx, this.ny, this.notifyBox, hotNotify);
-      this.outline(g, this.navBox[0], this.navBox[1], this.navBox, hotNav);
+      this.outline(g, this.navBox[0], this.navBox[1], this.navBox[2], this.navBox[3], hotNav);
       if (hotRadar) {
          this.tag(g, this.rx, this.ry, Lang.s("玩家雷达", "Player Radar"));
       }
@@ -162,7 +163,15 @@ public class HudLayoutScreen extends Screen {
    }
 
    private void outline(GuiGraphicsExtractor g, int x, int y, int[] size, boolean hot) {
-      g.outline(x - 1, y - 1, size[0] + 2, size[1] + 2, hot ? -13227 : 1090519039);
+      this.outline(g, x, y, size[0], size[1], hot);
+   }
+
+   private void outline(GuiGraphicsExtractor g, int x, int y, int width, int height, boolean hot) {
+      g.outline(x - 1, y - 1, width + 2, height + 2, hot ? EDGE_HOT : EDGE_IDLE);
+   }
+
+   private boolean overNavigation(double x, double y) {
+      return x >= navBox[0] && x < navBox[0] + navBox[2] && y >= navBox[1] && y < navBox[1] + navBox[3];
    }
 
    private void tag(GuiGraphicsExtractor g, int x, int y, String label) {
@@ -176,14 +185,14 @@ public class HudLayoutScreen extends Screen {
    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
       if (super.mouseClicked(event, doubleClick)) {
          return true;
-      } else if (event.button() != 0) {
+      } else if (event.button() != ClientInput.MOUSE_LEFT) {
          return false;
       } else {
          double mx = event.x();
          double my = event.y();
          if (ProfitTracker.clickAt(mx, my)) {
             return true;
-         } else if (inside(mx, my, this.navBox[0], this.navBox[1], this.navBox)) {
+         } else if (this.overNavigation(mx, my)) {
             this.drag = 4;
             this.grabX = mx - this.navBox[0];
             this.grabY = my - this.navBox[1];
@@ -210,7 +219,7 @@ public class HudLayoutScreen extends Screen {
    }
 
    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-      if (this.drag == 0) {
+      if (this.drag == 0 || event.button() != ClientInput.MOUSE_LEFT) {
          return super.mouseDragged(event, dx, dy);
       }
 
@@ -234,7 +243,7 @@ public class HudLayoutScreen extends Screen {
    }
 
    public boolean mouseReleased(MouseButtonEvent event) {
-      if (this.drag != 0) {
+      if (this.drag != 0 && event.button() == ClientInput.MOUSE_LEFT) {
          this.drag = 0;
          this.commit();
          return true;
@@ -250,7 +259,7 @@ public class HudLayoutScreen extends Screen {
 
       int step = scrollY > 0.0 ? 5 : -5;
       AddonConfig cfg = AddonConfig.INSTANCE;
-      if (inside(mx, my, this.navBox[0], this.navBox[1], this.navBox)) {
+      if (this.overNavigation(mx, my)) {
          cfg.structNavScalePercent = clamp(cfg.structNavScalePercent + step, 50, 200);
       } else if (inside(mx, my, this.nx, this.ny, this.notifyBox)) {
          cfg.notifyScalePercent = clamp(cfg.notifyScalePercent + step, 50, 200);

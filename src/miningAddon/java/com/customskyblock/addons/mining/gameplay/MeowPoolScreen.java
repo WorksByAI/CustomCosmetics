@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
+import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import java.util.ArrayList;
 import java.util.List;
@@ -191,7 +192,7 @@ public class MeowPoolScreen extends Screen {
    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
       if (super.mouseClicked(event, doubleClick)) {
          return true;
-      } else if (event.button() != 0) {
+      } else if (event.button() != ClientInput.MOUSE_LEFT) {
          return false;
       } else {
          int i = this.rowAt(event.y());
@@ -220,7 +221,7 @@ public class MeowPoolScreen extends Screen {
    }
 
    public boolean keyPressed(KeyEvent event) {
-      if (event.key() == 257) {
+      if (event.key() == ClientInput.ENTER || event.key() == ClientInput.NUMPAD_ENTER) {
          this.commitInput();
          return true;
       } else {
