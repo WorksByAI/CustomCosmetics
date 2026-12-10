@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/build-client.yml'
       - 'src/**'
+      - '!src/miningAddon/**'
       - 'gradle/**'
       - 'gradlew*'
       - '*.gradle'
