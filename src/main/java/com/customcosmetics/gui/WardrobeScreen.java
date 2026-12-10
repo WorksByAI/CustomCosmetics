@@ -67,7 +67,10 @@ public final class WardrobeScreen extends ThemedScreen {
         field.setResponder(value->{boolean valid=value.matches("#[0-9a-fA-F]{6}");field.invalid(!valid);if(valid){int c=Integer.parseInt(value.substring(1),16);update(p->accent?p.accent(c):p.color(c));}});widgets.add(addWidget(field));
     }
     private void slider(int x,int y,int w,String title,double value,double min,double max,double step,java.util.function.DoubleConsumer setter){
-        widgets.add(addWidget(new PinkUi.Slider(x,y,w,title,value,min,max,step,setter)));
+        var controls = PinkUi.sliderInput(font, x, y, w, title, value, min, max, step,
+            number -> String.format(Locale.ROOT, "%.2f", number), setter);
+        widgets.add(addWidget(controls.slider()));
+        widgets.add(addWidget(controls.field()));
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt){
         ClickGuiChrome.drawPanel(g,x,y,w,h,11);

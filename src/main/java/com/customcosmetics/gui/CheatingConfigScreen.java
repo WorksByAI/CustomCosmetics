@@ -202,15 +202,15 @@ public final class CheatingConfigScreen extends ThemedScreen implements com.cust
             }).rowWidth(columnWidth));
         fontToggle.setTooltip(Tooltip.create(UiText.component("Use the font selected in QOL → Fonts. Turn off to use the game font.")));
         y += Math.max(20, row);
-        addRenderableWidget(new PinkUi.Slider(x, y, columnWidth, "Scale", ConfigManager.enabledModulesScale, .2, 5, .1, value -> {
+        addStyleSlider(x, y, columnWidth, "Scale", ConfigManager.enabledModulesScale, .2, 5, .1, "%.1f", value -> {
             ConfigManager.enabledModulesScale = (float) value;
             ConfigManager.requestSave();
-        }).showValue(value -> String.format(Locale.ROOT, "%.1f×", value)));
+        });
         y += 30;
-        addRenderableWidget(new PinkUi.Slider(x, y, columnWidth, "Line Spacing", ConfigManager.enabledModulesSpacing, 0, 12, 1, value -> {
+        addStyleSlider(x, y, columnWidth, "Line Spacing (px)", ConfigManager.enabledModulesSpacing, 0, 12, 1, "%.0f", value -> {
             ConfigManager.enabledModulesSpacing = (int) value;
             ConfigManager.requestSave();
-        }).showValue(value -> (int) value + " px"));
+        });
         y += 30;
         int shadowWidth = (columnWidth - 6) * 2 / 5;
         addRenderableWidget(new PinkUi.Action(x, y, shadowWidth, buttonHeight, "Shadow", false, () -> {
@@ -253,11 +253,20 @@ public final class CheatingConfigScreen extends ThemedScreen implements com.cust
             ConfigManager.requestSave();
         });
         y += 32 + paletteHeight + labelHeight;
-        addRenderableWidget(new PinkUi.Slider(x, y, columnWidth, "Background Opacity",
-            ConfigManager.enabledModulesBackgroundColor >>> 24, 0, 255, 1, value -> {
-                ConfigManager.enabledModulesBackgroundColor = (int) value << 24 | (ConfigManager.enabledModulesBackgroundColor & 0xFFFFFF);
+        addStyleSlider(x, y, columnWidth, "Background Opacity (%)",
+            Math.round((ConfigManager.enabledModulesBackgroundColor >>> 24) * 100 / 255.0), 0, 100, 1, "%.0f", value -> {
+                int alpha = (int)Math.round(value * 255 / 100);
+                ConfigManager.enabledModulesBackgroundColor = alpha << 24 | (ConfigManager.enabledModulesBackgroundColor & 0xFFFFFF);
                 ConfigManager.requestSave();
-            }).showValue(value -> Math.round(value * 100 / 255) + "%"));
+            });
+    }
+
+    private void addStyleSlider(int x, int y, int width, String label, double value, double min, double max, double step,
+                                String format, java.util.function.DoubleConsumer setValue) {
+        var controls = PinkUi.sliderInput(font, x, y, width, label, value, min, max, step,
+            number -> String.format(Locale.ROOT, format, number), setValue);
+        addRenderableWidget(controls.slider());
+        addRenderableWidget(controls.field());
     }
 
     private void addColorControl(int x, int y, int width, int paletteHeight, int fieldWidth, int labelHeight,

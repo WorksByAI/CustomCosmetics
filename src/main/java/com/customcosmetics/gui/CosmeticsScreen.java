@@ -1760,10 +1760,12 @@ public final class CosmeticsScreen extends ThemedScreen {
             value -> { ConfigManager.nickTweaksChromaStatic = value; changed(); rebuildWidgets(); });
         if (ConfigManager.nickTweaksChromaStatic) {
             indexOption("Start Hue", "Starting color of the static rainbow.", rowY);
-            add(new PinkUi.Slider(contentX + 6, row(35), contentWidth - 12, "Start Hue",
-                ConfigManager.nickTweaksChromaStartHue, 0, 1, 1.0 / 360,
-                value -> { ConfigManager.nickTweaksChromaStartHue = value; changed(); })
-                .hueBand().showValue(value -> Math.round(value * 360) + "°"));
+            var controls = PinkUi.sliderInput(font, contentX + 6, row(35), contentWidth - 12, "Start Hue (°)",
+                ConfigManager.nickTweaksChromaStartHue * 360, 0, 360, 1,
+                value -> Long.toString(Math.round(value)),
+                value -> { ConfigManager.nickTweaksChromaStartHue = value / 360; changed(); });
+            add(controls.slider().hueBand());
+            add(controls.field());
         }
         sliderGrid(List.of(
             new NumericSetting("Lightness", () -> ConfigManager.nickTweaksChromaLightness, 0.2, 1, 0.05, 0.8, v -> ConfigManager.nickTweaksChromaLightness = v),

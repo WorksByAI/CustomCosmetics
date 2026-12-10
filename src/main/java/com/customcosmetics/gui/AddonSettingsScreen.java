@@ -95,50 +95,33 @@ public final class AddonSettingsScreen extends ThemedScreen {
                 widget = new Toggle(x,y,label,() -> toggle.value,() -> update(toggle,!toggle.value)).rowWidth(available);
                 available -= 38;
             }
-            case INTEGER, LONG -> {
-                if (entry.min < 0 || entry.max > 100_000) {
+            case INTEGER, LONG, DECIMAL_TENTHS -> {
+                boolean decimal = entry.kind == AddonSettings.Kind.DECIMAL_TENTHS;
+                if (!decimal && (entry.min < 0 || entry.max > 100_000)) {
                     widget = field(right-valueWidth,y,valueWidth,label,entry.text().getString(),text -> {
                         try {
-                            long value=Long.parseLong(text);
-                            if (value>=entry.min && value<=entry.max) updateNumber(entry,value);
+                            long value = Long.parseLong(text);
+                            if (value >= entry.min && value <= entry.max) updateNumber(entry,value);
                         } catch (NumberFormatException ignored) { }
                     });
                     available -= valueWidth + 6;
                 } else {
-                    widget = new Slider(x,y,available,label,((Number)entry.value).longValue(),entry.min,entry.max,1,
-                        value -> updateNumber(entry,Math.round(value))).showValue(value -> entry.text().getString());
+                    double unit = decimal ? 0.1 : 1.0;
+                    var controls = sliderInput(font, x, y, available, label, ((Number)entry.value).doubleValue(),
+                        entry.min * unit, entry.max * unit, unit, decimal ? AddonSettingsScreen::decimalText
+                            : value -> Long.toString(Math.round(value)), value -> {
+                            if (decimal) update((AddonSettings.Entry<Double>)entry, Math.round(value * 10) / 10.0);
+                            else updateNumber(entry, Math.round(value));
+                        });
+                    var input = controls.field();
+                    if (decimal) input.setFilter(text -> text.matches("[0-9]{0,2}([.,][0-9]?)?"));
+                    else input.setFilter(text -> text.matches("[0-9]*"));
+                    addWidget(input);
+                    rows.add(new Row(y + 5, input.getX(), input.getWidth(), 21, "", input));
+                    widget = controls.slider().showValue(value -> entry.text().getString());
                     label = "";
                     rowHeight = 34;
                 }
-            }
-            case DECIMAL_TENTHS -> {
-                var decimal = (AddonSettings.Entry<Double>) entry;
-                double min = entry.min / 10.0, max = entry.max / 10.0;
-                int fieldWidth = Math.min(58, available / 3);
-                int fieldX = right - fieldWidth;
-                var input = new Field(font, fieldX, y + 5, fieldWidth, label, 21);
-                input.setMaxLength(4);
-                input.setFilter(text -> text.matches("[0-9]{0,2}([.,][0-9]?)?"));
-                input.setValue(decimalText(decimal.value));
-                var slider = new Slider(x, y, available - fieldWidth - 8, label, decimal.value, min, max, 0.1, actual -> {
-                    double rounded = Math.round(actual * 10) / 10.0;
-                    if (rounded != decimal.value) update(decimal, rounded);
-                    if (!input.isFocused()) input.setValue(decimalText(rounded));
-                }).showValue(AddonSettingsScreen::decimalText);
-                input.setResponder(text -> {
-                    try {
-                        double value = Double.parseDouble(text.replace(',', '.'));
-                        if (value >= min && value <= max && value != decimal.value) {
-                            update(decimal, value);
-                            slider.setActual(value);
-                        }
-                    } catch (NumberFormatException ignored) { }
-                });
-                addWidget(input);
-                rows.add(new Row(y + 5, fieldX, fieldWidth, 21, "", input));
-                widget = slider;
-                label = "";
-                rowHeight = 34;
             }
             case TEXT -> {
                 var text = (AddonSettings.Entry<String>)entry;

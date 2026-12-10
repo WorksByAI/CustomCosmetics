@@ -216,6 +216,36 @@ public final class PinkUi {
         }
     }
 
+    public record SliderInput(Slider slider, Field field) {}
+
+    public static SliderInput sliderInput(Font font, int x, int y, int width, String label, double value,
+                                          double min, double max, double step, DoubleFunction<String> format,
+                                          DoubleConsumer setter) {
+        int fieldWidth = Math.clamp(width / 4, 24, 60);
+        var field = new Field(font, x + width - fieldWidth, y + 5, fieldWidth, label, 21);
+        field.setMaxLength(20);
+        var slider = new Slider(x, y, width - fieldWidth - 7, label, value, min, max, step, next -> {
+            setter.accept(next);
+            if (!field.isFocused()) {
+                field.setValue(format.apply(next));
+                field.invalid(false);
+            }
+        });
+        field.setValue(format.apply(slider.actual()));
+        field.setResponder(text -> {
+            if (!field.isFocused()) return;
+            try {
+                double next = Double.parseDouble(text.replace(',', '.'));
+                boolean valid = Double.isFinite(next) && next >= min && next <= max;
+                field.invalid(!valid);
+                if (valid) slider.setActual(next);
+            } catch (NumberFormatException error) {
+                field.invalid(true);
+            }
+        });
+        return new SliderInput(slider, field);
+    }
+
     public static final class Slider extends AbstractSliderButton {
         private final String label,displayLabel;
         private final double min, max, step;
