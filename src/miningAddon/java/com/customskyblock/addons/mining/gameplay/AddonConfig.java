@@ -62,7 +62,6 @@ public class AddonConfig {
 
    public double softNukerRadius = 4.0;
 
-   public boolean enableFeature = true;
    public boolean powderNuker = false;
    public boolean powderAutoWalk = false;
    public boolean powderAutoRecover = false;

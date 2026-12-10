@@ -29,12 +29,6 @@ final class AddonConfigScreen {
          var client = Minecraft.getInstance();
          ClientUiAccess.setScreen(client,new com.customcosmetics.gui.HudLayoutEditor(ClientUiAccess.screen(client),true));
       }));
-      general.addEntry(
-         eb.startBooleanToggle(Component.literal(Lang.s("启用功能", "Enable features")), cfg.enableFeature)
-            .setDefaultValue(true)
-            .setSaveConsumer(value -> cfg.enableFeature = value)
-
-      );
       Category keybinds = eb.category(Component.literal(Lang.s("快捷键", "Keybinds")));
       keybinds.addEntry(
          eb.startTextDescription(

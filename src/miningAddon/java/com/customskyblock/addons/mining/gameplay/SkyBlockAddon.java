@@ -72,17 +72,18 @@ public class SkyBlockAddon implements CheatingAddon {
       var other = com.customcosmetics.features.gameplay.GameplayModule.Category.OTHER;
       var render = com.customcosmetics.features.gameplay.GameplayModule.Category.RENDER;
       return List.of(
-         new ModuleStatus("Powder Nuker", other, () -> cfg.enableFeature && cfg.powderNuker),
-         new ModuleStatus("Powder Auto Chest", other, () -> cfg.enableFeature && cfg.powderNuker && cfg.powderOpenChest),
-         new ModuleStatus("Soft Block Nuker", other, () -> cfg.enableFeature && cfg.softBlockNuker),
-         new ModuleStatus("Dwarven Miner", other, () -> cfg.enableFeature && cfg.dwarvenMiner),
-         new ModuleStatus("Gem Miner", other, () -> cfg.enableFeature && cfg.gemMiner),
-         new ModuleStatus("Ore Miner", other, () -> cfg.enableFeature && cfg.oreMiner),
-         new ModuleStatus("Metal Miner", other, () -> cfg.enableFeature && cfg.metalMiner),
+         new ModuleStatus("Powder Nuker", other, () -> cfg.powderNuker),
+         new ModuleStatus("Powder Auto Chest", other, () -> cfg.powderNuker && cfg.powderOpenChest),
+         new ModuleStatus("Soft Block Nuker", other, () -> cfg.softBlockNuker),
+         new ModuleStatus("Dwarven Miner", other, () -> cfg.dwarvenMiner),
+         new ModuleStatus("Gem Miner", other, () -> cfg.gemMiner),
+         new ModuleStatus("Ore Miner", other, () -> cfg.oreMiner),
+         new ModuleStatus("Metal Miner", other, () -> cfg.metalMiner),
          new ModuleStatus("Auto Fish", other, () -> cfg.autoFish),
          new ModuleStatus("Xray", render, () -> cfg.xray),
          new ModuleStatus("Chest ESP", render, () -> cfg.chestEsp),
-         new ModuleStatus("Player Radar", render, () -> cfg.playerRadar));
+         new ModuleStatus("Player Radar", render, () -> cfg.playerRadar),
+         new ModuleStatus("Region HUD", render, () -> cfg.regionHud));
    }
 
    @Override public void init() {

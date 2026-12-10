@@ -45,8 +45,8 @@ public final class AutoFish {
          return;
       }
 
-      FishingHook hook = ownHook(client, player);
-      if (hook == null) {
+      FishingHook hook = player.fishing;
+      if (hook == null || !hook.isAlive()) {
          pendingReel = null;
          reeledHook = null;
          if (!cfg.autoFishCast) {
@@ -74,12 +74,6 @@ public final class AutoFish {
          reeledHook = hook;
          useRod(client, player);
       }
-   }
-
-   private static FishingHook ownHook(Minecraft client, LocalPlayer player) {
-      var hooks = client.level.getEntitiesOfClass(FishingHook.class, player.getBoundingBox().inflate(48),
-         hook -> hook.isAlive() && hook.getPlayerOwner() == player);
-      return hooks.isEmpty() ? null : hooks.getFirst();
    }
 
    private static void resetWait() {
