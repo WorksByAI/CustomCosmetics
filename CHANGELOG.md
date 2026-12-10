@@ -16,6 +16,7 @@
 - new feat: Add numeric input fields to settings sliders.
 - new feat: Replace head textures for all copies of a SkyBlock item by item ID.
 - bug fix: Keep addon HUDs visible in chat, inventory and mod settings.
+- bug fix: Use the HUD Editor for Player Radar positioning and default its scale to 100%.
 - bug fix: Style the Player Radar settings hint with the active theme.
 - bug fix: Require the mining crosshair to hit the selected block before digging.
 - bug fix: Remove the mining statistics HUD and its tool warning overlay.

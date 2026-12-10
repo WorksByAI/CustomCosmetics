@@ -1222,46 +1222,9 @@ final class AddonConfigScreen {
 
       );
       radar.add(
-         eb.startIntSlider(Component.literal(Lang.s("屏幕 X", "Screen X")), cfg.radarOffsetX, 0, 600)
-            .setDefaultValue(238)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                        "清单左边距（GUI 像素，从屏幕左上角算起）。被别的界面挡住时调大它", "Left offset in GUI pixels from the top-left corner. Increase it if something covers the list"
-                     )
-                  )
-               }
-            )
-            .setTextGetter(value -> Component.literal(value + Lang.s(" 像素", " px")))
-            .setSaveConsumer(value -> cfg.radarOffsetX = value)
-
-      );
-      radar.add(
-         eb.startIntSlider(Component.literal(Lang.s("屏幕 Y", "Screen Y")), cfg.radarOffsetY, 0, 600)
-            .setDefaultValue(199)
-            .setTooltip(
-               new Component[]{Component.literal(Lang.s("清单上边距（GUI 像素）。往下调能避开左上角的信息条", "Top offset in GUI pixels. Lower it to clear the top-left info bars"))}
-            )
-            .setTextGetter(value -> Component.literal(value + Lang.s(" 像素", " px")))
-            .setSaveConsumer(value -> cfg.radarOffsetY = value)
-
-      );
-      radar.add(
-         eb.startIntSlider(Component.literal(Lang.s("整体缩放", "Overall scale")), cfg.radarScalePercent, 50, 200)
-            .setDefaultValue(88)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "整个清单的缩放（文字和背景一起缩）。100 = 原尺寸，调小更省画面。",
-                           "Scales the whole list (text and backdrop together). 100 = original; smaller takes less screen."
-                        )
-                        + Lang.s("位置不受影响 —— 改缩放不会挪动左上角坐标", "Position is unaffected - scaling never moves the top-left anchor")
-                  )
-               }
-            )
-            .setTextGetter(value -> Component.literal(value + " %"))
+         eb.startIntSlider(Lang.t("缩放", "Scale"), cfg.radarScalePercent, 50, 200)
+            .setDefaultValue(AddonConfig.DEFAULT_RADAR_SCALE_PERCENT)
+            .setTextGetter(value -> Component.literal(value + "%"))
             .setSaveConsumer(value -> cfg.radarScalePercent = value)
 
       );

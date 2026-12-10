@@ -47,7 +47,7 @@ final class AddonHud implements HudEditTarget {
 
    @Override public void reset() {
       place(radar ? 238 : 8, radar ? 199 : 60);
-      if (radar) AddonConfig.INSTANCE.radarScalePercent = 88;
+      if (radar) AddonConfig.INSTANCE.radarScalePercent = AddonConfig.DEFAULT_RADAR_SCALE_PERCENT;
       else AddonConfig.INSTANCE.statsScalePercent = 100;
    }
 

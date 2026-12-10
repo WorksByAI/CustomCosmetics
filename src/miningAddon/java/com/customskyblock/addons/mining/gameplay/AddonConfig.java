@@ -103,7 +103,8 @@ public class AddonConfig {
    public int radarMaxEntries = 10;
    public int radarOffsetX = 238;
    public int radarOffsetY = 199;
-   public int radarScalePercent = 88;
+   static final int DEFAULT_RADAR_SCALE_PERCENT = 100;
+   public int radarScalePercent = DEFAULT_RADAR_SCALE_PERCENT;
    public boolean radarBackground = true;
    public int radarBackgroundOpacity = 63;
    public boolean radarHideNpc = true;
