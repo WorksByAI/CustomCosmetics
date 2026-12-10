@@ -11,6 +11,8 @@ on:
       - 'gradlew*'
       - '*.gradle'
       - 'gradle.properties'
+      - 'README.md'
+      - 'CHANGELOG.md'
   workflow_dispatch:
 
 permissions:

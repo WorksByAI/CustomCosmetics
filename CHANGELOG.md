@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.4.4
 
 - new feat: Add a separate Gameplay Addon and show the Addons tab when installed.
 - new feat: Configure optional addons in the native Cheating UI and save their settings in addon.json.
