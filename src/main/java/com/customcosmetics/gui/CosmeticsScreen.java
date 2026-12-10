@@ -8,6 +8,8 @@ import com.customcosmetics.features.hud.HudLayout;
 import com.customcosmetics.features.hud.ItemCooldown;
 import com.customcosmetics.features.hud.ProfitTracker;
 import com.customcosmetics.features.hud.PurseDisplay;
+import com.customcosmetics.features.motionblur.BlurSettings;
+import com.customcosmetics.features.motionblur.MotionBlurPort;
 import com.customcosmetics.features.nickname.NickHider;
 import com.customcosmetics.features.nickname.SkyBlockLevel;
 import com.customcosmetics.features.nickname.SkyBlockLevelAppearance;
@@ -270,7 +272,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         return switch (page) {
             case MAIN, SEARCH, EXPERIMENTAL, ACCESSORIES, VANILLA_FIX -> false;
             case FREECAM -> com.customcosmetics.features.map.Freecam.available();
-            case MOTION_BLUR -> com.customcosmetics.features.motionblur.MotionBlurPort.integrated();
+            case MOTION_BLUR -> MotionBlurPort.integrated();
             case PACK_DISABLER -> HypixelPackDisabler.available();
             default -> true;
         };
@@ -373,7 +375,7 @@ public final class CosmeticsScreen extends ThemedScreen {
                 resetKeys("key.customcosmetics.snaplook");
             }
             case MOTION_BLUR -> {
-                com.customcosmetics.features.motionblur.MotionBlurPort.resetSettings();
+                MotionBlurPort.resetSettings();
                 resetKeys("Toggle Motion Blur");
             }
             case PLAYER_SPIN -> ConfigManager.resetSettings("spinHead*", "spinBody*");
@@ -2168,28 +2170,28 @@ public final class CosmeticsScreen extends ThemedScreen {
                 com.customcosmetics.features.gameplay.NaturalMotionBlurIntegration.open(this)), true);
             return;
         }
-        if (!com.customcosmetics.features.motionblur.MotionBlurPort.integrated()) {
+        if (!MotionBlurPort.integrated()) {
             paragraph("Motion Blur requires the game's built-in renderer.", MUTED);
             return;
         }
-        var blur = com.customcosmetics.features.motionblur.MotionBlurPort.getConfig();
-        toggleRow("Motion Blur", "", () -> blur.enabled, value -> blur.enabled = value, false);
-        toggleRow("Refresh Rate Scaling", "", () -> blur.refreshRateScaling, value -> blur.refreshRateScaling = value, false);
-        var algorithms = com.customcosmetics.features.motionblur.BlurSettings.BlurAlgorithm.values();
+        var blur = MotionBlurPort.getConfig();
+        toggleRow("Motion Blur", "", () -> blur.enabled, value -> MotionBlurPort.updateSettings(settings -> settings.enabled = value), false);
+        toggleRow("Refresh Rate Scaling", "", () -> blur.refreshRateScaling, value -> MotionBlurPort.updateSettings(settings -> settings.refreshRateScaling = value), false);
+        var algorithms = BlurSettings.BlurAlgorithm.values();
         fullButton("Blur Algorithm: " + blur.blurAlgorithm.label, () -> {
-            blur.blurAlgorithm = algorithms[(blur.blurAlgorithm.ordinal() + 1) % algorithms.length];
+            MotionBlurPort.updateSettings(settings -> settings.blurAlgorithm = algorithms[(settings.blurAlgorithm.ordinal() + 1) % algorithms.length]);
             rebuildWidgets();
         }, false);
-        toggleRow("Weighted Sampling", "", () -> blur.blurProfile == com.customcosmetics.features.motionblur.BlurSettings.BlurProfile.WEIGHTED,
-            value -> blur.blurProfile = value ? com.customcosmetics.features.motionblur.BlurSettings.BlurProfile.WEIGHTED
-                : com.customcosmetics.features.motionblur.BlurSettings.BlurProfile.UNIFORM, false);
+        toggleRow("Weighted Sampling", "", () -> blur.blurProfile == BlurSettings.BlurProfile.WEIGHTED,
+            value -> MotionBlurPort.updateSettings(settings -> settings.blurProfile = value ? BlurSettings.BlurProfile.WEIGHTED
+                : BlurSettings.BlurProfile.UNIFORM), false);
         sliderGrid(List.of(new NumericSetting("Blur Strength", () -> blur.motionBlurStrength, 0, 2, .01, 1,
-            value -> blur.motionBlurStrength = (float) value, "")), 1, true, false);
-        toggleRow("Enable OBS Spout Output", "Windows only. Add a Spout2 Capture source in OBS.", () -> blur.recordingOverlayEnabled,
+            value -> MotionBlurPort.updateSettings(settings -> settings.motionBlurStrength = (float) value), "")), 1, true, false);
+        toggleRow("Enable OBS Spout Output", "Windows only. Enable for this game session and add a Spout2 Capture source in OBS.", () -> blur.recordingOverlayEnabled,
             value -> blur.recordingOverlayEnabled = value, false);
         sliderGrid(List.of(new NumericSetting("Recording FPS Target", () -> blur.recordingOverlayTargetFPS, 24, 240, 1, 60,
-            value -> blur.recordingOverlayTargetFPS = (int) value, "")), 1, true, false);
-        fullButton("Save Motion Blur Settings", com.customcosmetics.features.motionblur.MotionBlurPort::save, true);
+            value -> MotionBlurPort.updateSettings(settings -> settings.recordingOverlayTargetFPS = (int) value), "")), 1, true, false);
+        fullButton("Save Motion Blur Settings", MotionBlurPort::save, true);
     }
 
     private void playerSpin() {
@@ -2925,6 +2927,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     @Override public boolean isPauseScreen() { return false; }
     @Override public void removed() {
         SESSION.remember(page.name(), scroll);
+        MotionBlurPort.flushPendingSave();
         ConfigManager.saveConfig();
         if (gameFontCoverageEdited && ConfigManager.useFontInGame && !ConfigManager.uiFontPath.isBlank()) {
             ClientUiAccess.chat(minecraft).rescaleChat();

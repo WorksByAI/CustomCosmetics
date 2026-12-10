@@ -27,6 +27,29 @@ class BlurSettingsFileTest {
         assertEquals(original, Files.readString(foreign));
     }
 
+    @Test void roundTripsIntegratedControlsAndRestartsWithSpoutOff() throws Exception {
+        Path own = config.resolve("customcosmetics");
+        var settings = new BlurSettings();
+        settings.enabled = true;
+        settings.refreshRateScaling = false;
+        settings.motionBlurStrength = 1.4f;
+        settings.blurAlgorithm = BlurSettings.BlurAlgorithm.HYBRID_BLENDING;
+        settings.blurProfile = BlurSettings.BlurProfile.WEIGHTED;
+        settings.recordingOverlayEnabled = true;
+        settings.recordingOverlayTargetFPS = 144;
+        BlurSettingsFile.save(own, settings);
+
+        var loaded = BlurSettingsFile.load(own);
+        assertTrue(loaded.enabled);
+        assertFalse(loaded.refreshRateScaling);
+        assertEquals(1.4f, loaded.motionBlurStrength);
+        assertEquals(BlurSettings.BlurAlgorithm.HYBRID_BLENDING, loaded.blurAlgorithm);
+        assertEquals(BlurSettings.BlurProfile.WEIGHTED, loaded.blurProfile);
+        assertFalse(loaded.recordingOverlayEnabled);
+        assertEquals(144, loaded.recordingOverlayTargetFPS);
+        assertFalse(Files.exists(config.resolve("naturalmotionblur.json")));
+    }
+
     @Test void readsLegacyCsbFieldsWithoutCreatingAnUpstreamFile() throws Exception {
         Path own = Files.createDirectory(config.resolve("customcosmetics"));
         Files.writeString(own.resolve("config.json"), """

@@ -9,8 +9,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.loader.api.FabricLoader;
@@ -20,10 +22,20 @@ public final class MotionBlurPort {
     private static final FabricLoader LOADER = FabricLoader.getInstance();
     private static final Path CONFIG_DIR = CosmeticsConfigDir.getCosmeticsConfigDir();
     private static BlurSettings config = new BlurSettings();
+    private static long saveAt;
 
     private MotionBlurPort() {}
 
     public static BlurSettings getConfig() { return config; }
+
+    public static void updateSettings(Consumer<BlurSettings> update) {
+        update.accept(config);
+        saveAt = System.currentTimeMillis() + 750;
+    }
+
+    public static void flushPendingSave() {
+        if (saveAt != 0) save();
+    }
 
     public static void resetSettings() {
         config = new BlurSettings();
@@ -41,7 +53,9 @@ public final class MotionBlurPort {
         IntegratedClientPorts.launch("motionblur", "NaturalMotionBlurMod");
         var key = KeyMappingHelper.registerKeyMapping(new KeyMapping("Toggle Motion Blur",
             InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MISC));
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> flushPendingSave());
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            if (saveAt != 0 && System.currentTimeMillis() >= saveAt) save();
             while (key.consumeClick()) {
                 config.enabled = !config.enabled;
                 save();
@@ -74,7 +88,9 @@ public final class MotionBlurPort {
     public static void save() {
         try {
             BlurSettingsFile.save(CONFIG_DIR, config);
+            saveAt = 0;
         } catch (IOException failure) {
+            saveAt = System.currentTimeMillis() + 30_000;
             CustomCosmeticsClient.LOGGER.warn("Could not save motion blur settings", failure);
         }
     }

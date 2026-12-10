@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- bug fix: Automatically save integrated Motion Blur settings.
+
 ## 3.4.3
 
 - new feat: Announce Glacite Mineshaft IDs and corpse counts in party chat.
