@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Properties;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -103,18 +101,6 @@ public class AddonConfig {
    public int chestEspRadius = 32;
    public boolean chestEspThroughWall = true;
    public boolean chestEspFill = false;
-   public boolean corpseEsp = false;
-   public int corpseRadius = 48;
-   public boolean corpseEspThroughWall = true;
-   public boolean corpseEspFill = true;
-   public boolean corpseEspText = true;
-   public boolean playerNametag = false;
-   public int nametagRadius = 119;
-   public int nametagScalePercent = 153;
-   public boolean nametagHideNpc = true;
-   public boolean nametagShowHealth = false;
-   public boolean nametagShowDistance = true;
-   public boolean nametagBackground = true;
    public boolean playerRadar = false;
    public int radarRadius = 50;
    public int radarMaxEntries = 10;
@@ -187,56 +173,9 @@ public class AddonConfig {
    public boolean xrayShowMetal = false;
    public boolean xrayHideGrayClay = true;
    public boolean regionHud = false;
-   public boolean structScan = false;
-   public boolean structNotify = true;
-   public boolean structNav = true;
-   public boolean structNavUnfound = true;
-   public boolean structNavAnywhere = false;
-   public int structNavScalePercent = 100;
-   public int structNavOffsetX = -6;
-   public int structNavOffsetY = 6;
-   public int structScanRangeChunks = 12;
-   public int structChunksPerTick = 6;
-   public int structMarkScalePercent = 200;
-   public boolean structFairy = true;
-   public int structFairyMinBlocks = 12;
-   public boolean structGoblinKing = true;
-   public boolean autoReel = false;
-   public int reelScanRadius = 15;
-   public int reelMinDelay = 1;
-   public int reelMaxDelay = 5;
-   public int reelCooldown = 20;
    public boolean autoFish = false;
    public int autoFishDelayMin = 2;
    public int autoFishDelayMax = 7;
-   public boolean autoClicker = false;
-   public int clickMinCps = 11;
-   public int clickMaxCps = 13;
-   public boolean autoRightClicker = false;
-   public int rightClickMinCps = 12;
-   public int rightClickMaxCps = 14;
-   public boolean meowEnabled = false;
-   public int meowMinSeconds = 5;
-   public int meowMaxSeconds = 15;
-   public ChatChannel meowChannel = ChatChannel.PARTY;
-   public List<String> meowPool = defaultMeowPool();
-   public String meowWords = "";
-   public boolean profitTracker = false;
-   public boolean profitOnlyInCh = true;
-   public long profitPartValue = 0L;
-   public boolean profitPrices = true;
-   public int profitPriceMinutes = 5;
-   public boolean gardenMenu = false;
-   public String gardenPlotNames = "";
-   public boolean gardenOnlyInGarden = true;
-   public boolean gardenPestHighlight = true;
-   public boolean gardenCloseOnClick = true;
-   public int gardenOffsetX = 0;
-   public int gardenOffsetY = 0;
-
-   public static List<String> defaultMeowPool() {
-      return new ArrayList<>(List.of("meow", "miaow", "miaou", "mew", "miau", "mrow", "meaw", "nyaa", "nyan", "nyah", "myaa", "purr", "trill", "hiss", "yowl"));
-   }
 
    public void applyMigrations() {
       this.applyMigrations(false);
@@ -244,29 +183,6 @@ public class AddonConfig {
 
    public boolean applyMigrations(boolean dryRun) {
       boolean changed = false;
-      if (this.meowWords != null && !this.meowWords.isBlank()) {
-         if (!dryRun) {
-            if (this.meowPool == null) {
-               this.meowPool = new ArrayList<>();
-            }
-
-            for (String raw : this.meowWords.split(",")) {
-               String w = raw.trim();
-               if (!w.isEmpty() && !this.meowPool.contains(w)) {
-                  this.meowPool.add(w);
-               }
-            }
-
-            this.meowWords = "";
-         }
-
-         changed = true;
-      }
-
-      if (this.meowPool == null && !dryRun) {
-         this.meowPool = new ArrayList<>();
-      }
-
       if (this.configVersion < 1) {
          if (!dryRun) {
             boolean was = this.crystalMiner;
@@ -299,7 +215,6 @@ public class AddonConfig {
 
       if (this.configVersion < 5) {
          if (!dryRun) {
-            this.gardenMenu = false;
             this.configVersion = 5;
          }
 
@@ -308,8 +223,6 @@ public class AddonConfig {
 
       if (this.configVersion < 6) {
          if (!dryRun) {
-            this.profitTracker = false;
-            this.profitPrices = true;
             this.configVersion = 6;
          }
 

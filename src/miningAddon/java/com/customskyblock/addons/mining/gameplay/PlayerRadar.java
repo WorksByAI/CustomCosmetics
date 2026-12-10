@@ -143,7 +143,7 @@ public final class PlayerRadar {
       for (AbstractClientPlayer player : client.level.players()) {
          String name = player.getGameProfile().name();
          if (player != client.player && !player.isRemoved() && player.isAlive() && player.distanceToSqr(client.player) <= radiusSq
-            && name != null && !name.isEmpty() && (!hideNpc || !PlayerNametag.isNpc(connection, player))) {
+            && name != null && !name.isEmpty() && (!hideNpc || !isNpc(connection, player))) {
             result.add(player);
          }
       }
@@ -177,4 +177,14 @@ public final class PlayerRadar {
 
    private record Row(String name, double dist, double dy) {
    }
+   private static boolean isNpc(net.minecraft.client.multiplayer.ClientPacketListener conn, AbstractClientPlayer p) {
+      if (conn == null) {
+         return false;
+      }
+
+      var id = p.getUUID();
+      var info = conn.getPlayerInfo(id);
+      return info == null ? true : id.version() != 4;
+   }
+
 }

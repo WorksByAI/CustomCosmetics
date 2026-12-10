@@ -125,6 +125,7 @@ public final class GameplayFeatures {
     }
 
     public static void init() {
+        PlayerNametags.migrate();
         CheatingAddons.init();
         com.customcosmetics.gui.GameplayHudTargets.init();
         AutoClick.init();
@@ -155,6 +156,7 @@ public final class GameplayFeatures {
         });
         LevelRenderEvents.COLLECT_SUBMITS.register(Trajectories::render);
         LevelRenderEvents.COLLECT_SUBMITS.register(CorpseHighlight::render);
+        LevelRenderEvents.COLLECT_SUBMITS.register(PlayerNametags::render);
         LevelRenderEvents.COLLECT_SUBMITS.register(EntityHighlights::render);
         LevelRenderEvents.COLLECT_SUBMITS.register(CrystalHollowsScanner::render);
         LevelRenderEvents.COLLECT_SUBMITS.register(FloorSevenDevices::renderSimon);
@@ -176,6 +178,7 @@ public final class GameplayFeatures {
     }
 
     public static void tick(Minecraft client) {
+        PlayerNametags.tick(client);
         if (level != client.level) {
             level = client.level;
             phase = -1;

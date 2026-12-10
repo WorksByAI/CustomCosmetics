@@ -119,13 +119,8 @@ public final class NotifyHud {
       add("软方块 Nuker", "Soft Block Nuker", () -> AddonConfig.INSTANCE.softBlockNuker);
       add("Xray 透视", "Xray", () -> AddonConfig.INSTANCE.xray);
       add("箱子透视", "Chest ESP", () -> AddonConfig.INSTANCE.chestEsp);
-      add("尸体透视", "Corpse ESP", () -> AddonConfig.INSTANCE.corpseEsp);
-      add("玩家名牌", "Player Nametag", () -> AddonConfig.INSTANCE.playerNametag);
       add("玩家雷达", "Player Radar", () -> AddonConfig.INSTANCE.playerRadar);
-      add("长按左键", "Hold Left Click", HoldLeftClick::isEnabled);
-      add("自动收杆(lasso)", "Auto Reel", () -> AddonConfig.INSTANCE.autoReel);
       add("自动钓鱼", "Auto Fish", () -> AddonConfig.INSTANCE.autoFish);
-      add("随机猫叫", "Random Meow", () -> AddonConfig.INSTANCE.meowEnabled);
    }
 
    private static final class Entry {

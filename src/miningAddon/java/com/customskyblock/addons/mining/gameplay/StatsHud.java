@@ -16,7 +16,6 @@ public final class StatsHud {
    private static final int PAD = 3;
    private static final int LINE_GAP = 1;
    private static final int BG = -1610612736;
-   private static int buttonLine = -1;
    public static boolean PREVIEW_PLACEHOLDER = false;
 
    private StatsHud() {
@@ -39,10 +38,6 @@ public final class StatsHud {
    }
 
    public static int[] drawAt(GuiGraphicsExtractor g, int offX, int offY, float s, boolean bg) {
-      return drawAt(g, offX, offY, s, bg, -1, -1);
-   }
-
-   public static int[] drawAt(GuiGraphicsExtractor g, int offX, int offY, float s, boolean bg, int mouseX, int mouseY) {
       List<String> lines = lines();
       if (lines.isEmpty()) {
          return new int[]{0, 0};
@@ -68,11 +63,7 @@ public final class StatsHud {
       int y = 3;
 
       for (int i = 0; i < lines.size(); i++) {
-         if (i == buttonLine) {
-            ProfitTracker.drawButtonLine(g, font, 3, y, offX, offY, s, mouseX, mouseY);
-         } else {
-            g.text(font, lines.get(i), 3, y, -1, true);
-         }
+         g.text(font, lines.get(i), 3, y, -1, true);
 
          y += lineH;
       }
@@ -98,10 +89,6 @@ public final class StatsHud {
          }
       }
 
-      int profitStart = out.size();
-      List<String> profit = ProfitTracker.hudLines();
-      out.addAll(profit);
-      buttonLine = profit.size() > 5 ? profitStart + 5 : -1;
       String region = Region.hudLine();
       if (region != null) {
          out.add(region);

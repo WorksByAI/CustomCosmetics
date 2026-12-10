@@ -25,6 +25,7 @@ class MiningAddonTest {
                     .get("customcosmetics:edition").getAsString();
                 boolean cheating = "cheating".equals(edition);
                 assertEquals(cheating,client.getEntry(interfacePath) != null);
+                assertEquals(cheating,client.getEntry("com/customcosmetics/features/gameplay/PlayerNametags.class") != null);
                 assertEquals(cheating,client.getEntry("com/customcosmetics/gui/AddonSettingsScreen.class") != null);
             }
         }
@@ -44,8 +45,12 @@ class MiningAddonTest {
             assertFalse(mod.getAsJsonObject("depends").has("cloth-config"));
             assertNotNull(addon.getEntry("csb-gameplay-addon.mixins.json"));
             assertNotNull(addon.getEntry("assets/csb_nearby_mining/skyblock-swords.txt"));
-            for (String type : new String[]{"SkyBlockAddon", "PowderAutoWalk", "CrystalMiner", "AutoFish", "Xray", "ProfitTracker"}) {
+            for (String type : new String[]{"SkyBlockAddon", "PowderAutoWalk", "CrystalMiner", "AutoFish", "Xray"}) {
                 assertNotNull(addon.getEntry(gameplayPath + type + ".class"));
+            }
+            for (String removed : new String[]{"ProfitTracker", "StructureScan", "PlayerNametag", "CorpseEsp", "AutoReel",
+                    "RandomMeow", "AutoClicker", "AutoRightClicker", "HoldLeftClick", "PlotMenu"}) {
+                assertNull(addon.getEntry(gameplayPath + removed + ".class"));
             }
             assertNull(addon.getEntry(interfacePath));
         }

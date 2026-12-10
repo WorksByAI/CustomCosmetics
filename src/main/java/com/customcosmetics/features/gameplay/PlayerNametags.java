@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package com.customcosmetics.features.gameplay;
+
+import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.config.CosmeticsConfigDir;
+import com.customcosmetics.features.party.SharingNametag;
+import com.customcosmetics.utils.NickRenderUtils;
+import com.google.gson.Gson;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.network.chat.Component;
+import org.slf4j.LoggerFactory;
+
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.HashSet;
+
+public final class PlayerNametags {
+    private record Legacy(Boolean playerNametag, Integer nametagRadius, Integer nametagScalePercent,
+                          Boolean nametagHideNpc, Boolean nametagShowHealth, Boolean nametagShowDistance,
+                          Boolean nametagBackground) {}
+    private static final int MAX_PLAYERS = 64;
+    private static final List<AbstractClientPlayer> nearby = new ArrayList<>();
+    private static final Set<Integer> ids = new HashSet<>();
+    private static ClientLevel level;
+
+    private PlayerNametags() {}
+
+    static void migrate() {
+        if (ConfigManager.playerNametagMigrated) return;
+        var path = CosmeticsConfigDir.getCosmeticsConfigDir().resolve("addon.json");
+        if (!Files.isRegularFile(path)) return;
+        try (var reader = Files.newBufferedReader(path)) {
+            var old = new Gson().fromJson(reader,Legacy.class);
+            if (old == null || old.playerNametag() == null) return;
+            if (old.nametagRadius()!=null) ConfigManager.playerNametagRange = Math.clamp(old.nametagRadius(),16,256);
+            if (old.nametagScalePercent()!=null) ConfigManager.playerNametagScale = Math.clamp(old.nametagScalePercent(),50,600);
+            if (old.nametagHideNpc()!=null) ConfigManager.playerNametagHideNpc = old.nametagHideNpc();
+            if (old.nametagShowHealth()!=null) ConfigManager.playerNametagHealth = old.nametagShowHealth();
+            if (old.nametagShowDistance()!=null) ConfigManager.playerNametagDistance = old.nametagShowDistance();
+            if (old.nametagBackground()!=null) ConfigManager.playerNametagBackground = old.nametagBackground();
+            if (old.playerNametag()) {
+                var modules = new HashSet<>(ConfigManager.gameplayModules);
+                modules.add(GameplayModule.PLAYER_NAMETAG.name());
+                ConfigManager.gameplayModules = Set.copyOf(modules);
+            }
+            ConfigManager.playerNametagMigrated = true;
+            ConfigManager.requestSave();
+        } catch (java.io.IOException | RuntimeException error) {
+            LoggerFactory.getLogger("CustomSkyBlock/PlayerNametags").debug("Could not migrate addon nametag settings",error);
+        }
+    }
+
+    static void tick(Minecraft client) {
+        nearby.clear();
+        ids.clear();
+        level = client.level;
+        if (!GameplayModule.PLAYER_NAMETAG.enabled() || client.player == null || level == null) return;
+        var player = client.player;
+        int range = Math.clamp(ConfigManager.playerNametagRange,16,256);
+        double rangeSq = (double)range * range;
+        var connection = client.getConnection();
+        for (var candidate : level.players()) {
+            if (candidate == player || candidate.isRemoved() || !candidate.isAlive()
+                || candidate.isInvisibleTo(player) || GameplayFeatures.hidePlayer(candidate)
+                || candidate.distanceToSqr(player) > rangeSq || candidate.getGameProfile().name().isBlank()) continue;
+            if (ConfigManager.playerNametagHideNpc && connection != null
+                && (connection.getPlayerInfo(candidate.getUUID()) == null
+                    || !client.hasSingleplayerServer() && candidate.getUUID().version() != 4)) continue;
+            nearby.add(candidate);
+        }
+        if (nearby.size()>MAX_PLAYERS) {
+            nearby.sort(Comparator.comparingDouble(candidate -> candidate.distanceToSqr(player)));
+            nearby.subList(MAX_PLAYERS,nearby.size()).clear();
+        }
+        for (var candidate : nearby) ids.add(candidate.getId());
+    }
+
+    public static boolean replaces(ClientLevel world, int entityId) {
+        return world==level && ids.contains(entityId)
+            && GameplayModule.PLAYER_NAMETAG.enabled();
+    }
+
+    static void render(LevelRenderContext context) {
+        var client = Minecraft.getInstance();
+        if (nearby.isEmpty() || client.level != level || client.player == null
+            || !GameplayModule.PLAYER_NAMETAG.enabled()) return;
+        var camera = context.levelState().cameraRenderState;
+        var font = client.font;
+        var queue = context.submitNodeCollector();
+        float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        boolean vanilla = ConfigManager.playerNametagVanillaStyle;
+        int alpha = Math.clamp(ConfigManager.playerNametagBackgroundOpacity,0,100)*255/100;
+        int background = ConfigManager.playerNametagBackground ?
+            (alpha<<24) | (ConfigManager.playerNametagBackgroundColor & 0xFFFFFF) : 0;
+        for (var player : nearby) {
+            if (player.isRemoved() || !player.isAlive()) continue;
+            double distance = player.distanceTo(client.player);
+            String account = player.getGameProfile().name();
+            var name = vanilla ? SharingNametag.label(client,player.getUUID(),account) : Component.literal(account);
+            var label = name.copy();
+            if (ConfigManager.playerNametagHealth) {
+                label.append(Component.literal(String.format(Locale.ROOT," [%.1f HP]",player.getHealth())).withStyle(ChatFormatting.GREEN));
+            }
+            if (ConfigManager.playerNametagDistance) {
+                label.append(Component.literal("  "+Math.round(distance)+"m").withStyle(ChatFormatting.AQUA));
+            }
+            var replaced = NickRenderUtils.handleFormattedText(label);
+            var text = replaced instanceof Component component ? component : label;
+            var relative = player.getPosition(partial).add(0,player.getBbHeight()+.5,0).subtract(camera.pos);
+            double length = relative.length();
+            double limit = Math.max(8,camera.depthFar*.5);
+            float scale = .025f * Math.clamp(ConfigManager.playerNametagScale,50,600)/100 * (1+(float)distance/100);
+            if (length>limit) {
+                relative = relative.scale(limit/length);
+                scale *= (float)(limit/length);
+            }
+            var pose = new PoseStack();
+            pose.translate(relative.x,relative.y,relative.z);
+            pose.mulPose(new org.joml.Matrix4f().rotation(camera.orientation));
+            pose.scale(scale,-scale,scale);
+            queue.submitText(pose,-font.width(text)/2f,0,text.getVisualOrderText(),ConfigManager.playerNametagShadow,
+                Font.DisplayMode.SEE_THROUGH,0xF000F0,0xFFFFFFFF,background,0);
+        }
+    }
+}

@@ -1,4 +1,13 @@
 {
+  "customcosmetics.ui.player_nametag": "玩家名牌",
+  "customcosmetics.ui.vanilla_style_nametag": "原版样式名牌",
+  "customcosmetics.ui.player_nametag_range": "名牌范围（格）",
+  "customcosmetics.ui.player_nametag_scale": "名牌大小（%）",
+  "customcosmetics.ui.player_nametag_background": "名牌背景",
+  "customcosmetics.ui.player_nametag_background_color": "名牌背景颜色",
+  "customcosmetics.ui.player_nametag_background_opacity": "名牌背景不透明度（%）",
+  "customcosmetics.ui.player_nametag_hide_npcs": "隐藏 NPC",
+  "customcosmetics.ui.player_nametag_show_health": "显示血量",
   "customcosmetics.ui.addons": "扩展插件",
   "customcosmetics.ui.nearby_mining": "附近采矿",
   "customcosmetics.ui.nearby_mining_enable": "启用附近采矿",

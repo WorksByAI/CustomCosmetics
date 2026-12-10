@@ -260,12 +260,7 @@ public final class PowderNuker {
       long now = System.currentTimeMillis();
       if (now - lastGateMsgMs >= 20000L) {
          lastGateMsgMs = now;
-         String held = heldName.isEmpty() ? Lang.s("(空手)", "(empty hand)") : heldName;
-         String body = Lang.s(
-            "§c手持物不符 §8· §7手上是 §f" + held + " §8· §7需要 Drill / 拳套 / 镐子",
-            "§cno mining tool §8· §7holding §f" + held + " §8· §7need a Drill / Gauntlet / pickaxe"
-         );
-         p.sendSystemMessage(Component.literal("§8[csb] §7Powder Nuker — " + body));
+         p.sendSystemMessage(Component.literal("[csb addon] Holding Wrong Item!"));
       }
    }
 

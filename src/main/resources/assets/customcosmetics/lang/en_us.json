@@ -1,4 +1,13 @@
 {
+  "customcosmetics.ui.player_nametag": "Player Nametag",
+  "customcosmetics.ui.vanilla_style_nametag": "Vanilla Style Nametag",
+  "customcosmetics.ui.player_nametag_range": "Nametag Range (blocks)",
+  "customcosmetics.ui.player_nametag_scale": "Nametag Scale (%)",
+  "customcosmetics.ui.player_nametag_background": "Nametag Background",
+  "customcosmetics.ui.player_nametag_background_color": "Nametag Background Color",
+  "customcosmetics.ui.player_nametag_background_opacity": "Nametag Background Opacity (%)",
+  "customcosmetics.ui.player_nametag_hide_npcs": "Hide NPCs",
+  "customcosmetics.ui.player_nametag_show_health": "Show Health",
   "customcosmetics.ui.addons": "Addons",
   "customcosmetics.ui.nearby_mining": "Nearby Mining",
   "customcosmetics.ui.nearby_mining_enable": "Enable Nearby Mining",

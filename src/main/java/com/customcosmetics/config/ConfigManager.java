@@ -271,6 +271,10 @@ public final class ConfigManager {
     public static int lapisCorpseColor = 0x306BFF, tungstenCorpseColor = 0xAAAAAA,
         umberCorpseColor = 0xB56222, vanguardCorpseColor = 0xF224B8;
     public static boolean lapisCorpse = true, tungstenCorpse = true, umberCorpse = true, vanguardCorpse = true;
+    public static int playerNametagRange = 119, playerNametagScale = 153;
+    public static int playerNametagBackgroundColor, playerNametagBackgroundOpacity = 69;
+    public static boolean playerNametagHideNpc = true, playerNametagHealth, playerNametagDistance = true,
+        playerNametagBackground = true, playerNametagShadow = true, playerNametagVanillaStyle, playerNametagMigrated;
     public static boolean corpseOutline = true, corpseFill = true, corpseCube, corpseDepth, corpseTracer = true;
     public static boolean corpseName = true, corpseDistance = true, corpseHideClaimed = true;
     public static double corpseLineWidth = 2;

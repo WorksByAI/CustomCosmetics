@@ -215,7 +215,7 @@ public final class CheatingScreen extends ThemedScreen {
         }
 
         @Override public void extractRenderState(GuiGraphicsExtractor graphics,int x,int y,float delta) {
-            outline(graphics,layout.x(),layout.y(),layout.width(),layout.height(),5,BORDER,PANEL);
+            ClickGuiChrome.drawPanel(graphics,layout.x(),layout.y(),layout.width(),layout.height(),5);
             UiFonts.drawTitle(graphics,getTitle().getString(),layout.x()+14,layout.y()+18,TEXT,layout.width()-64);
             graphics.nextStratum();
             for (var label : optionLabels) {
@@ -516,6 +516,18 @@ public final class CheatingScreen extends ThemedScreen {
                 option("Run in Menus", () -> ConfigManager.doorInMenus, v -> ConfigManager.doorInMenus = v);
                 slider("Retry Delay (ms)", ConfigManager.doorRetryMs, 100, 2000, 50, v -> ConfigManager.doorRetryMs = (int) v);
             }
+            case PLAYER_NAMETAG -> {
+                option("Vanilla Style Nametag", () -> ConfigManager.playerNametagVanillaStyle, v -> ConfigManager.playerNametagVanillaStyle = v);
+                slider("Nametag Range (blocks)", ConfigManager.playerNametagRange, 16, 256, 1, v -> ConfigManager.playerNametagRange = (int)v);
+                slider("Nametag Scale (%)", ConfigManager.playerNametagScale, 50, 600, 1, v -> ConfigManager.playerNametagScale = (int)v);
+                option("Hide NPCs", () -> ConfigManager.playerNametagHideNpc, v -> ConfigManager.playerNametagHideNpc = v);
+                option("Show Health", () -> ConfigManager.playerNametagHealth, v -> ConfigManager.playerNametagHealth = v);
+                option("Show Distance", () -> ConfigManager.playerNametagDistance, v -> ConfigManager.playerNametagDistance = v);
+                option("Nametag Background", () -> ConfigManager.playerNametagBackground, v -> ConfigManager.playerNametagBackground = v);
+                color("Nametag Background Color", ConfigManager.playerNametagBackgroundColor, v -> ConfigManager.playerNametagBackgroundColor = v);
+                slider("Nametag Background Opacity (%)", ConfigManager.playerNametagBackgroundOpacity, 0, 100, 1, v -> ConfigManager.playerNametagBackgroundOpacity = (int)v);
+                option("Text Shadow", () -> ConfigManager.playerNametagShadow, v -> ConfigManager.playerNametagShadow = v);
+            }
             case CORPSE_ESP -> {
                 option("Show Outline", () -> ConfigManager.corpseOutline, v -> ConfigManager.corpseOutline = v);
                 option("Show Fill", () -> ConfigManager.corpseFill, v -> ConfigManager.corpseFill = v);
@@ -602,6 +614,9 @@ public final class CheatingScreen extends ThemedScreen {
                 case SIMON_SAYS -> ConfigManager.resetSettings("simon*");
                 case HIDE_PLAYERS -> ConfigManager.resetSettings("hideAllPlayers", "hidePlayers*", "hideNearbyPlayersRadius");
                 case TRAJECTORIES -> ConfigManager.resetSettings("trajectory*");
+                case PLAYER_NAMETAG -> ConfigManager.resetSettings("playerNametagRange", "playerNametagScale",
+                    "playerNametagHideNpc", "playerNametagHealth", "playerNametagDistance", "playerNametagBackground*",
+                    "playerNametagShadow", "playerNametagVanillaStyle");
                 case CORPSE_ESP -> ConfigManager.resetSettings("corpse*", "lapisCorpse*", "tungstenCorpse*", "umberCorpse*", "vanguardCorpse*");
                 case PEST_ESP -> ConfigManager.resetSettings("pestEsp*");
                 case SAFARI_ESP -> ConfigManager.resetSettings("safari*");

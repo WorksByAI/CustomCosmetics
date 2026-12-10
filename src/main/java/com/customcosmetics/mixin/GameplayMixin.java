@@ -17,6 +17,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 public final class GameplayMixin {
+    @Mixin(net.minecraft.client.renderer.entity.EntityRenderer.class)
+    public static class PlayerNametagDisplay {
+        @Inject(method = "submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;I)V",
+            at = @At("HEAD"), cancellable = true)
+        private void csb$skipReplacedNametag(net.minecraft.client.renderer.entity.state.EntityRenderState state,
+            com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector,
+            net.minecraft.client.renderer.state.level.CameraRenderState camera, int line, CallbackInfo callback) {
+            var client = Minecraft.getInstance();
+            if (client.level == null || !(state instanceof com.customcosmetics.render.EntityIdentity identity)) return;
+            if (com.customcosmetics.features.gameplay.PlayerNametags.replaces(client.level,identity.customcosmetics$getEntityId())) {
+                callback.cancel();
+            }
+        }
+    }
+
     @Mixin(LocalPlayer.class)
     public static class PlayerPicking {
         @org.spongepowered.asm.mixin.injection.ModifyArg(method = "pick", index = 4, at = @At(value = "INVOKE", target =

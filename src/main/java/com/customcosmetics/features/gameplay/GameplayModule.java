@@ -30,6 +30,7 @@ public enum GameplayModule {
     SIMON_SAYS("Simon Says", Category.DUNGEON),
     HIDE_PLAYERS("Hide Nearby Players", Category.RENDER),
     TRAJECTORIES("Trajectories", Category.RENDER),
+    PLAYER_NAMETAG("Player Nametag", Category.RENDER),
     CORPSE_ESP("Corpse ESP", Category.RENDER),
     PEST_ESP("Pest ESP", Category.RENDER),
     SAFARI_ESP("Safari ESP", Category.RENDER),

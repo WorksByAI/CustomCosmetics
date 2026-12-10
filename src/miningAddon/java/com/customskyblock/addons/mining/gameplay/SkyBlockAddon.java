@@ -4,7 +4,6 @@ package com.customskyblock.addons.mining.gameplay;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.customcosmetics.features.gameplay.AddonSettings;
 import com.customskyblock.addons.mining.NearbyMining;
@@ -36,12 +35,7 @@ public class SkyBlockAddon implements CheatingAddon {
    public static KeyMapping openConfigKey;
    public static KeyMapping toggleChestKey;
    public static KeyMapping toggleChestEspKey;
-   public static KeyMapping corpseEspKey;
-   public static KeyMapping toggleNametagKey;
    public static KeyMapping toggleRadarKey;
-   public static KeyMapping autoClickerKey;
-   public static KeyMapping autoRightClickerKey;
-   public static KeyMapping toggleHoldLeftKey;
    public static KeyMapping toggleNukerKey;
    public static KeyMapping toggleSoftNukerKey;
    public static KeyMapping dwarvenMinerKey;
@@ -50,10 +44,6 @@ public class SkyBlockAddon implements CheatingAddon {
    public static KeyMapping metalMinerKey;
    public static KeyMapping xrayKey;
    public static KeyMapping hudLayoutKey;
-   public static KeyMapping meowKey;
-   public static KeyMapping meowPoolKey;
-   public static KeyMapping profitPauseKey;
-   public static KeyMapping profitResetKey;
 
    private static KeyMapping registerKey(String id) {
       return KeyMappingHelper.registerKeyMapping(new KeyMapping(id, InputConstants.UNKNOWN.getValue(), CSB_ADDON_CATEGORY));
@@ -71,30 +61,6 @@ public class SkyBlockAddon implements CheatingAddon {
       });
    }
 
-   private static void structScan() {
-      Minecraft mc = Minecraft.getInstance();
-      mc.execute(() -> {
-         LocalPlayer p = mc.player;
-         if (p != null) {
-            for (String l : StructureScan.scanNow(mc)) {
-               p.sendSystemMessage(Component.literal(l));
-            }
-         }
-      });
-   }
-
-   private static void structBarrier(int radius) {
-      Minecraft mc = Minecraft.getInstance();
-      mc.execute(() -> {
-         LocalPlayer p = mc.player;
-         if (p != null) {
-            for (String l : StructureScan.barrierDump(mc, radius)) {
-               p.sendSystemMessage(Component.literal(l));
-            }
-         }
-      });
-   }
-
    @Override public String name() { return "Gameplay Addon"; }
    @Override public List<AddonSettings.Category> categories() { return AddonConfigScreen.categories(nearbyMining); }
    @Override public void saveSettings() { AddonConfig.save(); }
@@ -103,20 +69,11 @@ public class SkyBlockAddon implements CheatingAddon {
       AddonConfig.load();
       nearbyMining.init();
       ChestEsp.register();
-      CorpseEsp.register();
       PowderNuker.register();
-      PlayerNametag.register();
       PlayerRadar.register();
       StatsHud.register();
       NotifyHud.register();
-      ProfitTracker.register();
-      PlotMenu.register();
-      StructureScan.register();
       hudLayoutKey = registerKey("key.csb_nearby_mining.hud_layout");
-      meowKey = registerKey("key.csb_nearby_mining.meow");
-      meowPoolKey = registerKey("key.csb_nearby_mining.meow_pool");
-      profitPauseKey = registerKey("key.csb_nearby_mining.profit_pause");
-      profitResetKey = registerKey("key.csb_nearby_mining.profit_reset");
       toggleSoftNukerKey = registerKey("key.csb_nearby_mining.toggle_soft_nuker");
       dwarvenMinerKey = registerKey("key.csb_nearby_mining.dwarven_miner");
       gemMinerKey = registerKey("key.csb_nearby_mining.gem_miner");
@@ -125,12 +82,7 @@ public class SkyBlockAddon implements CheatingAddon {
       xrayKey = registerKey("key.csb_nearby_mining.xray");
       toggleNukerKey = registerKey("key.csb_nearby_mining.toggle_nuker");
       toggleChestEspKey = registerKey("key.csb_nearby_mining.toggle_chest_esp");
-      corpseEspKey = registerKey("key.csb_nearby_mining.corpse_esp");
-      toggleNametagKey = registerKey("key.csb_nearby_mining.toggle_nametag");
       toggleRadarKey = registerKey("key.csb_nearby_mining.toggle_radar");
-      toggleHoldLeftKey = registerKey("key.csb_nearby_mining.toggle_hold_left");
-      autoRightClickerKey = registerKey("key.csb_nearby_mining.auto_right_clicker");
-      autoClickerKey = registerKey("key.csb_nearby_mining.auto_clicker");
       openConfigKey = registerKey("key.csb_nearby_mining.open_config");
       toggleChestKey = registerKey("key.csb_nearby_mining.toggle_chest");
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
@@ -156,49 +108,20 @@ public class SkyBlockAddon implements CheatingAddon {
             NotifyHud.pulse(Lang.s("箱子透视", "Chest ESP"));
          }
 
-         while (corpseEspKey.consumeClick()) {
-            AddonConfig.INSTANCE.corpseEsp = !AddonConfig.INSTANCE.corpseEsp;
-            NotifyHud.pulse(Lang.s("尸体透视", "Corpse ESP"));
-         }
 
-         while (toggleNametagKey.consumeClick()) {
-            AddonConfig.INSTANCE.playerNametag = !AddonConfig.INSTANCE.playerNametag;
-            NotifyHud.pulse(Lang.s("玩家名牌", "Player Nametag"));
-         }
 
          while (toggleRadarKey.consumeClick()) {
             AddonConfig.INSTANCE.playerRadar = !AddonConfig.INSTANCE.playerRadar;
             NotifyHud.pulse(Lang.s("玩家雷达", "Player Radar"));
          }
 
-         while (profitPauseKey.consumeClick()) {
-            ProfitTracker.toggle();
-            NotifyHud.pulse(Lang.s("零件计时 ", "Profit timer ") + (ProfitTracker.isRunning() ? Lang.s("继续", "resumed") : Lang.s("暂停", "paused")));
-         }
 
-         while (profitResetKey.consumeClick()) {
-            ProfitTracker.reset();
-            NotifyHud.pulse(Lang.s("零件计时 重置", "Profit timer reset"));
-         }
       });
       ClientTickEvents.END_CLIENT_TICK.register(PowderNuker::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(ChestEsp::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register(CorpseEsp::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register(AutoReel::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(AutoFish::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(Xray::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(Region::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> BazaarPrices.onTick());
-      ClientTickEvents.END_CLIENT_TICK.register(ProfitTracker::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register(StructureScan::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register(AutoClicker::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register(AutoRightClicker::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
-         while (toggleHoldLeftKey.consumeClick()) {
-            HoldLeftClick.toggle();
-         }
-      });
-      ClientTickEvents.END_CLIENT_TICK.register(HoldLeftClick::onTick);
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
          while (toggleNukerKey.consumeClick()) {
             AddonConfig.INSTANCE.powderNuker = !AddonConfig.INSTANCE.powderNuker;
@@ -240,27 +163,12 @@ public class SkyBlockAddon implements CheatingAddon {
             NotifyHud.pulse(Lang.s("Xray 透视", "Xray"));
          }
       });
-      ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
-         while (meowKey.consumeClick()) {
-            AddonConfig.INSTANCE.meowEnabled = !AddonConfig.INSTANCE.meowEnabled;
-            RandomMeow.resetTimer();
-            NotifyHud.pulse(Lang.s("随机猫叫", "Random Meow"));
-         }
-      });
-      ClientTickEvents.END_CLIENT_TICK.register(RandomMeow::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
-         while (meowPoolKey.consumeClick()) {
-            if (ClientUiAccess.screen(client) == null) {
-               ClientUiAccess.setScreen(client, new MeowPoolScreen(null));
-            }
-         }
-      });
    }
 
    @Override
    @SuppressWarnings({"rawtypes", "unchecked"})
    public LiteralArgumentBuilder<FabricClientCommandSource> command() {
-      return                (LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)ClientCommands.literal(
+      return                (LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)ClientCommands.literal(
                                              "addons"
                                           )
                                           .executes(context -> {
@@ -309,14 +217,11 @@ public class SkyBlockAddon implements CheatingAddon {
                                                                Component.literal(
                                                                   "§8[csb] §bXray §8· "
                                                                      + Xray.statusLine()
-                                                                     + " §8| §7自动收杆(lasso)：§f"
-                                                                     + (AddonConfig.INSTANCE.autoReel ? "§a开" : "§c关")
                                                                      + " §8| §7自动钓鱼：§f"
                                                                      + (AddonConfig.INSTANCE.autoFish ? "§a开" : "§c关")
                                                                )
                                                             );
                                                             Region.send(p);
-                                                            p.sendSystemMessage(Component.literal("§8[csb] §d结构 §8· " + StructureScan.statusLine()));
                                                          }
                                                       }
                                                    );
@@ -335,132 +240,7 @@ public class SkyBlockAddon implements CheatingAddon {
                                     });
                                     return 1;
                                  })))
-                              .then(
-                                 ((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)ClientCommands.literal(
-                                                      "struct"
-                                                   )
-                                                   .executes(context -> {
-                                                      Minecraft.getInstance().execute(() -> {
-                                                         LocalPlayer p = Minecraft.getInstance().player;
-                                                         if (p != null) {
-                                                            for (String line : StructureScan.diagnose(Minecraft.getInstance())) {
-                                                               p.sendSystemMessage(Component.literal(line));
-                                                            }
-                                                         }
-                                                      });
-                                                      return 1;
-                                                   }))
-                                                .then(ClientCommands.literal("clear").executes(c -> {
-                                                   StructureScan.clear();
-                                                   return 1;
-                                                })))
-                                             .then(
-                                                ClientCommands.literal("here")
-                                                   .then(ClientCommands.argument("name", StringArgumentType.greedyString()).executes(c -> {
-                                                      String name = StringArgumentType.getString(c, "name");
-                                                      Minecraft.getInstance().execute(() -> {
-                                                         StructureScan.markHere(Minecraft.getInstance(), name);
-                                                         LocalPlayer p = Minecraft.getInstance().player;
-                                                         if (p != null) {
-                                                            p.sendSystemMessage(Component.literal("§8[csb] §d结构 §7已手动标记 §f" + name));
-                                                         }
-                                                      });
-                                                      return 1;
-                                                   }))
-                                             ))
-                                          .then(ClientCommands.literal("scan").executes(c -> {
-                                             structScan();
-                                             return 1;
-                                          })))
-                                       .then(ClientCommands.literal("rescan").executes(c -> {
-                                          StructureScan.rescan();
-                                          Minecraft.getInstance().execute(() -> {
-                                             LocalPlayer p = Minecraft.getInstance().player;
-                                             if (p != null) {
-                                                p.sendSystemMessage(Component.literal("§8[csb] §d结构 §7扫描记忆已清空，接下来会重新扫一遍周围的区块。"));
-                                             }
-                                          });
-                                          return 1;
-                                       })))
-                                    .then(((LiteralArgumentBuilder)ClientCommands.literal("barrier").executes(c -> {
-                                       structBarrier(24);
-                                       return 1;
-                                    })).then(ClientCommands.argument("radius", IntegerArgumentType.integer(8, 64)).executes(c -> {
-                                       structBarrier(IntegerArgumentType.getInteger(c, "radius"));
-                                       return 1;
-                                    })))
-                              ))
-                           .then(
-                              ((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)ClientCommands.literal(
-                                                   "profit"
-                                                )
-                                                .executes(context -> {
-                                                   Minecraft.getInstance().execute(() -> {
-                                                      LocalPlayer p = Minecraft.getInstance().player;
-                                                      if (p != null) {
-                                                         for (String l : ProfitTracker.diagnose()) {
-                                                            p.sendSystemMessage(Component.literal(l));
-                                                         }
-                                                      }
-                                                   });
-                                                   return 1;
-                                                }))
-                                             .then(ClientCommands.literal("start").executes(c -> {
-                                                ProfitTracker.start();
-                                                return 1;
-                                             })))
-                                          .then(ClientCommands.literal("pause").executes(c -> {
-                                             ProfitTracker.pause();
-                                             return 1;
-                                          })))
-                                       .then(ClientCommands.literal("reset").executes(c -> {
-                                          ProfitTracker.reset();
-                                          return 1;
-                                       })))
-                                    .then(ClientCommands.literal("chat").executes(context -> {
-                                       Minecraft.getInstance().execute(() -> {
-                                          LocalPlayer p = Minecraft.getInstance().player;
-                                          if (p != null) {
-                                             for (String l : ProfitTracker.chatDump()) {
-                                                p.sendSystemMessage(Component.literal(l));
-                                             }
-                                          }
-                                       });
-                                       return 1;
-                                    })))
-                                 .then(ClientCommands.literal("price").executes(context -> {
-                                    BazaarPrices.forceRefresh();
-                                    Minecraft.getInstance().execute(() -> {
-                                       LocalPlayer p = Minecraft.getInstance().player;
-                                       if (p != null) {
-                                          p.sendSystemMessage(Component.literal("§8[csb] §7已请求 bazaar 价格，几秒后 §f/csb addons profit §7查看"));
-                                       }
-                                    });
-                                    return 1;
-                                 }))
-                           ))
-                        .then(((LiteralArgumentBuilder)ClientCommands.literal("plot").executes(context -> {
-                           Minecraft.getInstance().execute(() -> {
-                              LocalPlayer p = Minecraft.getInstance().player;
-                              if (p != null) {
-                                 for (String line : PlotMenu.diagnose(Minecraft.getInstance())) {
-                                    p.sendSystemMessage(Component.literal(line));
-                                 }
-                              }
-                           });
-                           return 1;
-                        })).then(ClientCommands.literal("tab").executes(c -> {
-                           Minecraft.getInstance().execute(() -> {
-                              LocalPlayer p = Minecraft.getInstance().player;
-                              if (p != null) {
-                                 for (String line : PlotMenu.tabReport()) {
-                                    p.sendSystemMessage(Component.literal(line));
-                                 }
-                              }
-                           });
-                           return 1;
-                        }))))
-                     .then(((LiteralArgumentBuilder)ClientCommands.literal("probe").executes(context -> {
+.then(((LiteralArgumentBuilder)ClientCommands.literal("probe").executes(context -> {
                         probe(16);
                         return 1;
                      })).then(ClientCommands.argument("radius", IntegerArgumentType.integer(4, 32)).executes(context -> {

@@ -13,6 +13,7 @@
     "GameplayMixin$DeviceBlocks",
     "SecretChestMixin",
     "GameplayMixin$HidePlayers",
+    "GameplayMixin$PlayerNametagDisplay",
     "GameplayMixin$PlayerPicking",
     "RenderOptimiserMixin$Arm",
     "RenderOptimiserMixin$Hud",

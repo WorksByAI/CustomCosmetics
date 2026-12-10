@@ -7,7 +7,10 @@
 - new feat: Add powder mining, Crystal Hollows navigation, fishing, Xray, HUDs and other gameplay tools to the optional addon.
 - new feat: Track natural drops and crafted, smelted or forged items separately in Profit Tracker.
 - new feat: Add adjustable turn timing for mining, Auto Walk and nearby defense.
-- bug fix: Restore addon HUD dragging and structure preview hitboxes on 26.3.
+- new feat: Move Player Nametag into Cheating Render with vanilla styling and adjustable background and shadow.
+- bug fix: Remove the retired addon categories, corpse overlay and structure radar.
+- bug fix: Consolidate addon mining settings and follow the configured GUI translucency.
+- bug fix: Restore addon HUD dragging on 26.3.
 - bug fix: Let the server preserve partial mining progress and wait for delayed block confirmations before retrying.
 - bug fix: Exclude items restored after rejected drops from Profit Tracker.
 - bug fix: Group Nearby Mining under Gameplay Addon instead of listing a second addon.
