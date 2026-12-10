@@ -2580,8 +2580,11 @@ public final class CosmeticsScreen extends ThemedScreen {
         String numberFormat = setting.step() == 1 ? "%.0f" : "%.2f";
         Runnable onChange = persist ? this::changed : this::activity;
         number[0]=add(new PinkUi.Field(font,x+width-70,y,48,setting.title()+" value",22));number[0].setMaxLength(7);number[0].setValue(String.format(Locale.ROOT,numberFormat,setting.getter().getAsDouble()));
-        var reset=add(new PinkUi.Action(x+width-18,y+2,18,18,"Reset",false,()->{setting.setter().accept(setting.defaultValue());onChange.run();rebuildWidgets();}).displayAs("↺"));
-        reset.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent("Reset")));
+        add(new PinkUi.Reset(x + width - PinkUi.Reset.SIZE, y + 2, () -> {
+            setting.setter().accept(setting.defaultValue());
+            onChange.run();
+            rebuildWidgets();
+        }));
         var slider=add(new PinkUi.Slider(x,y+1,width,setting.title(),setting.getter().getAsDouble(),setting.min(),setting.max(),setting.step(),value->{setting.setter().accept(value);onChange.run();if(!number[0].isFocused())number[0].setValue(String.format(Locale.ROOT,numberFormat,value));}).labelSpace(stackedLabel ? width : 76));
         number[0].setResponder(value->{activity();if(!number[0].isFocused())return;try{double parsed=Double.parseDouble(value);boolean valid=Double.isFinite(parsed)&&parsed>=setting.min()&&parsed<=setting.max();number[0].invalid(!valid);if(valid)slider.setActual(parsed);}catch(NumberFormatException error){number[0].invalid(true);}});
         slider.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(setting.description().isEmpty()?setting.title():setting.description())));

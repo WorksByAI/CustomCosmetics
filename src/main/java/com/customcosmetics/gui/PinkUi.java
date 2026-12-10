@@ -182,6 +182,34 @@ public final class PinkUi {
         @Override protected void updateWidgetNarration(NarrationElementOutput output) { defaultButtonNarrationText(output); }
     }
 
+    static final class Reset extends Action {
+        static final int SIZE = 18;
+
+        Reset(int x, int y, Runnable reset) {
+            super(x, y, SIZE, SIZE, "Reset", false, reset);
+            displayAs("");
+            setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent("Reset")));
+        }
+
+        @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
+            super.extractWidgetRenderState(g, mx, my, dt);
+            int x = getX() + 4, y = getY() + 4;
+            int color = active ? TEXT : DIM;
+            // Draw the reset arrow independently of the selected UI font.
+            g.fill(x + 4, y, x + 7, y + 1, color);
+            g.fill(x + 7, y + 1, x + 8, y + 2, color);
+            g.fill(x + 8, y + 2, x + 9, y + 7, color);
+            g.fill(x + 7, y + 7, x + 8, y + 8, color);
+            g.fill(x + 4, y + 8, x + 7, y + 9, color);
+            g.fill(x + 3, y + 7, x + 4, y + 8, color);
+            g.fill(x + 2, y + 6, x + 3, y + 7, color);
+            g.fill(x + 2, y + 1, x + 3, y + 5, color);
+            g.fill(x + 3, y + 2, x + 4, y + 5, color);
+            g.fill(x + 4, y + 3, x + 5, y + 5, color);
+            g.fill(x + 5, y + 4, x + 6, y + 5, color);
+        }
+    }
+
     public static final class Toggle extends Action {
         private final BooleanSupplier enabled;
         private final UiMotion position;
