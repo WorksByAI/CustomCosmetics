@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package com.customcosmetics.distribution;
+
+import com.google.gson.JsonParser;
+import net.minecraft.resources.Identifier;
+import org.junit.jupiter.api.Test;
+
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.ZipFile;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class MiningAddonTest {
+    @Test void keepsTheAddonSeparateAndTheHostHookOutOfLegit() throws Exception {
+        String addonPath = System.getProperty("customcosmetics.miningAddonJar");
+        String interfacePath = "com/customcosmetics/features/gameplay/CheatingAddon.class";
+        String minerPath = "com/customskyblock/addons/mining/NearbyMining.class";
+        try (var client = new ZipFile(System.getProperty("customcosmetics.binaryJar"))) {
+            assertNull(client.getEntry(minerPath));
+            assertEquals(addonPath != null,client.getEntry(interfacePath) != null);
+        }
+        if (addonPath == null) return;
+        try (var addon = new ZipFile(addonPath);
+             var metadata = new InputStreamReader(addon.getInputStream(addon.getEntry("fabric.mod.json")),StandardCharsets.UTF_8)) {
+            var mod = JsonParser.parseReader(metadata).getAsJsonObject();
+            assertEquals("csb_nearby_mining",mod.get("id").getAsString());
+            assertTrue(mod.getAsJsonObject("entrypoints").has("csb-cheating-addon"));
+            assertFalse(mod.getAsJsonObject("entrypoints").has("client"));
+            assertFalse(mod.has("mixins"));
+            assertNotNull(addon.getEntry(minerPath));
+            assertNull(addon.getEntry(interfacePath));
+        }
+    }
+
+    @Test void distinguishesOreBlocksAndGemstonesWithIndependentFilters() throws Exception {
+        if (System.getProperty("customcosmetics.miningAddonJar") == null) return;
+        var type = Class.forName("com.customskyblock.addons.mining.MiningTargets");
+        var matches = type.getDeclaredMethod("mineable",Identifier.class,boolean.class,boolean.class,
+            boolean.class,boolean.class,boolean.class);
+        matches.setAccessible(true);
+        var ruby = Identifier.fromNamespaceAndPath("minecraft","red_stained_glass_pane");
+        var diamond = Identifier.fromNamespaceAndPath("minecraft","deepslate_diamond_ore");
+        assertEquals(true,matches.invoke(null,ruby,false,true,false,true,false));
+        assertEquals(false,matches.invoke(null,ruby,true,true,false,false,false));
+        assertEquals(false,matches.invoke(null,diamond,false,true,false,true,false));
+        assertEquals(true,matches.invoke(null,diamond,true,false,false,false,false));
+    }
+}

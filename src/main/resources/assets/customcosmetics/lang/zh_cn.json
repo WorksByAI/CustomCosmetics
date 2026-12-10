@@ -1,4 +1,10 @@
 {
+  "customcosmetics.ui.addons": "扩展插件",
+  "customcosmetics.ui.nearby_mining": "附近采矿",
+  "customcosmetics.ui.nearby_mining_enable": "启用附近采矿",
+  "customcosmetics.ui.nearby_mining_ores": "挖掘矿石",
+  "customcosmetics.ui.nearby_mining_gems": "挖掘宝石",
+  "customcosmetics.ui.nearby_mining_save_failed": "附近采矿设置保存失败。",
   "customcosmetics.ui.profit_bazaar_download_failed": "无法下载 Bazaar 价格。",
   "customcosmetics.ui.profit_auction_download_failed": "无法下载拍卖行价格。",
   "customcosmetics.ui.mineshaft_announce": "矿井尸体播报",

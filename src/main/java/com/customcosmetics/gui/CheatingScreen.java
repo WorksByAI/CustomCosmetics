@@ -5,6 +5,8 @@ import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.gameplay.GameplayModule;
+import com.customcosmetics.features.gameplay.CheatingAddon;
+import com.customcosmetics.features.gameplay.CheatingAddons;
 import com.customcosmetics.features.gameplay.DungeonIntegration;
 import com.customcosmetics.features.gameplay.dungeonapi.DeviceConfig.Part;
 import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu;
@@ -172,6 +174,50 @@ public final class CheatingScreen extends ThemedScreen {
         @Override public void onClose() { ClientUiAccess.setScreen(minecraft, parent); }
     }
 
+    private static final class AddonsScreen extends ThemedScreen {
+        private final Screen parent;
+        private final List<CheatingAddon> addons;
+        private final CheatingAddon selected;
+        private StudioLayout layout;
+
+        AddonsScreen(Screen parent,List<CheatingAddon> addons,CheatingAddon selected) {
+            super(UiText.component(selected == null ? "Addons" : selected.name()));
+            this.parent = parent;
+            this.addons = addons;
+            this.selected = selected;
+        }
+
+        @Override protected void init() {
+            layout = StudioLayout.of(width,height,ConfigManager.uiGlassTheme);
+            int x = layout.x() + 14, w = layout.width() - 28, y = layout.y() + 48;
+            addRenderableWidget(new PinkUi.Action(layout.x() + layout.width() - 40,layout.y() + 10,
+                24,20,"‹",false,this::onClose));
+            if (selected == null) {
+                for (var addon : addons) {
+                    addRenderableWidget(new PinkUi.Action(x,y,w,23,addon.name(),false,
+                        () -> ClientUiAccess.setScreen(minecraft,new AddonsScreen(this,addons,addon))).leftAligned());
+                    y += 27;
+                }
+            } else {
+                for (var option : selected.options()) {
+                    addRenderableWidget(new PinkUi.Toggle(x,y,option.label(),option.enabled(),
+                        () -> option.setEnabled().accept(!option.enabled().getAsBoolean())).rowWidth(w));
+                    y += 26;
+                }
+            }
+        }
+
+        @Override public void extractRenderState(GuiGraphicsExtractor graphics,int x,int y,float delta) {
+            outline(graphics,layout.x(),layout.y(),layout.width(),layout.height(),5,BORDER,PANEL);
+            UiFonts.drawTitle(graphics,getTitle().getString(),layout.x()+14,layout.y()+18,TEXT,layout.width()-64);
+            graphics.nextStratum();
+            super.extractRenderState(graphics,x,y,delta);
+        }
+
+        @Override public boolean isPauseScreen() { return false; }
+        @Override public void onClose() { ClientUiAccess.setScreen(minecraft,parent); }
+    }
+
     private CheatingScreen(Screen parent, String module) {
         super(Component.literal("Cheating"));
         this.parent = parent;
@@ -203,7 +249,9 @@ public final class CheatingScreen extends ThemedScreen {
         addRenderableWidget(new PinkUi.Action(layout.x() + layout.width() - 32, layout.y() + 12,
             20, 20, "×", false, this::onClose));
         int row = layout.y() + 44;
-        int categoryStep = Math.clamp((layout.height() - 86) / GameplayModule.Category.values().length, 12, 26);
+        var addons = CheatingAddons.loaded();
+        int categoryCount = GameplayModule.Category.values().length + (addons.isEmpty() ? 0 : 1);
+        int categoryStep = Math.clamp((layout.height() - (addons.isEmpty() ? 86 : 112)) / categoryCount, 12, 26);
         for (var option : GameplayModule.Category.values()) {
             addRenderableWidget(new PinkUi.Action(layout.x() + 9, row, layout.sidebarWidth() - 18, categoryStep - 2,
                 option.label, false, () -> {
@@ -218,6 +266,10 @@ public final class CheatingScreen extends ThemedScreen {
                     rebuildWidgets();
                 }).leftAligned().selected(() -> !enabledOnly && option == category));
             row += categoryStep;
+        }
+        if (!addons.isEmpty()) {
+            addRenderableWidget(new PinkUi.Action(layout.x() + 9, row, layout.sidebarWidth() - 18, categoryStep - 2,
+                "Addons", false, () -> ClientUiAccess.setScreen(minecraft, new AddonsScreen(this, addons, null))).leftAligned());
         }
         addRenderableWidget(new PinkUi.Action(layout.x() + 9, layout.y() + layout.height() - 64, layout.sidebarWidth() - 18, 24, "Config Manager", false, () -> ClientUiAccess.setScreen(minecraft, new CheatingConfigScreen(this))));
         addRenderableWidget(hudButton(layout.x() + 9, layout.y() + layout.height() - 35, layout.sidebarWidth() - 18, 24));

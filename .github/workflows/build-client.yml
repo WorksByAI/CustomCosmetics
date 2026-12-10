@@ -39,8 +39,12 @@ jobs:
         shell: pwsh
         run: |
           $editionTests = @()
-          if ($env:CLIENT_EDITION -eq 'cheating') { $editionTests = @('--tests', '*MessageUtilsTest.dungeonAndWorldDiscoveriesUseTheSameChatStyle', '--tests', '*HollowsChunkQueueTest', '--tests', '*GrottoClustersTest') }
-          .\gradlew.bat jar test "-Pclient_edition=$env:CLIENT_EDITION" --tests 'com.customcosmetics.update.*' --tests '*LicensePackagingTest' --tests '*SettingsCatalogTest' --tests '*RecentModulesTest' --tests '*HomeCustomizationTest' --tests '*CosmeticsScreenTest.sidebarHeaderAndPreviewUseRuntimeThemeAndNavigationIsGrouped' --tests '*NicknameBlocklistTest.inlineFormattingSurvivesRemoteRenderingAndResetsAtColorBoundaries' --tests '*FeatureModulesTest.rankCanRemainEnabledWhenNickChangerIsDisabled' --tests '*ConfigManagerTest.legacyNickMasterMigratesWithoutOverridingIndependentRankOnReload' @editionTests --tests '*MessageUtilsTest.noticesFollowTheCurrentAccentAfterAThemeChange' --tests '*BlurSettingsFileTest' --tests '*AccessoriesSettingsTest' --tests '*UiParagraphWrapTest' --tests '*CosmeticsScreenTest.editingNicknameSegmentsNeverStartsAnUploadOrDownload' --tests '*LegacyPackCatalogTest' --tests '*DamageTextTest' --tests '*ProfitTrackerTest' --tests '*MineshaftAnnounceTest' --tests '*TabNametagsTest' --no-daemon --console=plain
+          $editionTasks = @()
+          if ($env:CLIENT_EDITION -eq 'cheating') {
+            $editionTasks = @('miningAddonJar')
+            $editionTests = @('--tests', '*MessageUtilsTest.dungeonAndWorldDiscoveriesUseTheSameChatStyle', '--tests', '*HollowsChunkQueueTest', '--tests', '*GrottoClustersTest')
+          }
+          .\gradlew.bat jar test @editionTasks "-Pclient_edition=$env:CLIENT_EDITION" --tests 'com.customcosmetics.update.*' --tests '*LicensePackagingTest' --tests '*SettingsCatalogTest' --tests '*RecentModulesTest' --tests '*HomeCustomizationTest' --tests '*CosmeticsScreenTest.sidebarHeaderAndPreviewUseRuntimeThemeAndNavigationIsGrouped' --tests '*NicknameBlocklistTest.inlineFormattingSurvivesRemoteRenderingAndResetsAtColorBoundaries' --tests '*FeatureModulesTest.rankCanRemainEnabledWhenNickChangerIsDisabled' --tests '*ConfigManagerTest.legacyNickMasterMigratesWithoutOverridingIndependentRankOnReload' @editionTests --tests '*MessageUtilsTest.noticesFollowTheCurrentAccentAfterAThemeChange' --tests '*BlurSettingsFileTest' --tests '*AccessoriesSettingsTest' --tests '*UiParagraphWrapTest' --tests '*CosmeticsScreenTest.editingNicknameSegmentsNeverStartsAnUploadOrDownload' --tests '*LegacyPackCatalogTest' --tests '*DamageTextTest' --tests '*ProfitTrackerTest' --tests '*MineshaftAnnounceTest' --tests '*MiningAddonTest' --tests '*TabNametagsTest' --no-daemon --console=plain
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify and locate the JAR
         id: jar
@@ -58,4 +62,11 @@ jobs:
         with:
           name: ${{ steps.jar.outputs.name }}
           path: ${{ steps.jar.outputs.path }}
+          if-no-files-found: error
+      - name: Upload the optional Nearby Mining addon
+        if: matrix.edition == 'cheating'
+        uses: actions/upload-artifact@v6
+        with:
+          name: CustomSkyBlock-Nearby-Mining
+          path: build/libs/CustomSkyBlock-*-nearby-mining.jar
           if-no-files-found: error

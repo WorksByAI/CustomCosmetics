@@ -1,4 +1,10 @@
 {
+  "customcosmetics.ui.addons": "Addons",
+  "customcosmetics.ui.nearby_mining": "Nearby Mining",
+  "customcosmetics.ui.nearby_mining_enable": "Enable Nearby Mining",
+  "customcosmetics.ui.nearby_mining_ores": "Mine Ores",
+  "customcosmetics.ui.nearby_mining_gems": "Mine Gemstones",
+  "customcosmetics.ui.nearby_mining_save_failed": "Could not save Nearby Mining settings.",
   "customcosmetics.ui.profit_bazaar_download_failed": "Failed to download Bazaar prices.",
   "customcosmetics.ui.profit_auction_download_failed": "Failed to download Auction House prices.",
   "customcosmetics.ui.mineshaft_announce": "Mineshaft Announce",

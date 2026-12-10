@@ -8,6 +8,12 @@ def edition = providers.gradleProperty('client_edition').getOrElse('cheating')
 if (!(edition in ['cheating', 'legit'])) throw new GradleException('client_edition must be cheating or legit')
 tasks.named('jar', Jar) { archiveFileName = "CustomSkyBlock-${project.version}-${edition}.jar" }
 
+tasks.withType(Zip).matching { it.name == 'fullSourceZip' }.configureEach {
+    into("CustomCosmetics-${project.version}") {
+        from(projectDir) { include 'src/miningAddon/**' }
+    }
+}
+
 if (edition == 'legit') {
     def cheatingMixins = 'customcosmetics-cheating.mixins.json'
     tasks.named('processResources', ProcessResources) {
@@ -44,6 +50,25 @@ if (edition == 'legit') {
     }
     return
 }
+
+def miningAddon = sourceSets.create('miningAddon') {
+    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+}
+tasks.named('processMiningAddonResources', ProcessResources) {
+    inputs.property('version', project.version)
+    filesMatching('fabric.mod.json') { expand version: project.version }
+}
+def miningAddonJar = tasks.register('miningAddonJar', Jar) {
+    archiveFileName = "CustomSkyBlock-${project.version}-nearby-mining.jar"
+    from(miningAddon.output)
+    from('LICENSE')
+}
+tasks.named('test', Test) {
+    dependsOn miningAddonJar
+    inputs.file(miningAddonJar.flatMap { it.archiveFile })
+    systemProperty 'customcosmetics.miningAddonJar', miningAddonJar.get().archiveFile.get().asFile.absolutePath
+}
+dependencies { testRuntimeOnly miningAddon.output }
 
 tasks.named('processResources', ProcessResources) { inputs.property('client_edition', edition) }
 

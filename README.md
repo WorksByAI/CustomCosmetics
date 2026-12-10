@@ -28,7 +28,11 @@ v3.4.3。支持 Minecraft 26.1～26.3 的 Fabric 模组，部分外观可在玩�
 
 需要 Java 25、Fabric Loader 0.19.5+ 和 Fabric API。内置地牢需 Fabric Language Kotlin 1.14.2+。共享需 [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api)。
 
+可选 Nearby Mining 插件与同一构建的 Cheating JAR 一起安装，从 Cheating → 扩展插件开启附近采矿。
+
 ## English
+
+Install the optional Nearby Mining addon alongside the Cheating JAR from the same build. Enable it under Cheating → Addons.
 
 CustomSkyBlock ships as **Legit** and **Cheating**. Legit includes visual and QOL features. Cheating adds the Cheating panel. Install one JAR and open with `/customskyblock` or `/csb`. Updates stay in the installed edition. Pick an edition manually when upgrading from an older filename.
 

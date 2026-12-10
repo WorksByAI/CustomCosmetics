@@ -125,6 +125,7 @@ public final class GameplayFeatures {
     }
 
     public static void init() {
+        CheatingAddons.init();
         com.customcosmetics.gui.GameplayHudTargets.init();
         AutoClick.init();
         CrystalHollowsScanner.init();
