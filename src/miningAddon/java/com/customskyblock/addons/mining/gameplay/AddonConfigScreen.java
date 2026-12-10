@@ -42,6 +42,11 @@ final class AddonConfigScreen {
             Integer color = TextColorOverrides.parse(value);
             if (color != null) cfg.miningTargetOutlineColor = color;
          }));
+      mining.addEntry(eb.startDecimalSlider(Component.literal("Target Outline Thickness"), cfg.miningOutlineWidth(),
+            AddonConfig.MIN_MINING_OUTLINE_WIDTH_TENTHS, AddonConfig.MAX_MINING_OUTLINE_WIDTH_TENTHS)
+         .setDefaultValue(AddonConfig.DEFAULT_MINING_OUTLINE_WIDTH)
+         .setTextGetter(value -> Component.literal(String.format(Locale.ROOT, "%.1f px", value)))
+         .setSaveConsumer(value -> cfg.miningTargetOutlineWidth = value));
       mining.addEntry(eb.startIntSlider(Component.literal("Min Head Rotation Time"), cfg.headRotationTimeMin,
             AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
          .setDefaultValue(300)

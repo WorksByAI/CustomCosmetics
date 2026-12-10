@@ -4,7 +4,7 @@
 
 - new feat: Add the Experimental Features addon and show the Addons tab when installed.
 - new feat: Stop addon mining after a server-forced camera turn greater than 45 degrees.
-- new feat: Show mining target outlines with a configurable color in Experimental Features.
+- new feat: Show mining target outlines with configurable color and thickness in Experimental Features.
 - new feat: Configure optional addons in the native Cheating UI and save their settings in addon.json.
 - new feat: Add powder mining, Crystal Hollows navigation, fishing, Xray, HUDs and other gameplay tools to the optional addon.
 - new feat: Track natural drops and crafted, smelted or forged items separately in Profit Tracker.

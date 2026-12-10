@@ -80,7 +80,7 @@ final class MiningTargetOutline {
         }
         if (VISIBLE.isEmpty()) return;
 
-        var style = GizmoStyle.stroke(0xFF000000 | (config.miningTargetOutlineColor & 0xFFFFFF), 2.0F);
+        var style = GizmoStyle.stroke(0xFF000000 | (config.miningTargetOutlineColor & 0xFFFFFF), (float) config.miningOutlineWidth());
         var positions = VISIBLE.iterator();
         while (positions.hasNext()) {
             var position = BlockPos.of(positions.nextLong());

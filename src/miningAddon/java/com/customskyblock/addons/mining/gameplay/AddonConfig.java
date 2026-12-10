@@ -79,9 +79,18 @@ public class AddonConfig {
    public int nukesPerTick = 1;
    public int holdTargetTicks = 1;
    static final int DEFAULT_MINING_OUTLINE_COLOR = 0x8FD9FF;
+   static final double DEFAULT_MINING_OUTLINE_WIDTH = 2.0;
+   static final int MIN_MINING_OUTLINE_WIDTH_TENTHS = 10;
+   static final int MAX_MINING_OUTLINE_WIDTH_TENTHS = 80;
    public boolean miningTargetOutline = false;
    public int miningTargetOutlineColor = DEFAULT_MINING_OUTLINE_COLOR;
+   public double miningTargetOutlineWidth = DEFAULT_MINING_OUTLINE_WIDTH;
    private Boolean nukeTargetOutline;
+
+   double miningOutlineWidth() {
+      return Double.isFinite(miningTargetOutlineWidth) ? Math.clamp(miningTargetOutlineWidth,
+         MIN_MINING_OUTLINE_WIDTH_TENTHS / 10.0, MAX_MINING_OUTLINE_WIDTH_TENTHS / 10.0) : DEFAULT_MINING_OUTLINE_WIDTH;
+   }
    public boolean playerFacingFace = true;
    public boolean powderMineThroughWalls = false;
 
