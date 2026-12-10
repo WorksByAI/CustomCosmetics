@@ -1177,7 +1177,7 @@ final class AddonConfigScreen {
 
       radar.add(
          eb.startTextDescription(
-               Component.literal(Lang.s("§e位置和大小：按 H 键直接用鼠标拖动（滑条只用于微调）", "§ePosition and size: press H and drag with the mouse (sliders are for fine-tuning)"))
+               Lang.t("在 HUD 编辑器里调整位置和大小。", "Move and resize in the HUD Editor.")
             )
 
       );
@@ -1569,7 +1569,8 @@ final class AddonConfigScreen {
 
    private static Entry<Double> miningDistance(AddonSettings settings, String label, double current,
                                                 double initial, java.util.function.DoubleConsumer save) {
-      return settings.startDecimalSlider(Component.literal(label), AddonConfig.miningDistance(current), 10, 65)
+      return settings.startDecimalSlider(Component.literal(label), AddonConfig.miningDistance(current), 10,
+            AddonConfig.MAX_MINING_DISTANCE_TENTHS)
          .setDefaultValue(initial).setSaveConsumer(save::accept);
    }
 

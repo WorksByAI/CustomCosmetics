@@ -54,10 +54,10 @@ public class AddonConfig {
       }
    }
 
-   static final double MAX_MINING_DISTANCE = 6.5;
+   static final int MAX_MINING_DISTANCE_TENTHS = 60;
 
    static double miningDistance(double value) {
-      return Double.isFinite(value) ? Math.clamp(value, 1.0, MAX_MINING_DISTANCE) : 4.0;
+      return Double.isFinite(value) ? Math.clamp(value, 1.0, MAX_MINING_DISTANCE_TENTHS / 10.0) : 4.0;
    }
 
    public double softNukerRadius = 4.0;
