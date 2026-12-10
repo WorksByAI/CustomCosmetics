@@ -149,16 +149,18 @@ public class AddonConfig {
    public boolean crystalNeighborFirst = true;
    public int crystalLeadTicks = 3;
    public boolean crystalAutoTune = true;
+   static final int MIN_HEAD_ROTATION_TIME_MS = 50;
+   static final int MAX_HEAD_ROTATION_TIME_MS = 1500;
    private Integer headRotationTime;
    public int headRotationTimeMin = 300;
    public int headRotationTimeMax = 450;
 
    public int minimumHeadRotationTime() {
-      return Math.clamp(Math.min(headRotationTimeMin, headRotationTimeMax), 100, 1500);
+      return Math.clamp(Math.min(headRotationTimeMin, headRotationTimeMax), MIN_HEAD_ROTATION_TIME_MS, MAX_HEAD_ROTATION_TIME_MS);
    }
 
    public int maximumHeadRotationTime() {
-      return Math.clamp(Math.max(headRotationTimeMin, headRotationTimeMax), 100, 1500);
+      return Math.clamp(Math.max(headRotationTimeMin, headRotationTimeMax), MIN_HEAD_ROTATION_TIME_MS, MAX_HEAD_ROTATION_TIME_MS);
    }
    public boolean crystalViewSmooth = true;
    public int crystalAimTolerance = 20;
@@ -253,7 +255,7 @@ public class AddonConfig {
       if (this.configVersion < 9) {
          if (!dryRun) {
             if (headRotationTime != null) {
-               headRotationTimeMin = headRotationTimeMax = Math.clamp(headRotationTime, 100, 1500);
+               headRotationTimeMin = headRotationTimeMax = Math.clamp(headRotationTime, MIN_HEAD_ROTATION_TIME_MS, MAX_HEAD_ROTATION_TIME_MS);
                headRotationTime = null;
             }
             configVersion = 9;

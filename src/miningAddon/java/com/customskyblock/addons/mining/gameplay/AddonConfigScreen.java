@@ -79,13 +79,15 @@ final class AddonConfigScreen {
       mining.addEntry(eb.startBooleanToggle(Lang.t("允许遮挡目标", "Allow Obstructed Targets"), cfg.miningAllowObstructedTargets)
          .setTooltip(Lang.t("仅适用于单人世界。", "Available in singleplayer worlds."))
          .setDefaultValue(false).setSaveConsumer(value -> cfg.miningAllowObstructedTargets = value));
-      mining.addEntry(eb.startIntSlider(Lang.t("最短转头时间", "Min Head Rotation Time"), cfg.headRotationTimeMin, 100, 1500)
+      mining.addEntry(eb.startIntSlider(Lang.t("最短转头时间", "Min Head Rotation Time"), cfg.headRotationTimeMin,
+            AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
          .setDefaultValue(300)
          .setTextGetter(value -> Component.literal(value + " ms"))
          .setTooltip(Lang.t("每次转向开始时，在最短与最长时间之间随机抽取一次。",
             "A duration between these limits is chosen when each turn begins."))
          .setSaveConsumer(value -> cfg.headRotationTimeMin = value));
-      mining.addEntry(eb.startIntSlider(Lang.t("最长转头时间", "Max Head Rotation Time"), cfg.headRotationTimeMax, 100, 1500)
+      mining.addEntry(eb.startIntSlider(Lang.t("最长转头时间", "Max Head Rotation Time"), cfg.headRotationTimeMax,
+            AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
          .setDefaultValue(450)
          .setTextGetter(value -> Component.literal(value + " ms"))
          .setSaveConsumer(value -> cfg.headRotationTimeMax = value));

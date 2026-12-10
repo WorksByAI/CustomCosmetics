@@ -6,7 +6,7 @@
 - new feat: Configure optional addons in the native Cheating UI and save their settings in addon.json.
 - new feat: Add powder mining, Crystal Hollows navigation, fishing, Xray, HUDs and other gameplay tools to the optional addon.
 - new feat: Track natural drops and crafted, smelted or forged items separately in Profit Tracker.
-- new feat: Add a configurable turn-duration range for mining, Auto Walk and nearby defense.
+- new feat: Add a configurable 50-1500 ms turn-duration range for mining, Auto Walk and nearby defense.
 - new feat: Move Player Nametag into Cheating Render with vanilla styling and adjustable background and shadow.
 - new feat: Show addon HUDs in the main HUD Editor and addon modules in the Cheating Module List.
 - new feat: Add background opacity controls for the addon HUDs.
