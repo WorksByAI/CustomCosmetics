@@ -3,6 +3,7 @@
 ## Unreleased
 
 - new feat: Add a separate Nearby Mining addon and show the Addons tab when installed.
+- bug fix: Interpolate Nearby Mining camera turns between game ticks.
 - bug fix: Automatically save integrated Motion Blur settings.
 
 ## 3.4.3

@@ -50,7 +50,7 @@ public final class NearbyMining implements CheatingAddon {
     private LocalPlayer previousPlayer;
     private ClientLevel previousLevel;
     private Target target;
-    private float lastYaw, lastPitch;
+    private float lastYaw, lastPitch, yawStep, pitchStep;
     private int nextScan, targetSince;
 
     private record Target(BlockPos pos,BlockState state,Vec3 aim) {}
@@ -115,7 +115,7 @@ public final class NearbyMining implements CheatingAddon {
         }
         if (!enabled) return;
         if (player == null || client.level == null || client.gameMode == null || !player.isAlive()
-                || player.isSpectator() || client.gameMode.getPlayerMode().isCreative()
+                || player.isSpectator() || player.isPassenger() || client.gameMode.getPlayerMode().isCreative()
                 || !client.isWindowActive() || !client.mouseHandler.isMouseGrabbed() || ClientUiAccess.screen(client) != null || ClientUiAccess.hasOverlay(client)
                 || client.getCameraEntity() != player || Freecam.active()
                 || client.options.keyUse.isDown() || !ownsAttack && client.options.keyAttack.isDown() || !hasTool(player)) {
@@ -202,17 +202,27 @@ public final class NearbyMining implements CheatingAddon {
     private boolean turnTowards(LocalPlayer player,Vec3 delta) {
         float yaw = (float)Math.toDegrees(Math.atan2(delta.z,delta.x))-90;
         float pitch = (float)-Math.toDegrees(Math.atan2(delta.y,Math.hypot(delta.x,delta.z)));
-        float yawDelta = Mth.wrapDegrees(yaw-player.getYRot());
-        float pitchDelta = pitch-player.getXRot();
-        player.setYRot(player.getYRot()+step(yawDelta));
-        player.setXRot(Mth.clamp(player.getXRot()+step(pitchDelta),-90,90));
+        float fromYaw = player.getYRot();
+        float fromPitch = player.getXRot();
+        float yawDelta = Mth.wrapDegrees(yaw-fromYaw);
+        float pitchDelta = pitch-fromPitch;
+        yawStep = step(yawDelta,yawStep);
+        pitchStep = step(pitchDelta,pitchStep);
+        player.setYRot(fromYaw+yawStep);
+        player.setXRot(Mth.clamp(fromPitch+pitchStep,-90,90));
         lastYaw = player.getYRot();
         lastPitch = player.getXRot();
         hasTurned = true;
+        MiningCamera.record(player,fromYaw,fromPitch,lastYaw,lastPitch);
         return Math.abs(yawDelta) <= 1 && Math.abs(pitchDelta) <= 1;
     }
 
-    static float step(float delta) { return Math.abs(delta) <= 1 ? delta : Mth.clamp(delta*.48f,-14,14); }
+    private static float step(float delta,float previous) {
+        if (Math.abs(delta) <= 1) return delta;
+        float desired = Mth.clamp(delta*.42f,-12,12);
+        float steered = previous+Mth.clamp(desired-previous,-3.5f,3.5f);
+        return Mth.clamp(steered,Math.min(0,delta),Math.max(0,delta));
+    }
 
     private static boolean hasTool(LocalPlayer player) {
         var held = player.getMainHandItem();
@@ -224,6 +234,8 @@ public final class NearbyMining implements CheatingAddon {
     private void clearTarget(Minecraft client) {
         target = null;
         hasTurned = false;
+        yawStep = pitchStep = 0;
+        MiningCamera.clear();
         releaseAttack(client);
     }
 

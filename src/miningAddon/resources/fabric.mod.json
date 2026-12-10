@@ -7,5 +7,6 @@
   "license": "AGPL-3.0-or-later",
   "environment": "client",
   "entrypoints": { "csb-cheating-addon": ["com.customskyblock.addons.mining.NearbyMining"] },
+  "mixins": ["csb-nearby-mining.mixins.json"],
   "depends": { "customcosmetics": ">=3.4.3", "fabricloader": ">=0.19.5", "minecraft": ">=26.2 <26.4", "java": ">=25", "fabric-api": "*" }
 }

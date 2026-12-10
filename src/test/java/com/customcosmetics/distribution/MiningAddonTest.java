@@ -27,7 +27,8 @@ class MiningAddonTest {
             assertEquals("csb_nearby_mining",mod.get("id").getAsString());
             assertTrue(mod.getAsJsonObject("entrypoints").has("csb-cheating-addon"));
             assertFalse(mod.getAsJsonObject("entrypoints").has("client"));
-            assertFalse(mod.has("mixins"));
+            assertEquals("csb-nearby-mining.mixins.json",mod.getAsJsonArray("mixins").get(0).getAsString());
+            assertNotNull(addon.getEntry("com/customskyblock/addons/mining/mixin/MiningMixinPlugin.class"));
             assertNotNull(addon.getEntry(minerPath));
             assertNull(addon.getEntry(interfacePath));
         }
@@ -45,5 +46,16 @@ class MiningAddonTest {
         assertEquals(false,matches.invoke(null,ruby,true,true,false,false,false));
         assertEquals(false,matches.invoke(null,diamond,false,true,false,true,false));
         assertEquals(true,matches.invoke(null,diamond,true,false,false,false,false));
+    }
+
+    @Test void interpolatesTheCameraBetweenTicksAlongTheShorterYawArc() throws Exception {
+        if (System.getProperty("customcosmetics.miningAddonJar") == null) return;
+        var type = Class.forName("com.customskyblock.addons.mining.MiningCamera");
+        var sample = type.getDeclaredMethod("interpolate",float.class,float.class,float.class);
+        sample.setAccessible(true);
+        assertEquals(179f,sample.invoke(null,179f,-179f,0f));
+        assertEquals(180f,sample.invoke(null,179f,-179f,.5f));
+        assertEquals(181f,sample.invoke(null,179f,-179f,1f));
+        assertEquals(-6f,sample.invoke(null,0f,-12f,.5f));
     }
 }

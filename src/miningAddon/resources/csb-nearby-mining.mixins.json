@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "package": "com.customskyblock.addons.mining.mixin",
+  "plugin": "com.customskyblock.addons.mining.mixin.MiningMixinPlugin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["MiningCameraMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
