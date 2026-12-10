@@ -2,7 +2,7 @@
 package com.customskyblock.addons.mining.gameplay;
 
 import com.customcosmetics.compatibility.ClientUiAccess;
-import com.mojang.blaze3d.platform.InputConstants.Type;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -53,7 +53,7 @@ public class SkyBlockAddon implements CheatingAddon {
    public static KeyMapping profitResetKey;
 
    private static KeyMapping registerKey(String id) {
-      return KeyMappingHelper.registerKeyMapping(new KeyMapping(id, Type.KEYSYM, -1, CSB_ADDON_CATEGORY));
+      return KeyMappingHelper.registerKeyMapping(new KeyMapping(id, InputConstants.UNKNOWN.getValue(), CSB_ADDON_CATEGORY));
    }
 
    private static void probe(int radius) {

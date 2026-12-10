@@ -89,10 +89,9 @@ public final class ProfitTracker {
     static boolean visible() { return active && enabled() && ConfigManager.profitTrackerHudVisible; }
     static boolean recentlyGained(String id,long now) { return LEDGER.recentlyGained(id,now); }
 
-    public static void observeThrow(net.minecraft.client.player.LocalPlayer player, boolean entireStack) {
-        if (active && enabled() && player == lastPlayer) {
-            var inventory = player.getInventory();
-            INVENTORY.expectDrop(inventory.getItem(inventory.getSelectedSlot()),entireStack,System.currentTimeMillis());
+    public static void observeThrow(net.minecraft.world.entity.player.Inventory inventory, boolean entireStack) {
+        if (active && enabled() && lastPlayer != null && inventory == lastPlayer.getInventory()) {
+            INVENTORY.expectDrop(inventory.getSelectedItem(),entireStack,System.currentTimeMillis());
         }
     }
 

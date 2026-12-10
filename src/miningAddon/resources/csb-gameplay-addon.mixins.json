@@ -7,7 +7,6 @@
     "AbortPacketInterceptor",
     "ChatComponentAccessor",
     "FishingHookAccessor",
-    "LocalPlayerViewMixin",
     "PowderWalkInputMixin",
     "PowderFocusPauseMixin",
     "PowderMouseInputMixin",
