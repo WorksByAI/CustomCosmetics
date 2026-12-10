@@ -27,6 +27,7 @@
 - bug fix: Simplify experimental mining settings and remove fishing tooltips.
 - bug fix: Render the reset icon next to settings sliders without clipping it.
 - bug fix: Keep Cheating modules and Experimental Features in English.
+- bug fix: Make mining camera turns move quickly at first and settle smoothly.
 - bug fix: Restore left-button rotation in the Equipment preview on Minecraft 26.3.
 - bug fix: Require the mining crosshair to hit the selected block before digging.
 - bug fix: Remove the mining statistics HUD, its tool warning overlay, and the Region HUD settings.

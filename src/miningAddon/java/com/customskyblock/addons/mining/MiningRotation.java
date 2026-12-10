@@ -7,12 +7,15 @@ import net.minecraft.client.player.LocalPlayer;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.util.Mth;
 
-/** Tick-based camera movement with a smooth start, a faster middle, and a brief settle. */
+/** Tick-based camera movement that covers most of the turn before settling onto the target. */
 public final class MiningRotation {
+    private static final double LEAD_RESPONSE = 7.5;
+    private static final double FOLLOW_RESPONSE = 6.25;
     private LocalPlayer player;
     private Object target;
     private int startTick, ticks;
-    private float fromYaw, fromPitch, goalYaw, goalPitch, lastYaw, lastPitch, correction;
+    private float fromYaw, fromPitch, goalYaw, goalPitch, lastYaw, lastPitch;
+    private boolean yawLeads;
     private boolean settled;
 
     public boolean aim(LocalPlayer player, Object target, float yaw, float pitch) {
@@ -24,21 +27,30 @@ public final class MiningRotation {
             startTick = player.tickCount;
             fromYaw = player.getYRot();
             fromPitch = player.getXRot();
-            float angle = (float)Math.hypot(Mth.wrapDegrees(yaw-fromYaw),pitch-fromPitch);
             ticks = sampleTurnTicks();
-            correction = Math.min(1.6f,angle*.055f) * Math.signum(Mth.wrapDegrees(yaw-fromYaw));
+            yawLeads = Math.abs(Mth.wrapDegrees(yaw - fromYaw)) >= Math.abs(pitch - fromPitch);
         }
         goalYaw = yaw;
         goalPitch = pitch;
         float progress = Mth.clamp((player.tickCount-startTick)/(float)ticks,0,1);
-        float ease = progress*progress*(3-2*progress);
-        float arc = correction*4*progress*(1-progress);
-        lastYaw = fromYaw+Mth.wrapDegrees(yaw-fromYaw)*ease+arc;
-        lastPitch = Mth.clamp(Mth.lerp(ease,fromPitch,pitch)-arc*.45f,-90,90);
+        float lead = approach(progress, LEAD_RESPONSE);
+        float follow = approach(progress, FOLLOW_RESPONSE);
+        lastYaw = fromYaw + Mth.wrapDegrees(yaw - fromYaw) * (yawLeads ? lead : follow);
+        lastPitch = Mth.clamp(Mth.lerp(yawLeads ? follow : lead, fromPitch, pitch), -90, 90);
         player.setYRot(lastYaw);
         player.setXRot(lastPitch);
         settled = player.tickCount-startTick >= ticks;
         return settled;
+    }
+
+    static float approach(float progress, double response) {
+        if (progress <= 0) return 0;
+        if (progress >= 1) return 1;
+        // Ease in briefly, then give the last part of the turn a longer deceleration.
+        double elapsed = response * progress;
+        double travel = 1 - (1 + elapsed) * Math.exp(-elapsed);
+        double total = 1 - (1 + response) * Math.exp(-response);
+        return (float)(travel / total);
     }
 
     public boolean ready(Object target) {

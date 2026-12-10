@@ -65,4 +65,22 @@ class MiningAddonTest {
         assertEquals(181f,sample.invoke(null,179f,-179f,1f));
         assertEquals(-6f,sample.invoke(null,0f,-12f,.5f));
     }
+
+    @Test void miningRotationCoversMostOfTheAngleEarlyAndSettlesWithoutOvershooting() throws Exception {
+        if (System.getProperty("customcosmetics.miningAddonJar") == null) return;
+        var type = Class.forName("com.customskyblock.addons.mining.MiningRotation");
+        var approach = type.getDeclaredMethod("approach", float.class, double.class);
+        approach.setAccessible(true);
+        assertEquals(0f, approach.invoke(null, 0f, 7.5));
+        assertEquals(1f, approach.invoke(null, 1f, 7.5));
+        float midpoint = (float) approach.invoke(null, .5f, 7.5);
+        assertTrue(midpoint > .85f && midpoint < .95f);
+        assertTrue((float) approach.invoke(null, .5f, 6.25) < midpoint);
+        float previous = 0;
+        for (int i = 1; i <= 100; i++) {
+            float next = (float) approach.invoke(null, i / 100f, 7.5);
+            assertTrue(next >= previous && next <= 1);
+            previous = next;
+        }
+    }
 }
