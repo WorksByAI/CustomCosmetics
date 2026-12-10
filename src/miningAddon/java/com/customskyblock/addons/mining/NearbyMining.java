@@ -116,7 +116,7 @@ public final class NearbyMining implements CheatingAddon {
         if (!enabled) return;
         if (player == null || client.level == null || client.gameMode == null || !player.isAlive()
                 || player.isSpectator() || client.gameMode.getPlayerMode().isCreative()
-                || !client.isWindowActive() || ClientUiAccess.screen(client) != null || ClientUiAccess.hasOverlay(client)
+                || !client.isWindowActive() || !client.mouseHandler.isMouseGrabbed() || ClientUiAccess.screen(client) != null || ClientUiAccess.hasOverlay(client)
                 || client.getCameraEntity() != player || Freecam.active()
                 || client.options.keyUse.isDown() || !ownsAttack && client.options.keyAttack.isDown() || !hasTool(player)) {
             clearTarget(client);
