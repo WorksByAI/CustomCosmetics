@@ -263,6 +263,30 @@ class ProfitTrackerTest {
         assertEquals(Set.of(ProfitCatalog.Category.FORAGING),ProfitCatalog.item("SACK/uncatalogued spring leaf").categories());
     }
 
+    @Test void ignoresARejectedThrowAndCountsAnyAdditionalPickup() {
+        var inventory = new ProfitInventory();
+        inventory.expectDrop("WOLF_TOOTH",2,100);
+        var removed = new java.util.HashMap<>(Map.of("WOLF_TOOTH",-2L));
+        inventory.reconcileDrops(removed,200);
+        assertTrue(removed.isEmpty());
+
+        var bouncedBack = new java.util.HashMap<>(Map.of("WOLF_TOOTH",3L,"HAMSTER_WHEEL",1L));
+        inventory.reconcileDrops(bouncedBack,400);
+        assertEquals(Map.of("WOLF_TOOTH",1L,"HAMSTER_WHEEL",1L),bouncedBack);
+    }
+
+    @Test void tracksPickupsWhenTheDropWasBlockedBeforeRemovalOrHasExpired() {
+        var inventory = new ProfitInventory();
+        inventory.expectDrop("WOLF_TOOTH",1,100);
+        var pickup = new java.util.HashMap<>(Map.of("WOLF_TOOTH",1L));
+        inventory.reconcileDrops(pickup,200);
+        assertEquals(Map.of("WOLF_TOOTH",1L),pickup);
+
+        inventory.reconcileDrops(new java.util.HashMap<>(Map.of("WOLF_TOOTH",-1L)),300);
+        inventory.reconcileDrops(pickup,2_101);
+        assertEquals(Map.of("WOLF_TOOTH",1L),pickup);
+    }
+
     @Test void inventoryDiffOnlyReportsChangesToCombinedCounts() {
         assertEquals(Map.of("HYPERION",1L,"CARROT_ITEM",-1L),ProfitInventory.difference(Map.of("CARROT_ITEM",3L,"DIAMOND",2L),
             Map.of("CARROT_ITEM",2L,"DIAMOND",2L,"HYPERION",1L)));

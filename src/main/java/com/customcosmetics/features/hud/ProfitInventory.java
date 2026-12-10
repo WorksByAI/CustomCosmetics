@@ -15,10 +15,19 @@ import java.util.*;
 
 final class ProfitInventory {
     private static final long CONTAINER_SETTLE_MILLIS = 1_250;
+    private static final long DROP_SETTLE_MILLIS = 2_000;
+
+    private static final class PendingDrop {
+        long expires;
+        long requested;
+        long missing;
+    }
+
     record Batch(Map<String,Long> changes,boolean acceptsPickups) {}
     private record ItemKey(String id,String baseId) {}
     private static final ItemKey UNKNOWN = new ItemKey("", "");
     private final Map<CustomData,ItemKey> identities = new IdentityHashMap<>();
+    private final Map<String,PendingDrop> drops = new HashMap<>();
     private Map<String,Long> previous;
     private long nextSample, settleUntil, craftUntil;
     private boolean craftingNow;
@@ -43,8 +52,50 @@ final class ProfitInventory {
         previous=current;
         if (baseline==null) return null;
         var delta=difference(baseline,current);
+        reconcileDrops(delta,now);
         if (crafting && delta.values().stream().anyMatch(count->count<0)) suppressCraftOutputs(now);
         return new Batch(delta,acceptsPickups(now));
+    }
+
+    void expectDrop(ItemStack stack, boolean entireStack, long now) {
+        if (stack.isEmpty()) return;
+        var key = identity(stack);
+        if (key != UNKNOWN) expectDrop(key.id(),entireStack ? stack.getCount() : 1,now);
+    }
+
+    void expectDrop(String id, long quantity, long now) {
+        var drop = drops.compute(id,(ignored,previousDrop) ->
+            previousDrop == null || now >= previousDrop.expires ? new PendingDrop() : previousDrop);
+        drop.requested += quantity;
+        drop.expires = now + DROP_SETTLE_MILLIS;
+    }
+
+    // A blocked throw can subtract locally and be restored by a later server slot update.
+    // Remove just the observed throw and its matching return from the inventory diff.
+    void reconcileDrops(Map<String,Long> changes, long now) {
+        for (var iterator = drops.entrySet().iterator(); iterator.hasNext();) {
+            var entry = iterator.next();
+            var drop = entry.getValue();
+            if (now >= drop.expires) {
+                iterator.remove();
+                continue;
+            }
+            String id = entry.getKey();
+            long delta = changes.getOrDefault(id,0L);
+            if (delta < 0) {
+                long thrown = Math.min(-delta,drop.requested);
+                drop.requested -= thrown;
+                drop.missing += thrown;
+                delta += thrown;
+            } else if (delta > 0) {
+                long restored = Math.min(delta,drop.missing);
+                drop.missing -= restored;
+                delta -= restored;
+            }
+            if (delta == 0) changes.remove(id);
+            else changes.put(id,delta);
+            if (drop.requested == 0 && drop.missing == 0) iterator.remove();
+        }
     }
 
     static boolean isExternalContainer(net.minecraft.client.gui.screens.Screen screen) {
@@ -62,6 +113,7 @@ final class ProfitInventory {
         previous=null; nextSample=0; settleUntil=now+1_500; craftUntil=0;
         craftingNow=false;
         identities.clear();
+        drops.clear();
     }
 
     static Map<String,Long> difference(Map<String,Long> before,Map<String,Long> after) {
@@ -73,17 +125,7 @@ final class ProfitInventory {
 
     private void add(Map<String,Long> counts,ItemStack stack) {
         if (stack.isEmpty()) return;
-        var data=stack.get(DataComponents.CUSTOM_DATA);
-        if (data==null) return;
-        if (identities.size()>512) identities.clear();
-        var key=identities.computeIfAbsent(data,tag->{
-            var identity=itemKey(tag.copyTag(),stack);
-            if (identity!=UNKNOWN) {
-                var name=stack.getHoverName();
-                ProfitCatalog.observeRarity(identity.id(),name,name.getString());
-            }
-            return identity;
-        });
+        var key = identity(stack);
         if (key==UNKNOWN) return;
         if (ProfitCatalog.item(key.id())==null) {
             var base=ProfitCatalog.item(key.baseId());
@@ -91,6 +133,20 @@ final class ProfitInventory {
             ProfitCatalog.observe(key.id(),stack.getHoverName().getString(),categories);
         }
         counts.merge(key.id(),(long)stack.getCount(),Long::sum);
+    }
+
+    private ItemKey identity(ItemStack stack) {
+        var data=stack.get(DataComponents.CUSTOM_DATA);
+        if (data==null) return UNKNOWN;
+        if (identities.size()>512) identities.clear();
+        return identities.computeIfAbsent(data,tag->{
+            var identity=itemKey(tag.copyTag(),stack);
+            if (identity!=UNKNOWN) {
+                var name=stack.getHoverName();
+                ProfitCatalog.observeRarity(identity.id(),name,name.getString());
+            }
+            return identity;
+        });
     }
 
     private static ItemKey itemKey(CompoundTag root,ItemStack stack) {

@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "package": "com.customskyblock.addons.mining.gameplay.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ActionBarMixin",
+    "AbortPacketInterceptor",
+    "ChatComponentAccessor",
+    "FishingHookAccessor",
+    "LocalPlayerViewMixin",
+    "PowderWalkInputMixin",
+    "PowderFocusPauseMixin",
+    "PowderMouseInputMixin",
+    "RenderSectionRegionMixin",
+    "SodiumLevelSliceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "plugin": "com.customskyblock.addons.mining.mixin.MiningMixinPlugin"
+}

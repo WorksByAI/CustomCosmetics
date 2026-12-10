@@ -16,8 +16,10 @@ class MiningAddonTest {
         String addonPath = System.getProperty("customcosmetics.miningAddonJar");
         String interfacePath = "com/customcosmetics/features/gameplay/CheatingAddon.class";
         String minerPath = "com/customskyblock/addons/mining/NearbyMining.class";
+        String gameplayPath = "com/customskyblock/addons/mining/gameplay/";
         try (var client = new ZipFile(System.getProperty("customcosmetics.binaryJar"))) {
             assertNull(client.getEntry(minerPath));
+            assertTrue(client.stream().noneMatch(entry -> entry.getName().startsWith(gameplayPath)));
             assertEquals(addonPath != null,client.getEntry(interfacePath) != null);
         }
         if (addonPath == null) return;
@@ -30,6 +32,13 @@ class MiningAddonTest {
             assertEquals("csb-nearby-mining.mixins.json",mod.getAsJsonArray("mixins").get(0).getAsString());
             assertNotNull(addon.getEntry("com/customskyblock/addons/mining/mixin/MiningMixinPlugin.class"));
             assertNotNull(addon.getEntry(minerPath));
+            assertEquals(2, mod.getAsJsonObject("entrypoints").getAsJsonArray("csb-cheating-addon").size());
+            assertTrue(mod.getAsJsonObject("depends").has("cloth-config"));
+            assertNotNull(addon.getEntry("csb-gameplay-addon.mixins.json"));
+            assertNotNull(addon.getEntry("assets/csb_nearby_mining/skyblock-swords.txt"));
+            for (String type : new String[]{"SkyBlockAddon", "PowderAutoWalk", "CrystalMiner", "AutoFish", "Xray", "ProfitTracker"}) {
+                assertNotNull(addon.getEntry(gameplayPath + type + ".class"));
+            }
             assertNull(addon.getEntry(interfacePath));
         }
     }

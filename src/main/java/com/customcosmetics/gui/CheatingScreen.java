@@ -178,6 +178,7 @@ public final class CheatingScreen extends ThemedScreen {
         private final Screen parent;
         private final List<CheatingAddon> addons;
         private final CheatingAddon selected;
+        private final List<DetailLabel> optionLabels = new ArrayList<>();
         private StudioLayout layout;
 
         AddonsScreen(Screen parent,List<CheatingAddon> addons,CheatingAddon selected) {
@@ -189,17 +190,22 @@ public final class CheatingScreen extends ThemedScreen {
 
         @Override protected void init() {
             layout = StudioLayout.of(width,height,ConfigManager.uiGlassTheme);
+            optionLabels.clear();
             int x = layout.x() + 14, w = layout.width() - 28, y = layout.y() + 48;
             addRenderableWidget(new PinkUi.Action(layout.x() + layout.width() - 40,layout.y() + 10,
                 24,20,"‹",false,this::onClose));
             if (selected == null) {
                 for (var addon : addons) {
                     addRenderableWidget(new PinkUi.Action(x,y,w,23,addon.name(),false,
-                        () -> ClientUiAccess.setScreen(minecraft,new AddonsScreen(this,addons,addon))).leftAligned());
+                        () -> {
+                            Screen settings = addon.settings(this);
+                            ClientUiAccess.setScreen(minecraft, settings == null ? new AddonsScreen(this, addons, addon) : settings);
+                        }).leftAligned());
                     y += 27;
                 }
             } else {
                 for (var option : selected.options()) {
+                    optionLabels.add(new DetailLabel(UiText.tr(option.label()), y + 3));
                     addRenderableWidget(new PinkUi.Toggle(x,y,option.label(),option.enabled(),
                         () -> option.setEnabled().accept(!option.enabled().getAsBoolean())).rowWidth(w));
                     y += 26;
@@ -211,6 +217,9 @@ public final class CheatingScreen extends ThemedScreen {
             outline(graphics,layout.x(),layout.y(),layout.width(),layout.height(),5,BORDER,PANEL);
             UiFonts.drawTitle(graphics,getTitle().getString(),layout.x()+14,layout.y()+18,TEXT,layout.width()-64);
             graphics.nextStratum();
+            for (var label : optionLabels) {
+                text(graphics, UiFonts.get(font), label.title(), layout.x() + 16, label.y(), TEXT, layout.width() - 72);
+            }
             super.extractRenderState(graphics,x,y,delta);
         }
 

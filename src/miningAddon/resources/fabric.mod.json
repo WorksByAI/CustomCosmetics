@@ -2,11 +2,29 @@
   "schemaVersion": 1,
   "id": "csb_nearby_mining",
   "version": "${version}",
-  "name": "CustomSkyBlock Nearby Mining",
-  "description": "Optional Nearby Mining addon for CustomSkyBlock Cheating.",
+  "name": "CustomSkyBlock Gameplay Addon",
+  "description": "Optional gameplay modules for CustomSkyBlock Cheating.",
   "license": "AGPL-3.0-or-later",
   "environment": "client",
-  "entrypoints": { "csb-cheating-addon": ["com.customskyblock.addons.mining.NearbyMining"] },
-  "mixins": ["csb-nearby-mining.mixins.json"],
-  "depends": { "customcosmetics": ">=3.4.3", "fabricloader": ">=0.19.5", "minecraft": ">=26.2 <26.4", "java": ">=25", "fabric-api": "*" }
+  "entrypoints": {
+    "csb-cheating-addon": [
+      "com.customskyblock.addons.mining.NearbyMining",
+      "com.customskyblock.addons.mining.gameplay.SkyBlockAddon"
+    ]
+  },
+  "mixins": [
+    "csb-nearby-mining.mixins.json",
+    "csb-gameplay-addon.mixins.json"
+  ],
+  "depends": {
+    "customcosmetics": ">=3.4.3",
+    "fabricloader": ">=0.19.5",
+    "minecraft": ">=26.2 <26.4",
+    "java": ">=25",
+    "fabric-api": "*",
+    "cloth-config": ">=26.2.155"
+  },
+  "breaks": {
+    "mudong": "*"
+  }
 }

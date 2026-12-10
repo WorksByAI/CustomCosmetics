@@ -54,14 +54,23 @@ if (edition == 'legit') {
 def miningAddon = sourceSets.create('miningAddon') {
     compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
 }
+repositories {
+    maven {
+        url = 'https://maven.shedaniel.me/'
+        content { includeGroupByRegex 'me[.]shedaniel([.].*)?' }
+    }
+}
+dependencies {
+    miningAddonCompileOnly 'me.shedaniel.cloth:cloth-config-fabric:26.2.155'
+}
 tasks.named('processMiningAddonResources', ProcessResources) {
     inputs.property('version', project.version)
     filesMatching('fabric.mod.json') { expand version: project.version }
 }
 def miningAddonJar = tasks.register('miningAddonJar', Jar) {
-    archiveFileName = "CustomSkyBlock-${project.version}-nearby-mining.jar"
+    archiveFileName = "CustomSkyBlock-${project.version}-gameplay-addon.jar"
     from(miningAddon.output)
-    from('LICENSE')
+    from('LICENSE', 'NOTICE')
 }
 tasks.named('test', Test) {
     dependsOn miningAddonJar

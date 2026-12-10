@@ -8,6 +8,7 @@ import com.customcosmetics.features.map.DungeonSidebarReader;
 import com.customcosmetics.features.map.Freecam;
 import com.customcosmetics.features.waypoint.Waypoints;
 import com.customcosmetics.utils.MessageUtils;
+import com.customskyblock.addons.mining.gameplay.AddonConfig;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -114,6 +115,12 @@ public final class NearbyMining implements CheatingAddon {
             previousLevel = client.level;
         }
         if (!enabled) return;
+        var gameplay = AddonConfig.INSTANCE;
+        if (gameplay.enableFeature && (gameplay.powderNuker || gameplay.softBlockNuker || gameplay.dwarvenMiner
+                || gameplay.gemMiner || gameplay.oreMiner || gameplay.metalMiner)) {
+            clearTarget(client);
+            return;
+        }
         if (player == null || client.level == null || client.gameMode == null || !player.isAlive()
                 || player.isSpectator() || player.isPassenger() || client.gameMode.getPlayerMode().isCreative()
                 || !client.isWindowActive() || !client.mouseHandler.isMouseGrabbed() || ClientUiAccess.screen(client) != null || ClientUiAccess.hasOverlay(client)

@@ -1,1 +1,26 @@
-{"key.csb_nearby_mining.toggle": "切换附近采矿"}
+{
+  "key.csb_nearby_mining.toggle": "切换附近采矿",
+  "key.csb_nearby_mining.open_config": "打开配置菜单",
+  "key.csb_nearby_mining.toggle_nuker": "切换粉末 Nuker",
+  "key.csb_nearby_mining.toggle_chest": "切换自动开箱",
+  "key.csb_nearby_mining.toggle_chest_esp": "切换箱子透视",
+  "key.csb_nearby_mining.toggle_nametag": "切换玩家名牌",
+  "key.csb_nearby_mining.toggle_radar": "切换玩家雷达",
+  "key.csb_nearby_mining.toggle_soft_nuker": "切换软方块 Nuker",
+  "key.csb_nearby_mining.dwarven_miner": "切换矮人矿工",
+  "key.csb_nearby_mining.gem_miner": "切换宝石矿工",
+  "key.csb_nearby_mining.ore_miner": "切换矿块矿工",
+  "key.csb_nearby_mining.metal_miner": "切换冰洞矿工",
+  "key.csb_nearby_mining.xray": "切换 Xray 透视",
+  "key.csb_nearby_mining.auto_clicker": "自动连点（按住）",
+  "key.csb_nearby_mining.auto_right_clicker": "自动右键（按住）",
+  "key.csb_nearby_mining.toggle_hold_left": "切换长按左键",
+  "key.categories.csb_nearby_mining": "CustomSkyBlock Addon",
+  "key.categories.csb_nearby_mining.category": "CustomSkyBlock Addon",
+  "key.csb_nearby_mining.hud_layout": "调整 HUD 布局（拖动）",
+  "key.csb_nearby_mining.meow": "随机猫叫（整蛊）",
+  "key.csb_nearby_mining.meow_pool": "编辑猫叫消息池",
+  "key.csb_nearby_mining.corpse_esp": "尸体透视（冰洞）",
+  "key.csb_nearby_mining.profit_pause": "零件计时 暂停/继续",
+  "key.csb_nearby_mining.profit_reset": "零件计时 清零"
+}

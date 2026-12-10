@@ -61,6 +61,7 @@
     "ArmorSubmissionMixin$Modern",
     "UiBlurMixin",
     "InventoryBlurMixin",
+    "ProfitTrackerDropMixin",
     "ProfitTrackerInventoryMixin",
     "ProfitTrackerInventoryMixin$TextInput",
     "InventoryBlurMixin$Graphics",

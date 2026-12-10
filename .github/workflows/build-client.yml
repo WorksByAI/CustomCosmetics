@@ -61,10 +61,10 @@ jobs:
           name: ${{ steps.jar.outputs.name }}
           path: ${{ steps.jar.outputs.path }}
           if-no-files-found: error
-      - name: Upload the optional Nearby Mining addon
+      - name: Upload the optional gameplay addon
         if: matrix.edition == 'cheating'
         uses: actions/upload-artifact@v6
         with:
-          name: CustomSkyBlock-Nearby-Mining
-          path: build/libs/CustomSkyBlock-*-nearby-mining.jar
+          name: CustomSkyBlock-Gameplay-Addon
+          path: build/libs/CustomSkyBlock-*-gameplay-addon.jar
           if-no-files-found: error

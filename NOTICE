@@ -349,3 +349,5 @@ Names, NPC values and Bazaar prices use the Hypixel public API.
 Auction House BIN prices use the public hysky.de price feed.
 https://github.com/SkyHanniStudios/SkyHanni/pull/5260
 https://github.com/Sleepy-Panda/Feesh
+
+Optional Gameplay Addon: gameplay classes and assets adapted from the supplied Mudong 26.2 source (CC0-1.0). The port retains the existing implementation and integrates it with CustomSkyBlock.

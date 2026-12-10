@@ -3,6 +3,9 @@
 ## Unreleased
 
 - new feat: Add a separate Nearby Mining addon and show the Addons tab when installed.
+- new feat: Add powder mining, Crystal Hollows navigation, fishing, Xray, HUDs and other gameplay tools to the optional addon.
+- bug fix: Exclude items restored after rejected drops from Profit Tracker.
+- bug fix: Show Nearby Mining option labels beside their switches.
 - bug fix: Interpolate Nearby Mining camera turns between game ticks.
 - bug fix: Automatically save integrated Motion Blur settings.
 
