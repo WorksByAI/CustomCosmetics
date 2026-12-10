@@ -24,6 +24,7 @@ public final class GameplayHudTargets {
             for (var target : menu.hudTargets()) result.add(new DungeonTarget(menu,target));
         }
         for (int id=0;id<3;id++) result.add(new GameplayTarget(id));
+        for (var hud : CheatingAddons.huds()) result.add(hud.target());
         return List.copyOf(result);
     }
     private record DungeonTarget(DungeonMenu menu,DungeonMenu.PositionHud hud) implements HudEditTarget {

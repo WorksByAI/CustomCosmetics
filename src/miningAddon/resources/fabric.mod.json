@@ -16,7 +16,7 @@
     "csb-gameplay-addon.mixins.json"
   ],
   "depends": {
-    "customcosmetics": ">=3.4.3",
+    "customcosmetics": ">=3.4.4",
     "fabricloader": ">=0.19.5",
     "minecraft": ">=26.2 <26.4",
     "java": ">=25",

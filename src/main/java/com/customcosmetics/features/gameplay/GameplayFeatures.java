@@ -446,6 +446,14 @@ public final class GameplayFeatures {
 
     public static void drawHud(GuiGraphicsExtractor graphics, boolean preview) {
         EnabledModulesHud.draw(graphics, preview);
+        if (!preview && !CheatingAddons.huds().isEmpty()) {
+            var client = Minecraft.getInstance();
+            var screen = ClientUiAccess.screen(client);
+            if (client.player != null && !client.gui.hud.isHidden()
+                    && !(screen instanceof com.customcosmetics.features.hud.HudManagerPreview editor && editor.previewsModuleHuds())) {
+                for (var hud : CheatingAddons.huds()) hud.render().accept(graphics);
+            }
+        }
         boolean timer = hudEnabled(0) && (preview || phase >= 0);
         Component trevor = preview ? (hudEnabled(1) ? HUD_PREVIEWS[1] : null) : TrevorHelper.hud();
         if (!timer && trevor == null) return;

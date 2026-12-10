@@ -62,6 +62,7 @@ public final class SyncCommands {
             .then(ClientCommands.literal("off").executes(context->SyncDebug.setEnabled(false)))
             .then(ClientCommands.literal("status").executes(context->SyncDebug.status())));
         root.then(PlayerBlockCommands.command());
+        root.then(com.customcosmetics.features.items.SkullCommands.command());
         root.then(ClientCommands.literal("armortrace").executes(context->com.customcosmetics.features.items.ArmorTrace.start()));
         root.then(com.customcosmetics.features.map.MapCommands.command());
         root.then(ClientCommands.literal("freecam").executes(context -> com.customcosmetics.features.map.MapCommands.run(com.customcosmetics.features.map.Freecam::toggleGeneral)));

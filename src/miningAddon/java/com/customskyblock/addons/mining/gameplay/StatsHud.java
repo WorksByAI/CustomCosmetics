@@ -1,44 +1,17 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
-import com.customcosmetics.compatibility.ClientUiAccess;
 import java.util.ArrayList;
 import java.util.List;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.resources.Identifier;
 
 public final class StatsHud {
-   private static final Identifier ID = Identifier.fromNamespaceAndPath("csb_nearby_mining", "stats");
-   private static final int PAD = 3;
-   private static final int LINE_GAP = 1;
-   private static final int BG = -1610612736;
-   public static boolean PREVIEW_PLACEHOLDER = false;
+   private StatsHud() {}
 
-   private StatsHud() {
-   }
-
-   public static void register() {
-      HudElementRegistry.addLast(ID, StatsHud::extract);
-   }
-
-   private static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
-      Minecraft mc = Minecraft.getInstance();
-      AddonConfig cfg = AddonConfig.INSTANCE;
-      if (mc.player != null) {
-         if (ClientUiAccess.screen(mc) == null) {
-            if (!mc.gui.hud.isHidden()) {
-               drawAt(g, cfg.statsOffsetX, cfg.statsOffsetY, cfg.statsScalePercent / 100.0F, cfg.statsBackground);
-            }
-         }
-      }
-   }
-
-   public static int[] drawAt(GuiGraphicsExtractor g, int offX, int offY, float s, boolean bg) {
-      List<String> lines = lines();
+   static int[] drawAt(GuiGraphicsExtractor g, int offX, int offY, float s, int background, boolean preview) {
+      List<String> lines = lines(preview);
       if (lines.isEmpty()) {
          return new int[]{0, 0};
       }
@@ -53,11 +26,13 @@ public final class StatsHud {
 
       int w = textW + 6;
       int h = lines.size() * lineH + 6 - 1;
+      int[] size = {Math.max(1, (int)Math.ceil(w * s)), Math.max(1, (int)Math.ceil(h * s))};
+      if (g == null) return size;
       g.pose().pushMatrix();
       g.pose().translate(offX, offY);
       g.pose().scale(s, s);
-      if (bg) {
-         g.fill(0, 0, w, h, -1610612736);
+      if (background != 0) {
+         g.fill(0, 0, w, h, background);
       }
 
       int y = 3;
@@ -69,10 +44,10 @@ public final class StatsHud {
       }
 
       g.pose().popMatrix();
-      return new int[]{Math.max(1, (int)(w * s)), Math.max(1, (int)(h * s))};
+      return size;
    }
 
-   public static List<String> lines() {
+   private static List<String> lines(boolean preview) {
       AddonConfig cfg = AddonConfig.INSTANCE;
       List<String> out = new ArrayList<>(2);
       if (cfg.powderNuker && (cfg.nukeStats || PowderNuker.blocked())) {
@@ -94,7 +69,7 @@ public final class StatsHud {
          out.add(region);
       }
 
-      if (out.isEmpty() && PREVIEW_PLACEHOLDER) {
+      if (out.isEmpty() && preview) {
          out.add(Lang.s("§b水晶 §f4.8§8/§f5.0 §7块/秒", "§bCrystal §f4.8§8/§f5.0 §7blk/s"));
          out.add(Lang.s("§b挖矿 §f19.6 §7包/秒", "§bNuke §f19.6 §7pkt/s"));
       }

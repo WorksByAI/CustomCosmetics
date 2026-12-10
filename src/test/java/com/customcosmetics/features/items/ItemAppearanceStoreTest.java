@@ -57,6 +57,26 @@ class ItemAppearanceStoreTest {
         store.put(B,new ItemAppearanceStore.Appearance("other",""));store.save();var restored=new ItemAppearanceStore(path);restored.load();assertTrue(restored.hasModels());assertTrue(restored.hasNames());
         restored.put(A,new ItemAppearanceStore.Appearance("",""));assertFalse(restored.hasModels());assertTrue(restored.hasNames());restored.put(B,new ItemAppearanceStore.Appearance("",""));assertFalse(restored.hasNames());
     }
+    @Test void itemIdHeadTexturesPersistWithoutSharingOrReplacingUuidEntries() throws Exception {
+        var path = directory.resolve("heads.json");
+        var store = new ItemAppearanceStore(path);
+        store.put(A, new ItemAppearanceStore.Appearance("Specific head", ""));
+        store.setHeadTextureById("test_head", "0".repeat(64));
+        assertTrue(store.hasHeadTextures());
+        assertTrue(store.shared().isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> store.setHeadTextureById("TEST_HEAD", "invalid"));
+        store.save();
+
+        var restored = new ItemAppearanceStore(path);
+        restored.load();
+        assertTrue(restored.hasHeadTextures());
+        assertEquals("Specific head", restored.get(A).name());
+        restored.setHeadTextureById("TEST_HEAD", "");
+        restored.save();
+        assertFalse(restored.hasHeadTextures());
+        assertFalse(Files.readString(path).contains("headTexturesById"));
+    }
+
     private static final String A="12345678-1234-1234-1234-123456789abc",B="12345678-1234-1234-1234-123456789abd";
     @TempDir Path directory;
     @Test void onlyOptedInItemsArePublishedAndTheChoiceSurvivesReload() throws Exception {

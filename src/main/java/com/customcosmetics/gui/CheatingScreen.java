@@ -175,6 +175,7 @@ public final class CheatingScreen extends ThemedScreen {
     }
 
     private static final class AddonsScreen extends ThemedScreen {
+        @Override public boolean keepsHudVisible() { return true; }
         private final Screen parent;
         private final List<CheatingAddon> addons;
         private final CheatingAddon selected;

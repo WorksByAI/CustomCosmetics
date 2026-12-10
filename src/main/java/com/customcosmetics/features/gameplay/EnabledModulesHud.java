@@ -93,6 +93,10 @@ public final class EnabledModulesHud {
                     && Part.forDungeonName(module.name()) == null
                     && module.enabled() != null && (!enabledOnly || module.enabled().getAsBoolean() && shown(module.name()))) names.add(module.name());
         }
+        for (var module : CheatingAddons.modules()) {
+            if ((category == null || category == module.category())
+                    && (!enabledOnly || module.enabled().getAsBoolean() && shown(module.label()))) names.add(module.label());
+        }
         return names;
     }
     public static float scale() { float s = ConfigManager.enabledModulesScale; return Float.isFinite(s) ? Math.clamp(s,.2f,5f) : 1; }

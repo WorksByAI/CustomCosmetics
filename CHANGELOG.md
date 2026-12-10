@@ -2,20 +2,24 @@
 
 ## Unreleased
 
-- new feat: Add a separate Nearby Mining addon and show the Addons tab when installed.
+- new feat: Add a separate Gameplay Addon and show the Addons tab when installed.
 - new feat: Configure optional addons in the native Cheating UI and save their settings in addon.json.
 - new feat: Add powder mining, Crystal Hollows navigation, fishing, Xray, HUDs and other gameplay tools to the optional addon.
 - new feat: Track natural drops and crafted, smelted or forged items separately in Profit Tracker.
-- new feat: Add adjustable turn timing for mining, Auto Walk and nearby defense.
+- new feat: Add a configurable turn-duration range for mining, Auto Walk and nearby defense.
 - new feat: Move Player Nametag into Cheating Render with vanilla styling and adjustable background and shadow.
+- new feat: Show addon HUDs in the main HUD Editor and addon modules in the Cheating Module List.
+- new feat: Add background opacity controls for the addon HUDs.
+- new feat: Add optional automatic fishing casts with an adjustable delay.
+- new feat: Add decimal mining reach controls up to 6.5 blocks.
+- new feat: Replace head textures for all copies of a SkyBlock item by item ID.
+- bug fix: Keep addon HUDs visible in chat, inventory and mod settings.
+- bug fix: Remove Nearby Mining and the unused latency setting.
 - bug fix: Remove the retired addon categories, corpse overlay and structure radar.
 - bug fix: Consolidate addon mining settings and follow the configured GUI translucency.
 - bug fix: Restore addon HUD dragging on 26.3.
 - bug fix: Let the server preserve partial mining progress and wait for delayed block confirmations before retrying.
 - bug fix: Exclude items restored after rejected drops from Profit Tracker.
-- bug fix: Group Nearby Mining under Gameplay Addon instead of listing a second addon.
-- bug fix: Show Nearby Mining option labels beside their switches.
-- bug fix: Interpolate Nearby Mining camera turns between game ticks.
 - bug fix: Automatically save integrated Motion Blur settings.
 
 ## 3.4.3

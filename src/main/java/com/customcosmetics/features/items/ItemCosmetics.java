@@ -68,6 +68,12 @@ public final class ItemCosmetics {
         var remote = remote();
         return remote.isEmpty() ? local : remote.getOrDefault(uuid(stack), local);
     }
+    static String headTexture(ItemStack stack, ItemAppearanceStore.Appearance appearance) {
+        if (!appearance.headTexture().isEmpty()) return appearance.headTexture();
+        if (!active() || !appearance.model().isEmpty() || !stack.is(Items.PLAYER_HEAD)) return "";
+        return store.headTextureById(stack);
+    }
+
     public static boolean modelsActive() {
         return enabled() && (!PREVIEWS.isEmpty() || active() && (store.hasModels() || store.hasHeadTextures() || !remote().isEmpty()));
     }
@@ -75,7 +81,7 @@ public final class ItemCosmetics {
         if(!modelsActive())return false;
         if(PREVIEWS.containsKey(stack))return true;
         var appearance=appearance(stack);
-        return !appearance.model().isEmpty()||!appearance.headTexture().isEmpty();
+        return !appearance.model().isEmpty()||!headTexture(stack, appearance).isEmpty();
     }
     public static String uuid(CompoundTag data) {
         String direct = ItemAppearanceStore.key(data.getStringOr("uuid", ""));
@@ -182,7 +188,7 @@ public final class ItemCosmetics {
         var preview = PREVIEWS.get(stack);
         if (preview != null) return preview;
         var appearance = appearance(stack);
-        if (!appearance.headTexture().isEmpty()) return HeadSkins.MODEL;
+        if (!headTexture(stack, appearance).isEmpty()) return HeadSkins.MODEL;
         String raw = appearance.model();
         Identifier selected = modelId(raw);
         return hasModel(selected) && validated(stack, selected) ? selected : original;

@@ -11,7 +11,7 @@ import java.util.function.Function;
 
 /** Settings an optional addon can expose using the same controls as the host. */
 public final class AddonSettings {
-    public enum Kind { TOGGLE, INTEGER, LONG, TEXT, ENUM, NOTE, GROUP, KEY, ACTION }
+    public enum Kind { TOGGLE, INTEGER, LONG, DECIMAL_TENTHS, TEXT, ENUM, NOTE, GROUP, KEY, ACTION }
 
     public static final class Entry<T> {
         public final Component label;
@@ -68,6 +68,10 @@ public final class AddonSettings {
 
     public Entry<Integer> startIntSlider(Component label, int value, int min, int max) {
         return new Entry<>(label,Kind.INTEGER,value).setMin(min).setMax(max);
+    }
+
+    public Entry<Double> startDecimalSlider(Component label, double value, int minimumTenths, int maximumTenths) {
+        return new Entry<>(label, Kind.DECIMAL_TENTHS, value).setMin(minimumTenths).setMax(maximumTenths);
     }
 
     public Entry<Integer> startIntField(Component label, int value) {

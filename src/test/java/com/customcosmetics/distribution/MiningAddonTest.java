@@ -2,7 +2,6 @@
 package com.customcosmetics.distribution;
 
 import com.google.gson.JsonParser;
-import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
@@ -38,36 +37,22 @@ class MiningAddonTest {
             assertFalse(mod.getAsJsonObject("entrypoints").has("client"));
             assertEquals("csb-nearby-mining.mixins.json",mod.getAsJsonArray("mixins").get(0).getAsString());
             assertNotNull(addon.getEntry("com/customskyblock/addons/mining/mixin/MiningMixinPlugin.class"));
-            assertNotNull(addon.getEntry(minerPath));
+            assertNull(addon.getEntry(minerPath));
             var entrypoints = mod.getAsJsonObject("entrypoints").getAsJsonArray("csb-cheating-addon");
             assertEquals(1,entrypoints.size());
             assertEquals("com.customskyblock.addons.mining.gameplay.SkyBlockAddon",entrypoints.get(0).getAsString());
             assertFalse(mod.getAsJsonObject("depends").has("cloth-config"));
             assertNotNull(addon.getEntry("csb-gameplay-addon.mixins.json"));
             assertNotNull(addon.getEntry("assets/csb_nearby_mining/skyblock-swords.txt"));
-            for (String type : new String[]{"SkyBlockAddon", "PowderAutoWalk", "CrystalMiner", "AutoFish", "Xray"}) {
+            for (String type : new String[]{"SkyBlockAddon", "PowderAutoWalk", "CrystalMiner", "AutoFish", "Xray", "AddonHud"}) {
                 assertNotNull(addon.getEntry(gameplayPath + type + ".class"));
             }
             for (String removed : new String[]{"ProfitTracker", "StructureScan", "PlayerNametag", "CorpseEsp", "AutoReel",
-                    "RandomMeow", "AutoClicker", "AutoRightClicker", "HoldLeftClick", "PlotMenu"}) {
+                    "RandomMeow", "AutoClicker", "AutoRightClicker", "HoldLeftClick", "PlotMenu", "HudLayoutScreen", "NotifyHud"}) {
                 assertNull(addon.getEntry(gameplayPath + removed + ".class"));
             }
             assertNull(addon.getEntry(interfacePath));
         }
-    }
-
-    @Test void distinguishesOreBlocksAndGemstonesWithIndependentFilters() throws Exception {
-        if (System.getProperty("customcosmetics.miningAddonJar") == null) return;
-        var type = Class.forName("com.customskyblock.addons.mining.MiningTargets");
-        var matches = type.getDeclaredMethod("mineable",Identifier.class,boolean.class,boolean.class,
-            boolean.class,boolean.class,boolean.class);
-        matches.setAccessible(true);
-        var ruby = Identifier.fromNamespaceAndPath("minecraft","red_stained_glass_pane");
-        var diamond = Identifier.fromNamespaceAndPath("minecraft","deepslate_diamond_ore");
-        assertEquals(true,matches.invoke(null,ruby,false,true,false,true,false));
-        assertEquals(false,matches.invoke(null,ruby,true,true,false,false,false));
-        assertEquals(false,matches.invoke(null,diamond,false,true,false,true,false));
-        assertEquals(true,matches.invoke(null,diamond,true,false,false,false,false));
     }
 
     @Test void interpolatesTheCameraBetweenTicksAlongTheShorterYawArc() throws Exception {

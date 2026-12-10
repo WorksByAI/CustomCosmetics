@@ -23,11 +23,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.HitResult.Type;
 
 public final class SoftBlockNuker {
-   private static final double REACH = 4.0;
-   private static final double REACH_SQ = 16.0;
-   private static final int SCAN_R = 4;
-   private static final int MAX_SCAN = 1000;
-   private static final double BODY_CENTER_OFFSET = 0.9;
    private static final List<SoftBlockNuker.Cand> cache = new ArrayList<>();
    private static int cacheIdx = 0;
    private static final Long2LongOpenHashMap cooldown = new Long2LongOpenHashMap();
@@ -152,7 +147,8 @@ public final class SoftBlockNuker {
    }
 
    private static boolean stillValid(Minecraft mc, LocalPlayer p, BlockPos pos) {
-      return !isTargetBlock(mc.level.getBlockState(pos)) ? false : distSq(p, pos) <= 16.0;
+      double reach = AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius);
+      return isTargetBlock(mc.level.getBlockState(pos)) && distSq(p, pos) <= reach * reach;
    }
 
    private static void refill(Minecraft mc, LocalPlayer p, boolean random) {
@@ -162,16 +158,13 @@ public final class SoftBlockNuker {
       long nowMs = System.currentTimeMillis();
       long cd = AddonConfig.INSTANCE.softNukerCooldownMs;
       boolean losCheck = AddonConfig.INSTANCE.lineOfSightCheck;
-      int scanned = 0;
+      double reach = AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius);
+      int radius = (int)Math.ceil(reach);
 
-      for (BlockPos pos : BlockPos.betweenClosed(pp.offset(-4, -4, -4), pp.offset(4, 4, 4))) {
-         if (++scanned > 1000) {
-            break;
-         }
-
+      for (BlockPos pos : BlockPos.betweenClosed(pp.offset(-radius, -radius, -radius), pp.offset(radius, radius, radius))) {
          long key = pos.asLong();
          if ((cd <= 0L || nowMs >= cooldown.getOrDefault(key, 0L))
-            && !(distSq(p, pos) > 16.0)
+            && distSq(p, pos) <= reach * reach
             && isTargetBlock(mc.level.getBlockState(pos))
             && (!losCheck || hasLineOfSight(mc, p, pos))) {
             cache.add(new SoftBlockNuker.Cand(pos.immutable()));

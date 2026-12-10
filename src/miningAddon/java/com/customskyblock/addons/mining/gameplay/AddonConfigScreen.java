@@ -3,7 +3,6 @@ package com.customskyblock.addons.mining.gameplay;
 
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.features.gameplay.AddonSettings;
-import com.customskyblock.addons.mining.NearbyMining;
 import com.customcosmetics.features.gameplay.AddonSettings.Category;
 import com.customcosmetics.features.gameplay.AddonSettings.Entry;
 import net.minecraft.client.KeyMapping;
@@ -22,25 +21,18 @@ final class AddonConfigScreen {
       return com.customcosmetics.features.gameplay.CheatingAddons.settings(parent,"Gameplay Addon");
    }
 
-   static List<Category> categories(NearbyMining nearbyMining) {
+   static List<Category> categories() {
       var cfg = AddonConfig.INSTANCE;
       var eb = new AddonSettings();
       Category general = eb.category(Component.literal(Lang.s("通用", "General")));
       general.addEntry(eb.action(Lang.t("调整扩展 HUD 位置", "Edit addon HUD positions"),() -> {
          var client = Minecraft.getInstance();
-         ClientUiAccess.setScreen(client,new HudLayoutScreen(ClientUiAccess.screen(client)));
+         ClientUiAccess.setScreen(client,new com.customcosmetics.gui.HudLayoutEditor(ClientUiAccess.screen(client),true));
       }));
       general.addEntry(
          eb.startBooleanToggle(Component.literal(Lang.s("启用功能", "Enable features")), cfg.enableFeature)
             .setDefaultValue(true)
             .setSaveConsumer(value -> cfg.enableFeature = value)
-
-      );
-      general.addEntry(
-         eb.startIntSlider(Component.literal(Lang.s("延迟 tick", "Latency ticks")), cfg.delayTicks, 1, 10)
-            .setDefaultValue(4)
-            .setTextGetter(value -> Component.literal(value + " tick"))
-            .setSaveConsumer(value -> cfg.delayTicks = value)
 
       );
       Category keybinds = eb.category(Component.literal(Lang.s("快捷键", "Keybinds")));
@@ -88,13 +80,16 @@ final class AddonConfigScreen {
          true
       );
       Category mining = eb.category(Component.literal(Lang.s("挖矿", "Mining")));
-      mining.addEntry(eb.startIntSlider(Lang.t("转头时间", "Head Rotation Time"),cfg.headRotationTime,100,1500)
-         .setDefaultValue(350)
-         .setTextGetter(value -> Component.literal(value+" ms"))
-         .setTooltip(Lang.t("采矿、自动寻路和近身防御共用的基础转头时间，实际用时随角度变化。",
-            "Base turn time for mining, Auto Walk and nearby defense. Actual duration varies with the angle."))
-         .setSaveConsumer(value -> cfg.headRotationTime = value));
-      nearbyMining.addSettings(eb,mining);
+      mining.addEntry(eb.startIntSlider(Lang.t("最短转头时间", "Min Head Rotation Time"), cfg.headRotationTimeMin, 100, 1500)
+         .setDefaultValue(300)
+         .setTextGetter(value -> Component.literal(value + " ms"))
+         .setTooltip(Lang.t("每次转向开始时，在最短与最长时间之间随机抽取一次。",
+            "A duration between these limits is chosen when each turn begins."))
+         .setSaveConsumer(value -> cfg.headRotationTimeMin = value));
+      mining.addEntry(eb.startIntSlider(Lang.t("最长转头时间", "Max Head Rotation Time"), cfg.headRotationTimeMax, 100, 1500)
+         .setDefaultValue(450)
+         .setTextGetter(value -> Component.literal(value + " ms"))
+         .setSaveConsumer(value -> cfg.headRotationTimeMax = value));
       List<Entry<?>> powder = new ArrayList<>();
       powder.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用粉末 Nuker", "Enable Powder Nuker")), cfg.powderNuker)
@@ -219,16 +214,7 @@ final class AddonConfigScreen {
 
       );
       powder.add(
-         eb.startIntSlider(Component.literal(Lang.s("扫描半径", "Scan radius")), cfg.nukerRadius, 1, 6)
-            .setDefaultValue(6)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(Lang.s("扫描半径。上限 6 格，超出可达范围无意义", "Scan radius. Capped at 6 blocks - anything further is out of reach anyway."))
-               }
-            )
-            .setTextGetter(value -> Component.literal(value + Lang.s(" 格", " blocks")))
-            .setSaveConsumer(value -> cfg.nukerRadius = value)
-
+         miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.nukerRadius, 6, value -> cfg.nukerRadius = value)
       );
       powder.add(
          eb.startIntSlider(Component.literal(Lang.s("每 tick 包数", "Packets per tick")), cfg.nukesPerTick, 1, 5)
@@ -424,21 +410,7 @@ final class AddonConfigScreen {
 
       );
       powderAdv.add(
-         eb.startIntSlider(Component.literal(Lang.s("开箱扫描半径", "Chest scan radius")), cfg.chestRadius, 1, 6)
-            .setDefaultValue(6)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                        "开箱扫描半径。目标箱子的可见交互面必须在眼睛 6 格以内。",
-                        "Chest scan radius. A visible interaction face must be within 6 blocks of your eyes."
-                     )
-                  )
-               }
-            )
-            .setTextGetter(value -> Component.literal(value + Lang.s(" 格", " blocks")))
-            .setSaveConsumer(value -> cfg.chestRadius = value)
-
+         miningDistance(eb, Lang.s("开箱距离", "Chest Reach"), cfg.chestRadius, 6, value -> cfg.chestRadius = value)
       );
       powderAdv.add(
          eb.startIntSlider(Component.literal(Lang.s("开箱最短延迟", "Chest min delay")), cfg.chestMinDelay, 0, 10)
@@ -525,6 +497,8 @@ final class AddonConfigScreen {
          powder
       );
       List<Entry<?>> soft = new ArrayList<>();
+      soft.add(miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.softNukerRadius, 4,
+         value -> cfg.softNukerRadius = value));
       soft.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用软方块 Nuker", "Enable Soft Block Nuker")), cfg.softBlockNuker)
             .setDefaultValue(false)
@@ -533,7 +507,7 @@ final class AddonConfigScreen {
                   Component.literal(
                      Lang.s(
                         "自动挖掘沙子/红沙/沙砾/菌丝。半径固定 4 格，允许挖脚下方块。按 K 键可快速切换",
-                        "Auto-mines sand / red sand / gravel / mycelium. Fixed 4-block radius, may mine the block under you. Press K to toggle"
+                        "Auto-mines sand / red sand / gravel / mycelium. Configurable radius, may mine the block under you. Press K to toggle"
                      )
                   )
                }
@@ -606,7 +580,7 @@ final class AddonConfigScreen {
          mining,
          eb,
          Lang.s("软方块 Nuker", "Soft Block Nuker"),
-         Lang.s("沙子 / 红沙 / 沙砾 / 菌丝，半径 4 格，可挖脚下，按 K 键开关", "Sand / red sand / gravel / mycelium, 4-block radius, may mine underfoot, K to toggle"),
+         Lang.s("沙子 / 红沙 / 沙砾 / 菌丝，可配置半径，可挖脚下，按 K 键开关", "Sand / red sand / gravel / mycelium, configurable radius, may mine underfoot, K to toggle"),
          soft
       );
       List<Entry<?>> dwarven = new ArrayList<>();
@@ -630,11 +604,11 @@ final class AddonConfigScreen {
 
       );
       dwarven.add(
-         radiusSlider(
+         miningDistance(
             eb,
             Lang.s("扫描半径", "Scan radius"),
             cfg.dwarvenMinerRadius,
-            Lang.s("矮人矿洞的扫描半径（格）。★ 这个半径是真实生效的球半径", "Scan radius for the Dwarven Mines. This is a real sphere radius"),
+            4,
             value -> cfg.dwarvenMinerRadius = value
          )
       );
@@ -675,7 +649,7 @@ final class AddonConfigScreen {
 
       );
       gems.add(
-         radiusSlider(eb, Lang.s("扫描半径", "Scan radius"), cfg.gemMinerRadius, Lang.s("宝石的扫描半径（格）", "Scan radius for gems"), value -> cfg.gemMinerRadius = value)
+         miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.gemMinerRadius, 4, value -> cfg.gemMinerRadius = value)
       );
       addGroup(mining, eb, Lang.s("宝石矿工", "Gem Miner"), Lang.s("12 色宝石（彩色玻璃 / 玻璃板），按 L 键开关", "The 12 gemstones (stained glass / panes). L to toggle"), gems);
       List<Entry<?>> ores = new ArrayList<>();
@@ -691,8 +665,8 @@ final class AddonConfigScreen {
 
       );
       ores.add(
-         radiusSlider(
-            eb, Lang.s("扫描半径", "Scan radius"), cfg.oreMinerRadius, Lang.s("矿块的扫描半径（格）", "Scan radius for ore blocks"), value -> cfg.oreMinerRadius = value
+         miningDistance(
+            eb, Lang.s("扫描半径", "Scan Radius"), cfg.oreMinerRadius, 4, value -> cfg.oreMinerRadius = value
          )
       );
       ores.add(
@@ -760,15 +734,11 @@ final class AddonConfigScreen {
 
       );
       metal.add(
-         radiusSlider(
+         miningDistance(
             eb,
             Lang.s("扫描半径", "Scan radius"),
             cfg.metalMinerRadius,
-            Lang.s("冰洞的扫描半径（格）。", "Scan radius for the Glacite Tunnels.")
-               + Lang.s(
-                  "★ 做 Base Camp 任务时调小到 3 —— 那里 Umber / Tungsten / 宝石挤在一起，半径大了会被旁边的方块抢走目标",
-                  "Lower it to 3 for Base Camp commissions - umber, tungsten and gems all sit together there, and a large radius lets the neighbours steal the target"
-               ),
+            4,
             value -> cfg.metalMinerRadius = value
          )
       );
@@ -1194,24 +1164,11 @@ final class AddonConfigScreen {
       fish.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用自动钓鱼", "Enable Auto Fish")), cfg.autoFish)
             .setDefaultValue(false)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("只自动收杆，不自动抛竿：抛竿仍由你决定，收杆是纯反应。", "Auto-reel only, never auto-cast: you decide where to cast, the reel is pure reaction.")
-                        + Lang.s("判据是 FishingHook.biting（服务端同步的咬钩标志），不是看水花。", "Trigger is FishingHook.biting (the server-synced bite flag), not particles.")
-                        + Lang.s(
-                           "三道闸：钩必须是自己的 + 主手必须还是鱼竿 + 收杆后有冷却（否则第二下会变成重新抛竿）。",
-                           "Three gates: your own hook, a rod still in the main hand, and a cooldown after reeling (otherwise the second click recasts)."
-                        )
-                        + Lang.s("★ 与「狩猎」里的 lasso 自动收杆完全独立。", "★ Completely independent of the lasso auto-reel in Hunting.")
-                  )
-               }
-            )
             .setSaveConsumer(value -> cfg.autoFish = value)
 
       );
       fish.add(
-         eb.startIntSlider(Component.literal(Lang.s("最短延迟", "Min delay")), cfg.autoFishDelayMin, 0, 40)
+         eb.startIntSlider(Component.literal(Lang.s("最短收杆延迟", "Min Reel Delay")), cfg.autoFishDelayMin, 0, 40)
             .setDefaultValue(2)
             .setTextGetter(value -> Component.literal(value + " tick"))
             .setTooltip(new Component[]{Component.literal(Lang.s("咬钩后至少等这么多 tick 再收杆。", "Wait at least this many ticks after the bite."))})
@@ -1219,7 +1176,7 @@ final class AddonConfigScreen {
 
       );
       fish.add(
-         eb.startIntSlider(Component.literal(Lang.s("最长延迟", "Max delay")), cfg.autoFishDelayMax, 1, 60)
+         eb.startIntSlider(Component.literal(Lang.s("最长收杆延迟", "Max Reel Delay")), cfg.autoFishDelayMax, 1, 60)
             .setDefaultValue(7)
             .setTextGetter(value -> Component.literal(value + " tick"))
             .setTooltip(
@@ -1235,15 +1192,29 @@ final class AddonConfigScreen {
             .setSaveConsumer(value -> cfg.autoFishDelayMax = value)
 
       );
+      fish.add(eb.startBooleanToggle(Lang.t("自动抛竿", "Auto Cast"), cfg.autoFishCast)
+         .setDefaultValue(false)
+         .setSaveConsumer(value -> cfg.autoFishCast = value));
+      fish.add(eb.startIntSlider(Lang.t("抛竿延迟", "Cast Delay"), cfg.autoFishCastDelay, 0, 100)
+         .setDefaultValue(12)
+         .setTextGetter(value -> Component.literal(value + " ticks"))
+         .setSaveConsumer(value -> cfg.autoFishCastDelay = value));
       addGroup(
          fishing,
          eb,
          Lang.s("自动钓鱼", "Auto Fish"),
-         Lang.s("钓鱼竿咬钩自动收杆，随机 tick 延迟。只收杆不抛竿", "Reels in automatically on a bite with a random tick delay. Never auto-casts"),
+         Lang.s("咬钩后自动收杆，可选自动抛竿", "Reels in on a bite, with optional automatic casting"),
          fish
       );
       Category visual = eb.category(Component.literal(Lang.s("视觉", "Visual")));
       List<Entry<?>> radar = new ArrayList<>();
+      radar.add(backgroundOpacity(eb, cfg.radarBackgroundOpacity, value -> cfg.radarBackgroundOpacity = value));
+      addGroup(visual, eb, Lang.s("采矿统计 HUD", "Mining Stats HUD"),
+         Lang.s("在 HUD 编辑器调整位置和大小。", "Move and resize in the HUD Editor."),
+         List.of(eb.startBooleanToggle(Lang.t("背景板", "Backdrop"), cfg.statsBackground)
+            .setDefaultValue(true).setSaveConsumer(value -> cfg.statsBackground = value),
+            backgroundOpacity(eb, cfg.statsBackgroundOpacity, value -> cfg.statsBackgroundOpacity = value)));
+
       radar.add(
          eb.startTextDescription(
                Component.literal(Lang.s("§e位置和大小：按 H 键直接用鼠标拖动（滑条只用于微调）", "§ePosition and size: press H and drag with the mouse (sliders are for fine-tuning)"))
@@ -1620,76 +1591,14 @@ final class AddonConfigScreen {
       addGroup(
          visual, eb, Lang.s("区域探测", "Area detection"), Lang.s("只读展示当前区域，不参与任何功能判断", "Read-only display of the current area - never gates anything"), region
       );
-      List<Entry<?>> notify = new ArrayList<>();
-      notify.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("只显示已开启的功能", "Only show enabled features")), cfg.notifyHideOff)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "列表里只留开着的功能，一眼看完现在开了什么。关掉后九项全部列出，开的是绿点、关的是灰点。",
-                           "Keep only enabled features in the list so you can see at a glance what is on. Turn this off to list all nine: green dot = on, grey dot = off."
-                        )
-                        + Lang.s("★ 这里显示的是功能开关的状态，不是一次性消息 —— ", "These are persistent feature states, not one-off messages - ")
-                        + Lang.s(
-                           "原来走 ActionBar，而那一行在 Hypixel 里长期被血量 / 防御 / 钻头燃料占着，按了键根本看不到",
-                           "they used to go to the ActionBar, but that line is permanently taken by health / defense / drill fuel on Hypixel, so you never saw it"
-                        )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.notifyHideOff = value)
-
-      );
-      notify.add(
-         eb.startIntSlider(Component.literal(Lang.s("整体缩放", "Scale")), cfg.notifyScalePercent, 50, 200)
-            .setDefaultValue(100)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("提示列表整体缩放（百分比）。按 H 键可以直接用鼠标拖动位置", "Overall scale of the list (percent). Press H to drag its position with the mouse")
-                  )
-               }
-            )
-            .setTextGetter(value -> Component.literal(value + " %"))
-            .setSaveConsumer(value -> cfg.notifyScalePercent = value)
-
-      );
-      notify.add(
-         eb.startBooleanToggle(Component.literal(Lang.s("半透明黑底", "Background")), cfg.notifyBackground)
-            .setDefaultValue(true)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                        "给文字加一层深色底。关掉更干净，但在亮色背景（天空、雪地）上会看不清",
-                        "Darkens the area behind the text. Off looks cleaner, but the text gets hard to read on bright backgrounds (sky, snow)"
-                     )
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.notifyBackground = value)
-
-      );
-      notify.add(
-         eb.startTextDescription(
-               Component.literal(
-                  Lang.s(
-                     "§8位置请按 H 键拖动 —— 滑条调坐标没有反馈，拖一次就到位", "§8Drag the position with H - coordinate sliders give no feedback; dragging gets it right in one go"
-                  )
-               )
-            )
-
-      );
-      addGroup(
-         visual,
-         eb,
-         Lang.s("功能状态列表", "Feature status list"),
-         Lang.s("常驻显示当前开着的功能（不消失）。按 H 键可拖动位置", "Always-on list of enabled features. Press H to drag its position"),
-         notify
-      );
       return eb.categories();
+   }
+
+   private static Entry<?> backgroundOpacity(AddonSettings settings, int opacity, IntConsumer save) {
+      return settings.startIntSlider(Lang.t("背景不透明度", "Background Opacity"), opacity, 0, 100)
+         .setDefaultValue(63)
+         .setTextGetter(value -> Component.literal(value + "%"))
+         .setSaveConsumer(save);
    }
 
    private static void addKeybind(List<Entry<?>> entries, AddonSettings settings, KeyMapping keyMapping) {
@@ -1698,12 +1607,10 @@ final class AddonConfigScreen {
       }
    }
 
-   private static Entry<Integer> radiusSlider(AddonSettings eb, String label, int current, String tooltip, IntConsumer saver) {
-      return eb.startIntSlider(Component.literal(label), current, 1, 5)
-         .setDefaultValue(4)
-         .setTooltip(new Component[]{Component.literal(tooltip)})
-         .setTextGetter(value -> Component.literal(value + Lang.s(" 格", " blocks")))
-         .setSaveConsumer(saver::accept);
+   private static Entry<Double> miningDistance(AddonSettings settings, String label, double current,
+                                                double initial, java.util.function.DoubleConsumer save) {
+      return settings.startDecimalSlider(Component.literal(label), AddonConfig.miningDistance(current), 10, 65)
+         .setDefaultValue(initial).setSaveConsumer(save::accept);
    }
 
    private static void addGroup(Category category, AddonSettings eb, String title, String tooltip, List<Entry<?>> entries) {

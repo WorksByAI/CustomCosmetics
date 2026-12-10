@@ -37,8 +37,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 public final class CrystalMiner {
-   private static final double REACH = 5.5;
-   private static final double REACH_SQ = 30.25;
    private static final int MAX_SCAN = 4096;
    private static final float MAX_APPROACH_ANGLE = 100.0F;
    private static final int MAX_ALIGN_TICKS = 20;
@@ -386,7 +384,7 @@ public final class CrystalMiner {
       long now = System.currentTimeMillis();
       if (now - lastGateMsgMs >= 20000L) {
          lastGateMsgMs = now;
-         p.sendSystemMessage(Component.literal("[csb addon] Holding Wrong Item!"));
+         p.sendSystemMessage(Component.literal("[csb addon] Holding Wrong Item!").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
       }
    }
 
@@ -426,7 +424,7 @@ public final class CrystalMiner {
                CrystalMiner.Profile prof = profileOf(st);
                BlockPos cur = target;
                boolean gone = !allowed(cfg, st, prof);
-               boolean tooFar = !gone && distSq(p, cur) > 30.25;
+               boolean tooFar = !gone && !withinTaskDistance(p, cur, cfg, prof);
                boolean expired = !gone && !tooFar && sent && outputTicks >= targetTicks;
                if (gone) {
                   if (sent) {
@@ -461,7 +459,8 @@ public final class CrystalMiner {
                boolean usable = false;
                if (next != null) {
                   BlockState nst = mc.level.getBlockState(next);
-                  usable = allowed(cfg, nst, profileOf(nst)) && distSq(p, next) <= 30.25;
+                  var profile = profileOf(nst);
+                  usable = allowed(cfg, nst, profile) && withinTaskDistance(p, next, cfg, profile);
                }
 
                if (usable) {
@@ -510,8 +509,7 @@ public final class CrystalMiner {
                   CrystalMiner.Profile np = profileOf(mc.level.getBlockState(nxt));
                   pending = nxt;
                   pendingTurn = needTurn(cfg, np.group());
-                  float deg = angleTo(p, nxt);
-                  int need = MiningRotation.turnTicks(deg)+2;
+                  int need = MiningRotation.maximumTurnTicks();
                   pendingLead = Mth.clamp(need, 0, leadCap);
                   pendingLead = Math.min(pendingLead, Math.max(0, targetTicks - 1));
                }
@@ -554,7 +552,7 @@ public final class CrystalMiner {
 
    private static BlockPos pickNext(Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos exclude) {
       BlockPos pp = p.blockPosition();
-      int rFull = 0;
+      double rFull = 0;
 
       for (CrystalMiner.Task t : CrystalMiner.Task.values()) {
          if (taskEnabled(cfg, t)) {
@@ -570,7 +568,7 @@ public final class CrystalMiner {
       float yaw = p.getYRot();
       float pitch = p.getXRot();
       Vec3 anchorCenter = anchor == null ? null : Vec3.atCenterOf(anchor);
-      int rNear = cfg.crystalNeighborFirst ? Math.min(3, rFull) : rFull;
+      double rNear = cfg.crystalNeighborFirst ? Math.min(3, rFull) : rFull;
       BlockPos best = pickWithin(mc, p, cfg, exclude, pp, rNear, eye, yaw, pitch, anchorCenter);
       if (best == null && rNear < rFull) {
          best = pickWithin(mc, p, cfg, exclude, pp, rFull, eye, yaw, pitch, anchorCenter);
@@ -580,10 +578,13 @@ public final class CrystalMiner {
    }
 
    private static BlockPos pickWithin(
-      Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos exclude, BlockPos pp, int r, Vec3 eye, float yaw, float pitch, Vec3 anchorCenter
+      Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos exclude, BlockPos pp, double radius, Vec3 eye, float yaw, float pitch, Vec3 anchorCenter
    ) {
       BlockPos best = null;
       double bestScore = Double.MAX_VALUE;
+      int r = (int)Math.ceil(radius);
+      double radiusSq = radius * radius;
+      long now = System.currentTimeMillis();
       int scanned = 0;
 
       for (BlockPos pos : BlockPos.betweenClosed(pp.offset(-r, -r, -r), pp.offset(r, r, r))) {
@@ -593,12 +594,12 @@ public final class CrystalMiner {
 
          if (exclude == null || !pos.equals(exclude)) {
             double d2 = distSq(p, pos);
-            if (!(d2 > 30.25) && !confirm.containsKey(pos.asLong()) && recent.getOrDefault(pos.asLong(), 0L) <= System.currentTimeMillis()) {
+            if (d2 <= radiusSq && !confirm.containsKey(pos.asLong()) && recent.getOrDefault(pos.asLong(), 0L) <= now) {
                BlockState st = mc.level.getBlockState(pos);
                CrystalMiner.Profile prof = profileOf(st);
                if (allowed(cfg, st, prof)) {
-                  int pr = taskRadius(cfg, taskOf(prof.group()));
-                  if (!(d2 > (double)pr * pr)) {
+                  double pr = taskRadius(cfg, taskOf(prof.group()));
+                  if (d2 <= pr * pr) {
                      double dx = pos.getX() + 0.5 - eye.x;
                      double dy = pos.getY() + 0.5 - eye.y;
                      double dz = pos.getZ() + 0.5 - eye.z;
@@ -736,14 +737,19 @@ public final class CrystalMiner {
       };
    }
 
-   public static int taskRadius(AddonConfig cfg, CrystalMiner.Task t) {
-      int r = switch (t) {
+   private static boolean withinTaskDistance(LocalPlayer player, BlockPos pos, AddonConfig config, Profile profile) {
+      double range = taskRadius(config, taskOf(profile.group()));
+      return distSq(player, pos) <= range * range;
+   }
+
+   public static double taskRadius(AddonConfig cfg, CrystalMiner.Task t) {
+      double r = switch (t) {
          case DWARVEN -> cfg.dwarvenMinerRadius;
          case GEM -> cfg.gemMinerRadius;
          case ORE -> cfg.oreMinerRadius;
          case METAL -> cfg.metalMinerRadius;
       };
-      return Mth.clamp(r, 1, 5);
+      return AddonConfig.miningDistance(r);
    }
 
    public static boolean active() {

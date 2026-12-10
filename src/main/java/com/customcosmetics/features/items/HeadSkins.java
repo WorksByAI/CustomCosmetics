@@ -100,7 +100,7 @@ public final class HeadSkins {
         if (!FeatureModules.enabled(FeatureModules.Feature.ITEMS)) return "";
         var preview = PREVIEWS.get(stack);
         if (preview != null) return preview;
-        return ItemCosmetics.appearance(stack).headTexture();
+        return ItemCosmetics.headTexture(stack, ItemCosmetics.appearance(stack));
     }
     public static boolean hasOverride(ItemStack stack) { return !selected(stack).isEmpty(); }
     public static ItemStack renderProxy(ItemStack source) {

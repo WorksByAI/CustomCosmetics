@@ -6,7 +6,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.customcosmetics.features.gameplay.AddonSettings;
-import com.customskyblock.addons.mining.NearbyMining;
 import com.customcosmetics.features.gameplay.CheatingAddon;
 import java.util.List;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -29,7 +28,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 public class SkyBlockAddon implements CheatingAddon {
-   private final NearbyMining nearbyMining = new NearbyMining();
    private static final Category CSB_ADDON_CATEGORY = Category.register(Identifier.fromNamespaceAndPath("csb_nearby_mining", "category"));
 
    public static KeyMapping openConfigKey;
@@ -62,17 +60,35 @@ public class SkyBlockAddon implements CheatingAddon {
    }
 
    @Override public String name() { return "Gameplay Addon"; }
-   @Override public List<AddonSettings.Category> categories() { return AddonConfigScreen.categories(nearbyMining); }
+   @Override public List<AddonSettings.Category> categories() { return AddonConfigScreen.categories(); }
    @Override public void saveSettings() { AddonConfig.save(); }
+
+   @Override public List<Hud> huds() {
+      return List.of(new Hud(AddonHud.RADAR, AddonHud.RADAR::render), new Hud(AddonHud.STATS, AddonHud.STATS::render));
+   }
+
+   @Override public List<ModuleStatus> modules() {
+      var cfg = AddonConfig.INSTANCE;
+      var other = com.customcosmetics.features.gameplay.GameplayModule.Category.OTHER;
+      var render = com.customcosmetics.features.gameplay.GameplayModule.Category.RENDER;
+      return List.of(
+         new ModuleStatus("Powder Nuker", other, () -> cfg.enableFeature && cfg.powderNuker),
+         new ModuleStatus("Powder Auto Chest", other, () -> cfg.enableFeature && cfg.powderNuker && cfg.powderOpenChest),
+         new ModuleStatus("Soft Block Nuker", other, () -> cfg.enableFeature && cfg.softBlockNuker),
+         new ModuleStatus("Dwarven Miner", other, () -> cfg.enableFeature && cfg.dwarvenMiner),
+         new ModuleStatus("Gem Miner", other, () -> cfg.enableFeature && cfg.gemMiner),
+         new ModuleStatus("Ore Miner", other, () -> cfg.enableFeature && cfg.oreMiner),
+         new ModuleStatus("Metal Miner", other, () -> cfg.enableFeature && cfg.metalMiner),
+         new ModuleStatus("Auto Fish", other, () -> cfg.autoFish),
+         new ModuleStatus("Xray", render, () -> cfg.xray),
+         new ModuleStatus("Chest ESP", render, () -> cfg.chestEsp),
+         new ModuleStatus("Player Radar", render, () -> cfg.playerRadar));
+   }
 
    @Override public void init() {
       AddonConfig.load();
-      nearbyMining.init();
       ChestEsp.register();
       PowderNuker.register();
-      PlayerRadar.register();
-      StatsHud.register();
-      NotifyHud.register();
       hudLayoutKey = registerKey("key.csb_nearby_mining.hud_layout");
       toggleSoftNukerKey = registerKey("key.csb_nearby_mining.toggle_soft_nuker");
       dwarvenMinerKey = registerKey("key.csb_nearby_mining.dwarven_miner");
@@ -94,25 +110,22 @@ public class SkyBlockAddon implements CheatingAddon {
 
          while (hudLayoutKey.consumeClick()) {
             if (ClientUiAccess.screen(client) == null) {
-               ClientUiAccess.setScreen(client, new HudLayoutScreen(null));
+               ClientUiAccess.setScreen(client, new com.customcosmetics.gui.HudLayoutEditor(null,true));
             }
          }
 
          while (toggleChestKey.consumeClick()) {
             AddonConfig.INSTANCE.powderOpenChest = !AddonConfig.INSTANCE.powderOpenChest;
-            NotifyHud.pulse(Lang.s("自动开箱", "Auto chest"));
          }
 
          while (toggleChestEspKey.consumeClick()) {
             AddonConfig.INSTANCE.chestEsp = !AddonConfig.INSTANCE.chestEsp;
-            NotifyHud.pulse(Lang.s("箱子透视", "Chest ESP"));
          }
 
 
 
          while (toggleRadarKey.consumeClick()) {
             AddonConfig.INSTANCE.playerRadar = !AddonConfig.INSTANCE.playerRadar;
-            NotifyHud.pulse(Lang.s("玩家雷达", "Player Radar"));
          }
 
 
@@ -125,14 +138,12 @@ public class SkyBlockAddon implements CheatingAddon {
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
          while (toggleNukerKey.consumeClick()) {
             AddonConfig.INSTANCE.powderNuker = !AddonConfig.INSTANCE.powderNuker;
-            NotifyHud.pulse(Lang.s("粉末 Nuker", "Powder Nuker"));
          }
       });
       ClientTickEvents.END_CLIENT_TICK.register(SoftBlockNuker::onTick);
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
          while (toggleSoftNukerKey.consumeClick()) {
             AddonConfig.INSTANCE.softBlockNuker = !AddonConfig.INSTANCE.softBlockNuker;
-            NotifyHud.pulse(Lang.s("软方块 Nuker", "Soft Block Nuker"));
          }
       });
       ClientTickEvents.START_CLIENT_TICK.register(CrystalMiner::onPreTick);
@@ -140,27 +151,22 @@ public class SkyBlockAddon implements CheatingAddon {
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
          while (dwarvenMinerKey.consumeClick()) {
             AddonConfig.INSTANCE.dwarvenMiner = !AddonConfig.INSTANCE.dwarvenMiner;
-            NotifyHud.pulse(Lang.s("矮人矿工", "Dwarven Miner"));
          }
 
          while (gemMinerKey.consumeClick()) {
             AddonConfig.INSTANCE.gemMiner = !AddonConfig.INSTANCE.gemMiner;
-            NotifyHud.pulse(Lang.s("宝石矿工", "Gem Miner"));
          }
 
          while (oreMinerKey.consumeClick()) {
             AddonConfig.INSTANCE.oreMiner = !AddonConfig.INSTANCE.oreMiner;
-            NotifyHud.pulse(Lang.s("矿块矿工", "Ore Miner"));
          }
 
          while (metalMinerKey.consumeClick()) {
             AddonConfig.INSTANCE.metalMiner = !AddonConfig.INSTANCE.metalMiner;
-            NotifyHud.pulse(Lang.s("冰洞矿工", "Metal Miner"));
          }
 
          while (xrayKey.consumeClick()) {
             AddonConfig.INSTANCE.xray = !AddonConfig.INSTANCE.xray;
-            NotifyHud.pulse(Lang.s("Xray 透视", "Xray"));
          }
       });
    }
@@ -178,7 +184,7 @@ public class SkyBlockAddon implements CheatingAddon {
                                        .then(ClientCommands.literal("hud").executes(context -> {
                                           Minecraft.getInstance().execute(() -> {
                                              Minecraft client = Minecraft.getInstance();
-                                             ClientUiAccess.setScreen(client, new HudLayoutScreen(ClientUiAccess.screen(client)));
+                                             ClientUiAccess.setScreen(client, new com.customcosmetics.gui.HudLayoutEditor(ClientUiAccess.screen(client),true));
                                           });
                                           return 1;
                                        })))

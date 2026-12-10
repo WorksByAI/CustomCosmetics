@@ -25,7 +25,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 final class PowderChests {
-    private static final double MAX_REACH = 6.0;
     private static final int RETRY_TICKS = 4;
     private static final int LOOT_CONFIRM_TICKS = 8;
     private static final int MAX_ATTEMPTS = 3;
@@ -165,12 +164,12 @@ final class PowderChests {
     }
 
     private static BlockHitResult aimedChest(LocalPlayer player, Vec3 eye, AddonConfig cfg) {
-        Vec3 end = eye.add(player.getViewVector(1.0F).scale(MAX_REACH));
+        double reach = AddonConfig.miningDistance(cfg.chestRadius);
+        Vec3 end = eye.add(player.getViewVector(1.0F).scale(reach));
         BlockHitResult hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
         BlockPos pos = hit.getBlockPos();
         return hit.getType() == HitResult.Type.BLOCK && isChest(pos)
-            && withinScanRadius(eye, pos, cfg)
-            && hit.getLocation().distanceToSqr(eye) <= MAX_REACH * MAX_REACH ? hit : null;
+            && hit.getLocation().distanceToSqr(eye) <= reach * reach ? hit : null;
     }
 
     private static int retryCount(Attempt attempt, Vec3 eye, boolean aimed) {
@@ -187,16 +186,16 @@ final class PowderChests {
     private static BlockHitResult findTarget(LocalPlayer player, Vec3 eye, BlockHitResult aimed, AddonConfig cfg) {
         Vec3 view = Vec3.directionFromRotation(0.0F, player.getYRot());
         double minDot = angleThreshold(cfg);
-        int radius = Math.clamp(cfg.chestRadius, 1, (int)MAX_REACH);
-        double reachSq = MAX_REACH * MAX_REACH;
+        double reach = AddonConfig.miningDistance(cfg.chestRadius);
+        int radius = (int)Math.ceil(reach + 1);
+        double reachSq = reach * reach;
         BlockPos eyeBlock = BlockPos.containing(eye);
         BlockHitResult best = null;
         double nearest = Double.POSITIVE_INFINITY;
         int fewestAttempts = Integer.MAX_VALUE;
-        int height = (int)Math.ceil(MAX_REACH);
 
-        for (BlockPos pos : BlockPos.betweenClosed(eyeBlock.offset(-radius, -height, -radius),
-                eyeBlock.offset(radius, height, radius))) {
+        for (BlockPos pos : BlockPos.betweenClosed(eyeBlock.offset(-radius, -radius, -radius),
+                eyeBlock.offset(radius, radius, radius))) {
             Attempt attempt = attempts.get(pos);
             if ((attempt != null && (attempt.confirmed() || tick - attempt.sentAt() < RETRY_TICKS)) || !isChest(pos)) {
                 continue;
@@ -208,7 +207,7 @@ final class PowderChests {
             }
             Vec3 center = Vec3.atCenterOf(pos);
             Vec3 delta = center.subtract(eye);
-            if (!directlyAimed && (!withinReach(delta, MAX_REACH) || !withinAngle(view, delta, minDot))) {
+            if (!directlyAimed && (!withinReach(delta, reach) || !withinAngle(view, delta, minDot))) {
                 continue;
             }
             BlockHitResult hit = directlyAimed ? aimed : visibleHit(player, eye, pos, center, reachSq);
@@ -226,12 +225,6 @@ final class PowderChests {
             }
         }
         return best;
-    }
-
-    private static boolean withinScanRadius(Vec3 eye, BlockPos pos, AddonConfig cfg) {
-        int radius = Math.clamp(cfg.chestRadius, 1, (int)MAX_REACH);
-        BlockPos eyeBlock = BlockPos.containing(eye);
-        return Math.abs(pos.getX() - eyeBlock.getX()) <= radius && Math.abs(pos.getZ() - eyeBlock.getZ()) <= radius;
     }
 
     static List<BlockPos> lootNear(ClientLevel current, BlockPos center, int radius) {
@@ -262,9 +255,10 @@ final class PowderChests {
     static boolean canOpenFrom(LocalPlayer player, Vec3 eye, Vec3 heading, BlockPos chest, AddonConfig cfg) {
         Vec3 center = Vec3.atCenterOf(chest);
         Vec3 delta = center.subtract(eye);
-        return withinReach(delta, MAX_REACH) && withinScanRadius(eye, chest, cfg)
+        double reach = AddonConfig.miningDistance(cfg.chestRadius);
+        return withinReach(delta, reach)
             && withinAngle(heading, delta, angleThreshold(cfg))
-            && visibleHit(player, eye, chest, center, MAX_REACH * MAX_REACH) != null;
+            && visibleHit(player, eye, chest, center, reach * reach) != null;
     }
 
     private static boolean withinReach(Vec3 delta, double reach) {

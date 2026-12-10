@@ -19,8 +19,9 @@ final class PowderMiningCoverage {
     private boolean populated;
 
     PowderMiningCoverage(ClientLevel level, BlockPos start, PowderWalkRegion region, int pathRadius,
-                         int miningRadius, double eyeHeight) {
-        radius = Math.clamp(miningRadius, 1, (int)PowderNuker.REACH);
+                         double miningRadius, double eyeHeight) {
+        double reach = AddonConfig.miningDistance(miningRadius);
+        radius = (int)Math.ceil(reach);
         int scan = pathRadius + radius;
         size = 2 * scan + 1;
         origin = start.offset(-scan, -LOOK_DOWN, -scan);
@@ -29,7 +30,7 @@ final class PowderMiningCoverage {
         for (int y = 0; y <= LOOK_UP; y++) {
             for (int x = -radius; x <= radius; x++) {
                 double dy = y + 0.5 - eyeHeight;
-                double remaining = PowderNuker.REACH_SQ - dy * dy - x * x;
+                double remaining = reach * reach - dy * dy - x * x;
                 rowWidths[y][x + radius] = remaining < 0.0 ? -1 : Math.min(radius, (int)Math.sqrt(remaining));
             }
         }

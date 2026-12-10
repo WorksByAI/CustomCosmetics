@@ -1,27 +1,14 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
-import com.customcosmetics.compatibility.ClientUiAccess;
 import java.util.ArrayList;
 import java.util.List;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.resources.Identifier;
 
 public final class PlayerRadar {
-   private static final Identifier ID = Identifier.fromNamespaceAndPath("csb_nearby_mining", "player_radar");
-   private static final int PAD = 4;
-   private static final int GAP = 8;
-   private static final int NAME_MAX_W = 130;
-   private static final int COLOR_TITLE = -13227;
-   private static final int COLOR_NAME = -1;
-   private static final int COLOR_DIST = -11141121;
-   private static final int COLOR_UP = -10027162;
-   private static final int COLOR_DOWN = -34953;
    private static final List<PlayerRadar.Row> rows = new ArrayList<>();
    private static final List<PlayerRadar.Row> PREVIEW_ROWS = List.of(
       new PlayerRadar.Row("Steve", 32.0, 5.0), new PlayerRadar.Row("Alex", 47.0, -12.0), new PlayerRadar.Row("1234", 58.0, 0.0)
@@ -30,48 +17,16 @@ public final class PlayerRadar {
    private PlayerRadar() {
    }
 
-   public static void register() {
-      HudElementRegistry.addLast(ID, PlayerRadar::extract);
-   }
-
-   private static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
-      AddonConfig cfg = AddonConfig.INSTANCE;
-      if (cfg.playerRadar) {
-         Minecraft mc = Minecraft.getInstance();
-         if (mc.player != null && mc.level != null) {
-            if (ClientUiAccess.screen(mc) == null) {
-               if (!mc.gui.hud.isHidden()) {
-                  drawAt(g, cfg.radarOffsetX, cfg.radarOffsetY, cfg.radarScalePercent / 100.0F, cfg.radarBackground, false);
-               }
-            }
-         }
-      }
-   }
-
-   public static int[] drawAt(GuiGraphicsExtractor g, int offX, int offY, float s, boolean bg, boolean preview) {
+   static int[] drawAt(GuiGraphicsExtractor g, int offX, int offY, float s, int background, boolean preview) {
       Minecraft mc = Minecraft.getInstance();
       AddonConfig cfg = AddonConfig.INSTANCE;
-      List<PlayerRadar.Row> list;
-      if (mc.player != null && mc.level != null) {
-         list = collect(mc, cfg);
-         if (list.isEmpty()) {
-            if (!preview) {
-               return new int[]{0, 0};
-            }
-
-            list = PREVIEW_ROWS;
-         }
-      } else {
-         if (!preview) {
-            return new int[]{0, 0};
-         }
-
-         list = PREVIEW_ROWS;
-      }
+      List<Row> list = preview ? PREVIEW_ROWS : mc.player == null || mc.level == null ? List.of() : collect(mc, cfg);
+      if (list.isEmpty()) return new int[]{0, 0};
 
       Font font = mc.font;
       int lineH = 9 + 1;
-      int shown = Math.min(list.size(), cfg.radarMaxEntries);
+      String title = Lang.s("附近玩家（" + list.size() + "）", "Nearby Players (" + list.size() + ")");
+      int shown = Math.min(list.size(), Math.max(1, cfg.radarMaxEntries));
       boolean more = list.size() > shown;
       int nameW = 36;
 
@@ -88,17 +43,19 @@ public final class PlayerRadar {
       }
 
       int totalLines = 1 + shown + (more ? 1 : 0);
-      int w = contentW + 8;
+      int w = Math.max(contentW, font.width(title)) + 8;
       int h = totalLines * lineH + 8 - 1;
+      int[] size = {Math.max(1, (int)Math.ceil(w * s)), Math.max(1, (int)Math.ceil(h * s))};
+      if (g == null) return size;
       g.pose().pushMatrix();
       g.pose().translate(offX, offY);
       g.pose().scale(s, s);
-      if (bg) {
-         g.fill(0, 0, w, h, -1610612736);
+      if (background != 0) {
+         g.fill(0, 0, w, h, background);
       }
 
       int ty = 4;
-      g.text(font, Lang.s("附近玩家（" + list.size() + "）", "Nearby Players (" + list.size() + ")"), 4, ty, -13227, true);
+      g.text(font, title, 4, ty, -13227, true);
       ty += lineH;
       int colDist = 4 + nameW + 8;
       int colDy = colDist + distW + 8;
@@ -122,7 +79,7 @@ public final class PlayerRadar {
       }
 
       g.pose().popMatrix();
-      return new int[]{Math.max(1, (int)(w * s)), Math.max(1, (int)(h * s))};
+      return size;
    }
 
    private static List<PlayerRadar.Row> collect(Minecraft mc, AddonConfig cfg) {

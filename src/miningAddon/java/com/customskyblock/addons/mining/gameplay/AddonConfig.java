@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
-import java.util.Properties;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -17,8 +16,6 @@ public class AddonConfig {
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private static boolean loaded;
    public static AddonConfig INSTANCE = new AddonConfig();
-   public boolean nearbyMiningOres = true;
-   public boolean nearbyMiningGemstones = true;
 
    public static void load() {
       if (loaded) return;
@@ -32,13 +29,6 @@ public class AddonConfig {
                var config = GSON.fromJson(reader,AddonConfig.class);
                if (config != null) INSTANCE = config;
             }
-         }
-         Path oldMining = oldFolder.resolve("nearby-mining.properties");
-         if (!input.equals(FILE) && Files.isRegularFile(oldMining)) {
-            var values = new Properties();
-            try (var stream = Files.newInputStream(oldMining)) { values.load(stream); }
-            INSTANCE.nearbyMiningOres = Boolean.parseBoolean(values.getProperty("ores","true"));
-            INSTANCE.nearbyMiningGemstones = Boolean.parseBoolean(values.getProperty("gemstones","true"));
          }
          INSTANCE.applyMigrations();
          if (!Files.exists(FILE)) save();
@@ -64,8 +54,15 @@ public class AddonConfig {
       }
    }
 
+   static final double MAX_MINING_DISTANCE = 6.5;
+
+   static double miningDistance(double value) {
+      return Double.isFinite(value) ? Math.clamp(value, 1.0, MAX_MINING_DISTANCE) : 4.0;
+   }
+
+   public double softNukerRadius = 4.0;
+
    public boolean enableFeature = true;
-   public int delayTicks = 4;
    public boolean powderNuker = false;
    public boolean powderAutoWalk = false;
    public boolean powderAutoRecover = false;
@@ -76,7 +73,7 @@ public class AddonConfig {
    public int chestMaxAngle = 360;
    public PowderWalkRegion powderWalkRegion = PowderWalkRegion.ANY;
    public boolean powderOpenChest = true;
-   public int nukerRadius = 6;
+   public double nukerRadius = 6;
    public int nukesPerTick = 1;
    public int holdTargetTicks = 1;
    public boolean nukeStats = true;
@@ -93,7 +90,7 @@ public class AddonConfig {
    public boolean chestRequireMining = true;
    public int chestMinDelay = 0;
    public int chestMaxDelay = 0;
-   public int chestRadius = 6;
+   public double chestRadius = 6;
    public boolean chestRequireNoScreen = true;
    public boolean chestAutoClose = true;
    public int chestCloseDelay = 0;
@@ -108,17 +105,14 @@ public class AddonConfig {
    public int radarOffsetY = 199;
    public int radarScalePercent = 88;
    public boolean radarBackground = true;
+   public int radarBackgroundOpacity = 63;
    public boolean radarHideNpc = true;
    public boolean radarShowHeight = true;
    public int statsOffsetX = 8;
    public int statsOffsetY = 60;
    public int statsScalePercent = 100;
    public boolean statsBackground = true;
-   public int notifyOffsetX = 8;
-   public int notifyOffsetY = 8;
-   public int notifyScalePercent = 100;
-   public boolean notifyBackground = true;
-   public boolean notifyHideOff = true;
+   public int statsBackgroundOpacity = 63;
    public boolean softBlockNuker = false;
    public boolean nukeSand = true;
    public boolean nukeRedSand = true;
@@ -127,13 +121,13 @@ public class AddonConfig {
    public boolean softNukerAllowMidAir = true;
    public int softNukerCooldownMs = 0;
    public boolean dwarvenMiner = false;
-   public int dwarvenMinerRadius = 4;
+   public double dwarvenMinerRadius = 4;
    public boolean gemMiner = false;
-   public int gemMinerRadius = 4;
+   public double gemMinerRadius = 4;
    public boolean oreMiner = false;
-   public int oreMinerRadius = 4;
+   public double oreMinerRadius = 4;
    public boolean metalMiner = false;
-   public int metalMinerRadius = 4;
+   public double metalMinerRadius = 4;
    public boolean metalUmber = true;
    public boolean metalTungsten = true;
    public boolean metalTungstenCobble = false;
@@ -159,7 +153,17 @@ public class AddonConfig {
    public boolean crystalNeighborFirst = true;
    public int crystalLeadTicks = 3;
    public boolean crystalAutoTune = true;
-   public int headRotationTime = 350;
+   private Integer headRotationTime;
+   public int headRotationTimeMin = 300;
+   public int headRotationTimeMax = 450;
+
+   public int minimumHeadRotationTime() {
+      return Math.clamp(Math.min(headRotationTimeMin, headRotationTimeMax), 100, 1500);
+   }
+
+   public int maximumHeadRotationTime() {
+      return Math.clamp(Math.max(headRotationTimeMin, headRotationTimeMax), 100, 1500);
+   }
    public boolean crystalViewSmooth = true;
    public int crystalAimTolerance = 20;
    public boolean crystalStayInCluster = true;
@@ -174,6 +178,8 @@ public class AddonConfig {
    public boolean xrayHideGrayClay = true;
    public boolean regionHud = false;
    public boolean autoFish = false;
+   public boolean autoFishCast = false;
+   public int autoFishCastDelay = 12;
    public int autoFishDelayMin = 2;
    public int autoFishDelayMax = 7;
 
@@ -246,6 +252,17 @@ public class AddonConfig {
                this.chestRadius = 6;
             }
             this.configVersion = 8;
+         }
+         changed = true;
+      }
+
+      if (this.configVersion < 9) {
+         if (!dryRun) {
+            if (headRotationTime != null) {
+               headRotationTimeMin = headRotationTimeMax = Math.clamp(headRotationTime, 100, 1500);
+               headRotationTime = null;
+            }
+            configVersion = 9;
          }
          changed = true;
       }

@@ -45,9 +45,6 @@ public final class PowderNuker {
    private static ClientLevel protectionLevel;
    private static BlockPos lastAttempt;
    private static BlockPos pendingDigDown;
-   static final double REACH = 6.0;
-   static final double REACH_SQ = REACH * REACH;
-   private static final int MAX_RADIUS = 16;
    private static final int MAX_SCAN = 12000;
    private static final int MAX_PACKETS_PER_SECOND = 20;
    private static final long ONE_SECOND_NS = 1_000_000_000L;
@@ -260,7 +257,7 @@ public final class PowderNuker {
       long now = System.currentTimeMillis();
       if (now - lastGateMsgMs >= 20000L) {
          lastGateMsgMs = now;
-         p.sendSystemMessage(Component.literal("[csb addon] Holding Wrong Item!"));
+         p.sendSystemMessage(Component.literal("[csb addon] Holding Wrong Item!").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
       }
    }
 
@@ -542,17 +539,14 @@ public final class PowderNuker {
          return false;
       }
 
-      double dx = pos.getX() + 0.5 - p.getX();
-      double dy = pos.getY() + 0.5 - p.getEyeY();
-      double dz = pos.getZ() + 0.5 - p.getZ();
-      return dx * dx + dy * dy + dz * dz <= 36.0;
+      return inMiningRange(pos, p.getX(), p.getEyeY(), p.getZ());
    }
 
    private static void refill(Minecraft mc, LocalPlayer p, boolean random) {
       cache.clear();
       cacheIdx = 0;
       AddonConfig cfg = AddonConfig.INSTANCE;
-      int r = Math.min(cfg.nukerRadius, 16);
+      int r = (int)Math.ceil(AddonConfig.miningDistance(cfg.nukerRadius));
       BlockPos pp = p.blockPosition();
       long nowMs = System.currentTimeMillis();
       long cd = cfg.sameBlockCooldownMs;
@@ -693,9 +687,10 @@ public final class PowderNuker {
       }
 
       BlockPos feet = player.blockPosition();
-      int radius = Math.clamp(cfg.nukerRadius, 1, 6);
+      double range = AddonConfig.miningDistance(cfg.nukerRadius);
+      int radius = (int)Math.ceil(range);
       for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-radius, 0, -radius), feet.offset(radius, 4, radius))) {
-         if (distSq(player, pos) <= REACH_SQ && client.level.hasChunkAt(pos) && isAvailableTarget(client, pos)
+         if (distSq(player, pos) <= range * range && client.level.hasChunkAt(pos) && isAvailableTarget(client, pos)
             && (!cfg.lineOfSightCheck || hasLineOfSight(client, player, pos))) {
             return;
          }
@@ -729,7 +724,8 @@ public final class PowderNuker {
    }
 
    static boolean inMiningRange(BlockPos pos, double eyeX, double eyeY, double eyeZ) {
-      return pos.distToCenterSqr(eyeX, eyeY, eyeZ) <= REACH_SQ;
+      double range = AddonConfig.miningDistance(AddonConfig.INSTANCE.nukerRadius);
+      return pos.distToCenterSqr(eyeX, eyeY, eyeZ) <= range * range;
    }
 
    static boolean isTargetBlock(BlockState s) {

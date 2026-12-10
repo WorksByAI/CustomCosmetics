@@ -67,7 +67,7 @@ public final class ItemAppearanceStore {
     private boolean enabled = true;
     private volatile boolean dirty;
     private long revision, requestedRevision = -1;
-    private record Snapshot(long revision,boolean enabled,Map<String,Appearance> entries) {}
+    private record Snapshot(long revision,boolean enabled,Map<String,Appearance> entries, Map<String,String> heads) {}
     private Snapshot pending;
     private boolean writing;
     private CompletableFuture<Void> completion = CompletableFuture.completedFuture(null);
@@ -83,7 +83,34 @@ public final class ItemAppearanceStore {
     public Map<String,Integer> armorColorSnapshot(){
         var result=new TreeMap<String,Integer>();for(var entry:entries.entrySet())if(entry.getValue().armorColor()!=null)result.put(entry.getKey(),entry.getValue().armorColor());return Map.copyOf(result);
     }
-    public boolean hasHeadTextures(){return headTextures!=0;}
+    public boolean hasHeadTextures(){return headTextures!=0 || !headsById.isEmpty();}
+    private volatile Map<String,String> headsById = Map.of();
+
+    String headTextureById(net.minecraft.world.item.ItemStack stack) {
+        if (headsById.isEmpty()) return "";
+        return com.customcosmetics.features.blocking.SwordItems.skyblockId(stack)
+            .map(id -> headsById.getOrDefault(id.toUpperCase(Locale.ROOT), "")).orElse("");
+    }
+
+    public synchronized void setHeadTextureById(String id, String input) {
+        id = id.strip().toUpperCase(Locale.ROOT);
+        if (!validSkyBlockId(id)) throw new IllegalArgumentException("Invalid SkyBlock item ID.");
+        String texture = HeadTexture.normalize(input);
+        if (headsById.getOrDefault(id, "").equals(texture)) return;
+        var updated = new TreeMap<>(headsById);
+        if (texture.isEmpty()) updated.remove(id);
+        else {
+            if (!updated.containsKey(id) && updated.size() >= MAX_ENTRIES) throw new IllegalStateException("Too many head overrides.");
+            updated.put(id, texture);
+        }
+        headsById = Map.copyOf(updated);
+        dirty = true;
+        revision++;
+    }
+
+    private static boolean validSkyBlockId(String id) {
+        return id.matches("[A-Z0-9_:.\\-]{1,128}");
+    }
     public boolean hasHiddenGlints(){return hiddenGlints!=0;}
     private void count(Appearance value,int change){
         if(value==null)return;
@@ -168,6 +195,18 @@ public final class ItemAppearanceStore {
                     if (!appearance.empty()) loaded.put(key, appearance);
                 } catch (RuntimeException malformedEntry) { /* An invalid override must not break other items. */ }
             }
+            var loadedHeads = new TreeMap<String,String>();
+            if (root.get("headTexturesById") instanceof JsonObject heads) {
+                for (var entry : heads.entrySet()) {
+                    if (loadedHeads.size() >= MAX_ENTRIES) break;
+                    if (!validSkyBlockId(entry.getKey())) continue;
+                    try {
+                        String texture = HeadTexture.normalize(entry.getValue().getAsString());
+                        if (!texture.isEmpty()) loadedHeads.put(entry.getKey(), texture);
+                    } catch (RuntimeException malformedEntry) { /* Ignore one invalid texture. */ }
+                }
+            }
+            headsById = Map.copyOf(loadedHeads);
             boolean newEnabled = !root.has("enabled") || root.get("enabled").getAsBoolean();
             entries.clear(); entries.putAll(loaded);models=names=armorModels=armorColors=headTextures=hiddenGlints=0;for(var value:loaded.values())count(value,1); enabled = newEnabled; dirty = false;revision++;
         } catch (RuntimeException malformed) { throw new IOException("Invalid item appearance format.", malformed); }
@@ -178,7 +217,7 @@ public final class ItemAppearanceStore {
     /** Snapshot on the client thread; serialization and atomic disk replacement run on the writer. */
     public synchronized CompletableFuture<Void> requestSave(){
         if(!dirty||writing&&requestedRevision==revision)return completion;
-        pending=new Snapshot(revision,enabled,Collections.unmodifiableMap(new TreeMap<>(entries)));
+        pending=new Snapshot(revision,enabled,Collections.unmodifiableMap(new TreeMap<>(entries)),headsById);
         requestedRevision=revision;
         if(!writing){
             writing=true;completion=new CompletableFuture<>();
@@ -220,6 +259,11 @@ public final class ItemAppearanceStore {
             items.add(entry.getKey(), value);
         }
         root.add("items", items);
+        if (!snapshot.heads().isEmpty()) {
+            var heads = new JsonObject();
+            new TreeMap<>(snapshot.heads()).forEach(heads::addProperty);
+            root.add("headTexturesById", heads);
+        }
         Path directory = path.toAbsolutePath().getParent(); Files.createDirectories(directory);
         Path temporary = Files.createTempFile(directory, "item-appearances-", ".tmp");
         try {

@@ -111,6 +111,35 @@ public final class AddonSettingsScreen extends ThemedScreen {
                     rowHeight = 34;
                 }
             }
+            case DECIMAL_TENTHS -> {
+                var decimal = (AddonSettings.Entry<Double>) entry;
+                double min = entry.min / 10.0, max = entry.max / 10.0;
+                int fieldWidth = Math.min(58, available / 3);
+                int fieldX = right - fieldWidth;
+                var input = new Field(font, fieldX, y + 5, fieldWidth, label, 21);
+                input.setMaxLength(4);
+                input.setFilter(text -> text.matches("[0-9]{0,2}([.,][0-9]?)?"));
+                input.setValue(decimalText(decimal.value));
+                var slider = new Slider(x, y, available - fieldWidth - 8, label, decimal.value, min, max, 0.1, actual -> {
+                    double rounded = Math.round(actual * 10) / 10.0;
+                    if (rounded != decimal.value) update(decimal, rounded);
+                    if (!input.isFocused()) input.setValue(decimalText(rounded));
+                }).showValue(AddonSettingsScreen::decimalText);
+                input.setResponder(text -> {
+                    try {
+                        double value = Double.parseDouble(text.replace(',', '.'));
+                        if (value >= min && value <= max && value != decimal.value) {
+                            update(decimal, value);
+                            slider.setActual(value);
+                        }
+                    } catch (NumberFormatException ignored) { }
+                });
+                addWidget(input);
+                rows.add(new Row(y + 5, fieldX, fieldWidth, 21, "", input));
+                widget = slider;
+                label = "";
+                rowHeight = 34;
+            }
             case TEXT -> {
                 var text = (AddonSettings.Entry<String>)entry;
                 widget = field(right-valueWidth,y,valueWidth,label,text.value,value -> update(text,value));
@@ -145,6 +174,10 @@ public final class AddonSettingsScreen extends ThemedScreen {
         if (entry.kind == AddonSettings.Kind.GROUP && entry.expanded) {
             entry.children.forEach(child -> addEntry(child,indent+9));
         }
+    }
+
+    private static String decimalText(double value) {
+        return String.format(java.util.Locale.ROOT, "%.1f", value);
     }
 
     private Field field(int x, int y, int width, String label, String initial, Consumer<String> setter) {
