@@ -350,6 +350,7 @@ public final class CrystalMiner {
    }
 
    public static void onTick(Minecraft mc) {
+      MiningTargetOutline.Source.CRYSTAL.beginTick(mc.level);
       LocalPlayer p = mc.player;
       AddonConfig cfg = AddonConfig.INSTANCE;
       if (p == null || mc.level == null) {
@@ -428,6 +429,7 @@ public final class CrystalMiner {
                outputTicks = 0;
             }
 
+            MiningTargetOutline.Source.CRYSTAL.select(target);
             if (!sent) {
                boolean turning = needTurn(cfg, targetProf.group());
                boolean throughWalls = throughWalls(cfg, targetProf.group());

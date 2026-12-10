@@ -113,6 +113,7 @@ public class SkyBlockAddon implements CheatingAddon {
       migrateHiddenMiningModules();
       ChestEsp.register();
       PowderNuker.register();
+      MiningTargetOutline.register();
       toggleSoftNukerKey = registerKey("key.csb_nearby_mining.toggle_soft_nuker");
       dwarvenMinerKey = registerKey("key.csb_nearby_mining.dwarven_miner");
       gemMinerKey = registerKey("key.csb_nearby_mining.gem_miner");

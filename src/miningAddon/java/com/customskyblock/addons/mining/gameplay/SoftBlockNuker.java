@@ -31,6 +31,7 @@ public final class SoftBlockNuker {
    private static BlockPos aimTarget;
 
    public static void onTick(Minecraft mc) {
+      MiningTargetOutline.Source.SOFT.beginTick(mc.level);
       var cfg = AddonConfig.INSTANCE;
       if (!cfg.softBlockNuker || mc.player == null || mc.level == null) {
          reset();
@@ -67,6 +68,7 @@ public final class SoftBlockNuker {
          if (candidates.isEmpty()) return;
          aimTarget = candidates.getFirst().pos();
       }
+      MiningTargetOutline.Source.SOFT.select(aimTarget);
       var hit = AIM.turnAndHit(client, player, aimTarget, Vec3.atCenterOf(aimTarget),
          AddonConfig.miningDistance(cfg.softNukerRadius), cfg.softMineThroughWalls);
       if (hit != null) {
@@ -78,6 +80,7 @@ public final class SoftBlockNuker {
    private static void sendStart(LocalPlayer player, AddonConfig cfg, BlockPos pos, Direction face, long now) {
       if (now < cooldown.getOrDefault(pos.asLong(), 0L)) return;
       player.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK, pos, face, MiningSequence.next()));
+      MiningTargetOutline.Source.SOFT.attempted(pos);
       if (cfg.softNukerCooldownMs > 0) cooldown.put(pos.asLong(), now + cfg.softNukerCooldownMs);
       SwingAccess.swingMainHand(player);
    }

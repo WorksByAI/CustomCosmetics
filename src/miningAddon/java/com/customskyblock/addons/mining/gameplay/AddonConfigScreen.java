@@ -5,6 +5,7 @@ import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.features.gameplay.AddonSettings;
 import com.customcosmetics.features.gameplay.AddonSettings.Category;
 import com.customcosmetics.features.gameplay.AddonSettings.Entry;
+import com.customcosmetics.features.pack.TextColorOverrides;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -31,6 +32,16 @@ final class AddonConfigScreen {
          ClientUiAccess.setScreen(client,new com.customcosmetics.gui.HudLayoutEditor(ClientUiAccess.screen(client),true));
       }));
       Category mining = eb.category(Component.literal("Mining"));
+      mining.addEntry(eb.startBooleanToggle(Component.literal("Target Outline"), cfg.miningTargetOutline)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.miningTargetOutline = value));
+      mining.addEntry(eb.startStrField(Component.literal("Target Outline Color (#RRGGBB)"),
+            TextColorOverrides.hex(cfg.miningTargetOutlineColor & 0xFFFFFF))
+         .setDefaultValue(TextColorOverrides.hex(AddonConfig.DEFAULT_MINING_OUTLINE_COLOR))
+         .setTooltip(Component.literal("Enter a hex color, such as #8FD9FF."))
+         .setSaveConsumer(value -> {
+            Integer color = TextColorOverrides.parse(value);
+            if (color != null) cfg.miningTargetOutlineColor = color;
+         }));
       mining.addEntry(eb.startIntSlider(Component.literal("Min Head Rotation Time"), cfg.headRotationTimeMin,
             AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
          .setDefaultValue(300)
@@ -80,8 +91,6 @@ final class AddonConfigScreen {
          .setDefaultValue(1)
          .setTooltip(Component.literal("Keep mining the same block for up to this many ticks. At 1, the target is not held."))
          .setSaveConsumer(value -> cfg.holdTargetTicks = value));
-      powder.add(eb.startBooleanToggle(Component.literal("Target outline"), cfg.nukeTargetOutline)
-         .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeTargetOutline = value));
       powder.add(eb.startBooleanToggle(Component.literal("Face toward player"), cfg.playerFacingFace)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.playerFacingFace = value));
       powder.add(eb.startBooleanToggle(Component.literal("Open Chests"), cfg.powderOpenChest)

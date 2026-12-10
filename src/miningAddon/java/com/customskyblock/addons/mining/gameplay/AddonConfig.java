@@ -78,7 +78,10 @@ public class AddonConfig {
    public double nukerRadius = 6;
    public int nukesPerTick = 1;
    public int holdTargetTicks = 1;
-   public boolean nukeTargetOutline = true;
+   static final int DEFAULT_MINING_OUTLINE_COLOR = 0x8FD9FF;
+   public boolean miningTargetOutline = false;
+   public int miningTargetOutlineColor = DEFAULT_MINING_OUTLINE_COLOR;
+   private Boolean nukeTargetOutline;
    public boolean playerFacingFace = true;
    public boolean powderMineThroughWalls = false;
 
@@ -278,6 +281,17 @@ public class AddonConfig {
             }
             miningAllowObstructedTargets = null;
             configVersion = 11;
+         }
+         changed = true;
+      }
+
+      if (configVersion < 12) {
+         if (!dryRun) {
+            if (nukeTargetOutline != null) {
+               miningTargetOutline = nukeTargetOutline;
+               nukeTargetOutline = null;
+            }
+            configVersion = 12;
          }
          changed = true;
       }

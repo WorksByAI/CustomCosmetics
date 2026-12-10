@@ -3,9 +3,6 @@ package com.customskyblock.addons.mining.gameplay;
 
 import com.customcosmetics.compatibility.ClientUiAccess;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongIterator;
-import it.unimi.dsi.fastutil.longs.Long2LongMap.Entry;
-import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,8 +10,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.BeforeGizmos;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -22,8 +17,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.gizmos.GizmoStyle;
-import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
@@ -33,7 +26,6 @@ import net.minecraft.world.level.ClipContext.Block;
 import net.minecraft.world.level.ClipContext.Fluid;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.HitResult.Type;
@@ -71,10 +63,6 @@ public final class PowderNuker {
    private static final long MINING_WINDOW_MS = 6000L;
    private static final int MINING_MIN_PACKETS = 6;
    private static final List<String> MINING_TOOL_KEYWORDS = List.of("drill", "gauntlet", "pickaxe");
-   private static final int OUTLINE_COLOR = -7350017;
-   private static final long OUTLINE_HOLD_MS = 140L;
-   private static final Long2LongOpenHashMap outlineUntil = new Long2LongOpenHashMap();
-   private static boolean outlineErrorLogged = false;
 
    public static boolean miningActive() {
       return System.currentTimeMillis() - lastNukeMs > 6000L ? false : recentNukes >= 6;
@@ -85,6 +73,7 @@ public final class PowderNuker {
    }
 
    public static void onTick(Minecraft mc) {
+      MiningTargetOutline.Source.POWDER.beginTick(mc.level);
       PowderChests.syncLevel(mc.level);
       if (mc.level != protectionLevel) {
          protectionLevel = mc.level;
@@ -243,6 +232,7 @@ public final class PowderNuker {
          return;
       }
       Vec3 point = visible == null ? Vec3.atCenterOf(heldPos) : visible.getLocation();
+      MiningTargetOutline.Source.POWDER.select(heldPos);
       double reach = AddonConfig.miningDistance(cfg.nukerRadius);
       var hit = AIM.turnAndHit(client, player, heldPos, point, reach, cfg.powderMineThroughWalls);
       if (hit != null) {
@@ -315,7 +305,7 @@ public final class PowderNuker {
       lastNukeMs = nowMs;
       recentNukes++;
       AddonSwing.local(p);
-      outlineUntil.put(pos.asLong(), nowMs + 140L);
+      MiningTargetOutline.Source.POWDER.attempted(pos);
    }
 
    public static void register() {
@@ -328,44 +318,6 @@ public final class PowderNuker {
          PowderChests.syncLevel(client.level);
          PowderChests.observeMessage(message);
       });
-      LevelRenderEvents.BEFORE_GIZMOS.register((BeforeGizmos)ctx -> renderOutline());
-   }
-
-   private static void renderOutline() {
-      if (!outlineUntil.isEmpty()) {
-         long now = System.currentTimeMillis();
-         ObjectIterator<Entry> it = outlineUntil.long2LongEntrySet().iterator();
-
-         while (it.hasNext()) {
-            if (((Entry)it.next()).getLongValue() <= now) {
-               it.remove();
-            }
-         }
-
-         if (!outlineUntil.isEmpty()) {
-            AddonConfig cfg = AddonConfig.INSTANCE;
-            if (cfg.nukeTargetOutline) {
-               Minecraft mc = Minecraft.getInstance();
-               if (mc.player != null && mc.level != null) {
-                  try {
-                     GizmoStyle style = GizmoStyle.stroke(-7350017, 2.0F);
-                     LongIterator var6 = outlineUntil.keySet().iterator();
-
-                     while (var6.hasNext()) {
-                        long key = (Long)var6.next();
-                        Gizmos.cuboid(new AABB(BlockPos.of(key)).inflate(0.002), style);
-                     }
-                  } catch (Throwable t) {
-                     outlineUntil.clear();
-                     if (!outlineErrorLogged) {
-                        outlineErrorLogged = true;
-                        System.err.println("[csb] target outline render failed, disabled for this session: " + t);
-                     }
-                  }
-               }
-            }
-         }
-      }
    }
 
    private static Direction pickPlayerFacingFace(LocalPlayer p, BlockPos pos) {
@@ -459,7 +411,6 @@ public final class PowderNuker {
       pendingDigDown = null;
       lastAttempt = null;
       deferredWalkBlocks.clear();
-      outlineUntil.clear();
       PowderChests.pause();
       PowderDefense.tick(client, false);
       resetMining();
@@ -665,7 +616,4 @@ public final class PowderNuker {
       chestsInWindow++;
    }
 
-   static {
-      outlineUntil.defaultReturnValue(0L);
-   }
 }
