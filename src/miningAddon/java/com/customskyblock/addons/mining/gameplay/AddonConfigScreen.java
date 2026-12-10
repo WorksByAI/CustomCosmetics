@@ -3,6 +3,7 @@ package com.customskyblock.addons.mining.gameplay;
 
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.features.gameplay.AddonSettings;
+import com.customskyblock.addons.mining.NearbyMining;
 import com.customcosmetics.features.gameplay.AddonSettings.Category;
 import com.customcosmetics.features.gameplay.AddonSettings.Entry;
 import net.minecraft.client.KeyMapping;
@@ -21,7 +22,7 @@ final class AddonConfigScreen {
       return com.customcosmetics.features.gameplay.CheatingAddons.settings(parent,"Gameplay Addon");
    }
 
-   static List<Category> categories() {
+   static List<Category> categories(NearbyMining nearbyMining) {
       var cfg = AddonConfig.INSTANCE;
       var eb = new AddonSettings();
       Category general = eb.category(Component.literal(Lang.s("通用", "General")));
@@ -98,6 +99,7 @@ final class AddonConfigScreen {
       addKeybind(kbPrank, eb, SkyBlockAddon.meowPoolKey);
       addGroup(keybinds, eb, Lang.s("整蛊", "Prank"), Lang.s("随机猫叫（O）/ 消息池编辑（I）", "Random meow (O) / Edit message pool (I)"), kbPrank, true);
       Category mining = eb.category(Component.literal(Lang.s("挖矿", "Mining")));
+      nearbyMining.addSettings(eb,mining);
       List<Entry<?>> powder = new ArrayList<>();
       powder.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用粉末 Nuker", "Enable Powder Nuker")), cfg.powderNuker)

@@ -7,6 +7,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.customcosmetics.features.gameplay.AddonSettings;
+import com.customskyblock.addons.mining.NearbyMining;
 import com.customcosmetics.features.gameplay.CheatingAddon;
 import java.util.List;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -29,6 +30,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 public class SkyBlockAddon implements CheatingAddon {
+   private final NearbyMining nearbyMining = new NearbyMining();
    private static final Category CSB_ADDON_CATEGORY = Category.register(Identifier.fromNamespaceAndPath("csb_nearby_mining", "category"));
 
    public static KeyMapping openConfigKey;
@@ -94,11 +96,12 @@ public class SkyBlockAddon implements CheatingAddon {
    }
 
    @Override public String name() { return "Gameplay Addon"; }
-   @Override public List<AddonSettings.Category> categories() { return AddonConfigScreen.categories(); }
+   @Override public List<AddonSettings.Category> categories() { return AddonConfigScreen.categories(nearbyMining); }
    @Override public void saveSettings() { AddonConfig.save(); }
 
    @Override public void init() {
       AddonConfig.load();
+      nearbyMining.init();
       ChestEsp.register();
       CorpseEsp.register();
       PowderNuker.register();

@@ -38,7 +38,9 @@ class MiningAddonTest {
             assertEquals("csb-nearby-mining.mixins.json",mod.getAsJsonArray("mixins").get(0).getAsString());
             assertNotNull(addon.getEntry("com/customskyblock/addons/mining/mixin/MiningMixinPlugin.class"));
             assertNotNull(addon.getEntry(minerPath));
-            assertEquals(2, mod.getAsJsonObject("entrypoints").getAsJsonArray("csb-cheating-addon").size());
+            var entrypoints = mod.getAsJsonObject("entrypoints").getAsJsonArray("csb-cheating-addon");
+            assertEquals(1,entrypoints.size());
+            assertEquals("com.customskyblock.addons.mining.gameplay.SkyBlockAddon",entrypoints.get(0).getAsString());
             assertFalse(mod.getAsJsonObject("depends").has("cloth-config"));
             assertNotNull(addon.getEntry("csb-gameplay-addon.mixins.json"));
             assertNotNull(addon.getEntry("assets/csb_nearby_mining/skyblock-swords.txt"));

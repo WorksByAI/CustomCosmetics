@@ -8,7 +8,6 @@
   "environment": "client",
   "entrypoints": {
     "csb-cheating-addon": [
-      "com.customskyblock.addons.mining.NearbyMining",
       "com.customskyblock.addons.mining.gameplay.SkyBlockAddon"
     ]
   },

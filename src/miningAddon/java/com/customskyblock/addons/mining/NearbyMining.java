@@ -3,11 +3,12 @@ package com.customskyblock.addons.mining;
 
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.features.animations.PresenceWorld;
-import com.customcosmetics.features.gameplay.CheatingAddon;
+import com.customcosmetics.features.gameplay.AddonSettings;
 import com.customcosmetics.features.map.DungeonSidebarReader;
 import com.customcosmetics.features.map.Freecam;
 import com.customcosmetics.features.waypoint.Waypoints;
 import com.customskyblock.addons.mining.gameplay.AddonConfig;
+import com.customskyblock.addons.mining.gameplay.Lang;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -33,7 +34,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-public final class NearbyMining implements CheatingAddon {
+public final class NearbyMining {
     private static final Set<String> MINING_ISLANDS = Set.of("mining_1","mining_2","mining_3","crystal_hollows","mineshaft","glacite_mineshaft");
     private static final int MAX_TARGET_TICKS = 160;
     private static final Direction[] FACES = Direction.values();
@@ -47,10 +48,7 @@ public final class NearbyMining implements CheatingAddon {
 
     private record Target(BlockPos pos,BlockState state,Vec3 aim) {}
 
-    @Override public String name() { return "Nearby Mining"; }
-
-    @Override public void init() {
-        AddonConfig.load();
+    public void init() {
         ores = AddonConfig.INSTANCE.nearbyMiningOres;
         gems = AddonConfig.INSTANCE.nearbyMiningGemstones;
         var key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.csb_nearby_mining.toggle",
@@ -61,10 +59,21 @@ public final class NearbyMining implements CheatingAddon {
         });
     }
 
-    @Override public List<Option> options() {
-        return List.of(new Option("Enable Nearby Mining",() -> enabled,this::setEnabled),
-            new Option("Mine Ores",() -> ores,value -> { ores = value; clearTarget(Minecraft.getInstance()); save(); }),
-            new Option("Mine Gemstones",() -> gems,value -> { gems = value; clearTarget(Minecraft.getInstance()); save(); }));
+    public void addSettings(AddonSettings settings, AddonSettings.Category mining) {
+        List<AddonSettings.Entry<?>> options = List.of(
+            settings.startBooleanToggle(Lang.t("启用附近采矿", "Enable Nearby Mining"),enabled)
+                .setSaveConsumer(this::setEnabled),
+            settings.startBooleanToggle(Lang.t("挖掘矿石", "Mine Ores"),ores).setSaveConsumer(value -> {
+                ores = value;
+                AddonConfig.INSTANCE.nearbyMiningOres = value;
+                clearTarget(Minecraft.getInstance());
+            }),
+            settings.startBooleanToggle(Lang.t("挖掘宝石", "Mine Gemstones"),gems).setSaveConsumer(value -> {
+                gems = value;
+                AddonConfig.INSTANCE.nearbyMiningGemstones = value;
+                clearTarget(Minecraft.getInstance());
+            }));
+        mining.addEntry(settings.startSubCategory(Lang.t("附近采矿", "Nearby Mining"),options).setExpanded(true));
     }
 
     private void setEnabled(boolean value) {
@@ -72,12 +81,6 @@ public final class NearbyMining implements CheatingAddon {
         clearTarget(Minecraft.getInstance());
         skipped.clear();
         nextScan = 0;
-    }
-
-    private void save() {
-        AddonConfig.INSTANCE.nearbyMiningOres = ores;
-        AddonConfig.INSTANCE.nearbyMiningGemstones = gems;
-        AddonConfig.save();
     }
 
     private void tick(Minecraft client) {
