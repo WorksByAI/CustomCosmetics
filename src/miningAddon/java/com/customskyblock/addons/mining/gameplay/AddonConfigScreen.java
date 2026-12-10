@@ -1558,7 +1558,7 @@ final class AddonConfigScreen {
       return settings.startIntSlider(Lang.t("背景不透明度", "Background Opacity"), opacity, 0, 100)
          .setDefaultValue(63)
          .setTextGetter(value -> Component.literal(value + "%"))
-         .setSaveConsumer(save);
+         .setSaveConsumer(save::accept);
    }
 
    private static void addKeybind(List<Entry<?>> entries, AddonSettings settings, KeyMapping keyMapping) {
