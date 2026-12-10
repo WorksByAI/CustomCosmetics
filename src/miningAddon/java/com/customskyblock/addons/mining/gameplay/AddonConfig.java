@@ -175,7 +175,10 @@ public class AddonConfig {
    public boolean xrayHideGrayClay = true;
    public boolean autoFish = false;
    public boolean autoFishCast = false;
-   public int autoFishCastDelay = 12;
+   static final int MAX_FISH_CAST_DELAY_TICKS = 100;
+   private Integer autoFishCastDelay;
+   public int autoFishCastDelayMin = 8;
+   public int autoFishCastDelayMax = 16;
    public int autoFishDelayMin = 2;
    public int autoFishDelayMax = 7;
 
@@ -259,6 +262,17 @@ public class AddonConfig {
                headRotationTime = null;
             }
             configVersion = 9;
+         }
+         changed = true;
+      }
+
+      if (configVersion < 10) {
+         if (!dryRun) {
+            if (autoFishCastDelay != null) {
+               autoFishCastDelayMin = autoFishCastDelayMax = Math.clamp(autoFishCastDelay, 0, MAX_FISH_CAST_DELAY_TICKS);
+               autoFishCastDelay = null;
+            }
+            configVersion = 10;
          }
          changed = true;
       }

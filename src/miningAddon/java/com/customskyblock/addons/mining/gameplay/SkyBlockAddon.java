@@ -41,7 +41,6 @@ public class SkyBlockAddon implements CheatingAddon {
    public static KeyMapping oreMinerKey;
    public static KeyMapping metalMinerKey;
    public static KeyMapping xrayKey;
-   public static KeyMapping hudLayoutKey;
 
    private static KeyMapping registerKey(String id) {
       return KeyMappingHelper.registerKeyMapping(new KeyMapping(id, InputConstants.UNKNOWN.getValue(), CSB_ADDON_CATEGORY));
@@ -89,7 +88,6 @@ public class SkyBlockAddon implements CheatingAddon {
       AddonConfig.load();
       ChestEsp.register();
       PowderNuker.register();
-      hudLayoutKey = registerKey("key.csb_nearby_mining.hud_layout");
       toggleSoftNukerKey = registerKey("key.csb_nearby_mining.toggle_soft_nuker");
       dwarvenMinerKey = registerKey("key.csb_nearby_mining.dwarven_miner");
       gemMinerKey = registerKey("key.csb_nearby_mining.gem_miner");
@@ -105,12 +103,6 @@ public class SkyBlockAddon implements CheatingAddon {
          while (openConfigKey.consumeClick()) {
             if (ClientUiAccess.screen(client) == null) {
                ClientUiAccess.setScreen(client, AddonConfigScreen.create(null));
-            }
-         }
-
-         while (hudLayoutKey.consumeClick()) {
-            if (ClientUiAccess.screen(client) == null) {
-               ClientUiAccess.setScreen(client, new com.customcosmetics.gui.HudLayoutEditor(null,true));
             }
          }
 

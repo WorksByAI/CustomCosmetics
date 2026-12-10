@@ -25,54 +25,11 @@ final class AddonConfigScreen {
       var cfg = AddonConfig.INSTANCE;
       var eb = new AddonSettings();
       Category general = eb.category(Component.literal(Lang.s("通用", "General")));
+      general.addEntry(keybind(eb, SkyBlockAddon.openConfigKey));
       general.addEntry(eb.action(Lang.t("调整扩展 HUD 位置", "Edit addon HUD positions"),() -> {
          var client = Minecraft.getInstance();
          ClientUiAccess.setScreen(client,new com.customcosmetics.gui.HudLayoutEditor(ClientUiAccess.screen(client),true));
       }));
-      Category keybinds = eb.category(Component.literal(Lang.s("快捷键", "Keybinds")));
-      keybinds.addEntry(
-         eb.startTextDescription(
-               Component.literal(
-                  Lang.s(
-                     "点右侧按钮后按下新按键即可改动。这里和原版「选项 → 控制」改的是同一个绑定，两边实时同步。",
-                     "Click the button on the right, then press a new key. This edits the same binding as Options -> Controls; both stay in sync."
-                  )
-               )
-            )
-
-      );
-      List<Entry<?>> kbGeneral = new ArrayList<>();
-      addKeybind(kbGeneral, eb, SkyBlockAddon.openConfigKey);
-      addKeybind(kbGeneral, eb, SkyBlockAddon.hudLayoutKey);
-      addGroup(keybinds, eb, Lang.s("通用", "General"), Lang.s("打开扩展设置", "Open addon settings"), kbGeneral, true);
-      List<Entry<?>> kbMining = new ArrayList<>();
-      addKeybind(kbMining, eb, SkyBlockAddon.toggleNukerKey);
-      addKeybind(kbMining, eb, SkyBlockAddon.toggleChestKey);
-      addKeybind(kbMining, eb, SkyBlockAddon.toggleSoftNukerKey);
-      addKeybind(kbMining, eb, SkyBlockAddon.dwarvenMinerKey);
-      addKeybind(kbMining, eb, SkyBlockAddon.gemMinerKey);
-      addKeybind(kbMining, eb, SkyBlockAddon.oreMinerKey);
-      addKeybind(kbMining, eb, SkyBlockAddon.metalMinerKey);
-      addGroup(
-         keybinds,
-         eb,
-         Lang.s("挖矿", "Mining"),
-         Lang.s("粉末 Nuker 总开关 / 自动开箱 / 软方块 Nuker / 四个矿工", "Powder Nuker master / Auto chest / Soft Block Nuker / the four miners"),
-         kbMining,
-         true
-      );
-      List<Entry<?>> kbVisual = new ArrayList<>();
-      addKeybind(kbVisual, eb, SkyBlockAddon.toggleChestEspKey);
-      addKeybind(kbVisual, eb, SkyBlockAddon.xrayKey);
-      addKeybind(kbVisual, eb, SkyBlockAddon.toggleRadarKey);
-      addGroup(
-         keybinds,
-         eb,
-         Lang.s("视觉", "Visual"),
-         Lang.s("箱子透视 / Xray / 玩家雷达", "Chest ESP / Xray / Player Radar"),
-         kbVisual,
-         true
-      );
       Category mining = eb.category(Component.literal(Lang.s("挖矿", "Mining")));
       mining.addEntry(eb.startBooleanToggle(Lang.t("自动转头", "Rotate Camera"), cfg.miningTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.miningTurnCamera = value));
@@ -92,6 +49,8 @@ final class AddonConfigScreen {
          .setTextGetter(value -> Component.literal(value + " ms"))
          .setSaveConsumer(value -> cfg.headRotationTimeMax = value));
       List<Entry<?>> powder = new ArrayList<>();
+      powder.add(keybind(eb, SkyBlockAddon.toggleNukerKey));
+      powder.add(keybind(eb, SkyBlockAddon.toggleChestKey));
       powder.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用粉末 Nuker", "Enable Powder Nuker")), cfg.powderNuker)
             .setDefaultValue(false)
@@ -99,8 +58,8 @@ final class AddonConfigScreen {
                new Component[]{
                   Component.literal(
                      Lang.s(
-                        "总开关：自动挖掘周围石头/矿石 + 自动开启附近箱子。按 M 键也可快速切换",
-                        "Master switch: auto-mines nearby stone/ores and auto-opens nearby chests. Press M to toggle."
+                        "总开关：自动挖掘周围石头/矿石 + 自动开启附近箱子。",
+                        "Master switch: auto-mines nearby stone/ores and auto-opens nearby chests."
                      )
                   )
                }
@@ -181,7 +140,7 @@ final class AddonConfigScreen {
             .setDefaultValue(true)
             .setTooltip(
                new Component[]{
-                  Component.literal(Lang.s("总开关的子项：是否连带自动开箱。按 G 键可单独切换", "Sub-switch of the master: also auto-open chests. Press G to toggle it separately."))
+                  Component.literal(Lang.s("总开关的子项：是否连带自动开箱。", "Sub-switch of the master: also auto-open chests."))
                }
             )
             .setSaveConsumer(value -> cfg.powderOpenChest = value)
@@ -480,6 +439,7 @@ final class AddonConfigScreen {
          powder
       );
       List<Entry<?>> soft = new ArrayList<>();
+      soft.add(keybind(eb, SkyBlockAddon.toggleSoftNukerKey));
       soft.add(miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.softNukerRadius, 4,
          value -> cfg.softNukerRadius = value));
       soft.add(
@@ -489,8 +449,8 @@ final class AddonConfigScreen {
                new Component[]{
                   Component.literal(
                      Lang.s(
-                        "自动挖掘沙子/红沙/沙砾/菌丝。半径固定 4 格，允许挖脚下方块。按 K 键可快速切换",
-                        "Auto-mines sand / red sand / gravel / mycelium. Configurable radius, may mine the block under you. Press K to toggle"
+                        "自动挖掘沙子/红沙/沙砾/菌丝。可配置半径，允许挖脚下方块。",
+                        "Auto-mines sand / red sand / gravel / mycelium. Configurable radius, may mine the block under you."
                      )
                   )
                }
@@ -563,10 +523,11 @@ final class AddonConfigScreen {
          mining,
          eb,
          Lang.s("软方块 Nuker", "Soft Block Nuker"),
-         Lang.s("沙子 / 红沙 / 沙砾 / 菌丝，可配置半径，可挖脚下，按 K 键开关", "Sand / red sand / gravel / mycelium, configurable radius, may mine underfoot, K to toggle"),
+         Lang.s("沙子 / 红沙 / 沙砾 / 菌丝，可配置半径，可挖脚下", "Sand / red sand / gravel / mycelium, configurable radius, may mine underfoot"),
          soft
       );
       List<Entry<?>> dwarven = new ArrayList<>();
+      dwarven.add(keybind(eb, SkyBlockAddon.dwarvenMinerKey));
       dwarven.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用矮人矿工", "Enable Dwarven Miner")), cfg.dwarvenMiner)
             .setDefaultValue(false)
@@ -578,7 +539,7 @@ final class AddonConfigScreen {
                            "Dwarven Mines (Mithril / Titanium): fixed-tick rotation, one START per block plus smooth turning."
                         )
                         + Lang.s(
-                           "按 P 键快速开关。⚠ 不要和 Powder Nuker / 软方块 Nuker 同时开", "Press P to toggle. WARNING do not run this with Powder Nuker / Soft Block Nuker"
+                           "⚠ 不要和 Powder Nuker / 软方块 Nuker 同时开", "WARNING do not run this with Powder Nuker / Soft Block Nuker"
                         )
                   )
                }
@@ -600,12 +561,13 @@ final class AddonConfigScreen {
          eb,
          Lang.s("矮人矿工", "Dwarven Miner"),
          Lang.s(
-            "Mithril（青陶土 / 灰羊毛 / 海晶石 / 淡蓝羊毛）+ Titanium（磨制闪长岩），按 P 键开关",
-            "Mithril (cyan terracotta / gray wool / prismarine / light blue wool) + Titanium (polished diorite). P to toggle"
+            "Mithril（青陶土 / 灰羊毛 / 海晶石 / 淡蓝羊毛）+ Titanium（磨制闪长岩）",
+            "Mithril (cyan terracotta / gray wool / prismarine / light blue wool) + Titanium (polished diorite)."
          ),
          dwarven
       );
       List<Entry<?>> gems = new ArrayList<>();
+      gems.add(keybind(eb, SkyBlockAddon.gemMinerKey));
       gems.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用宝石矿工", "Enable Gem Miner")), cfg.gemMiner)
             .setDefaultValue(false)
@@ -624,7 +586,6 @@ final class AddonConfigScreen {
                            "品红=Jasper 白=Opal 黑=Onyx 蓝=Aquamarine 棕=Citrine 绿=Peridot。",
                            "Magenta=Jasper White=Opal Black=Onyx Blue=Aquamarine Brown=Citrine Green=Peridot."
                         )
-                        + Lang.s("按 L 键快速开关", "Press L to toggle")
                   )
                }
             )
@@ -634,14 +595,15 @@ final class AddonConfigScreen {
       gems.add(
          miningDistance(eb, Lang.s("扫描半径", "Scan Radius"), cfg.gemMinerRadius, 4, value -> cfg.gemMinerRadius = value)
       );
-      addGroup(mining, eb, Lang.s("宝石矿工", "Gem Miner"), Lang.s("12 色宝石（彩色玻璃 / 玻璃板），按 L 键开关", "The 12 gemstones (stained glass / panes). L to toggle"), gems);
+      addGroup(mining, eb, Lang.s("宝石矿工", "Gem Miner"), Lang.s("12 色宝石（彩色玻璃 / 玻璃板）", "The 12 gemstones (stained glass / panes)."), gems);
       List<Entry<?>> ores = new ArrayList<>();
+      ores.add(keybind(eb, SkyBlockAddon.oreMinerKey));
       ores.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用矿块矿工", "Enable Ore Miner")), cfg.oreMiner)
             .setDefaultValue(false)
             .setTooltip(
                new Component[]{
-                  Component.literal(Lang.s("矿块（Pure Ore，BS 600）+ 黑曜石（BS 500）。按 U 键快速开关", "Pure ore blocks (BS 600) + obsidian (BS 500). Press U to toggle"))
+                  Component.literal(Lang.s("矿块（Pure Ore，BS 600）+ 黑曜石（BS 500）。", "Pure ore blocks (BS 600) + obsidian (BS 500)."))
                }
             )
             .setSaveConsumer(value -> cfg.oreMiner = value)
@@ -695,8 +657,9 @@ final class AddonConfigScreen {
             .setSaveConsumer(value -> cfg.crystalObsidian = value)
 
       );
-      addGroup(mining, eb, Lang.s("矿块矿工", "Ore Miner"), Lang.s("矿物块（可选种类）+ 黑曜石，按 U 键开关", "Pure ore blocks (type-selectable) + obsidian. U to toggle"), ores);
+      addGroup(mining, eb, Lang.s("矿块矿工", "Ore Miner"), Lang.s("矿物块（可选种类）+ 黑曜石", "Pure ore blocks (type-selectable) + obsidian."), ores);
       List<Entry<?>> metal = new ArrayList<>();
+      metal.add(keybind(eb, SkyBlockAddon.metalMinerKey));
       metal.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用冰洞矿工", "Enable Metal Miner")), cfg.metalMiner)
             .setDefaultValue(false)
@@ -704,7 +667,6 @@ final class AddonConfigScreen {
                new Component[]{
                   Component.literal(
                      Lang.s("冰洞 / 冰川矿井（Glacite Tunnels & Mineshafts）：Glacite / Umber / Tungsten。", "Glacite Tunnels & Mineshafts: Glacite / Umber / Tungsten.")
-                        + Lang.s("按 Z 键快速开关。", "Press Z to toggle.")
                         + Lang.s(
                            "⚠ 默认关闭：Umber / Tungsten 的外观（陶土 / 黏土 / 圆石）在主世界和自己的岛上到处都是，",
                            "WARNING off by default: Umber / Tungsten look like terracotta / clay / cobblestone, which is everywhere in the overworld,"
@@ -808,7 +770,7 @@ final class AddonConfigScreen {
          mining,
          eb,
          Lang.s("冰洞矿工", "Metal Miner"),
-         Lang.s("Glacite / Umber / Tungsten，三种可分别勾选，按 Z 键开关", "Glacite / Umber / Tungsten, each selectable. Z to toggle"),
+         Lang.s("Glacite / Umber / Tungsten，三种可分别勾选", "Glacite / Umber / Tungsten, each selectable."),
          metal
       );
       List<Entry<?>> crystal = new ArrayList<>();
@@ -1157,10 +1119,17 @@ final class AddonConfigScreen {
       fish.add(eb.startBooleanToggle(Lang.t("自动抛竿", "Auto Cast"), cfg.autoFishCast)
          .setDefaultValue(false)
          .setSaveConsumer(value -> cfg.autoFishCast = value));
-      fish.add(eb.startIntSlider(Lang.t("抛竿延迟", "Cast Delay"), cfg.autoFishCastDelay, 0, 100)
-         .setDefaultValue(12)
+      fish.add(eb.startIntSlider(Lang.t("最短抛竿延迟", "Min Cast Delay"), cfg.autoFishCastDelayMin,
+            0, AddonConfig.MAX_FISH_CAST_DELAY_TICKS)
+         .setDefaultValue(8)
          .setTextGetter(value -> Component.literal(value + " ticks"))
-         .setSaveConsumer(value -> cfg.autoFishCastDelay = value));
+         .setTooltip(Lang.t("每次抛竿前，在最短和最长延迟之间随机抽取一次。", "Choose one random delay before each cast."))
+         .setSaveConsumer(value -> cfg.autoFishCastDelayMin = value));
+      fish.add(eb.startIntSlider(Lang.t("最长抛竿延迟", "Max Cast Delay"), cfg.autoFishCastDelayMax,
+            0, AddonConfig.MAX_FISH_CAST_DELAY_TICKS)
+         .setDefaultValue(16)
+         .setTextGetter(value -> Component.literal(value + " ticks"))
+         .setSaveConsumer(value -> cfg.autoFishCastDelayMax = value));
       addGroup(
          fishing,
          eb,
@@ -1170,6 +1139,7 @@ final class AddonConfigScreen {
       );
       Category visual = eb.category(Component.literal(Lang.s("视觉", "Visual")));
       List<Entry<?>> radar = new ArrayList<>();
+      radar.add(keybind(eb, SkyBlockAddon.toggleRadarKey));
       radar.add(backgroundOpacity(eb, cfg.radarBackgroundOpacity, value -> cfg.radarBackgroundOpacity = value));
       radar.add(
          eb.startTextDescription(
@@ -1184,7 +1154,6 @@ final class AddonConfigScreen {
                new Component[]{
                   Component.literal(
                      Lang.s("屏幕上列出附近其他玩家：名字 / 距离 / 高度差，按距离排序。", "Lists nearby players on screen: name / distance / height difference, sorted by distance.")
-                        + Lang.s("按 R 键也可快速切换", "Press R to toggle")
                   )
                }
             )
@@ -1264,14 +1233,15 @@ final class AddonConfigScreen {
          visual,
          eb,
          Lang.s("玩家雷达", "Player Radar"),
-         Lang.s("附近玩家清单：一行一个，名字/距离/高度差，按距离排序，按 R 键开关", "Nearby player list: one per row, name/distance/height, sorted by distance. R to toggle"),
+         Lang.s("附近玩家清单：一行一个，名字/距离/高度差，按距离排序", "Nearby player list: one per row, name/distance/height, sorted by distance."),
          radar
       );
       List<Entry<?>> esp = new ArrayList<>();
+      esp.add(keybind(eb, SkyBlockAddon.toggleChestEspKey));
       esp.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用箱子透视", "Enable Chest ESP")), cfg.chestEsp)
             .setDefaultValue(false)
-            .setTooltip(new Component[]{Component.literal(Lang.s("把附近箱子用方框标出来。按 C 键也可快速切换", "Outlines nearby chests. Press C to toggle"))})
+            .setTooltip(new Component[]{Component.literal(Lang.s("把附近箱子用方框标出来。", "Outlines nearby chests."))})
             .setSaveConsumer(value -> cfg.chestEsp = value)
 
       );
@@ -1313,10 +1283,11 @@ final class AddonConfigScreen {
          visual,
          eb,
          Lang.s("箱子透视", "Chest ESP"),
-         Lang.s("箱子透视：方框高亮附近箱子，默认穿墙可见，按 C 键开关", "Chest ESP: outlines nearby chests, visible through walls by default. C to toggle"),
+         Lang.s("箱子透视：方框高亮附近箱子，默认穿墙可见", "Chest ESP: outlines nearby chests, visible through walls by default."),
          esp
       );
       List<Entry<?>> xray = new ArrayList<>();
+      xray.add(keybind(eb, SkyBlockAddon.xrayKey));
       xray.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用 Xray 透视", "Enable Xray")), cfg.xray)
             .setDefaultValue(false)
@@ -1331,7 +1302,7 @@ final class AddonConfigScreen {
                            "★ 世界会真的看不见 —— 走位靠记忆或小地图，或者先关掉透视再走过去。",
                            "★ The world genuinely disappears - navigate by memory or a minimap, or turn xray off while walking."
                         )
-                        + Lang.s("★ 开关瞬间会有一次区块重建（顿一下）。按 X 键可快速开关。", "★ Toggling rebuilds chunks once (a short hitch). Press X to toggle.")
+                        + Lang.s("★ 开关瞬间会有一次区块重建（顿一下）。", "★ Toggling rebuilds chunks once (a short hitch).")
                   )
                }
             )
@@ -1478,7 +1449,7 @@ final class AddonConfigScreen {
          visual,
          eb,
          Lang.s("Xray 透视", "Xray"),
-         Lang.s("非目标方块完全不渲染，矿石六面全露。按 X 键开关", "Non-target blocks are not rendered at all, so ores expose every face. X to toggle"),
+         Lang.s("非目标方块完全不渲染，矿石六面全露。", "Non-target blocks are not rendered at all, so ores expose every face."),
          xray
       );
       return eb.categories();
@@ -1491,10 +1462,8 @@ final class AddonConfigScreen {
          .setSaveConsumer(save::accept);
    }
 
-   private static void addKeybind(List<Entry<?>> entries, AddonSettings settings, KeyMapping keyMapping) {
-      if (keyMapping != null) {
-         entries.add(settings.fillKeybindingField(Component.translatable(keyMapping.getName()),keyMapping));
-      }
+   private static Entry<KeyMapping> keybind(AddonSettings settings, KeyMapping mapping) {
+      return settings.fillKeybindingField(Component.translatable(mapping.getName()), mapping);
    }
 
    private static Entry<Double> miningDistance(AddonSettings settings, String label, double current,
@@ -1505,11 +1474,7 @@ final class AddonConfigScreen {
    }
 
    private static void addGroup(Category category, AddonSettings eb, String title, String tooltip, List<Entry<?>> entries) {
-      addGroup(category,eb,title,tooltip,entries,false);
-   }
-
-   private static void addGroup(Category category, AddonSettings eb, String title, String tooltip, List<Entry<?>> entries, boolean expanded) {
       category.addEntry(eb.startSubCategory(Component.literal(title),entries)
-         .setExpanded(expanded).setTooltip(Component.literal(tooltip)));
+         .setTooltip(Component.literal(tooltip)));
    }
 }

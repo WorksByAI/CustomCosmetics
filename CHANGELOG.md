@@ -10,7 +10,7 @@
 - new feat: Move Player Nametag into Cheating Render with vanilla styling and adjustable background and shadow.
 - new feat: Show addon HUDs in the main HUD Editor and addon modules in the Cheating Module List.
 - new feat: Add background opacity controls for the addon HUDs.
-- new feat: Add optional automatic fishing casts with an adjustable delay.
+- new feat: Add optional automatic fishing casts with a configurable random delay range.
 - new feat: Add decimal mining reach controls up to 6 blocks.
 - new feat: Add camera rotation controls and optional obstructed mining in singleplayer.
 - new feat: Add numeric input fields to settings sliders.
@@ -18,6 +18,7 @@
 - bug fix: Keep addon HUDs visible in chat, inventory and mod settings.
 - bug fix: Use the HUD Editor for Player Radar positioning and default its scale to 100%.
 - bug fix: Style the Player Radar settings hint with the active theme.
+- bug fix: Move addon keybinds into their module settings and remove the HUD layout shortcut.
 - bug fix: Require the mining crosshair to hit the selected block before digging.
 - bug fix: Remove the mining statistics HUD, its tool warning overlay, and the Region HUD settings.
 - bug fix: Remove Nearby Mining and the unused latency setting.

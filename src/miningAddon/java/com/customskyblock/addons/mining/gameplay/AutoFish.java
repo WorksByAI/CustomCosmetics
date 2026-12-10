@@ -19,7 +19,7 @@ public final class AutoFish {
    private static FishingHook pendingReel;
    private static FishingHook reeledHook;
    private static int ticksUntilReel;
-   private static int ticksWithoutHook;
+   private static int ticksUntilCast = -1;
    private static int castRetry;
 
    private AutoFish() {}
@@ -50,16 +50,22 @@ public final class AutoFish {
          pendingReel = null;
          reeledHook = null;
          if (!cfg.autoFishCast) {
-            ticksWithoutHook = 0;
-         } else if (castRetry == 0 && ticksWithoutHook++ >= Math.clamp(cfg.autoFishCastDelay, 0, 100)) {
-            ticksWithoutHook = 0;
-            castRetry = CAST_RETRY_TICKS;
-            useRod(client, player);
+            ticksUntilCast = -1;
+         } else if (castRetry == 0) {
+            if (ticksUntilCast < 0) {
+               int min = Math.clamp(Math.min(cfg.autoFishCastDelayMin, cfg.autoFishCastDelayMax), 0, AddonConfig.MAX_FISH_CAST_DELAY_TICKS);
+               int max = Math.clamp(Math.max(cfg.autoFishCastDelayMin, cfg.autoFishCastDelayMax), 0, AddonConfig.MAX_FISH_CAST_DELAY_TICKS);
+               ticksUntilCast = min + client.level.getRandom().nextInt(max - min + 1);
+            }
+            if (ticksUntilCast-- == 0) {
+               castRetry = CAST_RETRY_TICKS;
+               useRod(client, player);
+            }
          }
          return;
       }
 
-      ticksWithoutHook = 0;
+      ticksUntilCast = -1;
       castRetry = 0;
       if (hook != pendingReel) {
          pendingReel = null;
@@ -78,7 +84,7 @@ public final class AutoFish {
 
    private static void resetWait() {
       pendingReel = null;
-      ticksWithoutHook = 0;
+      ticksUntilCast = -1;
    }
 
    private static void useRod(Minecraft client, LocalPlayer player) {
