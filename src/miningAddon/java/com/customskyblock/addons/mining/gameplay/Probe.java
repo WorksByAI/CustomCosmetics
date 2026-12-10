@@ -34,7 +34,7 @@ public final class Probe {
             }
          }
 
-         out.add("§8[csb] §7半径 §f" + r + " §7内共 §f" + counts.values().stream().mapToInt(Integer::intValue).sum() + " §7个方块，§f" + counts.size() + " §7种");
+         out.add("§8[csb] §7Radius §f" + r + " §7contains §f" + counts.values().stream().mapToInt(Integer::intValue).sum() + " §7blocks,§f" + counts.size() + " §7types");
          counts.entrySet()
             .stream()
             .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))

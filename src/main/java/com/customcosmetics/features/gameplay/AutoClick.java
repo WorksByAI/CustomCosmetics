@@ -8,7 +8,6 @@ import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.animations.PresenceWorld;
 import com.customcosmetics.features.map.Freecam;
 import com.customcosmetics.features.pack.LegacyPackItems;
-import com.customcosmetics.gui.UiText;
 import com.customcosmetics.utils.MessageUtils;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -249,13 +248,13 @@ public final class AutoClick {
     }
 
     private static void list(Button side) {
-        String title = UiText.tr(side.left ? "Left AutoClick whitelist" : "Right AutoClick whitelist");
-        MessageUtils.sendMessage(title + " (" + side.items().size() + ")");
-        side.items().stream().sorted().forEach(item -> MessageUtils.sendMessage("  " + item));
+        String title = side.left ? "Left AutoClick whitelist" : "Right AutoClick whitelist";
+        MessageUtils.sendEnglishMessage(title + " (" + side.items().size() + ")");
+        side.items().stream().sorted().forEach(item -> MessageUtils.sendEnglishMessage("  " + item));
     }
 
     private static int feedback(String message) {
-        MessageUtils.sendMessage(UiText.tr(message));
+        MessageUtils.sendEnglishMessage(message);
         return 1;
     }
 }

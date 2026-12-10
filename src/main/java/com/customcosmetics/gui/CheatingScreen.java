@@ -35,7 +35,7 @@ import java.util.HashSet;
 import java.util.stream.Stream;
 import static com.customcosmetics.gui.PinkUi.*;
 
-public final class CheatingScreen extends ThemedScreen {
+public final class CheatingScreen extends ThemedScreen.English {
     @Override public boolean keepsHudVisible() { return true; }
     private static final ScreenSession SESSION = new ScreenSession(GameplayModule.Category.GENERAL.name());
     private static final String ENABLED_PAGE = "ENABLED";
@@ -91,7 +91,7 @@ public final class CheatingScreen extends ThemedScreen {
                 .anyMatch(part -> matches(part.label, filter) || matches(part.dungeonName, filter));
         }
         private static boolean matches(String label, String filter) {
-            return label.toLowerCase(Locale.ROOT).contains(filter) || UiText.zh(label).contains(filter);
+            return label.toLowerCase(Locale.ROOT).contains(filter);
         }
     }
     private record Card(MenuEntry module, PinkUi.Action toggle, PinkUi.Action settings, int y) {}
@@ -118,7 +118,7 @@ public final class CheatingScreen extends ThemedScreen {
             : new Confirmation(parent, System.nanoTime() + 3_000_000_000L, module);
     }
 
-    private static final class Confirmation extends ThemedScreen {
+    private static final class Confirmation extends ThemedScreen.English {
         private final Screen parent;
         private final long deadline;
         private PinkUi.Action accept;
@@ -151,7 +151,7 @@ public final class CheatingScreen extends ThemedScreen {
             long remaining = deadline - System.nanoTime();
             int seconds = remaining <= 0 ? 0 : (int) Math.ceil(remaining / 1_000_000_000.0);
             accept.active = seconds == 0;
-            String label = UiText.tr("I understand") + (seconds == 0 ? "" : " (" + seconds + ")");
+            String label = "I understand" + (seconds == 0 ? "" : " (" + seconds + ")");
             if (!accept.getMessage().getString().equals(label)) accept.setMessage(Component.literal(label));
         }
 
@@ -159,8 +159,8 @@ public final class CheatingScreen extends ThemedScreen {
 
         @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
             outline(graphics, x, y, w, 106, 5, BORDER, PANEL);
-            UiFonts.drawTitle(graphics, UiText.tr("Cheating"), x + 14, y + 13, TEXT, w - 28);
-            String message = UiText.tr("Using these features may get your account banned. The mod developers accept no responsibility for the consequences.");
+            UiFonts.drawTitle(graphics, "Cheating", x + 14, y + 13, TEXT, w - 28);
+            String message = "Using these features may get your account banned. The mod developers accept no responsibility for the consequences.";
             int lineY = y + 32;
             for (var line : font.split(Component.literal(message), w - 28)) {
                 graphics.text(font, line, x + 14, lineY, MUTED, false);
@@ -174,7 +174,7 @@ public final class CheatingScreen extends ThemedScreen {
         @Override public void onClose() { ClientUiAccess.setScreen(minecraft, parent); }
     }
 
-    private static final class AddonsScreen extends ThemedScreen {
+    private static final class AddonsScreen extends ThemedScreen.English {
         @Override public boolean keepsHudVisible() { return true; }
         private final Screen parent;
         private final List<CheatingAddon> addons;
@@ -183,7 +183,7 @@ public final class CheatingScreen extends ThemedScreen {
         private StudioLayout layout;
 
         AddonsScreen(Screen parent,List<CheatingAddon> addons,CheatingAddon selected) {
-            super(UiText.component(selected == null ? "Addons" : selected.name()));
+            super(Component.literal(selected == null ? "Addons" : selected.name()));
             this.parent = parent;
             this.addons = addons;
             this.selected = selected;
@@ -207,7 +207,7 @@ public final class CheatingScreen extends ThemedScreen {
                 }
             } else {
                 for (var option : selected.options()) {
-                    optionLabels.add(new DetailLabel(UiText.tr(option.label()), y + 3));
+                    optionLabels.add(new DetailLabel(option.label(), y + 3));
                     addRenderableWidget(new PinkUi.Toggle(x,y,option.label(),option.enabled(),
                         () -> option.setEnabled().accept(!option.enabled().getAsBoolean())).rowWidth(w));
                     y += 26;
@@ -288,7 +288,7 @@ public final class CheatingScreen extends ThemedScreen {
         int enabledWidth = Math.min(112, layout.contentWidth() / 2);
         search = new PinkUi.Field(font, layout.contentX(), layout.y() + 42, layout.contentWidth() - enabledWidth - 6, "Search modules…", 23);
         search.setMaxLength(64);
-        search.setHint(UiText.component("Search modules…"));
+        search.setHint(Component.literal("Search modules…"));
         search.setValue(query);
         search.setResponder(value -> {
             query = value;
@@ -330,7 +330,7 @@ public final class CheatingScreen extends ThemedScreen {
             String message = DungeonIntegration.standaloneInstalled()
                 ? "An installed dungeon mod conflicts with the bundled modules. Disable it to use these settings."
                 : "Bundled dungeon modules are unavailable. Check your Fabric Language Kotlin version.";
-            dungeonNotice = font.split(UiText.component(message), layout.contentWidth() - 10);
+            dungeonNotice = font.split(Component.literal(message), layout.contentWidth() - 10);
             cardsTop += dungeonNotice.size() * 10 + 12;
         }
         for (var module : menuEntries(dungeonMenu)) {
@@ -415,7 +415,7 @@ public final class CheatingScreen extends ThemedScreen {
         detailsY = detailsTop + 7;
         MenuEntry module = editing;
         int x = layout.contentX() + 7, y = detailsY, w = detailWidth();
-        var reset = new SettingsResetButton(x + w, y, 20, () -> resetModule(module));
+        var reset = new SettingsResetButton(x + w, y, 20, () -> resetModule(module)).english();
         if (module.isDevice()) {
             addLocalKeyControls(GameplayModule.DEVICE, x, y, w - SettingsResetButton.WIDTH - 6);
             addDetail(reset);
@@ -444,7 +444,7 @@ public final class CheatingScreen extends ThemedScreen {
                 slider("Serums Applied", ConfigManager.experimentSerums, 0, 3, 1, v -> ConfigManager.experimentSerums = (int) v);
                 option("Get Max", () -> ConfigManager.experimentGetMax, v -> ConfigManager.experimentGetMax = v);
                 if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("skyhanni")) {
-                    detailLabels.add(new DetailLabel(UiText.tr("Turn off SkyHanni’s experiment solver when using Auto Experiments."), detailsY));
+                    detailLabels.add(new DetailLabel("Turn off SkyHanni’s experiment solver when using Auto Experiments.", detailsY));
                     detailsY += 17;
                 }
             }
@@ -683,7 +683,7 @@ public final class CheatingScreen extends ThemedScreen {
             recordedMapping = null;
             recordedModule = module;
             keyButton = button[0];
-            keyButton.setMessage(UiText.component("Press a key or mouse button…"));
+            keyButton.setMessage(Component.literal("Press a key or mouse button…"));
         }).leftAligned();
         addDetail(button[0]);
         addDetail(new PinkUi.Action(x + width - clearWidth, y, clearWidth, 20, "Clear", false, () -> {
@@ -715,11 +715,11 @@ public final class CheatingScreen extends ThemedScreen {
                     });
                 }
                 case DungeonMenu.Text text -> {
-                    detailLabels.add(new DetailLabel(UiText.tr(label), detailsY));
+                    detailLabels.add(new DetailLabel(label, detailsY));
                     detailsY += 13;
                     var field = new PinkUi.Field(font, layout.contentX() + 7, detailsY, detailWidth(), label, 20);
                     field.setMaxLength(text.length() > 0 ? text.length() : Integer.MAX_VALUE);
-                    field.setHint(UiText.component(text.placeholder()));
+                    field.setHint(Component.literal(text.placeholder()));
                     field.setValue(text.value().get());
                     field.setResponder(value -> {
                         text.set().accept(value);
@@ -749,7 +749,7 @@ public final class CheatingScreen extends ThemedScreen {
                 });
                 case DungeonMenu.Group ignored -> {
                     if (control.children().isEmpty() && !label.isBlank()) {
-                        detailLabels.add(new DetailLabel(UiText.tr(label), detailsY));
+                        detailLabels.add(new DetailLabel(label, detailsY));
                         detailsY += 15;
                     }
                 }
@@ -757,8 +757,8 @@ public final class CheatingScreen extends ThemedScreen {
             for (int i = start; i < details.size(); i++) tooltip(details.get(i).widget(), control.description());
             if (control.children().stream().anyMatch(child -> child.visible().getAsBoolean())) {
                 boolean expanded = openGroups.contains(control);
-                String header = (expanded ? "− " : "+ ") + UiText.tr(label)
-                    + (control.input() instanceof DungeonMenu.Group ? "" : " · " + UiText.tr("Settings"));
+                String header = (expanded ? "− " : "+ ") + label
+                    + (control.input() instanceof DungeonMenu.Group ? "" : " · Settings");
                 dungeonAction(header, () -> {
                     if (!openGroups.add(control)) openGroups.remove(control);
                     rebuildWidgets();
@@ -777,10 +777,10 @@ public final class CheatingScreen extends ThemedScreen {
         int clearWidth = Math.min(68, w / 3);
         var button = new PinkUi.Action[1];
         button[0] = new PinkUi.Action(x, y, w - clearWidth - 6, 20,
-            UiText.tr(label) + ": " + key.name().get(), false, () -> {
+            label + ": " + key.name().get(), false, () -> {
                 dungeonKey = key;
                 recording = true;
-                button[0].setMessage(UiText.component("Press a key or mouse button…"));
+                button[0].setMessage(Component.literal("Press a key or mouse button…"));
             }).rawLabel().leftAligned();
         addDetail(button[0]);
         addDetail(new PinkUi.Action(x + w - clearWidth, y, clearWidth, 20, "Clear", false, () -> {
@@ -792,7 +792,7 @@ public final class CheatingScreen extends ThemedScreen {
 
     private static void tooltip(net.minecraft.client.gui.components.AbstractWidget widget, String description) {
         if (!description.isBlank())
-            widget.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.component(description)));
+            widget.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(description)));
     }
 
     private void dojoSettings() {
@@ -829,7 +829,7 @@ public final class CheatingScreen extends ThemedScreen {
     private void textSetting(String label, String value, java.util.function.Consumer<String> setter) {
         var field = new PinkUi.Field(font, layout.contentX() + 7, detailsY, detailWidth(), label, 23);
         field.setMaxLength(150);
-        field.setHint(UiText.component(label));
+        field.setHint(Component.literal(label));
         field.setValue(value == null ? "" : value);
         field.setResponder(input -> { setter.accept(input); ConfigManager.requestSave(); });
         addDetail(field);
@@ -915,7 +915,7 @@ public final class CheatingScreen extends ThemedScreen {
 
     private void cycle(String label, java.util.List<String> choices, java.util.function.IntSupplier getter, java.util.function.IntConsumer setter) {
         var widget = new PinkUi.Action(layout.contentX() + 7, detailsY, detailWidth(), 23,
-            UiText.tr(label) + ": " + UiText.tr(choices.get(getter.getAsInt())), false, () -> {
+            label + ": " + choices.get(getter.getAsInt()), false, () -> {
                 setter.accept((getter.getAsInt() + 1) % choices.size());
                 ConfigManager.requestSave();
                 rebuildWidgets();
@@ -926,9 +926,8 @@ public final class CheatingScreen extends ThemedScreen {
     private String keyLabel(GameplayModule module) {
         var key = GameplayKeybinds.key(module);
         String label = module == GameplayModule.DEVICE || module == GameplayModule.AUTO_I4
-            ? UiText.tr(module.label) + " " + UiText.tr("Keybind") : UiText.tr("Keybind");
-        return label + ": " + (key.equals(InputConstants.UNKNOWN)
-            ? UiText.tr("Unassigned") : key.getDisplayName().getString());
+            ? module.label + " Keybind" : "Keybind";
+        return label + ": " + keyLabel(key);
     }
 
     private void autoI4Settings() {
@@ -962,10 +961,10 @@ public final class CheatingScreen extends ThemedScreen {
         slider("CPS Jitter", ConfigManager.autoClickerJitter, 1, 3, 1, value -> ConfigManager.autoClickerJitter = (int) value);
         option("Allow Breaking Blocks", () -> ConfigManager.autoClickerBreakBlocks, value -> ConfigManager.autoClickerBreakBlocks = value);
         option("Skip Dungeon Breaker", () -> ConfigManager.autoClickerBlockDungeonBreaker, value -> ConfigManager.autoClickerBlockDungeonBreaker = value)
-            .setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(
+            .setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
                 "Pause automatic clicks while holding Dungeon Breaker.")));
         var whitelist = option("Whitelist Only", () -> ConfigManager.autoClickerWhitelistOnly, value -> ConfigManager.autoClickerWhitelistOnly = value);
-        whitelist.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(
+        whitelist.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
             "Use /csb ac list, or /csb ac add, remove or clear followed by left or right.")));
         option("Require Key", () -> ConfigManager.autoClickerRequireKey, value -> ConfigManager.autoClickerRequireKey = value);
         clickKey("Required Key", AutoClick.requiredKey());
@@ -1014,7 +1013,7 @@ public final class CheatingScreen extends ThemedScreen {
         slider("Leap Click Delay (ticks)", ConfigManager.autoLeapDelay, 0, 10, 1, v -> ConfigManager.autoLeapDelay = (int) v);
         var fallback = new PinkUi.Field(font, layout.contentX() + 7, detailsY, detailWidth(), "Leap Target", 23);
         fallback.setMaxLength(16);
-        fallback.setHint(UiText.component("Leap Target"));
+        fallback.setHint(Component.literal("Leap Target"));
         fallback.setValue(ConfigManager.fastLeapTarget);
         fallback.setResponder(value -> {
             boolean valid = value.isEmpty() || value.matches("[A-Za-z0-9_]{1,16}");
@@ -1024,7 +1023,7 @@ public final class CheatingScreen extends ThemedScreen {
                 ConfigManager.requestSave();
             }
         });
-        fallback.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.component("Used when no enabled phase or room rule supplies a target.")));
+        fallback.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Used when no enabled phase or room rule supplies a target.")));
         addDetail(fallback);
         for (var trigger : com.customcosmetics.features.gameplay.AutoLeap.FastTrigger.values()) {
             if (trigger.hasToggle()) option(trigger.label, trigger::enabled, v -> ConfigManager.fastLeapTriggers =
@@ -1041,7 +1040,7 @@ public final class CheatingScreen extends ThemedScreen {
     private void autoLeapSettings() {
         var preset = new PinkUi.Field(font, layout.contentX() + 7, detailsY, detailWidth(), "Preset Name", 23);
         preset.setMaxLength(32);
-        preset.setHint(UiText.component("Preset Name"));
+        preset.setHint(Component.literal("Preset Name"));
         preset.setValue(leapPreset);
         preset.setResponder(value -> leapPreset = value);
         addDetail(preset);
@@ -1049,7 +1048,7 @@ public final class CheatingScreen extends ThemedScreen {
         addDetail(new PinkUi.Action(layout.contentX(), buttonY, buttonWidth, 22, "Save Preset", false, () -> leapPreset(true)));
         addDetail(new PinkUi.Action(layout.contentX() + buttonWidth + 4, buttonY, buttonWidth, 22, "Load Preset", false, () -> leapPreset(false)));
         if (!leapPresetNotice.isEmpty()) {
-            detailLabels.add(new DetailLabel(UiText.tr(leapPresetNotice), detailsY));
+            detailLabels.add(new DetailLabel(leapPresetNotice, detailsY));
             detailsY += 13;
         }
         option("Target by Player Name", () -> ConfigManager.autoLeapByName, v -> {
@@ -1087,7 +1086,7 @@ public final class CheatingScreen extends ThemedScreen {
         }
         var field = new PinkUi.Field(font, layout.contentX() + 7, detailsY, detailWidth(), label, 23);
         field.setMaxLength(16);
-        field.setHint(UiText.component(label));
+        field.setHint(Component.literal(label));
         field.setValue(targets.getOrDefault(id, ""));
         field.setResponder(value -> {
             boolean valid = value.isEmpty() || value.matches("[A-Za-z0-9_]{1,16}");
@@ -1131,10 +1130,10 @@ public final class CheatingScreen extends ThemedScreen {
         if (mapping == null) return;
         var button = new PinkUi.Action[1];
         button[0] = new PinkUi.Action(layout.contentX() + 7, detailsY, detailWidth(), 20,
-            UiText.tr(title) + ": " + mapping.getTranslatedKeyMessage().getString(), false, () -> {
+            title + ": " + keyLabel(InputConstants.getKey(mapping.saveString())), false, () -> {
                 recording = true;
                 recordedMapping = mapping;
-                button[0].setMessage(UiText.component("Press a key or mouse button…"));
+                button[0].setMessage(Component.literal("Press a key or mouse button…"));
             }).leftAligned().rawLabel();
         addDetail(button[0]);
     }
@@ -1239,7 +1238,7 @@ public final class CheatingScreen extends ThemedScreen {
 
     private void color(String title, int rgb, java.util.function.IntConsumer setter) {
         int x = layout.contentX() + 7, width = detailWidth();
-        detailLabels.add(new DetailLabel(UiText.tr(title), detailsY));
+        detailLabels.add(new DetailLabel(title, detailsY));
         detailsY += 13;
         var field = new PinkUi.Field(font, x, detailsY, width, title, 20);
         field.setMaxLength(7);
@@ -1259,7 +1258,7 @@ public final class CheatingScreen extends ThemedScreen {
                 ConfigManager.requestSave();
             }
         });
-        var tooltip = net.minecraft.client.gui.components.Tooltip.create(UiText.component(title));
+        var tooltip = net.minecraft.client.gui.components.Tooltip.create(Component.literal(title));
         field.setTooltip(tooltip);
         picker.setTooltip(tooltip);
         addDetail(field);
@@ -1294,7 +1293,7 @@ public final class CheatingScreen extends ThemedScreen {
         }
         var conflict = key == null ? null : GameplayKeybinds.bind(recordedModule, key);
         keyButton.setMessage(Component.literal(conflict == null ? keyLabel(recordedModule)
-            : UiText.tr("Already assigned to: ") + UiText.tr(conflict.label)));
+            : "Already assigned to: " + conflict.label));
     }
 
     @Override public boolean keyPressed(KeyEvent event) {
@@ -1402,8 +1401,8 @@ public final class CheatingScreen extends ThemedScreen {
         if (!ConfigManager.uiGlassTheme)
             graphics.fill(layout.x() + layout.sidebarWidth(), layout.y() + 1, layout.x() + layout.sidebarWidth() + 1,
                 layout.y() + layout.height() - 1, BORDER);
-        UiFonts.drawTitle(graphics, UiText.tr("Cheating"), layout.x() + 12, layout.y() + 19, TEXT, layout.sidebarWidth() - 20);
-        UiFonts.drawTitle(graphics, UiText.tr(enabledOnly ? "Enabled Modules" : category.label), layout.contentX(), layout.y() + 19, TEXT, layout.contentWidth() - 24);
+        UiFonts.drawTitle(graphics, "Cheating", layout.x() + 12, layout.y() + 19, TEXT, layout.sidebarWidth() - 20);
+        UiFonts.drawTitle(graphics, enabledOnly ? "Enabled Modules" : category.label, layout.contentX(), layout.y() + 19, TEXT, layout.contentWidth() - 24);
         graphics.nextStratum();
         super.extractRenderState(graphics, x, y, delta);
         int lineY = cardsTop - dungeonNotice.size() * 10 - 6;
@@ -1411,7 +1410,7 @@ public final class CheatingScreen extends ThemedScreen {
             graphics.text(font, line, layout.contentX() + 5, lineY, DIM, false);
             lineY += 10;
         }
-        if (cards.isEmpty()) uiText(graphics, font, enabledOnly && query.isBlank() ? "No modules enabled" : "No modules found",
+        if (cards.isEmpty()) text(graphics, font, enabledOnly && query.isBlank() ? "No modules enabled" : "No modules found",
             layout.contentX() + 5, cardsTop + 8, DIM, layout.contentWidth());
         if (cardsBottom <= cardsTop) return;
         int left = layout.contentX(), right = left + layout.contentWidth();

@@ -68,7 +68,7 @@ final class AutoI4Actions {
                 priority.addFirst(priority.remove(ConfigManager.autoI4LeapPriority));
                 String melody = ConfigManager.autoI4LeapToMelody ? melodyPlayer : null;
                 if (leap.requestI4(client, melody, priority)) return true;
-                MessageUtils.sendMessage("Auto I4: Could not queue Spirit Leap. Check the hotbar and your available teammates.");
+                MessageUtils.sendEnglishMessage("Auto I4: Could not queue Spirit Leap. Check the hotbar and your available teammates.");
             } else {
                 return true;
             }
@@ -110,7 +110,7 @@ final class AutoI4Actions {
             inventory.setSelectedSlot(slot);
             return true;
         }
-        MessageUtils.sendMessage("Auto I4: No fishing rod in the hotbar.");
+        MessageUtils.sendEnglishMessage("Auto I4: No fishing rod in the hotbar.");
         return false;
     }
 
@@ -158,7 +158,7 @@ final class AutoI4Actions {
             stop(client);
             return false;
         }
-        MessageUtils.sendMessage("Auto I4: No Spirit Mask or Bonzo's Mask in the inventory.");
+        MessageUtils.sendEnglishMessage("Auto I4: No Spirit Mask or Bonzo's Mask in the inventory.");
         stop(client);
         return false;
     }

@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 
 import static com.customcosmetics.gui.PinkUi.*;
 
-public final class AddonSettingsScreen extends ThemedScreen {
+public final class AddonSettingsScreen extends ThemedScreen.English {
     private final Screen parent;
     private final List<AddonSettings.Category> categories;
     private final Runnable save;
@@ -137,7 +137,7 @@ public final class AddonSettingsScreen extends ThemedScreen {
             }
             case KEY -> {
                 var key = (KeyMapping)entry.value;
-                widget = new Action(right-valueWidth,y,valueWidth,22,key.getTranslatedKeyMessage().getString(),false,
+                widget = new Action(right-valueWidth,y,valueWidth,22,keyLabel(InputConstants.getKey(key.saveString())),false,
                     () -> capture = key).selected(() -> capture == key);
                 available -= valueWidth + 6;
             }

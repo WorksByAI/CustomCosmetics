@@ -128,7 +128,7 @@ public final class EnabledModulesHud {
                     || screen instanceof CheatingConfigScreen config && config.previewsModuleList()) return;
         }
         var enabled = moduleNames(true, null);
-        if (preview && enabled.isEmpty()) enabled.add(com.customcosmetics.gui.UiText.tr(TITLE));
+        if (preview && enabled.isEmpty()) enabled.add(TITLE);
         lines = new ArrayList<>(enabled);
         Font font = font();
         Sort sort = sort();

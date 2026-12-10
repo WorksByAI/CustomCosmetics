@@ -79,7 +79,7 @@ public final class PowderRecovery {
                 if (phase == Phase.MINING) {
                     prepareTrip(player, cfg, player.blockPosition());
                 }
-                tell(player, "岩浆里无法脱困，正在传送到水晶核心。", "Could not escape lava. Warping to the Crystal Nucleus.");
+                tell(player, "Could not escape lava. Warping to the Crystal Nucleus.");
                 warpToNucleus(listener, now);
             }
             return;
@@ -119,16 +119,16 @@ public final class PowderRecovery {
         long timeout = phase == Phase.RETURNING ? (directWalk ? DIRECT_WALK_TIMEOUT : WALK_TIMEOUT) : TRANSFER_TIMEOUT;
         if (elapsed >= timeout) {
             switch (phase) {
-                case LEAVING -> fail(player, "等待复活或回 Hub 超时。", "Timed out waiting to respawn or leave for Hub.");
-                case WAIT_HUB -> fail(player, "未确认到达 Hub。", "Hub arrival was not confirmed.");
-                case WAIT_NUCLEUS -> fail(player, "未确认到达水晶核心，请检查 /warp cn。", "Crystal Nucleus arrival was not confirmed. Check /warp cn.");
+                case LEAVING -> fail(player, "Timed out waiting to respawn or leave for Hub.");
+                case WAIT_HUB -> fail(player, "Hub arrival was not confirmed.");
+                case WAIT_NUCLEUS -> fail(player, "Crystal Nucleus arrival was not confirmed. Check /warp cn.");
                 case RETURNING -> {
                     if (directWalk && connected && player != null && player.isAlive()) {
                         if (ClientUiAccess.screen(client) == null) {
                             warpAfterDirectWalk(player, now);
                         }
                     } else {
-                        fail(player, "未找到通往目标区域的新路线。", "Could not find a route to a new site in the target area.");
+                        fail(player, "Could not find a route to a new site in the target area.");
                     }
                 }
                 default -> { }
@@ -179,7 +179,7 @@ public final class PowderRecovery {
                     passedExit = true;
                 }
                 if (player.isDeadOrDying()) {
-                    fail(player, "返程中死亡。", "Died on the way back.");
+                    fail(player, "Died on the way back.");
                 } else if (lobbyContainsBlocker(listener, level)) {
                     switchLobbyAgain(player, now);
                 } else if ((directWalk || passedExit || Region.reportedWalkRegion() == destination)
@@ -190,7 +190,7 @@ public final class PowderRecovery {
                     progressLevel = level;
                     lastProgress = now;
                     blockingPlayers.clear();
-                    tell(player, "已到达 " + area + "，恢复挖掘。", "Reached " + area + ". Mining resumed.");
+                    tell(player, "Reached " + area + ". Mining resumed.");
                 }
             }
             default -> { }
@@ -242,7 +242,7 @@ public final class PowderRecovery {
         if (returning() && directWalk) {
             warpAfterDirectWalk(player, System.nanoTime());
         } else if (returning()) {
-            fail(player, "找不到可走的出口，请先走到通道附近。", "No walkable exit found. Move near the tunnel before retrying.");
+            fail(player, "No walkable exit found. Move near the tunnel before retrying.");
         }
     }
 
@@ -258,7 +258,7 @@ public final class PowderRecovery {
         blockingPlayers.add(blocker);
         respawnSent = false;
         enter(Phase.LEAVING, System.nanoTime());
-        tell(player, "有玩家挡路，正在换大厅。", "A player is blocking the route. Switching lobbies.");
+        tell(player, "A player is blocking the route. Switching lobbies.");
     }
 
     private static boolean lobbyContainsBlocker(ClientPacketListener listener, ClientLevel level) {
@@ -270,7 +270,7 @@ public final class PowderRecovery {
     private static void switchLobbyAgain(LocalPlayer player, long now) {
         respawnSent = false;
         enter(Phase.LEAVING, now);
-        tell(player, "挡路的玩家还在这个大厅，继续换大厅。", "The blocking player is still in this lobby. Switching again.");
+        tell(player, "The blocking player is still in this lobby. Switching again.");
     }
 
     public static boolean keepsRunningOnFocusLoss(Minecraft client) {
@@ -346,9 +346,9 @@ public final class PowderRecovery {
         respawnSent = false;
         enter(Phase.LEAVING, now);
         if (death) {
-            tell(player, "检测到死亡，开始重进。", "Death detected. Starting recovery.");
+            tell(player, "Death detected. Starting recovery.");
         } else {
-            tell(player, "15 秒没有挖掉方块，开始重进。", "No blocks mined for 15 seconds. Starting recovery.");
+            tell(player, "No blocks mined for 15 seconds. Starting recovery.");
         }
     }
 
@@ -373,12 +373,11 @@ public final class PowderRecovery {
                 passedExit = false;
                 directWalk = true;
                 enter(Phase.RETURNING, now);
-                tell(player, "开始步行前往 " + destination.displayName(),
-                    "Walking to " + destination.displayName() + " from the current area.");
+                tell(player, "Walking to " + destination.displayName() + " from the current area.");
                 return;
             }
         }
-        tell(player, "启动挖掘，正在传送到水晶核心。", "Starting mining. Warping to the Crystal Nucleus.");
+        tell(player, "Starting mining. Warping to the Crystal Nucleus.");
         warpToNucleus(player.connection, now);
     }
 
@@ -398,8 +397,7 @@ public final class PowderRecovery {
     }
 
     private static void warpAfterDirectWalk(LocalPlayer player, long now) {
-        tell(player, "未找到通往锁定区的步行路线，正在传送到水晶核心。",
-            "Could not reach the target area on foot. Warping to the Crystal Nucleus.");
+        tell(player, "Could not reach the target area on foot. Warping to the Crystal Nucleus.");
         warpToNucleus(player.connection, now);
     }
 
@@ -411,8 +409,7 @@ public final class PowderRecovery {
         passedExit = false;
         directWalk = false;
         enter(Phase.RETURNING, now);
-        tell(player, "已到水晶核心，开始前往 " + destination.displayName(),
-            "At the Crystal Nucleus. Walking to " + destination.displayName());
+        tell(player, "At the Crystal Nucleus. Walking to " + destination.displayName());
     }
 
     private static void enter(Phase next, long now) {
@@ -420,16 +417,15 @@ public final class PowderRecovery {
         phaseStarted = now;
     }
 
-    private static void fail(LocalPlayer player, String chinese, String english) {
+    private static void fail(LocalPlayer player, String message) {
         phase = Phase.FAILED;
         if (player != null) {
-            tell(player, chinese + "重进已停止，重新开启自动重进可重试。",
-                english + " Recovery stopped. Toggle Auto Rejoin to retry.");
+            tell(player, message + " Recovery stopped. Toggle Rejoin when stuck to retry.");
         }
     }
 
-    private static void tell(LocalPlayer player, String chinese, String english) {
-        player.sendSystemMessage(Component.literal("[Mudong] " + Lang.s(chinese, english)));
+    private static void tell(LocalPlayer player, String message) {
+        player.sendSystemMessage(Component.literal("[csb] " + message));
     }
 
     private static void reset() {

@@ -224,10 +224,10 @@ public final class Region {
          return "";
       }
       if (y < CH_HEAT_Y) {
-         return Lang.s("岩浆地带", "Magma Fields");
+         return "Magma Fields";
       }
       if (inNucleusBounds(x, z)) {
-         return Lang.s("水晶核心", "Crystal Nucleus");
+         return "Crystal Nucleus";
       }
       return quadrantAt(x, y, z).displayName();
    }
@@ -243,59 +243,59 @@ public final class Region {
 
    public static String statusLine() {
       if (area.isEmpty()) {
-         return Lang.s("§7未知 §8(侧边栏里没读到区域行)", "§7unknown §8(no area line in sidebar)");
+         return "§7unknown §8(no area line in sidebar)";
       } else if (inCrystalHollows()) {
          String sub = coordSubArea(Minecraft.getInstance());
-         return "§a" + area + " §8(" + Lang.s("水晶矿洞", "Crystal Hollows") + (sub.isEmpty() ? "" : " §8· §f" + sub) + "§8)";
+         return "§a" + area + " §8(Crystal Hollows" + (sub.isEmpty() ? "" : " §8· §f" + sub) + "§8)";
       } else {
-         return "§f" + area + " §8(" + Lang.s("非水晶矿洞", "not Crystal Hollows") + "§8)";
+         return "§f" + area + " §8(not Crystal Hollows§8)";
       }
    }
 
    public static List<String> diagnose(Minecraft mc) {
       List<String> out = new ArrayList<>();
-      out.add("§8[csb] §b区域 §8· " + statusLine());
+      out.add("§8[csb] §bArea §8· " + statusLine());
       if (mc.player != null) {
          Vec3 pos = mc.player.position();
          String cs = subAreaAt(pos.x, pos.y, pos.z);
          out.add(
-            " §7坐标 §8: §f"
+            " §7Coordinates §8: §f"
                + (int)pos.x
                + " "
                + (int)pos.y
                + " "
                + (int)pos.z
-               + " §8· §7在矿洞坐标范围内 §8= "
-               + (coordInBounds(pos.x, pos.y, pos.z) ? "§a是" : "§c否")
-               + (cs.isEmpty() ? "" : " §8· §7按布局应是 §f" + cs)
+               + " §8· §7Inside Crystal Hollows bounds §8= "
+               + (coordInBounds(pos.x, pos.y, pos.z) ? "§aYes" : "§cNo")
+               + (cs.isEmpty() ? "" : " §8· §7Expected area §f" + cs)
          );
       }
 
       if (!raw.isEmpty()) {
-         out.add(" §7判据行 §8: §7" + clean(raw));
+         out.add(" §7Matched line §8: §7" + clean(raw));
       }
 
       String struct = subArea();
       if (!struct.isEmpty()) {
-         out.add(" §7结构 §8: §a" + struct + " §8(结构标记会在这里打个点)");
+         out.add(" §7Structure §8: §a" + struct + " §8(marked on the map)");
       }
 
       List<String> lines = sidebarLines(mc, 24);
       if (lines.isEmpty()) {
-         out.add(" §c侧边栏为空或读不到记分板 §8→ §7无法判定（不影响任何功能）");
+         out.add(" §cSidebar is empty or unavailable §8→ §7Area could not be determined");
          return out;
       }
 
-      out.add(" §7侧边栏前 " + Math.min(lines.size(), 8) + " 行（§7还原后§8）§7：");
+      out.add(" §7First " + Math.min(lines.size(), 8) + " sidebar lines (normalized):");
 
       for (int i = 0; i < Math.min(lines.size(), 8); i++) {
          out.add(" §8  | §7" + clean(lines.get(i)));
       }
 
       if (area.isEmpty()) {
-         out.add(" §7原始字段（§7文字到底长在哪一层§8）§7：");
+         out.add(" §7Raw scoreboard fields:");
          out.addAll(rawDetail(mc, 8));
-         out.add(" §7→ 名字表和 ⏣ / §fArea: §7三条都没命中。把上面几行发我，我按现场加名字。");
+         out.add(" §7→ No area name, ⏣ marker or Area: line matched.");
       }
 
       return out;
@@ -303,7 +303,7 @@ public final class Region {
 
    public static void send(LocalPlayer p) {
       if (p != null) {
-         p.sendSystemMessage(Component.literal("§8[csb] §b区域 §8· " + statusLine()));
+         p.sendSystemMessage(Component.literal("§8[csb] §bArea §8· " + statusLine()));
       }
    }
 

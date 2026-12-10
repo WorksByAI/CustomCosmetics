@@ -10,7 +10,7 @@ final class AddonHud implements HudEditTarget {
    private AddonHud() {}
 
    @Override public String name() {
-      return Lang.s("玩家雷达", "Player Radar");
+      return "Player Radar";
    }
 
    @Override public boolean enabled() { return true; }

@@ -291,7 +291,7 @@ public final class AutoLeap {
         if (client.getConnection() == null || client.player == null || cooldown > client.player.tickCount) return false;
         String name = findTeammate(client, target, byClass);
         if (name == null) {
-            MessageUtils.sendMessage("Leap target unavailable: " + target);
+            MessageUtils.sendEnglishMessage("Leap target unavailable: " + target);
             return false;
         }
         queue(client, name, manual, false);

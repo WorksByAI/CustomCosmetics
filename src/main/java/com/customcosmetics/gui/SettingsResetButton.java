@@ -18,6 +18,12 @@ final class SettingsResetButton extends PinkUi.Action {
         this(right, y, height, new Confirmation(reset));
     }
 
+    SettingsResetButton english() {
+        rawLabel();
+        setTooltip(Tooltip.create(Component.literal("Click again to restore this module's defaults.")));
+        return this;
+    }
+
     private SettingsResetButton(int right, int y, int height, Confirmation confirmation) {
         super(right - WIDTH, y, WIDTH, height, RESET.getString(), false, confirmation::press);
         this.confirmation = confirmation;

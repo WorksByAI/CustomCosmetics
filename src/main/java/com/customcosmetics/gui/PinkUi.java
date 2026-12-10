@@ -281,7 +281,8 @@ public final class PinkUi {
     }
 
     public static final class Slider extends AbstractSliderButton {
-        private final String label,displayLabel;
+        private final String label;
+        private String displayLabel;
         private final double min, max, step;
         private final DoubleConsumer setter;
         private boolean hueBand;
@@ -305,6 +306,7 @@ public final class PinkUi {
         public double actual() { return Math.clamp(Math.round((min + value * (max - min)) / step) * step, min, max); }
         public Slider hueBand() { hueBand = true; return this; }
         public Slider labelSpace(int pixels) { labelSpace = pixels; return this; }
+        void rawLabel() { displayLabel = label; }
         public Slider showValue(DoubleFunction<String> formatter) {
             valueFormatter = formatter;
             updateMessage();
@@ -349,6 +351,7 @@ public final class PinkUi {
     public static final class Field extends EditBox {
         private boolean invalid;
         private boolean secret;
+        private boolean rawLabel;
         private Component cleanHint;
         private boolean responderFailed;
         private final int paddingY, paddingX, boxHeight;
@@ -366,7 +369,8 @@ public final class PinkUi {
             setTextColor(TEXT);
         }
 
-        @Override protected net.minecraft.network.chat.MutableComponent createNarrationMessage(){return UiText.component(getMessage().getString()).append(secret?"":" "+getValue());}
+        void rawLabel() { rawLabel = true; }
+        @Override protected net.minecraft.network.chat.MutableComponent createNarrationMessage(){return Component.literal(UiText.display(getMessage().getString(), rawLabel)).append(secret?"":" "+getValue());}
 
         public void invalid(boolean invalid) { this.invalid = invalid; setTextColor(invalid ? 0xFFFF7F9B : TEXT); }
         public int insetY() { return paddingY; }

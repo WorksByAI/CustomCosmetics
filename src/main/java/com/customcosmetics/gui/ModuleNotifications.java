@@ -10,17 +10,22 @@ public final class ModuleNotifications {
     private ModuleNotifications() {}
 
     public static void show(String module, boolean enabled) {
-        show(module, enabled ? "Enabled" : "Disabled", enabled);
+        show(module, enabled ? "Enabled" : "Disabled", enabled, true);
+    }
+
+    public static void showGameplay(String module, boolean enabled) {
+        show(module, enabled ? "Enabled" : "Disabled", enabled, false);
     }
 
     public static void showAll(boolean enabled) {
-        show("Module Manager", enabled ? "All modules enabled" : "All modules disabled", enabled);
+        show("Module Manager", enabled ? "All modules enabled" : "All modules disabled", enabled, true);
     }
 
-    private static void show(String title, String message, boolean enabled) {
+    private static void show(String title, String message, boolean enabled, boolean translate) {
         var client = Minecraft.getInstance();
         if (client == null) return;
-        ClientUiAccess.chat(client).addClientSystemMessage(MessageUtils.createMessageWithPrefix(title)
-            .append(": ").append(Component.literal(UiText.tr(message) + ".").withColor(enabled ? 0x55FF55 : 0xFF7777)));
+        var heading = Component.literal(UiText.display(title, !translate));
+        ClientUiAccess.chat(client).addClientSystemMessage(MessageUtils.createMessageWithPrefix(heading)
+            .append(": ").append(Component.literal(UiText.display(message, !translate) + ".").withColor(enabled ? 0x55FF55 : 0xFF7777)));
     }
 }

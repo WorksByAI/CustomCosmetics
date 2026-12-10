@@ -54,6 +54,10 @@ public class MessageUtils {
         com.customcosmetics.gui.UiLocale.refresh();
         sendCustomMessage(createMessageWithPrefix(message));
     }
+
+    public static void sendEnglishMessage(String message) {
+        sendCustomMessage(createMessageWithPrefix(Component.literal(message)));
+    }
     
     public static void sendCustomMessage(MutableComponent message) {
         Minecraft client = Minecraft.getInstance();

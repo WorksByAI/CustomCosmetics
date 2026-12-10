@@ -795,7 +795,7 @@ public final class CrystalMiner {
    public static String describe(BlockState st) {
       CrystalMiner.Profile p = profileOf(st);
       if (p.group() == CrystalMiner.Group.NONE) {
-         return Lang.s("非目标", "not a target");
+         return "not a target";
       }
 
       CrystalMiner.Task t = taskOf(p.group());
@@ -808,18 +808,18 @@ public final class CrystalMiner {
             + t.name()
             + (taskEnabled(AddonConfig.INSTANCE, t) ? " §aON" : " §cOFF")
             + "§8 "
-            + Lang.s("半径", "r")
+            + "r"
             + taskRadius(AddonConfig.INSTANCE, t)
             + "]";
    }
 
    public static String tuningReport() {
-      StringBuilder sb = new StringBuilder(Lang.s("§7预算", "§7budget"));
+      StringBuilder sb = new StringBuilder("§7budget");
       if (target != null) {
-         sb.append(" §f").append(targetTicks).append(Lang.s("t", "t"));
+         sb.append(" §f").append(targetTicks).append("t");
       }
 
-      sb.append(Lang.s(" §8|", " §8|"));
+      sb.append(" §8|");
       boolean any = false;
 
       for (CrystalMiner.Group g : CrystalMiner.Group.values()) {
@@ -843,7 +843,7 @@ public final class CrystalMiner {
       }
 
       if (!any) {
-         sb.append(Lang.s(" §8（还没数据）", " §8(no data yet)"));
+         sb.append(" §8(no data yet)");
       }
 
       return sb.toString();

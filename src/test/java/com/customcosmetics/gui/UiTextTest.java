@@ -38,9 +38,18 @@ class UiTextTest {
         for(int i=0;i<1000;i++)UiText.configure("auto","en_us");assertEquals(start,UiText.revision());
         UiText.configure("zh_cn","en_us");assertEquals(start+1,UiText.revision());
     }
-    @Test void bothCataloguesHaveMatchingKeysAndNonblankEntries()throws Exception{
-        var en=read("en_us");var zh=read("zh_cn");assertEquals(en.keySet(),zh.keySet());
-        assertTrue(en.size()>800);for(String key:en.keySet()){assertFalse(en.get(key).getAsString().isBlank(),key);assertFalse(zh.get(key).getAsString().isBlank(),key);}
+    @Test void catalogueEntriesAreNonblankAndHaveEnglishFallbacks()throws Exception{
+        var en=read("en_us");var zh=read("zh_cn");assertTrue(en.keySet().containsAll(zh.keySet()));
+        assertTrue(zh.size()>800);
+        for(String key:en.keySet()) assertFalse(en.get(key).getAsString().isBlank(),key);
+        for(String key:zh.keySet()) assertFalse(zh.get(key).getAsString().isBlank(),key);
+    }
+    @Test void cheatingLabelsHaveEnglishFallbacksInChinese()throws Exception{
+        UiText.configure("zh_cn","zh_cn");
+        for (String label : new String[]{"Cheating", "Config Manager", "Auto Clicker", "Crystal Hollows Map", "Module List Style"})
+            assertEquals(label, UiText.tr(label));
+        assertFalse(read("zh_cn").has("key.customcosmetics.auto_clicker.left"));
+        assertNotEquals("Settings", UiText.tr("Settings"));
     }
     @Test void translatedSearchWorksInBothInterfaceLanguages(){
         for(String language:new String[]{"en_us","zh_cn"}){

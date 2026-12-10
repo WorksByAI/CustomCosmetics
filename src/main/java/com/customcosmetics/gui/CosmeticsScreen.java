@@ -175,7 +175,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         rowY = viewTop;
         buildNavigation();
         if (cheating) navigation.add(addWidget(new PinkUi.Action(panelX + 8, cheatingY, sideWidth - 18, CHEATING_BUTTON_HEIGHT,
-            "Cheating", false, () -> CheatingScreen.open(this)).leftAligned()));
+            "Cheating", false, () -> CheatingScreen.open(this)).leftAligned().rawLabel()));
         navigation.add(addWidget(new PinkUi.Action(panelX + 8, hudY, sideWidth - 18, CHEATING_BUTTON_HEIGHT,
             "HUD Manager", false, this::openHudEditor).leftAligned()));
         navigation.add(addWidget(new RepositoryButton(panelX + 12, panelY + panelHeight - 42)));
@@ -1008,7 +1008,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         else {
             int i = 0;
             for (String key : recent) {
-                shortcut(i, recent.size(), historyLabel(key), i == 0, () -> reopen(key));
+                shortcut(i, recent.size(), key, i == 0, () -> reopen(key));
                 i++;
             }
         }
@@ -1024,7 +1024,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         if (pins.isEmpty()) paragraph("Pin modules here with Edit Pins.", MUTED);
         for (int i = 0; i < pins.size(); i++) {
             var key = pins.get(i);
-            shortcut(i, pins.size(), historyLabel(key), false, () -> reopen(key));
+            shortcut(i, pins.size(), key, false, () -> reopen(key));
         }
         section("Command tools", "");
         paragraph("/csb waypoint    /csb shortcuts", MUTED);
@@ -1061,12 +1061,12 @@ public final class CosmeticsScreen extends ThemedScreen {
         var pins = HomePins.entries();
         var matches = pinCatalog.stream().filter(key -> {
             String title = historyLabel(key);
-            return title.toLowerCase(Locale.ROOT).contains(filter) || UiText.zh(title).contains(filter);
+            return title.toLowerCase(Locale.ROOT).contains(filter) || (!key.startsWith(RecentModules.GAME) && UiText.zh(title).contains(filter));
         }).toList();
         if (matches.isEmpty()) paragraph("No matching modules.", MUTED);
         for (int i = 0; i < matches.size(); i++) {
             String key = matches.get(i);
-            shortcut(i, matches.size(), historyLabel(key), pins.contains(key), () -> {
+            shortcut(i, matches.size(), key, pins.contains(key), () -> {
                 HomePins.store(HomePins.toggle(HomePins.entries(), key)); rebuildWidgets();
             });
         }
@@ -1088,13 +1088,15 @@ public final class CosmeticsScreen extends ThemedScreen {
                 CheatingScreen.openRecent(this, key.substring(RecentModules.GAME.length()));
         } else open(Page.valueOf(key));
     }
-    private void shortcut(int index, int count, String title, boolean primary, Runnable action) {
+    private void shortcut(int index, int count, String key, boolean primary, Runnable action) {
         int columns = Math.min(count, contentWidth >= 420 ? 3 : contentWidth >= 235 ? 2 : 1);
         int gap = 6, col = index % columns;
         int usable = contentWidth - gap * (columns - 1);
         int x = contentX + col * gap + col * usable / columns;
         int width = (col + 1) * usable / columns - col * usable / columns;
-        add(new PinkUi.Action(x, rowY, width, 24, title, primary, action));
+        var button = new PinkUi.Action(x, rowY, width, 24, historyLabel(key), primary, action);
+        if (key.startsWith(RecentModules.GAME)) button.rawLabel();
+        add(button);
         if (col == columns - 1 || index + 1 == count) rowY += 29;
     }
 

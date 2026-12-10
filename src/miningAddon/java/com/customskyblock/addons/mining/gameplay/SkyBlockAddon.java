@@ -210,32 +210,32 @@ public class SkyBlockAddon implements CheatingAddon {
                                                          if (p != null) {
                                                             p.sendSystemMessage(
                                                                Component.literal(
-                                                                  "§8[csb] §7挖矿闸门：§f"
-                                                                     + (PowderNuker.blocked() ? "§c被拦" : "§a放行")
-                                                                     + " §8· §7在挖矿：§f"
-                                                                     + (PowderNuker.miningActive() ? "§a是" : "§c否")
+                                                                  "§8[csb] §7Mining status: §f"
+                                                                     + (PowderNuker.blocked() ? "§cBlocked" : "§aReady")
+                                                                     + " §8· §7Mining: §f"
+                                                                     + (PowderNuker.miningActive() ? "§aYes" : "§cNo")
                                                                      + " §8(§f"
                                                                      + PowderNuker.recentNukeCount()
-                                                                     + Lang.s("§8 包/6 秒", "§8 pkt/6s")
-                                                                     + ")§8· §7箱：§f"
-                                                                     + (AddonConfig.INSTANCE.chestRequireMining ? "§7只在挖矿时开" : "§a任何时候都开")
+                                                                     + "§8 pkt/6s"
+                                                                     + ")§8· §7Chests: §f"
+                                                                     + (AddonConfig.INSTANCE.chestRequireMining ? "§7While mining" : "§aAlways")
                                                                )
                                                             );
-                                                            p.sendSystemMessage(Component.literal("§8[csb] §b水晶 §8· " + CrystalMiner.tuningReport()));
+                                                            p.sendSystemMessage(Component.literal("§8[csb] §bGemstone §8· " + CrystalMiner.tuningReport()));
                                                             p.sendSystemMessage(
                                                                Component.literal(
-                                                                  "§8[csb] §7矿工闸门：§f"
-                                                                     + (CrystalMiner.blocked() ? "§c被拦 §8(§f手持物不符§8)" : "§a放行")
-                                                                     + " §8· §7开关：§f"
-                                                                     + (AddonConfig.INSTANCE.crystalRequireTool ? "§a开" : "§c关")
+                                                                  "§8[csb] §7Miner status: §f"
+                                                                     + (CrystalMiner.blocked() ? "§cBlocked §8(§fwrong held item§8)" : "§aReady")
+                                                                     + " §8· §7Tools only: §f"
+                                                                     + (AddonConfig.INSTANCE.crystalRequireTool ? "§aOn" : "§cOff")
                                                                )
                                                             );
                                                             p.sendSystemMessage(
                                                                Component.literal(
                                                                   "§8[csb] §bXray §8· "
                                                                      + Xray.statusLine()
-                                                                     + " §8| §7自动钓鱼：§f"
-                                                                     + (AddonConfig.INSTANCE.autoFish ? "§a开" : "§c关")
+                                                                     + " §8| §7Auto Fish: §f"
+                                                                     + (AddonConfig.INSTANCE.autoFish ? "§aOn" : "§cOff")
                                                                )
                                                             );
                                                             Region.send(p);
@@ -278,7 +278,7 @@ public class SkyBlockAddon implements CheatingAddon {
                                           Vec3 to = eye.add(p.getViewVector(1.0F).scale(8.0));
                                           BlockHitResult hit = mc.level.clip(new ClipContext(eye, to, Block.OUTLINE, Fluid.NONE, p));
                                           if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
-                                             p.sendSystemMessage(Component.literal("§8[csb] §7准星没对着方块"));
+                                             p.sendSystemMessage(Component.literal("§8[csb] §7No block under the crosshair."));
                                           } else {
                                              BlockState st = mc.level.getBlockState(hit.getBlockPos());
                                              Identifier id = BuiltInRegistries.BLOCK.getKey(st.getBlock());

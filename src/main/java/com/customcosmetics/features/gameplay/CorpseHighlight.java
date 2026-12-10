@@ -8,7 +8,6 @@ import com.customcosmetics.features.pack.LegacyPackItems;
 import com.customcosmetics.features.party.PartyGeometry;
 import com.customcosmetics.features.party.PartyTracer;
 import com.customcosmetics.features.waypoint.Waypoints;
-import com.customcosmetics.gui.UiText;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
@@ -86,7 +85,7 @@ final class CorpseHighlight {
                 if (!type.enabled.getAsBoolean()) break;
                 boolean claimed = isClaimed(stand.position());
                 if (claimed && ConfigManager.corpseHideClaimed) break;
-                String label = ConfigManager.corpseName ? UiText.tr(type.label) + (claimed ? " (" + UiText.tr("Looted") + ")" : "") : "";
+                String label = ConfigManager.corpseName ? type.label + (claimed ? " (Looted)" : "") : "";
                 if (ConfigManager.corpseDistance) label += (label.isEmpty() ? "" : " ") + "[" + (int) client.player.distanceTo(stand) + "m]";
                 next.add(new Corpse(stand, claimed ? 0x808080 : type.color.getAsInt(), Component.literal(label)));
                 break;

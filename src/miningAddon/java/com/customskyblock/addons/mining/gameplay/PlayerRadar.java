@@ -25,7 +25,7 @@ public final class PlayerRadar {
 
       Font font = mc.font;
       int lineH = 9 + 1;
-      String title = Lang.s("附近玩家（" + list.size() + "）", "Nearby Players (" + list.size() + ")");
+      String title = "Nearby Players (" + list.size() + ")";
       int shown = Math.min(list.size(), Math.max(1, cfg.radarMaxEntries));
       boolean more = list.size() > shown;
       int nameW = 36;
@@ -75,7 +75,7 @@ public final class PlayerRadar {
       }
 
       if (more) {
-         g.text(font, Lang.s("§8+" + (list.size() - shown) + " 个", "§8+" + (list.size() - shown) + " more"), 4, ty, -7829368, true);
+         g.text(font, "§8+" + (list.size() - shown) + " more", 4, ty, -7829368, true);
       }
 
       g.pose().popMatrix();

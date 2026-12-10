@@ -68,7 +68,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         }).selected(() -> modules));
         if (support != null) {
             addRenderableWidget(new PinkUi.Action(right,middle,buttonWidth,21,"Module List Style",false,
-                () -> { modules=true; ClientUiAccess.setScreen(minecraft, support.styleEditor().apply(this)); }));
+                () -> { modules=true; ClientUiAccess.setScreen(minecraft, support.styleEditor().apply(this)); }).rawLabel());
         }
         addRenderableWidget(new PinkUi.Action(8,bottom,buttonWidth,21,"Done",true,this::onClose));
         addRenderableWidget(new PinkUi.Action(8,middle,buttonWidth,21,"Next HUD",false,this::nextHud));
@@ -101,10 +101,11 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
 
     private void showHudTooltip(GuiGraphicsExtractor g,HudEditTarget target,int x,int y) {
         int maxWidth=Math.max(1,Math.min(240,width-16));
-        var lines=new ArrayList<>(font.split(UiText.component(target.name()),maxWidth));
+        boolean shared = target instanceof LayoutTarget;
+        var lines=new ArrayList<>(font.split(Component.literal(UiText.display(target.name(), !shared)),maxWidth));
         var position=bounds(target);
         String details=String.format(Locale.ROOT,"X: %d  Y: %d  ·  %s %.2f×",
-            position.x(),position.y(),UiText.tr("Scale"),target.scale());
+            position.x(),position.y(),UiText.display("Scale", !shared),target.scale());
         lines.addAll(font.split(Component.literal(details).withStyle(ChatFormatting.GRAY),maxWidth));
         g.setTooltipForNextFrame(font,lines,DefaultTooltipPositioner.INSTANCE,x,y,true);
     }
@@ -128,7 +129,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
     private void drawHandle(GuiGraphicsExtractor g,HudEditTarget entry,boolean highlighted) {
         var b=bounds(entry);
         PinkUi.outline(g,b.x(),b.y(),b.width(),b.height(),3,highlighted ? PinkUi.PINK : 0xAAA9B7CE,0xA0222937);
-        PinkUi.text(g,font,UiText.tr(entry.name()),b.x()+4,b.y()+4,0xFFF4F7FC,b.width()-8);
+        PinkUi.text(g,font,UiText.display(entry.name(), !(entry instanceof LayoutTarget)),b.x()+4,b.y()+4,0xFFF4F7FC,b.width()-8);
     }
     private void outline(GuiGraphicsExtractor g,Bounds b) {
         PinkUi.outline(g,b.x()-2,b.y()-2,b.width()+4,b.height()+4,0,PinkUi.PINK,0);

@@ -139,7 +139,7 @@ public final class Xray {
             mc.player
                .sendSystemMessage(
                   Component.literal(
-                     "§8[csb] §cXray 没生效§8（§7原版 RenderSectionRegion 与 Sodium LevelSlice 两条挂钩都没被调用§8） §8· §7若还装了别的区块渲染 mod（Nvidium 等），它的管线不在挂钩范围内"
+                     "§8[csb] §cXray did not activate. Neither the vanilla nor Sodium chunk render hook ran."
                   )
                );
          }
@@ -185,17 +185,17 @@ public final class Xray {
    public static String statusLine() {
       AddonConfig cfg = AddonConfig.INSTANCE;
       if (!cfg.xray) {
-         return Lang.s("关", "off");
+         return "off";
       }
 
-      String path = hooks.isEmpty() ? Lang.s("§c未接上", "§cnot hooked") : "§a" + String.join("+", hooks);
-      return Lang.s("开", "on")
+      String path = hooks.isEmpty() ? "§cnot hooked" : "§a" + String.join("+", hooks);
+      return "on"
          + " §8· "
          + visible.size()
-         + Lang.s(" 种方块可见", " block types visible")
+         + " block types visible"
          + " §8· "
-         + Lang.s("§7地形 §f", "§7terrain §f")
-         + (mode == 0 ? opacity + "%" : (mode == 1 ? Lang.s("玻璃", "glass") : Lang.s("轮廓", "outline")))
+         + "§7terrain §f"
+         + (mode == 0 ? opacity + "%" : (mode == 1 ? "glass" : "outline"))
          + " §8· "
          + path;
    }

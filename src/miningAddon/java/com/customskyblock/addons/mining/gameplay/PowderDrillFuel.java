@@ -108,8 +108,7 @@ public final class PowderDrillFuel {
         if (findFuel(inventory) < 0) {
             if (!key.equals(missingFuel)) {
                 missingFuel = key;
-                tell(player, "钻头没油。请在背包放入 Oil Barrel 或 Volta。",
-                    "The drill is empty. Put an Oil Barrel or Volta in your inventory.");
+                tell(player, "The drill is empty. Put an Oil Barrel or Volta in your inventory.");
             }
             return;
         }
@@ -160,7 +159,7 @@ public final class PowderDrillFuel {
                 inventory.setSelectedSlot(slot);
                 notifiedEmpty = null;
                 clearAttempt();
-                tell(player, "补油完成，已切回钻头。", "Drill refueled and selected.");
+                tell(player, "Drill refueled and selected.");
             } else if (step == Step.FIND_DRILL) {
                 int menuSlot = menuSlot(player.inventoryMenu, inventory, slot);
                 if (menuSlot >= 0) {
@@ -276,8 +275,7 @@ public final class PowderDrillFuel {
         if (drill.matches(anvil.getSlot(PREVIEW_SLOT).getItem())) {
             failed = drill;
             clearAttempt();
-            tell(player, "钻头只出现在预览格，左侧输入格还是空的。请检查钻头后手动补油。",
-                "The drill is in the preview while the left input is empty. Check the drill and refuel manually.");
+            tell(player, "The drill is in the preview while the left input is empty. Check the drill and refuel manually.");
         }
     }
 
@@ -352,12 +350,11 @@ public final class PowderDrillFuel {
     private static void fail(LocalPlayer player) {
         failed = drill;
         clearAttempt();
-        tell(player, "自动补油中断。请检查钻头和油料，重新开启自动补油可重试。",
-            "Auto refuel stopped. Check the drill and fuel, then toggle Auto Refuel to retry.");
+        tell(player, "Auto refuel stopped. Check the drill and fuel, then toggle Auto Refuel to retry.");
     }
 
-    private static void tell(LocalPlayer player, String chinese, String english) {
-        player.sendSystemMessage(Component.literal("[Mudong] " + Lang.s(chinese, english)));
+    private static void tell(LocalPlayer player, String message) {
+        player.sendSystemMessage(Component.literal("[csb] " + message));
     }
 
     private static void clearAttempt() {

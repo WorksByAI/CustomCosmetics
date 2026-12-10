@@ -159,8 +159,8 @@ public final class CheatingConfigs {
         }
     }
     public static int execute(String action, String name) {
-        try { run(action,name); MessageUtils.sendMessage("Config " + action + ": " + name); return 1; }
-        catch(Exception error) { MessageUtils.sendMessage("Config: " + error.getMessage()); return 0; }
+        try { run(action,name); MessageUtils.sendEnglishMessage("Config " + action + ": " + name); return 1; }
+        catch(Exception error) { MessageUtils.sendEnglishMessage("Config: " + error.getMessage()); return 0; }
     }
     public static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> command() {
         var root = ClientCommands.literal("config").executes(ctx -> {

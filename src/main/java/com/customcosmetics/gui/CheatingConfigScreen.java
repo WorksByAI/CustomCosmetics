@@ -22,7 +22,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 
-public final class CheatingConfigScreen extends ThemedScreen implements com.customcosmetics.features.hud.HudManagerPreview {
+public final class CheatingConfigScreen extends ThemedScreen.English implements com.customcosmetics.features.hud.HudManagerPreview {
     @Override public boolean keepsHudVisible() { return true; }
     private static final int MARGIN = 8;
     private static final int PADDING = 12;
@@ -124,7 +124,7 @@ public final class CheatingConfigScreen extends ThemedScreen implements com.cust
         var input = addRenderableWidget(new PinkUi.Field(font, x, y, width, "Config filename", 22));
         input.setMaxLength(69);
         input.setValue(name);
-        input.setHint(UiText.component("Config filename"));
+        input.setHint(Component.literal("Config filename"));
         input.setResponder(this::selectFile);
         y += 28;
         int third = width / 3;
@@ -185,14 +185,13 @@ public final class CheatingConfigScreen extends ThemedScreen implements com.cust
         y += row;
         int fontRowX = x, fontRowY = y;
         String fontLabel = "Use ClickGUI Font";
-        String translated = UiText.tr(fontLabel);
-        float labelScale = Math.clamp((columnWidth - 40) / (float) Math.max(1, font.width(translated)), 0.1f, 1f);
+        float labelScale = Math.clamp((columnWidth - 40) / (float) Math.max(1, font.width(fontLabel)), 0.1f, 1f);
         addRenderableOnly((graphics, mx, my, delta) -> {
             var pose = graphics.pose();
             pose.pushMatrix();
             pose.translate(fontRowX, fontRowY + (18 - font.lineHeight * labelScale) / 2f);
             pose.scale(labelScale, labelScale);
-            graphics.text(font, translated, 0, 0, PinkUi.TEXT, false);
+            graphics.text(font, fontLabel, 0, 0, PinkUi.TEXT, false);
             pose.popMatrix();
         });
         var fontToggle = addRenderableWidget(new PinkUi.Toggle(x, y, fontLabel,
@@ -200,7 +199,7 @@ public final class CheatingConfigScreen extends ThemedScreen implements com.cust
                 ConfigManager.enabledModulesUseClickGuiFont = !ConfigManager.enabledModulesUseClickGuiFont;
                 ConfigManager.requestSave();
             }).rowWidth(columnWidth));
-        fontToggle.setTooltip(Tooltip.create(UiText.component("Use the font selected in QOL → Fonts. Turn off to use the game font.")));
+        fontToggle.setTooltip(Tooltip.create(Component.literal("Use the font selected in QOL → Fonts. Turn off to use the game font.")));
         y += Math.max(20, row);
         addStyleSlider(x, y, columnWidth, "Scale", ConfigManager.enabledModulesScale, .2, 5, .1, "%.1f", value -> {
             ConfigManager.enabledModulesScale = (float) value;
@@ -233,7 +232,7 @@ public final class CheatingConfigScreen extends ThemedScreen implements com.cust
         x += columnWidth + 12;
         y = panelY + 30;
         int colorOptionsX = x, colorOptionsY = y;
-        addRenderableOnly((graphics, mx, my, delta) -> PinkUi.uiText(graphics, font, "Chroma",
+        addRenderableOnly((graphics, mx, my, delta) -> PinkUi.text(graphics, font, "Chroma",
             colorOptionsX, colorOptionsY + 5, PinkUi.TEXT, columnWidth - 41));
         addRenderableWidget(new PinkUi.Toggle(x, y, "Chroma", () -> ConfigManager.enabledModulesChroma, () -> {
             ConfigManager.enabledModulesChroma = !ConfigManager.enabledModulesChroma;
@@ -241,7 +240,7 @@ public final class CheatingConfigScreen extends ThemedScreen implements com.cust
         }).rowWidth(columnWidth));
         y += 22;
         int fieldWidth = Math.max(font.width("#FFFFFF"), font.width("#RRGGBB")) + 19;
-        int labelHeight = font.width(UiText.tr("Background Color")) + fieldWidth + 6 > columnWidth ? font.lineHeight + 3 : 0;
+        int labelHeight = font.width("Background Color") + fieldWidth + 6 > columnWidth ? font.lineHeight + 3 : 0;
         int paletteHeight = Math.clamp((panelHeight - 184) / 2 - labelHeight, 12, 55);
         addColorControl(x, y, columnWidth, paletteHeight, fieldWidth, labelHeight, "Text Color", ConfigManager.enabledModulesColor, rgb -> {
             ConfigManager.enabledModulesColor = 0xFF000000 | rgb;
@@ -271,7 +270,7 @@ public final class CheatingConfigScreen extends ThemedScreen implements com.cust
 
     private void addColorControl(int x, int y, int width, int paletteHeight, int fieldWidth, int labelHeight,
                                  String label, int color, IntConsumer setColor) {
-        addRenderableOnly((graphics, mx, my, delta) -> PinkUi.uiText(graphics, font, label, x,
+        addRenderableOnly((graphics, mx, my, delta) -> PinkUi.text(graphics, font, label, x,
             y + (labelHeight == 0 ? 6 : 0), PinkUi.TEXT, labelHeight == 0 ? width - fieldWidth - 6 : width));
         var field = addRenderableWidget(new PinkUi.Field(font, x + width - fieldWidth, y + labelHeight,
             fieldWidth, label + " HEX", 20));
@@ -301,7 +300,7 @@ public final class CheatingConfigScreen extends ThemedScreen implements com.cust
             addCategory(x + (i + 1) * tabWidth, tabWidth - 3, category.label, category);
         }
         var field = addRenderableWidget(new PinkUi.Field(font, x, panelY + 56, width, "Search modules", 22));
-        field.setHint(UiText.component("Search modules"));
+        field.setHint(Component.literal("Search modules"));
         field.setMaxLength(80);
         field.setValue(moduleQuery);
         field.setResponder(value -> {
@@ -343,8 +342,7 @@ public final class CheatingConfigScreen extends ThemedScreen implements com.cust
         moduleWidgets.forEach(this::removeWidget);
         moduleWidgets.clear();
         String query = moduleQuery.strip().toLowerCase(Locale.ROOT);
-        var matches = availableModules.stream().filter(name -> name.toLowerCase(Locale.ROOT).contains(query)
-            || UiText.tr(name).toLowerCase(Locale.ROOT).contains(query)).toList();
+        var matches = availableModules.stream().filter(name -> name.toLowerCase(Locale.ROOT).contains(query)).toList();
         int rowsVisible = Math.max(1, (moduleBottom() - moduleTop()) / MODULE_ROW_HEIGHT);
         moduleCount = matches.size();
         moduleMaxScroll = Math.max(0, moduleCount - rowsVisible);
@@ -393,7 +391,7 @@ public final class CheatingConfigScreen extends ThemedScreen implements com.cust
         int ink = 0xFF442706, edge = 0xFFC67C1B;
         PinkUi.outline(g, x, y, w, CONFIRMATION_HEIGHT, 5, edge, 0xFFFFE3A8);
         PinkUi.rounded(g, x + 5, y + 5, 3, CONFIRMATION_HEIGHT - 10, 1, edge);
-        var message = UiText.component(switch (confirmation.action()) {
+        var message = Component.literal(switch (confirmation.action()) {
             case "load" -> "Click Load again to confirm";
             case "remove" -> "Click Remove again to confirm";
             default -> "Click Save again to overwrite";
@@ -420,15 +418,15 @@ public final class CheatingConfigScreen extends ThemedScreen implements com.cust
 
     private void drawPanel(GuiGraphicsExtractor g, int x, int y, float delta) {
         ClickGuiChrome.drawPanel(g, panelX, panelY, panelWidth, panelHeight, 8);
-        Component title = choosingModules ? UiText.component("Visible Modules") : getTitle();
+        Component title = choosingModules ? Component.literal("Visible Modules") : getTitle();
         g.text(font, title, panelX + (panelWidth - font.width(title)) / 2, panelY + 12, PinkUi.TEXT, false);
         if (choosingModules) {
             int rowWidth = panelWidth - PADDING * 2;
             int left = panelX + PADDING, top = moduleTop();
             for (int i = 0; i < moduleRows.size(); i++) {
-                PinkUi.uiText(g, font, moduleRows.get(i), left, top + MODULE_ROW_HEIGHT * i + 5, PinkUi.TEXT, rowWidth - 50);
+                PinkUi.text(g, font, moduleRows.get(i), left, top + MODULE_ROW_HEIGHT * i + 5, PinkUi.TEXT, rowWidth - 50);
             }
-            if (moduleRows.isEmpty()) PinkUi.uiText(g, font, "No matching modules", left, top + 5, PinkUi.MUTED, rowWidth);
+            if (moduleRows.isEmpty()) PinkUi.text(g, font, "No matching modules", left, top + 5, PinkUi.MUTED, rowWidth);
             if (moduleMaxScroll > 0) {
                 var bar = moduleScrollbar();
                 int right = moduleScrollbarX();

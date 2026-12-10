@@ -232,7 +232,7 @@ public final class InventoryAutomation {
         }
         if (combinedInAnvil) {
             combineFinished = true;
-            com.customcosmetics.utils.MessageUtils.sendMessage(com.customcosmetics.gui.UiText.tr("Finished combining enchanted books."));
+            com.customcosmetics.utils.MessageUtils.sendEnglishMessage("Finished combining enchanted books.");
             if (ConfigManager.bookCombineDisableAfterFinish) GameplayModule.AUTO_BOOK_COMBINE.toggle();
             if (ConfigManager.bookCombineCloseAfterFinish) screen.onClose();
         }

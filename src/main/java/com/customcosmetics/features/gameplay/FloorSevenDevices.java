@@ -196,7 +196,7 @@ public final class FloorSevenDevices {
                     if (simonStarted && simonStartedAt != 0) {
                         double seconds = (System.nanoTime() - simonStartedAt) / 1_000_000_000.0;
                         String message = String.format(java.util.Locale.ROOT, "Simon Says took %.2fs", seconds);
-                        MessageUtils.sendMessage(message);
+                        MessageUtils.sendEnglishMessage(message);
                         if (ConfigManager.simonAnnounce && client.getConnection() != null) client.getConnection().sendCommand("pc " + message);
                     }
                     resetSimon();

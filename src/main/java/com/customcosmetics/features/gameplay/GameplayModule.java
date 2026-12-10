@@ -76,7 +76,7 @@ public enum GameplayModule {
             ConfigManager.gameplayDeviceEnabled = !ConfigManager.gameplayDeviceEnabled;
             ConfigManager.requestSave();
             DungeonIntegration.deviceGateChanged();
-            ModuleNotifications.show(label, ConfigManager.gameplayDeviceEnabled);
+            ModuleNotifications.showGameplay(label, ConfigManager.gameplayDeviceEnabled);
             return;
         }
         var next = new HashSet<>(ConfigManager.gameplayModules);
@@ -84,6 +84,6 @@ public enum GameplayModule {
         if (enabled) next.add(name());
         ConfigManager.gameplayModules = java.util.Set.copyOf(next);
         ConfigManager.requestSave();
-        ModuleNotifications.show(label, enabled);
+        ModuleNotifications.showGameplay(label, enabled);
     }
 }

@@ -28,13 +28,13 @@ v3.4.4。支持 Minecraft 26.1～26.3 的 Fabric 模组，部分外观可在玩�
 
 需要 Java 25、Fabric Loader 0.19.5+ 和 Fabric API。内置地牢需 Fabric Language Kotlin 1.14.2+。共享需 [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api)。
 
-可选 Experimental Features 与同一构建的 Cheating JAR 一起安装。从 Cheating → 扩展插件打开设置。功能设置保存在 `config/customcosmetics/addon.json`，快捷键默认未绑定。
+Cheating 模块和可选的 Experimental Features 插件仅提供英文。插件设置入口为 Cheating → Addons。
 
 ## English
 
-Install the optional Experimental Features addon alongside the Cheating JAR from the same build. Open its settings from Cheating → Addons. Feature settings are stored in `config/customcosmetics/addon.json`. Addon keybinds start unassigned.
+Cheating modules and Experimental Features use English. Install the addon with the matching Cheating JAR and open Cheating → Addons. Settings live in `config/customcosmetics/addon.json`.
 
-CustomSkyBlock ships as **Legit** and **Cheating**. Legit includes visual and QOL features. Cheating adds the Cheating panel. Install one JAR and open with `/customskyblock` or `/csb`. Updates stay in the installed edition. Pick an edition manually when upgrading from an older filename.
+**Legit** includes visuals and QOL. **Cheating** adds the Cheating panel. Open either edition with `/csb`. Updates keep your edition. When upgrading from older filenames, choose an edition once.
 
 v3.4.4. Fabric cosmetics for Minecraft 26.1–26.3 with optional sync, English and Simplified Chinese, and system or local font support.
 
