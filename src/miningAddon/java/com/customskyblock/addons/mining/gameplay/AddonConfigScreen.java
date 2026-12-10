@@ -99,6 +99,12 @@ final class AddonConfigScreen {
       addKeybind(kbPrank, eb, SkyBlockAddon.meowPoolKey);
       addGroup(keybinds, eb, Lang.s("整蛊", "Prank"), Lang.s("随机猫叫（O）/ 消息池编辑（I）", "Random meow (O) / Edit message pool (I)"), kbPrank, true);
       Category mining = eb.category(Component.literal(Lang.s("挖矿", "Mining")));
+      mining.addEntry(eb.startIntSlider(Lang.t("转头时间", "Head Rotation Time"),cfg.headRotationTime,100,1500)
+         .setDefaultValue(350)
+         .setTextGetter(value -> Component.literal(value+" ms"))
+         .setTooltip(Lang.t("采矿、自动寻路和近身防御共用的基础转头时间，实际用时随角度变化。",
+            "Base turn time for mining, Auto Walk and nearby defense. Actual duration varies with the angle."))
+         .setSaveConsumer(value -> cfg.headRotationTime = value));
       nearbyMining.addSettings(eb,mining);
       List<Entry<?>> powder = new ArrayList<>();
       powder.add(
@@ -1125,21 +1131,6 @@ final class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.crystalAutoTune = value)
-
-      );
-      crystalAdv.add(
-         eb.startIntSlider(Component.literal(Lang.s("转头速度", "Turn speed")), cfg.crystalTurnSpeed, 5, 90)
-            .setDefaultValue(25)
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s("转头速度（度/tick）。25 ≈ 500°/s，接近人的快速转头上限。", "Turn speed (deg/tick). 25 is about 500 deg/s, close to the limit of a fast human turn.")
-                        + Lang.s("调高转得更快但机械感更强；调低更自然但要等更久才对准", "Higher turns faster but looks robotic; lower looks natural but takes longer to line up")
-                  )
-               }
-            )
-            .setTextGetter(value -> Component.literal(value + Lang.s(" 度/tick", " deg/tick")))
-            .setSaveConsumer(value -> cfg.crystalTurnSpeed = value)
 
       );
       crystalAdv.add(

@@ -6,6 +6,8 @@
 - new feat: Configure optional addons in the native Cheating UI and save their settings in addon.json.
 - new feat: Add powder mining, Crystal Hollows navigation, fishing, Xray, HUDs and other gameplay tools to the optional addon.
 - new feat: Track natural drops and crafted, smelted or forged items separately in Profit Tracker.
+- new feat: Add adjustable turn timing for mining, Auto Walk and nearby defense.
+- bug fix: Let the server preserve partial mining progress and wait for delayed block confirmations before retrying.
 - bug fix: Exclude items restored after rejected drops from Profit Tracker.
 - bug fix: Group Nearby Mining under Gameplay Addon instead of listing a second addon.
 - bug fix: Show Nearby Mining option labels beside their switches.

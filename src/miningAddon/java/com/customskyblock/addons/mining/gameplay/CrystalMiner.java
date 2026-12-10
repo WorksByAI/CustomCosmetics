@@ -2,6 +2,7 @@
 package com.customskyblock.addons.mining.gameplay;
 
 import com.customcosmetics.compatibility.SwingAccess;
+import com.customskyblock.addons.mining.MiningRotation;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -145,14 +146,12 @@ public final class CrystalMiner {
    private static int targetTicks = 4;
    private static int targetGen = 0;
    private static CrystalMiner.Profile targetProf = NONE;
-   private static float targetTurnSpeed = 25.0F;
+   private static final MiningRotation ROTATION = new MiningRotation();
    private static boolean targetTurn = true;
-   private static int alignTicks = 0;
    private static BlockPos anchor = null;
    private static CrystalMiner.Group anchorGroup = CrystalMiner.Group.NONE;
    private static BlockPos pending = null;
    private static boolean pendingTurn = true;
-   private static float pendingTurnSpeed = 25.0F;
    private static final Long2LongOpenHashMap recent = new Long2LongOpenHashMap();
    private static long nextRescanMs = 0L;
    private static final Long2ObjectOpenHashMap<CrystalMiner.Confirm> confirm = new Long2ObjectOpenHashMap();
@@ -183,7 +182,6 @@ public final class CrystalMiner {
    private static float visToYaw = 0.0F;
    private static float visToPitch = 0.0F;
    private static boolean visActive = false;
-   private static float tickYawStep = 0.0F;
    private static final float SNAP_DEG = 1.2F;
    private static final float TURN_GAIN = 0.8F;
    private static final float REVERSE_BRAKE = 0.35F;
@@ -333,13 +331,10 @@ public final class CrystalMiner {
                   visFromPitch = p.getXRot();
                }
 
-               float step = pendingAim ? pendingTurnSpeed : targetTurnSpeed;
-               float gain = pendingAim ? 1.0F / Math.max(1, targetTicks - outputTicks) : 0.8F;
-               turnToward(p, aim, step, gain);
+               turnToward(p,aim);
                visToYaw = p.getYRot();
                visToPitch = p.getXRot();
                visActive = true;
-               tickYawStep = Mth.wrapDegrees(visToYaw - visFromYaw);
             } else {
                stopViewSmoothing();
             }
@@ -379,7 +374,6 @@ public final class CrystalMiner {
       target = null;
       sent = false;
       outputTicks = 0;
-      alignTicks = 0;
       targetProf = NONE;
       targetGen = 0;
       pending = null;
@@ -450,9 +444,8 @@ public final class CrystalMiner {
                      onEarlyBreak(mc, cfg, targetProf, outputTicks);
                   }
                } else if (!tooFar && expired && sent && prof.group() != CrystalMiner.Group.NONE) {
-                  confirm.put(
-                     cur.asLong(), new CrystalMiner.Confirm(targetProf.group(), System.currentTimeMillis() + 600L, targetGen, baseBudget(cfg, targetProf))
-                  );
+                  long confirmUntil = System.currentTimeMillis() + Math.max(600L, 50L * rttTicks(mc) + 200L);
+                  confirm.put(cur.asLong(),new Confirm(targetProf.group(),confirmUntil,targetGen,baseBudget(cfg,targetProf)));
                }
 
                if (gone || tooFar || expired) {
@@ -465,7 +458,6 @@ public final class CrystalMiner {
                   target = null;
                   sent = false;
                   outputTicks = 0;
-                  alignTicks = 0;
                }
             }
 
@@ -502,20 +494,13 @@ public final class CrystalMiner {
                targetProf = prof;
                targetTicks = tickBudget(cfg, prof);
                targetGen = budgetGen.getInt(prof.group());
-               targetTurnSpeed = turnSpeedFor(cfg, targetTicks);
                targetTurn = needTurn(cfg, prof.group());
                sent = false;
                outputTicks = 0;
-               alignTicks = 0;
             }
 
             if (!sent) {
-               if (targetTurn && angleTo(p, target) > cfg.crystalAimTolerance) {
-                  if (++alignTicks > 20) {
-                     target = null;
-                  }
-
-                  SwingAccess.swingMainHand(p);
+               if (targetTurn && (!ROTATION.ready(target) || angleTo(p,target) > Math.max(1,cfg.crystalAimTolerance))) {
                   waitTicks++;
                   return;
                }
@@ -534,9 +519,8 @@ public final class CrystalMiner {
                   CrystalMiner.Profile np = profileOf(mc.level.getBlockState(nxt));
                   pending = nxt;
                   pendingTurn = needTurn(cfg, np.group());
-                  pendingTurnSpeed = turnSpeedFor(cfg, tickBudget(cfg, np));
                   float deg = angleTo(p, nxt);
-                  int need = (int)Math.ceil(deg / Math.max(1.0F, pendingTurnSpeed)) + 1;
+                  int need = MiningRotation.turnTicks(deg)+2;
                   pendingLead = Mth.clamp(need, 0, leadCap);
                   pendingLead = Math.min(pendingLead, Math.max(0, targetTicks - 1));
                }
@@ -575,11 +559,6 @@ public final class CrystalMiner {
       } else {
          return true;
       }
-   }
-
-   private static float turnSpeedFor(AddonConfig cfg, int ticks) {
-      float base = Math.max(5, cfg.crystalTurnSpeed);
-      return ticks > 5 ? base : Math.min(90.0F, base * 1.7F);
    }
 
    private static BlockPos pickNext(Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos exclude) {
@@ -623,7 +602,7 @@ public final class CrystalMiner {
 
          if (exclude == null || !pos.equals(exclude)) {
             double d2 = distSq(p, pos);
-            if (!(d2 > 30.25) && recent.getOrDefault(pos.asLong(), 0L) <= System.currentTimeMillis()) {
+            if (!(d2 > 30.25) && !confirm.containsKey(pos.asLong()) && recent.getOrDefault(pos.asLong(), 0L) <= System.currentTimeMillis()) {
                BlockState st = mc.level.getBlockState(pos);
                CrystalMiner.Profile prof = profileOf(st);
                if (allowed(cfg, st, prof)) {
@@ -686,32 +665,11 @@ public final class CrystalMiner {
       }
    }
 
-   private static void turnToward(LocalPlayer p, BlockPos pos, float maxStep, float gain) {
-      Vec3 eye = p.getEyePosition();
-      double dx = pos.getX() + 0.5 - eye.x;
-      double dy = pos.getY() + 0.5 - eye.y;
-      double dz = pos.getZ() + 0.5 - eye.z;
-      double horiz = Math.sqrt(dx * dx + dz * dz);
-      float wantYaw = (float)(Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
-      float wantPitch = (float)(-(Mth.atan2(dy, horiz) * (180.0 / Math.PI)));
-      float dYaw = Mth.wrapDegrees(wantYaw - p.getYRot());
-      float dPitch = wantPitch - p.getXRot();
-      if (Math.max(Math.abs(dYaw), Math.abs(dPitch)) <= 1.2F) {
-         p.setYRot(Mth.wrapDegrees(p.getYRot() + dYaw));
-         p.setXRot(Mth.clamp(p.getXRot() + dPitch, -90.0F, 90.0F));
-         tickYawStep = dYaw;
-      } else {
-         float k = Math.min(1.0F, Math.max(0.15F, gain));
-         float stepYaw = Mth.clamp(dYaw * k, -maxStep, maxStep);
-         float stepPitch = Mth.clamp(dPitch * k, -maxStep, maxStep);
-         if (tickYawStep != 0.0F && stepYaw != 0.0F && Math.signum(stepYaw) != Math.signum(tickYawStep) && Math.abs(stepYaw) < maxStep * 0.9F) {
-            stepYaw *= 0.35F;
-            stepPitch *= 0.35F;
-         }
-
-         p.setYRot(Mth.wrapDegrees(p.getYRot() + stepYaw));
-         p.setXRot(Mth.clamp(p.getXRot() + stepPitch, -90.0F, 90.0F));
-      }
+   private static void turnToward(LocalPlayer player, BlockPos pos) {
+      Vec3 delta = Vec3.atCenterOf(pos).subtract(player.getEyePosition());
+      float yaw = (float)(Math.atan2(delta.z,delta.x)*Mth.RAD_TO_DEG)-90;
+      float pitch = (float)(-Math.atan2(delta.y,delta.horizontalDistance())*Mth.RAD_TO_DEG);
+      ROTATION.aim(player,pos,yaw,pitch);
    }
 
    public static boolean viewSmoothingActive() {
@@ -738,7 +696,7 @@ public final class CrystalMiner {
 
    private static void stopViewSmoothing() {
       visActive = false;
-      tickYawStep = 0.0F;
+      ROTATION.reset();
    }
 
    private static float angleTo(LocalPlayer p, BlockPos pos) {
@@ -1019,17 +977,14 @@ public final class CrystalMiner {
       target = null;
       sent = false;
       outputTicks = 0;
-      alignTicks = 0;
       targetTicks = 4;
       targetGen = 0;
       targetProf = NONE;
-      targetTurnSpeed = 25.0F;
       targetTurn = true;
       anchor = null;
       anchorGroup = CrystalMiner.Group.NONE;
       pending = null;
       pendingTurn = true;
-      pendingTurnSpeed = 25.0F;
       pendingAim = false;
       pendingLead = 1;
       recent.clear();

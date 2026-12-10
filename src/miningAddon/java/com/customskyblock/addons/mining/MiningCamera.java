@@ -12,7 +12,7 @@ public final class MiningCamera {
 
     private MiningCamera() {}
 
-    static void record(LocalPlayer target,float oldYaw,float oldPitch,float yaw,float pitch) {
+    public static void record(LocalPlayer target,float oldYaw,float oldPitch,float yaw,float pitch) {
         player=target;
         fromYaw=oldYaw;
         fromPitch=oldPitch;
@@ -20,7 +20,7 @@ public final class MiningCamera {
         toPitch=pitch;
     }
 
-    static void clear() { player=null; }
+    public static void clear() { player=null; }
 
     public static float yaw(Entity entity,float fallback,float partial) {
         return applies(entity) ? interpolate(fromYaw,toYaw,partial) : fallback;

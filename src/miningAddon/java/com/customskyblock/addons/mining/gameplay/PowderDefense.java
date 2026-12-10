@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
+import com.customskyblock.addons.mining.MiningRotation;
+import com.customskyblock.addons.mining.MiningCamera;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -24,6 +26,7 @@ final class PowderDefense {
     private static final Set<UUID> struck = new HashSet<>();
     private static LocalPlayer owner;
     private static boolean engaged;
+    private static final MiningRotation ROTATION = new MiningRotation();
 
     private PowderDefense() {}
 
@@ -37,10 +40,12 @@ final class PowderDefense {
             owner = player;
             struck.clear();
         }
+        if (engaged) MiningCamera.clear();
         engaged = false;
         if (!enabled || player == null || client.level == null || client.gameMode == null
             || ClientUiAccess.screen(client) != null || !client.isWindowActive() || !player.isAlive()
             || player.isSpectator() || player.isPassenger()) {
+            ROTATION.reset();
             return false;
         }
 
@@ -59,6 +64,7 @@ final class PowderDefense {
             }
         }
         if (target == null) {
+            ROTATION.reset();
             return false;
         }
 
@@ -71,6 +77,7 @@ final class PowderDefense {
             }
         }
         if (sword < 0) {
+            ROTATION.reset();
             return false;
         }
 
@@ -78,11 +85,10 @@ final class PowderDefense {
         Vec3 delta = target.getBoundingBox().getCenter().subtract(player.getEyePosition());
         float yaw = (float)(Math.atan2(delta.z, delta.x) * Mth.RAD_TO_DEG) - 90.0F;
         float pitch = (float)(-Math.atan2(delta.y, delta.horizontalDistance()) * Mth.RAD_TO_DEG);
-        if (Math.abs(Mth.wrapDegrees(yaw - player.getYRot())) > 5.0F || Math.abs(pitch - player.getXRot()) > 5.0F) {
-            player.setYRot(player.getYRot() + Mth.clamp(Mth.wrapDegrees(yaw - player.getYRot()), -12.0F, 12.0F));
-            player.setXRot(Mth.approach(player.getXRot(), pitch, 10.0F));
-            return true;
-        }
+        float previousYaw = player.getYRot(), previousPitch = player.getXRot();
+        boolean ready = ROTATION.aim(player,target.getUUID(),yaw,pitch);
+        MiningCamera.record(player,previousYaw,previousPitch,player.getYRot(),player.getXRot());
+        if (!ready) return true;
 
         inventory.setSelectedSlot(sword);
         try {

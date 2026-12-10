@@ -4,7 +4,6 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "ActionBarMixin",
-    "AbortPacketInterceptor",
     "ChatComponentAccessor",
     "FishingHookAccessor",
     "PowderWalkInputMixin",

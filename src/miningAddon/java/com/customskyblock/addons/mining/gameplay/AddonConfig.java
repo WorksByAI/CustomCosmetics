@@ -173,7 +173,7 @@ public class AddonConfig {
    public boolean crystalNeighborFirst = true;
    public int crystalLeadTicks = 3;
    public boolean crystalAutoTune = true;
-   public int crystalTurnSpeed = 25;
+   public int headRotationTime = 350;
    public boolean crystalViewSmooth = true;
    public int crystalAimTolerance = 20;
    public boolean crystalStayInCluster = true;

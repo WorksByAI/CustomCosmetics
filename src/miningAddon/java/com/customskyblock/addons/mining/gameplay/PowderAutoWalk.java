@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
+import com.customskyblock.addons.mining.MiningRotation;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import java.util.ArrayDeque;
 import java.util.Comparator;
@@ -42,8 +43,6 @@ public final class PowderAutoWalk {
     private static final int CHEST_BONUS = 4;
     private static final int STALL_TICKS = 36;
     private static final int STRAIGHT_STALL_TICKS = 14;
-    private static final float MAX_TURN_STEP = 14.0F;
-    private static final float TURN_ACCELERATION = 4.0F;
     private static final double SIDE_TOLERANCE = 0.16;
     private static final int MAX_DESCENT = 3;
     private static final int LAVA_SHORE_RADIUS = 7;
@@ -59,7 +58,7 @@ public final class PowderAutoWalk {
     private BlockPos lastStand;
     private double bestProgress;
     private int stalledTicks;
-    private float turnStep;
+    private final MiningRotation rotation = new MiningRotation();
     private float yawFrom;
     private float yawTo;
     private boolean trackingYaw;
@@ -274,7 +273,7 @@ public final class PowderAutoWalk {
         }
         if (exitHeading != null && turnToward(player, exitHeading.toYRot()) <= 0.01F) {
             exitHeading = null;
-            turnStep = 0.0F;
+            rotation.reset();
         }
 
         boolean safeToAdvance = checkForward(player, level, cfg.nukesPerTick > 0);
@@ -657,15 +656,9 @@ public final class PowderAutoWalk {
     }
 
     private float turnToward(LocalPlayer player, float yaw) {
-        float current = player.getYRot();
-        float delta = Mth.wrapDegrees(yaw - current);
-        float desired = Mth.clamp(delta * 0.35F, -MAX_TURN_STEP, MAX_TURN_STEP);
-        turnStep = Mth.approach(turnStep, desired, TURN_ACCELERATION);
-        float magnitude = Math.abs(delta);
-        turnStep = Mth.clamp(turnStep, -magnitude, magnitude);
-        yawTo = current + (turnStep * delta > 0.0F ? turnStep : 0.0F);
+        rotation.aim(player, this, yaw, player.getXRot());
+        yawTo = player.getYRot();
         trackingYaw = true;
-        player.setYRot(yawTo);
         return Math.abs(Mth.wrapDegrees(yaw - yawTo));
     }
 
@@ -736,7 +729,7 @@ public final class PowderAutoWalk {
 
     private void clearRoute() {
         route = null;
-        turnStep = 0.0F;
+        rotation.reset();
         trackingYaw = false;
     }
 
