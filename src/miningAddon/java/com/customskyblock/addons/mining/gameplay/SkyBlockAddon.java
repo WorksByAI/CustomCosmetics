@@ -65,6 +65,12 @@ public class SkyBlockAddon implements CheatingAddon {
    static final String DISPLAY_NAME = "Experimental Features";
 
    @Override public String name() { return DISPLAY_NAME; }
+
+   static void clearQueuedMiningToggles() {
+      for (var key : new KeyMapping[]{toggleNukerKey, toggleSoftNukerKey, dwarvenMinerKey, gemMinerKey, oreMinerKey, metalMinerKey}) {
+         if (key != null) while (key.consumeClick()) { }
+      }
+   }
    @Override public List<AddonSettings.Category> categories() { return AddonConfigScreen.categories(); }
    @Override public void saveSettings() { AddonConfig.save(); }
 

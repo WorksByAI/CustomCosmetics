@@ -849,7 +849,7 @@ public final class CrystalMiner {
       return sb.toString();
    }
 
-   private static void reset() {
+   static void reset() {
       target = null;
       sent = false;
       outputTicks = 0;

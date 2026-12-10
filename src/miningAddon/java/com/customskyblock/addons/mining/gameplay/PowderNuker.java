@@ -455,6 +455,16 @@ public final class PowderNuker {
       return out;
    }
 
+   static void stop(Minecraft client) {
+      pendingDigDown = null;
+      lastAttempt = null;
+      deferredWalkBlocks.clear();
+      outlineUntil.clear();
+      PowderChests.pause();
+      PowderDefense.tick(client, false);
+      resetMining();
+   }
+
    private static void resetMining() {
       AIM.reset();
       cache.clear();

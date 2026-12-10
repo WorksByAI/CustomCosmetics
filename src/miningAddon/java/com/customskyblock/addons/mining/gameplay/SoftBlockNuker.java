@@ -163,7 +163,7 @@ public final class SoftBlockNuker {
       return out;
    }
 
-   private static void reset() {
+   static void reset() {
       AIM.reset();
       aimTarget = null;
       cache.clear();
