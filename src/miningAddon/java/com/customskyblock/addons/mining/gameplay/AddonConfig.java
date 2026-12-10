@@ -146,7 +146,6 @@ public class AddonConfig {
    public boolean crystalRequireTool = true;
    public int crystalMiningSpeed = 8000;
    public int crystalLeadTicks = 3;
-   public boolean crystalAutoTune = true;
    static final int MIN_HEAD_ROTATION_TIME_MS = 50;
    static final int MAX_HEAD_ROTATION_TIME_MS = 1500;
    private Integer headRotationTime;
@@ -160,9 +159,6 @@ public class AddonConfig {
    public int maximumHeadRotationTime() {
       return Math.clamp(Math.max(headRotationTimeMin, headRotationTimeMax), MIN_HEAD_ROTATION_TIME_MS, MAX_HEAD_ROTATION_TIME_MS);
    }
-   public int crystalAimTolerance = 20;
-   public boolean crystalStayInCluster = true;
-   public boolean crystalStickyType = true;
    public boolean xray = false;
    public int xrayOpacity = 65;
    public int xrayMode = 1;

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "csb_nearby_mining",
   "version": "${version}",
-  "name": "CustomSkyBlock Gameplay Addon",
+  "name": "CustomSkyBlock Experimental Features",
   "description": "Optional gameplay modules for CustomSkyBlock Cheating.",
   "license": "AGPL-3.0-or-later",
   "environment": "client",

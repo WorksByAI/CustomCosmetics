@@ -18,7 +18,7 @@ final class AddonConfigScreen {
    private AddonConfigScreen() {}
 
    static net.minecraft.client.gui.screens.Screen create(net.minecraft.client.gui.screens.Screen parent) {
-      return com.customcosmetics.features.gameplay.CheatingAddons.settings(parent,"Gameplay Addon");
+      return com.customcosmetics.features.gameplay.CheatingAddons.settings(parent, SkyBlockAddon.DISPLAY_NAME);
    }
 
    static List<Category> categories() {
@@ -211,15 +211,6 @@ final class AddonConfigScreen {
       crystal.add(eb.startIntSlider(Lang.t("提前转头上限", "Max lead"), cfg.crystalLeadTicks, 0, 15)
          .setDefaultValue(3).setTextGetter(value -> Component.literal(value + " ticks"))
          .setSaveConsumer(value -> cfg.crystalLeadTicks = value));
-      crystal.add(eb.startBooleanToggle(Lang.t("自动校正 tick", "Auto-tune ticks"), cfg.crystalAutoTune)
-         .setDefaultValue(true).setSaveConsumer(value -> cfg.crystalAutoTune = value));
-      crystal.add(eb.startIntSlider(Lang.t("对准阈值", "Aim tolerance"), cfg.crystalAimTolerance, 0, 90)
-         .setDefaultValue(20).setTextGetter(value -> Component.literal("≤ " + value + "°"))
-         .setSaveConsumer(value -> cfg.crystalAimTolerance = value));
-      crystal.add(eb.startBooleanToggle(Lang.t("贴簇挖掘", "Stay in cluster"), cfg.crystalStayInCluster)
-         .setDefaultValue(true).setSaveConsumer(value -> cfg.crystalStayInCluster = value));
-      crystal.add(eb.startBooleanToggle(Lang.t("同类优先", "Prefer same type"), cfg.crystalStickyType)
-         .setDefaultValue(true).setSaveConsumer(value -> cfg.crystalStickyType = value));
       mining.addEntry(eb.startSubCategory(Lang.t("采矿设置", "Mining Settings"), crystal));
       Category fishing = eb.category(Component.literal(Lang.s("钓鱼", "Fishing")));
       List<Entry<?>> fish = new ArrayList<>();
@@ -227,32 +218,18 @@ final class AddonConfigScreen {
          eb.startBooleanToggle(Component.literal(Lang.s("启用自动钓鱼", "Enable Auto Fish")), cfg.autoFish)
             .setDefaultValue(false)
             .setSaveConsumer(value -> cfg.autoFish = value)
-
       );
       fish.add(
          eb.startIntSlider(Component.literal(Lang.s("最短收杆延迟", "Min Reel Delay")), cfg.autoFishDelayMin, 0, 40)
             .setDefaultValue(2)
             .setTextGetter(value -> Component.literal(value + " tick"))
-            .setTooltip(new Component[]{Component.literal(Lang.s("咬钩后至少等这么多 tick 再收杆。", "Wait at least this many ticks after the bite."))})
             .setSaveConsumer(value -> cfg.autoFishDelayMin = value)
-
       );
       fish.add(
          eb.startIntSlider(Component.literal(Lang.s("最长收杆延迟", "Max Reel Delay")), cfg.autoFishDelayMax, 1, 60)
             .setDefaultValue(7)
             .setTextGetter(value -> Component.literal(value + " tick"))
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                        "实际延迟在这个区间里随机摇 —— 固定延迟是可以逐帧量出来的签名（误差 0 tick）。",
-                        "The real delay is random within this range - a fixed delay is a signature anyone can measure frame by frame."
-                     )
-                  )
-               }
-            )
             .setSaveConsumer(value -> cfg.autoFishDelayMax = value)
-
       );
       fish.add(eb.startBooleanToggle(Lang.t("自动抛竿", "Auto Cast"), cfg.autoFishCast)
          .setDefaultValue(false)
@@ -261,20 +238,13 @@ final class AddonConfigScreen {
             0, AddonConfig.MAX_FISH_CAST_DELAY_TICKS)
          .setDefaultValue(8)
          .setTextGetter(value -> Component.literal(value + " ticks"))
-         .setTooltip(Lang.t("每次抛竿前，在最短和最长延迟之间随机抽取一次。", "Choose one random delay before each cast."))
          .setSaveConsumer(value -> cfg.autoFishCastDelayMin = value));
       fish.add(eb.startIntSlider(Lang.t("最长抛竿延迟", "Max Cast Delay"), cfg.autoFishCastDelayMax,
             0, AddonConfig.MAX_FISH_CAST_DELAY_TICKS)
          .setDefaultValue(16)
          .setTextGetter(value -> Component.literal(value + " ticks"))
          .setSaveConsumer(value -> cfg.autoFishCastDelayMax = value));
-      addGroup(
-         fishing,
-         eb,
-         Lang.s("自动钓鱼", "Auto Fish"),
-         Lang.s("咬钩后自动收杆，可选自动抛竿", "Reels in on a bite, with optional automatic casting"),
-         fish
-      );
+      fishing.addEntry(eb.startSubCategory(Lang.t("自动钓鱼", "Auto Fish"), fish));
       Category visual = eb.category(Component.literal(Lang.s("视觉", "Visual")));
       List<Entry<?>> radar = new ArrayList<>();
       radar.add(keybind(eb, SkyBlockAddon.toggleRadarKey));

@@ -62,7 +62,9 @@ public class SkyBlockAddon implements CheatingAddon {
       });
    }
 
-   @Override public String name() { return "Gameplay Addon"; }
+   static final String DISPLAY_NAME = "Experimental Features";
+
+   @Override public String name() { return DISPLAY_NAME; }
    @Override public List<AddonSettings.Category> categories() { return AddonConfigScreen.categories(); }
    @Override public void saveSettings() { AddonConfig.save(); }
 

@@ -2,7 +2,7 @@
 
 ## 3.4.4
 
-- new feat: Add a separate Gameplay Addon and show the Addons tab when installed.
+- new feat: Add the Experimental Features addon and show the Addons tab when installed.
 - new feat: Configure optional addons in the native Cheating UI and save their settings in addon.json.
 - new feat: Add powder mining, Crystal Hollows navigation, fishing, Xray, HUDs and other gameplay tools to the optional addon.
 - new feat: Track natural drops and crafted, smelted or forged items separately in Profit Tracker.
@@ -23,6 +23,7 @@
 - bug fix: Simplify Powder Nuker settings and group chest controls at the bottom.
 - bug fix: Apply the optional obstructed-target setting on multiplayer servers.
 - bug fix: Simplify mining settings and remove the wrong-item chat notice.
+- bug fix: Simplify experimental mining settings and remove fishing tooltips.
 - bug fix: Restore left-button rotation in the Equipment preview on Minecraft 26.3.
 - bug fix: Require the mining crosshair to hit the selected block before digging.
 - bug fix: Remove the mining statistics HUD, its tool warning overlay, and the Region HUD settings.

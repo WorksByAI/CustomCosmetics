@@ -148,6 +148,7 @@ public final class CrystalMiner {
    private static final Long2LongOpenHashMap recent = new Long2LongOpenHashMap();
    private static long nextRescanMs = 0L;
    private static final Long2ObjectOpenHashMap<CrystalMiner.Confirm> confirm = new Long2ObjectOpenHashMap();
+   private static final int AIM_TOLERANCE_DEGREES = 20;
    private static final int TICK_MARGIN = 1;
    private static final int SOFTCAP_EXTRA_MARGIN = 1;
    private static final int NEARBY_SEARCH_RADIUS = 3;
@@ -188,8 +189,8 @@ public final class CrystalMiner {
       }
    }
 
-   private static void onMiss(AddonConfig cfg, CrystalMiner.Group g, int gen, int baseTicks) {
-      if (cfg.crystalAutoTune && g != CrystalMiner.Group.NONE) {
+   private static void onMiss(CrystalMiner.Group g, int gen, int baseTicks) {
+      if (g != CrystalMiner.Group.NONE) {
          if (gen == budgetGen.getInt(g)) {
             int cap = extraCap(baseTicks);
             int cur = extraTicks.getInt(g);
@@ -208,8 +209,8 @@ public final class CrystalMiner {
       }
    }
 
-   private static void onHit(AddonConfig cfg, CrystalMiner.Group g) {
-      if (cfg.crystalAutoTune && g != CrystalMiner.Group.NONE) {
+   private static void onHit(CrystalMiner.Group g) {
+      if (g != CrystalMiner.Group.NONE) {
          int s = hitStreak.getInt(g) + 1;
          if (s >= relaxNeed(extraTicks.getInt(g))) {
             int floor = -TICK_MARGIN;
@@ -227,7 +228,7 @@ public final class CrystalMiner {
    }
 
    private static void onEarlyBreak(Minecraft mc, AddonConfig cfg, CrystalMiner.Profile prof, int observedTicks) {
-      if (cfg.crystalAutoTune && prof.group() != CrystalMiner.Group.NONE) {
+      if (prof.group() != CrystalMiner.Group.NONE) {
          if (observedTicks >= 3) {
             if (!isSoftCapped(cfg, prof)) {
                CrystalMiner.Group g = prof.group();
@@ -286,10 +287,10 @@ public final class CrystalMiner {
                BlockState st = mc.level.getBlockState(BlockPos.of(key));
                boolean gone = !allowed(cfg, st, profileOf(st));
                if (gone) {
-                  onHit(cfg, c.group());
+                  onHit(c.group());
                   it.remove();
                } else if (now >= c.deadlineMs()) {
-                  onMiss(cfg, c.group(), c.gen(), c.baseTicks());
+                  onMiss(c.group(), c.gen(), c.baseTicks());
                   it.remove();
                }
             }
@@ -371,7 +372,7 @@ public final class CrystalMiner {
                boolean expired = !gone && !tooFar && sent && outputTicks >= targetTicks;
                if (gone) {
                   if (sent) {
-                     onHit(cfg, targetProf.group());
+                     onHit(targetProf.group());
                      onEarlyBreak(mc, cfg, targetProf, outputTicks);
                   }
                } else if (!tooFar && expired && sent && prof.group() != CrystalMiner.Group.NONE) {
@@ -430,7 +431,7 @@ public final class CrystalMiner {
             if (!sent) {
                boolean turning = needTurn(cfg, targetProf.group());
                boolean throughWalls = throughWalls(cfg, targetProf.group());
-               if (turning && (!ROTATION.ready(target) || angleTo(p,target) > Math.max(1,cfg.crystalAimTolerance))) {
+               if (turning && (!ROTATION.ready(target) || angleTo(p,target) > AIM_TOLERANCE_DEGREES)) {
                   return;
                }
 
@@ -469,7 +470,7 @@ public final class CrystalMiner {
 
    private static int tickBudget(AddonConfig cfg, CrystalMiner.Profile prof) {
       int base = baseBudget(cfg, prof);
-      int extra = cfg.crystalAutoTune ? extraTicks.getInt(prof.group()) : 0;
+      int extra = extraTicks.getInt(prof.group());
       return Mth.clamp(base + extra, 1, 60);
    }
 
@@ -557,12 +558,12 @@ public final class CrystalMiner {
                         boolean shortBudget = tickBudget(cfg, prof) <= 5;
                         double angleWeight = shortBudget ? 0.3 : 0.12;
                         double score = Math.sqrt(d2) + angle * angleWeight;
-                        if (cfg.crystalStayInCluster && anchorCenter != null) {
+                        if (anchorCenter != null) {
                            double anchorWeight = shortBudget ? 0.2 : 0.5;
                            score += anchorCenter.distanceTo(Vec3.atCenterOf(pos)) * anchorWeight;
                         }
 
-                        if (cfg.crystalStickyType && anchorGroup != CrystalMiner.Group.NONE && prof.group() != anchorGroup) {
+                        if (anchorGroup != CrystalMiner.Group.NONE && prof.group() != anchorGroup) {
                            score += 0.8;
                         }
 
@@ -813,11 +814,6 @@ public final class CrystalMiner {
    }
 
    public static String tuningReport() {
-      AddonConfig cfg = AddonConfig.INSTANCE;
-      if (!cfg.crystalAutoTune) {
-         return Lang.s("§7自动校正：§c关", "§7auto-tune: §coff");
-      }
-
       StringBuilder sb = new StringBuilder(Lang.s("§7预算", "§7budget"));
       if (target != null) {
          sb.append(" §f").append(targetTicks).append(Lang.s("t", "t"));
