@@ -231,7 +231,7 @@ public class MeowPoolScreen extends Screen {
    public void onClose() {
       AddonConfig cfg = AddonConfig.INSTANCE;
       cfg.meowPool = new ArrayList<>(this.pool);
-      AddonConfigScreen.save();
+      AddonConfig.save();
       ClientUiAccess.setScreen(Minecraft.getInstance(), this.parent);
    }
 

@@ -1,67 +1,47 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.function.IntConsumer;
-import java.util.function.Supplier;
-import me.shedaniel.autoconfig.AutoConfig;
-import me.shedaniel.autoconfig.ConfigHolder;
-import me.shedaniel.autoconfig.serializer.GsonConfigSerializer;
-import me.shedaniel.clothconfig2.api.AbstractConfigListEntry;
-import me.shedaniel.clothconfig2.api.ConfigBuilder;
-import me.shedaniel.clothconfig2.api.ConfigCategory;
-import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
-import me.shedaniel.clothconfig2.gui.entries.TooltipListEntry;
+import com.customcosmetics.compatibility.ClientUiAccess;
+import com.customcosmetics.features.gameplay.AddonSettings;
+import com.customcosmetics.features.gameplay.AddonSettings.Category;
+import com.customcosmetics.features.gameplay.AddonSettings.Entry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-public class AddonConfigScreen {
-   public static void register() {
-      try {
-         java.nio.file.Files.createDirectories(net.fabricmc.loader.api.FabricLoader.getInstance()
-            .getConfigDir().resolve("customcosmetics/addons"));
-      } catch (java.io.IOException error) {
-         throw new java.io.UncheckedIOException("Could not create the addon configuration directory", error);
-      }
-      AutoConfig.register(AddonConfig.class, GsonConfigSerializer::new);
-      AddonConfig.INSTANCE = (AddonConfig)AutoConfig.getConfigHolder(AddonConfig.class).getConfig();
-      AddonConfig.INSTANCE.applyMigrations();
-      AutoConfig.getConfigHolder(AddonConfig.class).save();
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntConsumer;
+
+final class AddonConfigScreen {
+   private AddonConfigScreen() {}
+
+   static net.minecraft.client.gui.screens.Screen create(net.minecraft.client.gui.screens.Screen parent) {
+      return com.customcosmetics.features.gameplay.CheatingAddons.settings(parent,"Gameplay Addon");
    }
 
-   public static void save() {
-      try {
-         AutoConfig.getConfigHolder(AddonConfig.class).save();
-      } catch (Throwable var1) {
-      }
-   }
-
-   public static Screen create(Screen parent) {
-      ConfigHolder<AddonConfig> holder = AutoConfig.getConfigHolder(AddonConfig.class);
-      AddonConfig cfg = (AddonConfig)holder.getConfig();
-      ConfigBuilder builder = ConfigBuilder.create().setParentScreen(parent).setTitle(Component.literal(Lang.s("扩展设置", "Addon Settings")));
-      ConfigEntryBuilder eb = builder.entryBuilder();
-      ConfigCategory general = builder.getOrCreateCategory(Component.literal(Lang.s("通用", "General")));
+   static List<Category> categories() {
+      var cfg = AddonConfig.INSTANCE;
+      var eb = new AddonSettings();
+      Category general = eb.category(Component.literal(Lang.s("通用", "General")));
+      general.addEntry(eb.action(Lang.t("调整扩展 HUD 位置", "Edit addon HUD positions"),() -> {
+         var client = Minecraft.getInstance();
+         ClientUiAccess.setScreen(client,new HudLayoutScreen(ClientUiAccess.screen(client)));
+      }));
       general.addEntry(
          eb.startBooleanToggle(Component.literal(Lang.s("启用功能", "Enable features")), cfg.enableFeature)
             .setDefaultValue(true)
             .setSaveConsumer(value -> cfg.enableFeature = value)
-            .build()
+
       );
       general.addEntry(
          eb.startIntSlider(Component.literal(Lang.s("延迟 tick", "Latency ticks")), cfg.delayTicks, 1, 10)
             .setDefaultValue(4)
             .setTextGetter(value -> Component.literal(value + " tick"))
             .setSaveConsumer(value -> cfg.delayTicks = value)
-            .build()
+
       );
-      ConfigCategory keybinds = builder.getOrCreateCategory(Component.literal(Lang.s("快捷键", "Keybinds")));
+      Category keybinds = eb.category(Component.literal(Lang.s("快捷键", "Keybinds")));
       keybinds.addEntry(
          eb.startTextDescription(
                Component.literal(
@@ -71,14 +51,13 @@ public class AddonConfigScreen {
                   )
                )
             )
-            .setColor(8421504)
-            .build()
+
       );
-      List<AbstractConfigListEntry> kbGeneral = new ArrayList<>();
+      List<Entry<?>> kbGeneral = new ArrayList<>();
       addKeybind(kbGeneral, eb, SkyBlockAddon.openConfigKey);
       addKeybind(kbGeneral, eb, SkyBlockAddon.hudLayoutKey);
-      addGroup(keybinds, eb, Lang.s("通用", "General"), Lang.s("打开配置菜单（右 Shift）", "Open config menu (Right Shift)"), kbGeneral, true);
-      List<AbstractConfigListEntry> kbMining = new ArrayList<>();
+      addGroup(keybinds, eb, Lang.s("通用", "General"), Lang.s("打开扩展设置", "Open addon settings"), kbGeneral, true);
+      List<Entry<?>> kbMining = new ArrayList<>();
       addKeybind(kbMining, eb, SkyBlockAddon.toggleNukerKey);
       addKeybind(kbMining, eb, SkyBlockAddon.toggleChestKey);
       addKeybind(kbMining, eb, SkyBlockAddon.toggleSoftNukerKey);
@@ -94,7 +73,7 @@ public class AddonConfigScreen {
          kbMining,
          true
       );
-      List<AbstractConfigListEntry> kbVisual = new ArrayList<>();
+      List<Entry<?>> kbVisual = new ArrayList<>();
       addKeybind(kbVisual, eb, SkyBlockAddon.toggleChestEspKey);
       addKeybind(kbVisual, eb, SkyBlockAddon.corpseEspKey);
       addKeybind(kbVisual, eb, SkyBlockAddon.xrayKey);
@@ -108,17 +87,17 @@ public class AddonConfigScreen {
          kbVisual,
          true
       );
-      List<AbstractConfigListEntry> kbCombat = new ArrayList<>();
+      List<Entry<?>> kbCombat = new ArrayList<>();
       addKeybind(kbCombat, eb, SkyBlockAddon.autoClickerKey);
       addKeybind(kbCombat, eb, SkyBlockAddon.autoRightClickerKey);
       addKeybind(kbCombat, eb, SkyBlockAddon.toggleHoldLeftKey);
       addGroup(keybinds, eb, Lang.s("战斗", "Combat"), Lang.s("自动连点 / 自动右键 / 长按左键", "Auto clicker / Auto right-click / Hold left click"), kbCombat, true);
-      List<AbstractConfigListEntry> kbPrank = new ArrayList<>();
+      List<Entry<?>> kbPrank = new ArrayList<>();
       addKeybind(kbPrank, eb, SkyBlockAddon.meowKey);
       addKeybind(kbPrank, eb, SkyBlockAddon.meowPoolKey);
       addGroup(keybinds, eb, Lang.s("整蛊", "Prank"), Lang.s("随机猫叫（O）/ 消息池编辑（I）", "Random meow (O) / Edit message pool (I)"), kbPrank, true);
-      ConfigCategory mining = builder.getOrCreateCategory(Component.literal(Lang.s("挖矿", "Mining")));
-      List<AbstractConfigListEntry> powder = new ArrayList<>();
+      Category mining = eb.category(Component.literal(Lang.s("挖矿", "Mining")));
+      List<Entry<?>> powder = new ArrayList<>();
       powder.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用粉末 Nuker", "Enable Powder Nuker")), cfg.powderNuker)
             .setDefaultValue(false)
@@ -133,7 +112,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.powderNuker = value)
-            .build()
+
       );
       powder.add(
          eb.startBooleanToggle(Component.literal(Lang.s("└ 自动寻路", "└ Auto Walk")), cfg.powderAutoWalk)
@@ -143,7 +122,7 @@ public class AddonConfigScreen {
                "Walks toward better mining coverage and favors chests along the way. Tries mining through a blocked path and reroutes if it stays blocked."
             )))
             .setSaveConsumer(value -> cfg.powderAutoWalk = value)
-            .build()
+
       );
       powder.add(
          eb.startEnumSelector(Component.literal(Lang.s("└ 寻路区域", "└ Auto Walk area")), PowderWalkRegion.class,
@@ -155,7 +134,7 @@ public class AddonConfigScreen {
                "Lock the mining area. Auto Travel and Rejoin walks back after leaving the chosen area."
             )))
             .setSaveConsumer(value -> cfg.powderWalkRegion = value)
-            .build()
+
       );
       powder.add(
          eb.startBooleanToggle(Component.literal(Lang.s("└ 自动进区与重进", "└ Auto Travel and Rejoin")), cfg.powderAutoRecover)
@@ -165,7 +144,7 @@ public class AddonConfigScreen {
                "Mine immediately in the chosen area. Try walking there within the same Crystal Hollows lobby, with /warp cn as a fallback. On death or a mining stall, rejoin through Hub after 4 seconds."
             )))
             .setSaveConsumer(value -> cfg.powderAutoRecover = value)
-            .build()
+
       );
       powder.add(
          eb.startBooleanToggle(Component.literal(Lang.s("└ 钻头没油时自动补油", "└ Auto Refuel Empty Drill")), cfg.powderAutoRefuel)
@@ -175,7 +154,7 @@ public class AddonConfigScreen {
                "Use /call jotraeline to open Drill Anvil when the selected drill is empty. Add one Oil Barrel or Volta from inventory, then reselect the drill."
             )))
             .setSaveConsumer(value -> cfg.powderAutoRefuel = value)
-            .build()
+
       );
       powder.add(
          eb.startBooleanToggle(Component.literal(Lang.s("└ 避开附近玩家", "└ Avoid Nearby Players")), cfg.powderAvoidPlayers)
@@ -185,7 +164,7 @@ public class AddonConfigScreen {
                "Auto Walk prefers routes farther from other players and uses the radar's NPC filter. With Auto Travel and Rejoin enabled, a player blocking the path triggers a lobby switch."
             )))
             .setSaveConsumer(value -> cfg.powderAvoidPlayers = value)
-            .build()
+
       );
       powder.add(
          eb.startBooleanToggle(Component.literal(Lang.s("└ 近身怪物切剑", "└ Defend with SkyBlock Sword")), cfg.powderAutoDefend)
@@ -193,7 +172,7 @@ public class AddonConfigScreen {
             .setTooltip(Component.literal(Lang.s("用快捷栏里的 SkyBlock SWORD 打附近能打到的怪物一下，然后切回原槽位。",
                "Hit a nearby reachable hostile once with a SkyBlock SWORD from the hotbar, then restore the original slot.")))
             .setSaveConsumer(value -> cfg.powderAutoDefend = value)
-            .build()
+
       );
       powder.add(
          eb.startBooleanToggle(Component.literal(Lang.s("└ 释放鼠标", "└ Ungrab Mouse")), cfg.powderUngrabMouse)
@@ -201,7 +180,7 @@ public class AddonConfigScreen {
             .setTooltip(Component.literal(Lang.s("粉末 Nuker 工作时释放鼠标，停止时恢复游戏鼠标捕获。",
                "Release the mouse while Powder Nuker is working and restore the game cursor lock when it stops.")))
             .setSaveConsumer(value -> cfg.powderUngrabMouse = value)
-            .build()
+
       );
       powder.add(
          eb.startBooleanToggle(Component.literal(Lang.s("└ 自动开箱", "└ Auto chest")), cfg.powderOpenChest)
@@ -212,7 +191,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.powderOpenChest = value)
-            .build()
+
       );
       powder.add(
          eb.startIntSlider(Component.literal(Lang.s("└ 最大开箱角度", "└ Maximum chest angle")), cfg.chestMaxAngle, 30, 360)
@@ -221,7 +200,7 @@ public class AddonConfigScreen {
             .setTooltip(Component.literal(Lang.s("以朝向为中心的水平总角度。360° 包含身后，180° 仅前半圈。",
                "Total horizontal angle centered on your heading. 360° includes behind you. 180° covers the front half.")))
             .setSaveConsumer(value -> cfg.chestMaxAngle = value)
-            .build()
+
       );
       powder.add(
          eb.startBooleanToggle(Component.literal(Lang.s("└ 只在手持工具时挖", "└ Mining tool required")), cfg.nukeRequireTool)
@@ -239,7 +218,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.nukeRequireTool = value)
-            .build()
+
       );
       powder.add(
          eb.startIntSlider(Component.literal(Lang.s("扫描半径", "Scan radius")), cfg.nukerRadius, 1, 6)
@@ -251,7 +230,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + Lang.s(" 格", " blocks")))
             .setSaveConsumer(value -> cfg.nukerRadius = value)
-            .build()
+
       );
       powder.add(
          eb.startIntSlider(Component.literal(Lang.s("每 tick 包数", "Packets per tick")), cfg.nukesPerTick, 1, 5)
@@ -261,7 +240,7 @@ public class AddonConfigScreen {
                "Mining packets per tick. Crystal Hollows caps this at 1 per tick. All mining modes share a limit of 20 in any one-second window."
             )))
             .setSaveConsumer(value -> cfg.nukesPerTick = value)
-            .build()
+
       );
       addGroup(
          mining,
@@ -270,8 +249,8 @@ public class AddonConfigScreen {
          Lang.s("挖石头/矿石 + 开箱子，一个总开关（M），开箱可单独用 G 切", "Mines stone/ores + opens chests behind one switch (M); chest opening has its own key (G)"),
          powder
       );
-      List<AbstractConfigListEntry> powderAdv = new ArrayList<>();
-      powderAdv.add(eb.startTextDescription(Component.literal(Lang.s("—— 挖矿 ——", "—— Mining ——"))).setColor(8421504).build());
+      List<Entry<?>> powderAdv = new ArrayList<>();
+      powderAdv.add(eb.startTextDescription(Component.literal(Lang.s("—— 挖矿 ——", "—— Mining ——"))));
       powderAdv.add(
          eb.startIntSlider(Component.literal(Lang.s("同目标连续 tick", "Hold ticks per target")), cfg.holdTargetTicks, 1, 20)
             .setDefaultValue(1)
@@ -296,7 +275,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> value <= 1 ? Component.literal(Lang.s("关", "Off")) : Component.literal(value + Lang.s(" tick / 块", " ticks / block")))
             .setSaveConsumer(value -> cfg.holdTargetTicks = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("显示发包速率", "Show packet rate")), cfg.nukeStats)
@@ -314,7 +293,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.nukeStats = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("目标描边", "Target outline")), cfg.nukeTargetOutline)
@@ -333,7 +312,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.nukeTargetOutline = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startIntSlider(Component.literal(Lang.s("跳 tick 概率", "Skip chance")), cfg.skipChancePercent, 0, 50)
@@ -365,7 +344,7 @@ public class AddonConfigScreen {
                   : Component.literal(value + " %  →  " + Math.round(20.0 * (100 - value) / 100.0) + Lang.s(" 包/秒", " pkt/s"))
             )
             .setSaveConsumer(value -> cfg.skipChancePercent = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startIntSlider(Component.literal(Lang.s("同方块冷却", "Same-block cooldown")), cfg.sameBlockCooldownMs, 0, 5000)
@@ -382,7 +361,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> value == 0 ? Component.literal(Lang.s("关", "Off")) : Component.literal(value + Lang.s(" 毫秒", " ms")))
             .setSaveConsumer(value -> cfg.sameBlockCooldownMs = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("随机选目标", "Random targets")), cfg.randomTarget)
@@ -395,21 +374,21 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.randomTarget = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("朝玩家一侧选面", "Face toward player")), cfg.playerFacingFace)
             .setDefaultValue(true)
             .setTooltip(new Component[]{Component.literal(Lang.s("只在朝向玩家那一侧选面，更接近真人挖掘", "Only pick faces pointing at you - closer to how a human mines"))})
             .setSaveConsumer(value -> cfg.playerFacingFace = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("禁止空中挖掘", "No mid-air mining")), cfg.dontMineMidAir)
             .setDefaultValue(false)
             .setTooltip(new Component[]{Component.literal(Lang.s("脚不沾地时暂停挖掘，减少不合物理直觉的行为", "Pause while airborne, avoiding behaviour that defies physics"))})
             .setSaveConsumer(value -> cfg.dontMineMidAir = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("视线检查", "Line-of-sight check")), cfg.lineOfSightCheck)
@@ -418,9 +397,9 @@ public class AddonConfigScreen {
                new Component[]{Component.literal(Lang.s("关 = 穿墙挖（墙后方块也能挖）；开 = 只挖看得见的方块", "Off = mine through walls; On = only mine blocks you can see"))}
             )
             .setSaveConsumer(value -> cfg.lineOfSightCheck = value)
-            .build()
+
       );
-      powderAdv.add(eb.startTextDescription(Component.literal(Lang.s("—— 安全闸门 ——", "—— Safety gates ——"))).setColor(8421504).build());
+      powderAdv.add(eb.startTextDescription(Component.literal(Lang.s("—— 安全闸门 ——", "—— Safety gates ——"))));
       powderAdv.add(
          eb.startStrField(Component.literal(Lang.s("工具关键词", "Tool keywords")), cfg.nukeToolKeywords)
             .setDefaultValue("drill, gauntlet, pickaxe")
@@ -440,9 +419,9 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.nukeToolKeywords = value)
-            .build()
+
       );
-      powderAdv.add(eb.startTextDescription(Component.literal(Lang.s("—— 开箱 ——", "—— Chests ——"))).setColor(8421504).build());
+      powderAdv.add(eb.startTextDescription(Component.literal(Lang.s("—— 开箱 ——", "—— Chests ——"))));
       powderAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("仅在挖矿或寻路时开箱", "Open chests only while mining or walking")), cfg.chestRequireMining)
             .setDefaultValue(true)
@@ -451,7 +430,7 @@ public class AddonConfigScreen {
                "Loot chests after recent powder mining or while walking, using Auto Walk, or seeing a Great Explorer unlock in the Crystal Hollows."
             )))
             .setSaveConsumer(value -> cfg.chestRequireMining = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startIntSlider(Component.literal(Lang.s("开箱扫描半径", "Chest scan radius")), cfg.chestRadius, 1, 6)
@@ -468,14 +447,14 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + Lang.s(" 格", " blocks")))
             .setSaveConsumer(value -> cfg.chestRadius = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startIntSlider(Component.literal(Lang.s("开箱最短延迟", "Chest min delay")), cfg.chestMinDelay, 0, 10)
             .setDefaultValue(0)
             .setTextGetter(value -> Component.literal(value + " tick"))
             .setSaveConsumer(value -> cfg.chestMinDelay = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startIntSlider(Component.literal(Lang.s("开箱最长延迟", "Chest max delay")), cfg.chestMaxDelay, 0, 10)
@@ -489,7 +468,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + " tick"))
             .setSaveConsumer(value -> cfg.chestMaxDelay = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("开完自动关界面", "Auto-close chest screen")), cfg.chestAutoClose)
@@ -510,7 +489,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.chestAutoClose = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startIntSlider(Component.literal(Lang.s("关界面延迟", "Close delay")), cfg.chestCloseDelay, 0, 10)
@@ -528,7 +507,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> value == 0 ? Component.literal(Lang.s("立刻", "Instant")) : Component.literal(value + " tick"))
             .setSaveConsumer(value -> cfg.chestCloseDelay = value)
-            .build()
+
       );
       powderAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("界面打开时暂停", "Pause while a screen is open")), cfg.chestRequireNoScreen)
@@ -544,7 +523,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.chestRequireNoScreen = value)
-            .build()
+
       );
       addGroup(
          mining,
@@ -553,7 +532,7 @@ public class AddonConfigScreen {
          Lang.s("调参项：发包节奏 / 反检测 / 冷却 / 开箱延迟。日常不用动，展开才占地方", "Tuning: packet pacing / anti-detection / cooldowns / chest delays. Nothing you touch daily"),
          powderAdv
       );
-      List<AbstractConfigListEntry> soft = new ArrayList<>();
+      List<Entry<?>> soft = new ArrayList<>();
       soft.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用软方块 Nuker", "Enable Soft Block Nuker")), cfg.softBlockNuker)
             .setDefaultValue(false)
@@ -568,35 +547,35 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.softBlockNuker = value)
-            .build()
+
       );
       soft.add(
          eb.startBooleanToggle(Component.literal(Lang.s("挖沙子", "Mine sand")), cfg.nukeSand)
             .setDefaultValue(true)
             .setTooltip(new Component[]{Component.literal(Lang.s("把沙子列为目标方块", "Treat sand as a target block"))})
             .setSaveConsumer(value -> cfg.nukeSand = value)
-            .build()
+
       );
       soft.add(
          eb.startBooleanToggle(Component.literal(Lang.s("挖红沙", "Mine red sand")), cfg.nukeRedSand)
             .setDefaultValue(true)
             .setTooltip(new Component[]{Component.literal(Lang.s("把红沙列为目标方块", "Treat red sand as a target block"))})
             .setSaveConsumer(value -> cfg.nukeRedSand = value)
-            .build()
+
       );
       soft.add(
          eb.startBooleanToggle(Component.literal(Lang.s("挖沙砾", "Mine gravel")), cfg.nukeGravel)
             .setDefaultValue(true)
             .setTooltip(new Component[]{Component.literal(Lang.s("把沙砾列为目标方块", "Treat gravel as a target block"))})
             .setSaveConsumer(value -> cfg.nukeGravel = value)
-            .build()
+
       );
       soft.add(
          eb.startBooleanToggle(Component.literal(Lang.s("挖菌丝", "Mine mycelium")), cfg.nukeMycelium)
             .setDefaultValue(true)
             .setTooltip(new Component[]{Component.literal(Lang.s("把菌丝列为目标方块", "Treat mycelium as a target block"))})
             .setSaveConsumer(value -> cfg.nukeMycelium = value)
-            .build()
+
       );
       soft.add(
          eb.startBooleanToggle(Component.literal(Lang.s("允许空中挖掘", "Allow mid-air mining")), cfg.softNukerAllowMidAir)
@@ -612,7 +591,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.softNukerAllowMidAir = value)
-            .build()
+
       );
       soft.add(
          eb.startIntSlider(Component.literal(Lang.s("同方块冷却（软方块）", "Same-block cooldown (soft)")), cfg.softNukerCooldownMs, 0, 2000)
@@ -629,7 +608,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> value == 0 ? Component.literal(Lang.s("关", "Off")) : Component.literal(value + Lang.s(" 毫秒", " ms")))
             .setSaveConsumer(value -> cfg.softNukerCooldownMs = value)
-            .build()
+
       );
       addGroup(
          mining,
@@ -638,7 +617,7 @@ public class AddonConfigScreen {
          Lang.s("沙子 / 红沙 / 沙砾 / 菌丝，半径 4 格，可挖脚下，按 K 键开关", "Sand / red sand / gravel / mycelium, 4-block radius, may mine underfoot, K to toggle"),
          soft
       );
-      List<AbstractConfigListEntry> dwarven = new ArrayList<>();
+      List<Entry<?>> dwarven = new ArrayList<>();
       dwarven.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用矮人矿工", "Enable Dwarven Miner")), cfg.dwarvenMiner)
             .setDefaultValue(false)
@@ -656,7 +635,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.dwarvenMiner = value)
-            .build()
+
       );
       dwarven.add(
          radiusSlider(
@@ -677,7 +656,7 @@ public class AddonConfigScreen {
          ),
          dwarven
       );
-      List<AbstractConfigListEntry> gems = new ArrayList<>();
+      List<Entry<?>> gems = new ArrayList<>();
       gems.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用宝石矿工", "Enable Gem Miner")), cfg.gemMiner)
             .setDefaultValue(false)
@@ -701,13 +680,13 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.gemMiner = value)
-            .build()
+
       );
       gems.add(
          radiusSlider(eb, Lang.s("扫描半径", "Scan radius"), cfg.gemMinerRadius, Lang.s("宝石的扫描半径（格）", "Scan radius for gems"), value -> cfg.gemMinerRadius = value)
       );
       addGroup(mining, eb, Lang.s("宝石矿工", "Gem Miner"), Lang.s("12 色宝石（彩色玻璃 / 玻璃板），按 L 键开关", "The 12 gemstones (stained glass / panes). L to toggle"), gems);
-      List<AbstractConfigListEntry> ores = new ArrayList<>();
+      List<Entry<?>> ores = new ArrayList<>();
       ores.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用矿块矿工", "Enable Ore Miner")), cfg.oreMiner)
             .setDefaultValue(false)
@@ -717,7 +696,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.oreMiner = value)
-            .build()
+
       );
       ores.add(
          radiusSlider(
@@ -758,17 +737,17 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.crystalPureOre = value)
-            .build()
+
       );
       ores.add(
          eb.startBooleanToggle(Component.literal(Lang.s("黑曜石", "Obsidian")), cfg.crystalObsidian)
             .setDefaultValue(true)
             .setTooltip(new Component[]{Component.literal(Lang.s("黑曜石，BlockStrength 500。归在矿块这一组下", "Obsidian, BlockStrength 500. Lives under the ore group"))})
             .setSaveConsumer(value -> cfg.crystalObsidian = value)
-            .build()
+
       );
       addGroup(mining, eb, Lang.s("矿块矿工", "Ore Miner"), Lang.s("矿物块（可选种类）+ 黑曜石，按 U 键开关", "Pure ore blocks (type-selectable) + obsidian. U to toggle"), ores);
-      List<AbstractConfigListEntry> metal = new ArrayList<>();
+      List<Entry<?>> metal = new ArrayList<>();
       metal.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用冰洞矿工", "Enable Metal Miner")), cfg.metalMiner)
             .setDefaultValue(false)
@@ -786,7 +765,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.metalMiner = value)
-            .build()
+
       );
       metal.add(
          radiusSlider(
@@ -801,7 +780,7 @@ public class AddonConfigScreen {
             value -> cfg.metalMinerRadius = value
          )
       );
-      metal.add(eb.startTextDescription(Component.literal(Lang.s("—— 冰洞目标 ——", "—— Targets ——"))).setColor(8421504).build());
+      metal.add(eb.startTextDescription(Component.literal(Lang.s("—— 冰洞目标 ——", "—— Targets ——"))));
       metal.add(
          eb.startBooleanToggle(Component.literal(Lang.s("Umber（陶土 / 棕陶土 / 红砂岩）", "Umber (terracotta / brown terracotta / red sandstone)")), cfg.metalUmber)
             .setDefaultValue(true)
@@ -820,7 +799,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.metalUmber = value)
-            .build()
+
       );
       metal.add(
          eb.startBooleanToggle(Component.literal(Lang.s("Tungsten（黏土 / 圆石系）", "Tungsten (clay / cobblestone family)")), cfg.metalTungsten)
@@ -838,7 +817,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.metalTungsten = value)
-            .build()
+
       );
       metal.add(
          eb.startBooleanToggle(Component.literal(Lang.s("Tungsten 的圆石形态也挖", "Also mine Tungsten's cobblestone form")), cfg.metalTungstenCobble)
@@ -861,7 +840,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.metalTungstenCobble = value)
-            .build()
+
       );
       metal.add(
          eb.startBooleanToggle(Component.literal(Lang.s("Glacite（浮冰）", "Glacite (packed ice)")), cfg.metalGlacite)
@@ -878,7 +857,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.metalGlacite = value)
-            .build()
+
       );
       addGroup(
          mining,
@@ -887,7 +866,7 @@ public class AddonConfigScreen {
          Lang.s("Glacite / Umber / Tungsten，三种可分别勾选，按 Z 键开关", "Glacite / Umber / Tungsten, each selectable. Z to toggle"),
          metal
       );
-      List<AbstractConfigListEntry> crystal = new ArrayList<>();
+      List<Entry<?>> crystal = new ArrayList<>();
       crystal.add(
          eb.startBooleanToggle(Component.literal(Lang.s("只在手持工具时挖", "Only mine while holding a tool")), cfg.crystalRequireTool)
             .setDefaultValue(true)
@@ -908,13 +887,13 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.crystalRequireTool = value)
-            .build()
+
       );
       crystal.add(
          eb.startTextDescription(
                Component.literal(Lang.s("§8下面这些是四个矿工共用的：换算基准、安全余量、转头开关", "§8Shared by all four miners: the speed basis, safety margin and turning switches"))
             )
-            .build()
+
       );
       crystal.add(
          eb.startIntField(Component.literal(Lang.s("挖掘速度", "Mining Speed")), cfg.crystalMiningSpeed)
@@ -937,7 +916,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.crystalMiningSpeed = value)
-            .build()
+
       );
       crystal.add(
          eb.startIntSlider(Component.literal(Lang.s("tick 余量", "Tick margin")), cfg.crystalTickMargin, 0, 10)
@@ -962,7 +941,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> value == 0 ? Component.literal(Lang.s("+0（理论值）", "+0 (theoretical)")) : Component.literal("+" + value + " tick"))
             .setSaveConsumer(value -> cfg.crystalTickMargin = value)
-            .build()
+
       );
       crystal.add(
          eb.startIntSlider(Component.literal(Lang.s("秒破方块额外余量", "Softcap extra margin")), cfg.crystalSoftCapMargin, 0, 4)
@@ -992,7 +971,7 @@ public class AddonConfigScreen {
                   : Component.literal("+" + value + " tick")
             )
             .setSaveConsumer(value -> cfg.crystalSoftCapMargin = value)
-            .build()
+
       );
       crystal.add(
          eb.startBooleanToggle(Component.literal(Lang.s("相邻优先", "Prefer adjacent")), cfg.crystalNeighborFirst)
@@ -1014,16 +993,16 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.crystalNeighborFirst = value)
-            .build()
+
       );
-      crystal.add(eb.startTextDescription(Component.literal(Lang.s("—— 转头 ——", "—— Turning ——"))).setColor(8421504).build());
+      crystal.add(eb.startTextDescription(Component.literal(Lang.s("—— 转头 ——", "—— Turning ——"))));
       crystal.add(
          eb.startTextDescription(
                Component.literal(
                   Lang.s("§8宝石 / 矮人矿洞 / 冰洞 强制转头（密集目标，视角必须精确落点）", "§8Gems / Dwarven Mines / Glacite Tunnels always turn (dense targets need precise aiming)")
                )
             )
-            .build()
+
       );
       crystal.add(
          eb.startBooleanToggle(Component.literal(Lang.s("矿块转头", "Turn for ore blocks")), cfg.crystalTurnPureOres)
@@ -1044,7 +1023,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.crystalTurnPureOres = value)
-            .build()
+
       );
       crystal.add(
          eb.startBooleanToggle(Component.literal(Lang.s("黑曜石转头", "Turn for obsidian")), cfg.crystalTurnObsidian)
@@ -1057,7 +1036,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.crystalTurnObsidian = value)
-            .build()
+
       );
       addGroup(
          mining,
@@ -1066,7 +1045,7 @@ public class AddonConfigScreen {
          Lang.s("四个矿工共用的换算基准与转头开关：Mining Speed / tick 余量 / 转头", "Shared by all four miners: Mining Speed / tick margin / turning"),
          crystal
       );
-      List<AbstractConfigListEntry> crystalAdv = new ArrayList<>();
+      List<Entry<?>> crystalAdv = new ArrayList<>();
       crystalAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("平滑视角", "Smooth camera")), cfg.crystalViewSmooth)
             .setDefaultValue(true)
@@ -1085,7 +1064,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.crystalViewSmooth = value)
-            .build()
+
       );
       crystalAdv.add(
          eb.startIntSlider(Component.literal(Lang.s("抢跑上限", "Max lead")), cfg.crystalLeadTicks, 0, 15)
@@ -1111,7 +1090,7 @@ public class AddonConfigScreen {
                value -> value == 0 ? Component.literal(Lang.s("关（串行）", "Off (serial)")) : Component.literal(Lang.s("最多 ", "Up to ") + value + " tick")
             )
             .setSaveConsumer(value -> cfg.crystalLeadTicks = value)
-            .build()
+
       );
       crystalAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("自动校正 tick", "Auto-tune ticks")), cfg.crystalAutoTune)
@@ -1143,7 +1122,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.crystalAutoTune = value)
-            .build()
+
       );
       crystalAdv.add(
          eb.startIntSlider(Component.literal(Lang.s("转头速度", "Turn speed")), cfg.crystalTurnSpeed, 5, 90)
@@ -1158,7 +1137,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + Lang.s(" 度/tick", " deg/tick")))
             .setSaveConsumer(value -> cfg.crystalTurnSpeed = value)
-            .build()
+
       );
       crystalAdv.add(
          eb.startIntSlider(Component.literal(Lang.s("对准阈值", "Aim tolerance")), cfg.crystalAimTolerance, 0, 90)
@@ -1176,7 +1155,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal("≤ " + value + "°"))
             .setSaveConsumer(value -> cfg.crystalAimTolerance = value)
-            .build()
+
       );
       crystalAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("贴簇挖掘", "Stay in cluster")), cfg.crystalStayInCluster)
@@ -1190,7 +1169,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.crystalStayInCluster = value)
-            .build()
+
       );
       crystalAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("显示速率", "Show rate")), cfg.crystalStats)
@@ -1211,7 +1190,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.crystalStats = value)
-            .build()
+
       );
       crystalAdv.add(
          eb.startBooleanToggle(Component.literal(Lang.s("同类优先", "Prefer same type")), cfg.crystalStickyType)
@@ -1235,7 +1214,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.crystalStickyType = value)
-            .build()
+
       );
       addGroup(
          mining,
@@ -1247,7 +1226,7 @@ public class AddonConfigScreen {
          ),
          crystalAdv
       );
-      List<AbstractConfigListEntry> struct = new ArrayList<>();
+      List<Entry<?>> struct = new ArrayList<>();
       struct.add(
          eb.startBooleanToggle(Component.literal(Lang.s("结构探测（水晶矿洞）", "Structure radar (Crystal Hollows)")), cfg.structScan)
             .setDefaultValue(false)
@@ -1267,7 +1246,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.structScan = value)
-            .build()
+
       );
       struct.add(
          eb.startBooleanToggle(Component.literal(Lang.s("HUD 导航面板", "HUD navigation")), cfg.structNav)
@@ -1280,7 +1259,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.structNav = value)
-            .build()
+
       );
       struct.add(
          eb.startBooleanToggle(Component.literal(Lang.s("未发现的也指方向", "Point at undiscovered ones too")), cfg.structNavUnfound)
@@ -1300,7 +1279,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.structNavUnfound = value)
-            .build()
+
       );
       struct.add(
          eb.startBooleanToggle(Component.literal(Lang.s("不判断区域，总是显示导航", "Always show navigation")), cfg.structNavAnywhere)
@@ -1321,20 +1300,20 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.structNavAnywhere = value)
-            .build()
+
       );
       struct.add(
          eb.startIntSlider(Component.literal(Lang.s("HUD 缩放（%）", "HUD scale (%)")), cfg.structNavScalePercent, 50, 200)
             .setDefaultValue(100)
             .setSaveConsumer(value -> cfg.structNavScalePercent = value)
-            .build()
+
       );
       struct.add(
          eb.startBooleanToggle(Component.literal(Lang.s("发现时聊天栏提示", "Chat notice on discovery")), cfg.structNotify)
             .setDefaultValue(true)
             .setTooltip(new Component[]{Component.literal(Lang.s("每个结构只提示一次。", "One line per structure, never repeated."))})
             .setSaveConsumer(value -> cfg.structNotify = value)
-            .build()
+
       );
       struct.add(
          eb.startIntSlider(Component.literal(Lang.s("扫描范围（区块）", "Scan range (chunks)")), cfg.structScanRangeChunks, 4, 20)
@@ -1354,7 +1333,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.structScanRangeChunks = value)
-            .build()
+
       );
       struct.add(
          eb.startIntSlider(Component.literal(Lang.s("每 tick 扫描区块数", "Chunks scanned per tick")), cfg.structChunksPerTick, 1, 16)
@@ -1369,7 +1348,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.structChunksPerTick = value)
-            .build()
+
       );
       struct.add(
          eb.startIntSlider(Component.literal(Lang.s("标记字号（%）", "Marker text size (%)")), cfg.structMarkScalePercent, 100, 400)
@@ -1386,7 +1365,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.structMarkScalePercent = value)
-            .build()
+
       );
       struct.add(
          eb.startBooleanToggle(Component.literal(Lang.s("仙女洞（品红玻璃）", "Fairy Grotto (magenta glass)")), cfg.structFairy)
@@ -1407,7 +1386,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.structFairy = value)
-            .build()
+
       );
       struct.add(
          eb.startIntSlider(Component.literal(Lang.s("仙女洞密度门槛（块/16³）", "Fairy Grotto density")), cfg.structFairyMinBlocks, 4, 64)
@@ -1427,7 +1406,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.structFairyMinBlocks = value)
-            .build()
+
       );
       struct.add(
          eb.startBooleanToggle(Component.literal(Lang.s("哥布林之王（石砖祭坛 + 红羊毛）", "Goblin King (brick altar + red wool)")), cfg.structGoblinKing)
@@ -1451,7 +1430,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.structGoblinKing = value)
-            .build()
+
       );
       addGroup(
          mining,
@@ -1463,8 +1442,8 @@ public class AddonConfigScreen {
          ),
          struct
       );
-      ConfigCategory hunting = builder.getOrCreateCategory(Component.literal(Lang.s("狩猎", "Hunting")));
-      List<AbstractConfigListEntry> reel = new ArrayList<>();
+      Category hunting = eb.category(Component.literal(Lang.s("狩猎", "Hunting")));
+      List<Entry<?>> reel = new ArrayList<>();
       reel.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用自动收杆（lasso 抓捕）", "Enable Auto Reel (lasso)")), cfg.autoReel)
             .setDefaultValue(false)
@@ -1483,28 +1462,28 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.autoReel = value)
-            .build()
+
       );
       reel.add(
          eb.startIntSlider(Component.literal(Lang.s("收杆扫描半径", "Reel scan radius")), cfg.reelScanRadius, 5, 30)
             .setDefaultValue(15)
             .setTextGetter(value -> Component.literal(value + Lang.s(" 格", " blocks")))
             .setSaveConsumer(value -> cfg.reelScanRadius = value)
-            .build()
+
       );
       reel.add(
          eb.startIntSlider(Component.literal(Lang.s("收杆最短延迟", "Reel min delay")), cfg.reelMinDelay, 1, 10)
             .setDefaultValue(1)
             .setTextGetter(value -> Component.literal(value + " tick"))
             .setSaveConsumer(value -> cfg.reelMinDelay = value)
-            .build()
+
       );
       reel.add(
          eb.startIntSlider(Component.literal(Lang.s("收杆最长延迟", "Reel max delay")), cfg.reelMaxDelay, 5, 20)
             .setDefaultValue(5)
             .setTextGetter(value -> Component.literal(value + " tick"))
             .setSaveConsumer(value -> cfg.reelMaxDelay = value)
-            .build()
+
       );
       addGroup(
          hunting,
@@ -1513,8 +1492,8 @@ public class AddonConfigScreen {
          Lang.s("Hunting：甩中生物后出现 REEL 提示自动右键。走位/抓捕用，与钓鱼无关", "Hunting: right-clicks when the REEL prompt appears. Unrelated to fishing"),
          reel
       );
-      ConfigCategory fishing = builder.getOrCreateCategory(Component.literal(Lang.s("钓鱼", "Fishing")));
-      List<AbstractConfigListEntry> fish = new ArrayList<>();
+      Category fishing = eb.category(Component.literal(Lang.s("钓鱼", "Fishing")));
+      List<Entry<?>> fish = new ArrayList<>();
       fish.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用自动钓鱼", "Enable Auto Fish")), cfg.autoFish)
             .setDefaultValue(false)
@@ -1532,7 +1511,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.autoFish = value)
-            .build()
+
       );
       fish.add(
          eb.startIntSlider(Component.literal(Lang.s("最短延迟", "Min delay")), cfg.autoFishDelayMin, 0, 40)
@@ -1540,7 +1519,7 @@ public class AddonConfigScreen {
             .setTextGetter(value -> Component.literal(value + " tick"))
             .setTooltip(new Component[]{Component.literal(Lang.s("咬钩后至少等这么多 tick 再收杆。", "Wait at least this many ticks after the bite."))})
             .setSaveConsumer(value -> cfg.autoFishDelayMin = value)
-            .build()
+
       );
       fish.add(
          eb.startIntSlider(Component.literal(Lang.s("最长延迟", "Max delay")), cfg.autoFishDelayMax, 1, 60)
@@ -1557,7 +1536,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.autoFishDelayMax = value)
-            .build()
+
       );
       addGroup(
          fishing,
@@ -1566,55 +1545,55 @@ public class AddonConfigScreen {
          Lang.s("钓鱼竿咬钩自动收杆，随机 tick 延迟。只收杆不抛竿", "Reels in automatically on a bite with a random tick delay. Never auto-casts"),
          fish
       );
-      ConfigCategory combat = builder.getOrCreateCategory(Component.literal(Lang.s("战斗", "Combat")));
-      List<AbstractConfigListEntry> leftClick = new ArrayList<>();
+      Category combat = eb.category(Component.literal(Lang.s("战斗", "Combat")));
+      List<Entry<?>> leftClick = new ArrayList<>();
       leftClick.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用自动左键", "Enable Auto Clicker")), cfg.autoClicker)
             .setDefaultValue(false)
             .setTooltip(new Component[]{Component.literal(Lang.s("按住左键自动连点，松开停止", "Hold left click to auto-click; release to stop"))})
             .setSaveConsumer(value -> cfg.autoClicker = value)
-            .build()
+
       );
       leftClick.add(
          eb.startIntSlider(Component.literal(Lang.s("最低 CPS", "Min CPS")), cfg.clickMinCps, 1, 20)
             .setDefaultValue(11)
             .setTextGetter(value -> Component.literal(value + " CPS"))
             .setSaveConsumer(value -> cfg.clickMinCps = value)
-            .build()
+
       );
       leftClick.add(
          eb.startIntSlider(Component.literal(Lang.s("最高 CPS", "Max CPS")), cfg.clickMaxCps, 1, 20)
             .setDefaultValue(13)
             .setTextGetter(value -> Component.literal(value + " CPS"))
             .setSaveConsumer(value -> cfg.clickMaxCps = value)
-            .build()
+
       );
       addGroup(combat, eb, Lang.s("自动左键", "Auto Clicker"), Lang.s("自动左键连点与 CPS 区间", "Left auto-click and CPS range"), leftClick);
-      List<AbstractConfigListEntry> rightClick = new ArrayList<>();
+      List<Entry<?>> rightClick = new ArrayList<>();
       rightClick.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用自动右键", "Enable Auto Right-Click")), cfg.autoRightClicker)
             .setDefaultValue(false)
             .setTooltip(new Component[]{Component.literal(Lang.s("按住 B 键自动右键，松开停止", "Hold B to auto right-click; release to stop"))})
             .setSaveConsumer(value -> cfg.autoRightClicker = value)
-            .build()
+
       );
       rightClick.add(
          eb.startIntSlider(Component.literal(Lang.s("最低 CPS", "Min CPS")), cfg.rightClickMinCps, 1, 20)
             .setDefaultValue(12)
             .setTextGetter(value -> Component.literal(value + " CPS"))
             .setSaveConsumer(value -> cfg.rightClickMinCps = value)
-            .build()
+
       );
       rightClick.add(
          eb.startIntSlider(Component.literal(Lang.s("最高 CPS", "Max CPS")), cfg.rightClickMaxCps, 1, 20)
             .setDefaultValue(14)
             .setTextGetter(value -> Component.literal(value + " CPS"))
             .setSaveConsumer(value -> cfg.rightClickMaxCps = value)
-            .build()
+
       );
       addGroup(combat, eb, Lang.s("自动右键", "Auto Right-Click"), Lang.s("自动右键连点与 CPS 区间", "Right auto-click and CPS range"), rightClick);
-      ConfigCategory visual = builder.getOrCreateCategory(Component.literal(Lang.s("视觉", "Visual")));
-      List<AbstractConfigListEntry> nametag = new ArrayList<>();
+      Category visual = eb.category(Component.literal(Lang.s("视觉", "Visual")));
+      List<Entry<?>> nametag = new ArrayList<>();
       nametag.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用玩家名牌", "Enable Player Nametag")), cfg.playerNametag)
             .setDefaultValue(false)
@@ -1626,7 +1605,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.playerNametag = value)
-            .build()
+
       );
       nametag.add(
          eb.startIntSlider(Component.literal(Lang.s("显示范围", "Range")), cfg.nametagRadius, 16, 256)
@@ -1644,7 +1623,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + Lang.s(" 格", " blocks")))
             .setSaveConsumer(value -> cfg.nametagRadius = value)
-            .build()
+
       );
       nametag.add(
          eb.startIntSlider(Component.literal(Lang.s("基础字号", "Base font size")), cfg.nametagScalePercent, 50, 600)
@@ -1659,7 +1638,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + " %"))
             .setSaveConsumer(value -> cfg.nametagScalePercent = value)
-            .build()
+
       );
       nametag.add(
          eb.startBooleanToggle(Component.literal(Lang.s("隐藏 NPC", "Hide NPCs")), cfg.nametagHideNpc)
@@ -1674,7 +1653,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.nametagHideNpc = value)
-            .build()
+
       );
       nametag.add(
          eb.startBooleanToggle(Component.literal(Lang.s("显示血量", "Show health")), cfg.nametagShowHealth)
@@ -1689,7 +1668,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.nametagShowHealth = value)
-            .build()
+
       );
       nametag.add(
          eb.startBooleanToggle(Component.literal(Lang.s("显示距离", "Show distance")), cfg.nametagShowDistance)
@@ -1706,7 +1685,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.nametagShowDistance = value)
-            .build()
+
       );
       nametag.add(
          eb.startBooleanToggle(Component.literal(Lang.s("背景板", "Backdrop")), cfg.nametagBackground)
@@ -1720,10 +1699,10 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.nametagBackground = value)
-            .build()
+
       );
       nametag.add(
-         eb.startTextDescription(Component.literal(Lang.s("§7样式：白字 + 黑色阴影 + 半透明黑底", "§7Style: white text + black shadow + translucent backdrop"))).build()
+         eb.startTextDescription(Component.literal(Lang.s("§7样式：白字 + 黑色阴影 + 半透明黑底", "§7Style: white text + black shadow + translucent backdrop")))
       );
       addGroup(
          visual,
@@ -1732,12 +1711,12 @@ public class AddonConfigScreen {
          Lang.s("玩家 ID 高亮：白字带阴影，始终画在最上层，隔墙可见，按 J 键开关", "Player ID highlight: white text with shadow, always on top, visible through walls. J to toggle"),
          nametag
       );
-      List<AbstractConfigListEntry> radar = new ArrayList<>();
+      List<Entry<?>> radar = new ArrayList<>();
       radar.add(
          eb.startTextDescription(
                Component.literal(Lang.s("§e位置和大小：按 H 键直接用鼠标拖动（滑条只用于微调）", "§ePosition and size: press H and drag with the mouse (sliders are for fine-tuning)"))
             )
-            .build()
+
       );
       radar.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用玩家雷达", "Enable Player Radar")), cfg.playerRadar)
@@ -1751,7 +1730,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.playerRadar = value)
-            .build()
+
       );
       radar.add(
          eb.startIntSlider(Component.literal(Lang.s("搜索半径", "Search radius")), cfg.radarRadius, 8, 256)
@@ -1769,7 +1748,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + Lang.s(" 格", " blocks")))
             .setSaveConsumer(value -> cfg.radarRadius = value)
-            .build()
+
       );
       radar.add(
          eb.startIntSlider(Component.literal(Lang.s("最多行数", "Max rows")), cfg.radarMaxEntries, 1, 30)
@@ -1777,7 +1756,7 @@ public class AddonConfigScreen {
             .setTooltip(new Component[]{Component.literal(Lang.s("清单最多显示几行，超出的汇总成 +N more", "How many rows to list; the rest collapse into +N more"))})
             .setTextGetter(value -> Component.literal(value + Lang.s(" 行", " rows")))
             .setSaveConsumer(value -> cfg.radarMaxEntries = value)
-            .build()
+
       );
       radar.add(
          eb.startIntSlider(Component.literal(Lang.s("屏幕 X", "Screen X")), cfg.radarOffsetX, 0, 600)
@@ -1793,7 +1772,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + Lang.s(" 像素", " px")))
             .setSaveConsumer(value -> cfg.radarOffsetX = value)
-            .build()
+
       );
       radar.add(
          eb.startIntSlider(Component.literal(Lang.s("屏幕 Y", "Screen Y")), cfg.radarOffsetY, 0, 600)
@@ -1803,7 +1782,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + Lang.s(" 像素", " px")))
             .setSaveConsumer(value -> cfg.radarOffsetY = value)
-            .build()
+
       );
       radar.add(
          eb.startIntSlider(Component.literal(Lang.s("整体缩放", "Overall scale")), cfg.radarScalePercent, 50, 200)
@@ -1821,7 +1800,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + " %"))
             .setSaveConsumer(value -> cfg.radarScalePercent = value)
-            .build()
+
       );
       radar.add(
          eb.startBooleanToggle(Component.literal(Lang.s("背景板", "Backdrop")), cfg.radarBackground)
@@ -1834,14 +1813,14 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.radarBackground = value)
-            .build()
+
       );
       radar.add(
          eb.startBooleanToggle(Component.literal(Lang.s("隐藏 NPC", "Hide NPCs")), cfg.radarHideNpc)
             .setDefaultValue(true)
             .setTooltip(new Component[]{Component.literal(Lang.s("清单里不列 NPC（与 Player Nametag 用同一套判定）", "Do not list NPCs (same detection as Player Nametag)"))})
             .setSaveConsumer(value -> cfg.radarHideNpc = value)
-            .build()
+
       );
       radar.add(
          eb.startBooleanToggle(Component.literal(Lang.s("显示高度差", "Show height difference")), cfg.radarShowHeight)
@@ -1857,7 +1836,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.radarShowHeight = value)
-            .build()
+
       );
       addGroup(
          visual,
@@ -1866,13 +1845,13 @@ public class AddonConfigScreen {
          Lang.s("附近玩家清单：一行一个，名字/距离/高度差，按距离排序，按 R 键开关", "Nearby player list: one per row, name/distance/height, sorted by distance. R to toggle"),
          radar
       );
-      List<AbstractConfigListEntry> esp = new ArrayList<>();
+      List<Entry<?>> esp = new ArrayList<>();
       esp.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用箱子透视", "Enable Chest ESP")), cfg.chestEsp)
             .setDefaultValue(false)
             .setTooltip(new Component[]{Component.literal(Lang.s("把附近箱子用方框标出来。按 C 键也可快速切换", "Outlines nearby chests. Press C to toggle"))})
             .setSaveConsumer(value -> cfg.chestEsp = value)
-            .build()
+
       );
       esp.add(
          eb.startIntSlider(Component.literal(Lang.s("透视范围", "ESP range")), cfg.chestEspRadius, 8, 64)
@@ -1884,7 +1863,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + Lang.s(" 格", " blocks")))
             .setSaveConsumer(value -> cfg.chestEspRadius = value)
-            .build()
+
       );
       esp.add(
          eb.startBooleanToggle(Component.literal(Lang.s("穿墙显示", "Through walls")), cfg.chestEspThroughWall)
@@ -1895,7 +1874,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.chestEspThroughWall = value)
-            .build()
+
       );
       esp.add(
          eb.startBooleanToggle(Component.literal(Lang.s("填充方框", "Filled boxes")), cfg.chestEspFill)
@@ -1906,7 +1885,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.chestEspFill = value)
-            .build()
+
       );
       addGroup(
          visual,
@@ -1915,7 +1894,7 @@ public class AddonConfigScreen {
          Lang.s("箱子透视：方框高亮附近箱子，默认穿墙可见，按 C 键开关", "Chest ESP: outlines nearby chests, visible through walls by default. C to toggle"),
          esp
       );
-      List<AbstractConfigListEntry> corpse = new ArrayList<>();
+      List<Entry<?>> corpse = new ArrayList<>();
       corpse.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用尸体透视", "Enable Corpse ESP")), cfg.corpseEsp)
             .setDefaultValue(false)
@@ -1935,7 +1914,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.corpseEsp = value)
-            .build()
+
       );
       corpse.add(
          eb.startIntSlider(Component.literal(Lang.s("扫描半径", "Scan radius")), cfg.corpseRadius, 8, 64)
@@ -1956,7 +1935,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + Lang.s(" 格", " blocks")))
             .setSaveConsumer(value -> cfg.corpseRadius = value)
-            .build()
+
       );
       corpse.add(
          eb.startBooleanToggle(Component.literal(Lang.s("穿墙显示", "Through walls")), cfg.corpseEspThroughWall)
@@ -1972,7 +1951,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.corpseEspThroughWall = value)
-            .build()
+
       );
       corpse.add(
          eb.startBooleanToggle(Component.literal(Lang.s("填充方框", "Filled boxes")), cfg.corpseEspFill)
@@ -1981,7 +1960,7 @@ public class AddonConfigScreen {
                new Component[]{Component.literal(Lang.s("方框内加一层半透明填充，埋在两格厚的墙里更显眼", "Adds a translucent fill so corpses buried inside walls stand out"))}
             )
             .setSaveConsumer(value -> cfg.corpseEspFill = value)
-            .build()
+
       );
       corpse.add(
          eb.startBooleanToggle(Component.literal(Lang.s("显示距离", "Show distance")), cfg.corpseEspText)
@@ -1990,7 +1969,7 @@ public class AddonConfigScreen {
                new Component[]{Component.literal(Lang.s("在方框上方标出距离（米），方便判断哪具最近", "Shows the distance above the box so you can tell which one is closest"))}
             )
             .setSaveConsumer(value -> cfg.corpseEspText = value)
-            .build()
+
       );
       addGroup(
          visual,
@@ -2002,7 +1981,7 @@ public class AddonConfigScreen {
          ),
          corpse
       );
-      List<AbstractConfigListEntry> xray = new ArrayList<>();
+      List<Entry<?>> xray = new ArrayList<>();
       xray.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用 Xray 透视", "Enable Xray")), cfg.xray)
             .setDefaultValue(false)
@@ -2022,7 +2001,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.xray = value)
-            .build()
+
       );
       xray.add(
          eb.startIntSlider(Component.literal(Lang.s("显示方式", "Render style")), cfg.xrayMode, 0, 2)
@@ -2057,7 +2036,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.xrayMode = value)
-            .build()
+
       );
       xray.add(
          eb.startIntSlider(Component.literal(Lang.s("地形透明度（%）", "Terrain see-through (%)")), cfg.xrayOpacity, 0, 100)
@@ -2081,7 +2060,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.xrayOpacity = value)
-            .build()
+
       );
       xray.add(
          eb.startBooleanToggle(Component.literal(Lang.s("透视时全亮", "Full bright")), cfg.xrayFullBright)
@@ -2098,7 +2077,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.xrayFullBright = value)
-            .build()
+
       );
       xray.add(
          eb.startBooleanToggle(
@@ -2116,7 +2095,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.xrayShowSpecial = value)
-            .build()
+
       );
       xray.add(
          eb.startBooleanToggle(Component.literal(Lang.s("显示 Umber / Tungsten", "Show Umber / Tungsten")), cfg.xrayShowMetal)
@@ -2134,7 +2113,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.xrayShowMetal = value)
-            .build()
+
       );
       xray.add(
          eb.startBooleanToggle(Component.literal(Lang.s("不显示灰粘土 / 陶土底色", "Hide grey clay / terracotta fill")), cfg.xrayHideGrayClay)
@@ -2158,7 +2137,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.xrayHideGrayClay = value)
-            .build()
+
       );
       addGroup(
          visual,
@@ -2167,7 +2146,7 @@ public class AddonConfigScreen {
          Lang.s("非目标方块完全不渲染，矿石六面全露。按 X 键开关", "Non-target blocks are not rendered at all, so ores expose every face. X to toggle"),
          xray
       );
-      List<AbstractConfigListEntry> region = new ArrayList<>();
+      List<Entry<?>> region = new ArrayList<>();
       region.add(
          eb.startBooleanToggle(Component.literal(Lang.s("在 HUD 上显示当前区域", "Show current area on the HUD")), cfg.regionHud)
             .setDefaultValue(false)
@@ -2191,12 +2170,12 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.regionHud = value)
-            .build()
+
       );
       addGroup(
          visual, eb, Lang.s("区域探测", "Area detection"), Lang.s("只读展示当前区域，不参与任何功能判断", "Read-only display of the current area - never gates anything"), region
       );
-      List<AbstractConfigListEntry> notify = new ArrayList<>();
+      List<Entry<?>> notify = new ArrayList<>();
       notify.add(
          eb.startBooleanToggle(Component.literal(Lang.s("只显示已开启的功能", "Only show enabled features")), cfg.notifyHideOff)
             .setDefaultValue(true)
@@ -2216,7 +2195,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.notifyHideOff = value)
-            .build()
+
       );
       notify.add(
          eb.startIntSlider(Component.literal(Lang.s("整体缩放", "Scale")), cfg.notifyScalePercent, 50, 200)
@@ -2230,7 +2209,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + " %"))
             .setSaveConsumer(value -> cfg.notifyScalePercent = value)
-            .build()
+
       );
       notify.add(
          eb.startBooleanToggle(Component.literal(Lang.s("半透明黑底", "Background")), cfg.notifyBackground)
@@ -2246,7 +2225,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.notifyBackground = value)
-            .build()
+
       );
       notify.add(
          eb.startTextDescription(
@@ -2256,8 +2235,7 @@ public class AddonConfigScreen {
                   )
                )
             )
-            .setColor(8421504)
-            .build()
+
       );
       addGroup(
          visual,
@@ -2266,8 +2244,8 @@ public class AddonConfigScreen {
          Lang.s("常驻显示当前开着的功能（不消失）。按 H 键可拖动位置", "Always-on list of enabled features. Press H to drag its position"),
          notify
       );
-      ConfigCategory qol = builder.getOrCreateCategory(Component.literal(Lang.s("实用", "QoL")));
-      List<AbstractConfigListEntry> profit = new ArrayList<>();
+      Category qol = eb.category(Component.literal(Lang.s("实用", "QoL")));
+      List<Entry<?>> profit = new ArrayList<>();
       profit.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用零件统计", "Enable Profit Tracker")), cfg.profitTracker)
             .setDefaultValue(false)
@@ -2287,7 +2265,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.profitTracker = value)
-            .build()
+
       );
       profit.add(
          eb.startBooleanToggle(Component.literal(Lang.s("仅在水晶矿洞显示", "Only show in Crystal Hollows")), cfg.profitOnlyInCh)
@@ -2307,7 +2285,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.profitOnlyInCh = value)
-            .build()
+
       );
       profit.add(
          eb.startBooleanToggle(Component.literal(Lang.s("bazaar 实时价格", "Live bazaar prices")), cfg.profitPrices)
@@ -2331,7 +2309,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.profitPrices = value)
-            .build()
+
       );
       profit.add(
          eb.startIntSlider(Component.literal(Lang.s("价格刷新间隔（分钟）", "Price refresh (minutes)")), cfg.profitPriceMinutes, 1, 30)
@@ -2347,7 +2325,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.profitPriceMinutes = value)
-            .build()
+
       );
       profit.add(
          eb.startLongSlider(Component.literal(Lang.s("手填均价（coins，备用）", "Manual price (coins, fallback)")), cfg.profitPartValue, 0L, 50000000L)
@@ -2364,7 +2342,7 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> value <= 0L ? Component.literal(Lang.s("不显示", "hidden")) : Component.literal(String.format(Locale.ROOT, "%,d", value)))
             .setSaveConsumer(value -> cfg.profitPartValue = value)
-            .build()
+
       );
       addGroup(
          qol,
@@ -2373,7 +2351,7 @@ public class AddonConfigScreen {
          Lang.s("机器人 6 大零件的件数与速率，HUD 显示，计时器可暂停/重置", "Automaton part counts and rate on the HUD, with a pausable timer"),
          profit
       );
-      List<AbstractConfigListEntry> garden = new ArrayList<>();
+      List<Entry<?>> garden = new ArrayList<>();
       garden.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用花园地块面板", "Enable Garden plots panel")), cfg.gardenMenu)
             .setDefaultValue(false)
@@ -2392,7 +2370,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.gardenMenu = value)
-            .build()
+
       );
       garden.add(
          eb.startStrField(Component.literal(Lang.s("地块别名（名字=号）", "Plot aliases (name=number)")), cfg.gardenPlotNames)
@@ -2412,7 +2390,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.gardenPlotNames = value)
-            .build()
+
       );
       garden.add(
          eb.startBooleanToggle(Component.literal(Lang.s("只在花园里显示", "Only in the Garden")), cfg.gardenOnlyInGarden)
@@ -2429,7 +2407,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.gardenOnlyInGarden = value)
-            .build()
+
       );
       garden.add(
          eb.startBooleanToggle(Component.literal(Lang.s("标红有害虫的地块", "Highlight infested plots")), cfg.gardenPestHighlight)
@@ -2443,7 +2421,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.gardenPestHighlight = value)
-            .build()
+
       );
       garden.add(
          eb.startBooleanToggle(Component.literal(Lang.s("点完关掉界面", "Close after click")), cfg.gardenCloseOnClick)
@@ -2454,7 +2432,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.gardenCloseOnClick = value)
-            .build()
+
       );
       garden.add(
          eb.startIntSlider(Component.literal(Lang.s("水平位置微调", "Horizontal offset")), cfg.gardenOffsetX, -120, 120)
@@ -2471,25 +2449,25 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.gardenOffsetX = value)
-            .build()
+
       );
       garden.add(
          eb.startIntSlider(Component.literal(Lang.s("垂直位置微调", "Vertical offset")), cfg.gardenOffsetY, -120, 120)
             .setDefaultValue(0)
             .setTextGetter(value -> Component.literal((value > 0 ? "+" : "") + value + " px"))
             .setSaveConsumer(value -> cfg.gardenOffsetY = value)
-            .build()
+
       );
       addGroup(qol, eb, Lang.s("花园地块", "Garden plots"), Lang.s("背包右侧的地块传送面板（/plottp）", "Plot teleport panel beside the inventory (/plottp)"), garden);
-      ConfigCategory prank = builder.getOrCreateCategory(Component.literal(Lang.s("整蛊", "Prank")));
-      List<AbstractConfigListEntry> meow = new ArrayList<>();
+      Category prank = eb.category(Component.literal(Lang.s("整蛊", "Prank")));
+      List<Entry<?>> meow = new ArrayList<>();
       meow.add(
          eb.startBooleanToggle(Component.literal(Lang.s("启用随机猫叫", "Enable random meow")), cfg.meowEnabled)
             .setDefaultValue(false)
             .setTooltip(
                new Component[]{
                   Component.literal(
-                     Lang.s("开启后每隔几秒往聊天频道随机喊一声猫叫。按 O 键也可快速切换。", "Randomly says a cat noise into a chat channel every few seconds. Press O to toggle.")
+                     Lang.s("开启后每隔几秒往聊天频道随机喊一声猫叫。按 O 键也可快速切换。", "Randomly says a cat noise into a chat channel every few seconds. Press assigned key toggles it.")
                         + Lang.s(
                            "只发指令（/pc 或 /ac），不改动你的聊天输入框，也不影响任何游戏行为。",
                            "It only sends a command (/pc or /ac); it never touches your chat box and has no effect on gameplay."
@@ -2502,7 +2480,7 @@ public class AddonConfigScreen {
                cfg.meowEnabled = value;
                RandomMeow.resetTimer();
             })
-            .build()
+
       );
       meow.add(
          eb.startEnumSelector(Component.literal(Lang.s("喊话频道", "Channel")), ChatChannel.class, cfg.meowChannel)
@@ -2519,7 +2497,7 @@ public class AddonConfigScreen {
                }
             )
             .setSaveConsumer(value -> cfg.meowChannel = value)
-            .build()
+
       );
       meow.add(
          eb.startIntSlider(Component.literal(Lang.s("最短间隔", "Min interval")), cfg.meowMinSeconds, 1, 60)
@@ -2527,7 +2505,7 @@ public class AddonConfigScreen {
             .setTooltip(new Component[]{Component.literal(Lang.s("两次叫之间最少等多少秒。默认 5。", "Minimum seconds between two meows. Default 5."))})
             .setTextGetter(value -> Component.literal(value + Lang.s(" 秒", " s")))
             .setSaveConsumer(value -> cfg.meowMinSeconds = value)
-            .build()
+
       );
       meow.add(
          eb.startIntSlider(Component.literal(Lang.s("最长间隔", "Max interval")), cfg.meowMaxSeconds, 1, 120)
@@ -2544,136 +2522,43 @@ public class AddonConfigScreen {
             )
             .setTextGetter(value -> Component.literal(value + Lang.s(" 秒", " s")))
             .setSaveConsumer(value -> cfg.meowMaxSeconds = value)
-            .build()
+
       );
       addGroup(
          prank,
          eb,
          Lang.s("随机猫叫", "Random Meow"),
-         Lang.s("隔几秒在聊天频道喊一声猫叫（纯整蛊，按 O 键开关）", "Says a cat noise into a chat channel every few seconds (pure prank; O to toggle)"),
+         Lang.s("隔几秒在聊天频道喊一声猫叫（纯整蛊，使用绑定的按键开关）", "Says a cat noise into a chat channel every few seconds (pure prank; assigned key toggles it)"),
          meow
       );
-      List<AbstractConfigListEntry> meowAdv = new ArrayList<>();
-      meowAdv.add(eb.startTextDescription(Component.literal(Lang.s("—— 消息池 ——", "—— Message pool ——"))).setColor(8421504).build());
-      meowAdv.add(
-         eb.startStrList(Component.literal(Lang.s("消息池", "Message pool")), cfg.meowPool)
-            .setDefaultValue(AddonConfig.defaultMeowPool())
-            .setExpanded(true)
-            .setDeleteButtonEnabled(true)
-            .setInsertInFront(false)
-            .setAddButtonTooltip(Component.literal(Lang.s("新建一条", "Add a message")))
-            .setRemoveButtonTooltip(Component.literal(Lang.s("删除这一条", "Delete this message")))
-            .setTooltip(
-               new Component[]{
-                  Component.literal(
-                     Lang.s(
-                           "每行一条，每次随机抽一条发出去。连续两次不会重复（池里只剩一条时才允许）。",
-                           "One message per line; one is picked at random each time. The same one will not repeat twice in a row unless it is the only entry left."
-                        )
-                        + Lang.s(
-                           "点 + 新建，点 − 删除，点文字直接改。内容里可以有空格、标点、中文，都不影响。",
-                           "Click + to add, - to delete, or click the text to edit it. Spaces, punctuation and Chinese are all fine."
-                        )
-                        + Lang.s("清空 = 停止喊话（不会发一条空的 /pc）", "Clearing it stops the feature (it never sends an empty /pc)")
-                  )
-               }
-            )
-            .setSaveConsumer(value -> cfg.meowPool = new ArrayList<>(value))
-            .build()
-      );
-      meowAdv.add(
-         eb.startTextDescription(
-               Component.literal(
-                  Lang.s("§8列表太长不好改？按 I 键打开全屏编辑器（一行一条，删除更顺手）", "§8Long list? Press I for the full-screen editor - one line each, easier to delete")
-               )
-            )
-            .setColor(8421504)
-            .build()
-      );
-      meowAdv.add(
-         eb.startTextDescription(Component.literal(Lang.s("§8实际发出去的内容形如：§7/pc meow", "§8What actually goes out looks like: §7/pc meow")))
-            .setColor(8421504)
-            .build()
-      );
-      addGroup(
-         prank,
-         eb,
-         Lang.s("随机猫叫 · 高级", "Random Meow · Advanced"),
-         Lang.s("消息池：想发什么就新建一条（也可按 I 键全屏编辑）", "Message pool: add whatever you want to say (or press I for the full-screen editor)"),
-         meowAdv
-      );
-      builder.setSavingRunnable(holder::save);
-      return builder.build();
+      var pool = eb.action(Lang.t("编辑消息池", "Edit message pool"),() -> {
+         var client = Minecraft.getInstance();
+         ClientUiAccess.setScreen(client,new MeowPoolScreen(ClientUiAccess.screen(client)));
+      });
+      prank.addEntry(pool);
+      return eb.categories();
    }
 
-   private static void addKeybind(List<AbstractConfigListEntry> entries, ConfigEntryBuilder eb, KeyMapping keyMapping) {
+   private static void addKeybind(List<Entry<?>> entries, AddonSettings settings, KeyMapping keyMapping) {
       if (keyMapping != null) {
-         entries.add(eb.fillKeybindingField(Component.translatable(keyMapping.getName()), keyMapping).build());
+         entries.add(settings.fillKeybindingField(Component.translatable(keyMapping.getName()),keyMapping));
       }
    }
 
-   private static AbstractConfigListEntry radiusSlider(ConfigEntryBuilder eb, String label, int current, String tooltip, IntConsumer saver) {
+   private static Entry<Integer> radiusSlider(AddonSettings eb, String label, int current, String tooltip, IntConsumer saver) {
       return eb.startIntSlider(Component.literal(label), current, 1, 5)
          .setDefaultValue(4)
          .setTooltip(new Component[]{Component.literal(tooltip)})
          .setTextGetter(value -> Component.literal(value + Lang.s(" 格", " blocks")))
-         .setSaveConsumer(saver::accept)
-         .build();
+         .setSaveConsumer(saver::accept);
    }
 
-   private static void addGroup(ConfigCategory category, ConfigEntryBuilder eb, String title, String tooltip, List<AbstractConfigListEntry> entries) {
-      addGroup(category, eb, title, tooltip, entries, false);
+   private static void addGroup(Category category, AddonSettings eb, String title, String tooltip, List<Entry<?>> entries) {
+      addGroup(category,eb,title,tooltip,entries,false);
    }
 
-   private static void addGroup(
-      ConfigCategory category, ConfigEntryBuilder eb, String title, String tooltip, List<AbstractConfigListEntry> entries, boolean expanded
-   ) {
-      boolean anyTooltip = false;
-
-      for (AbstractConfigListEntry e : entries) {
-         if (e instanceof TooltipListEntry<?> te && shiftOnly(te)) {
-            anyTooltip = true;
-         }
-      }
-
-      if (anyTooltip) {
-         entries.add(0, eb.startTextDescription(Component.literal(Lang.s("§8按住 Shift 查看各项说明", "§8Hold Shift for descriptions"))).build());
-      }
-
-      AbstractConfigListEntry<?> sub = eb.startSubCategory(Component.literal(title), entries)
-         .setExpanded(expanded)
-         .setTooltip(new Component[]{Component.literal(tooltip)})
-         .build();
-      if (sub instanceof TooltipListEntry<?> te) {
-         shiftOnly(te);
-      }
-
-      category.addEntry(sub);
-   }
-
-   private static boolean shiftOnly(TooltipListEntry<?> entry) {
-      Supplier<Optional<Component[]>> orig = entry.getTooltipSupplier();
-      if (orig == null) {
-         return false;
-      }
-
-      Optional<Component[]> probe;
-      try {
-         probe = orig.get();
-      } catch (RuntimeException ex) {
-         return false;
-      }
-
-      if (probe != null && !probe.isEmpty()) {
-         entry.setTooltipSupplier(() -> shiftDown() ? orig.get() : Optional.empty());
-         return true;
-      } else {
-         return false;
-      }
-   }
-
-   private static boolean shiftDown() {
-      Minecraft mc = Minecraft.getInstance();
-      return mc.getWindow() == null ? false : InputConstants.isKeyDown(mc.getWindow(), 340) || InputConstants.isKeyDown(mc.getWindow(), 344);
+   private static void addGroup(Category category, AddonSettings eb, String title, String tooltip, List<Entry<?>> entries, boolean expanded) {
+      category.addEntry(eb.startSubCategory(Component.literal(title),entries)
+         .setExpanded(expanded).setTooltip(Component.literal(tooltip)));
    }
 }

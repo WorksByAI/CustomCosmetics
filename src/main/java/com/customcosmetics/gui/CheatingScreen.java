@@ -198,8 +198,9 @@ public final class CheatingScreen extends ThemedScreen {
                 for (var addon : addons) {
                     addRenderableWidget(new PinkUi.Action(x,y,w,23,addon.name(),false,
                         () -> {
-                            Screen settings = addon.settings(this);
-                            ClientUiAccess.setScreen(minecraft, settings == null ? new AddonsScreen(this, addons, addon) : settings);
+                            var categories = addon.categories();
+                            ClientUiAccess.setScreen(minecraft, categories.isEmpty() ? new AddonsScreen(this, addons, addon)
+                                : new AddonSettingsScreen(this,addon.name(),categories,addon::saveSettings));
                         }).leftAligned());
                     y += 27;
                 }

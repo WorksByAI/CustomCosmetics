@@ -29,4 +29,9 @@ public final class CheatingAddons {
     }
 
     public static List<CheatingAddon> loaded() { return addons; }
+
+    public static net.minecraft.client.gui.screens.Screen settings(net.minecraft.client.gui.screens.Screen parent, String id) {
+        return addons.stream().filter(addon -> addon.name().equals(id)).findFirst()
+            .map(addon -> com.customcosmetics.gui.AddonSettingsScreen.open(parent,addon)).orElse(parent);
+    }
 }

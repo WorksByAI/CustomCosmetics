@@ -278,7 +278,7 @@ public class HudLayoutScreen extends Screen {
       cfg.notifyOffsetY = this.ny;
       cfg.structNavOffsetX = this.vx;
       cfg.structNavOffsetY = this.vy;
-      AddonConfigScreen.save();
+      AddonConfig.save();
    }
 
    public void onClose() {

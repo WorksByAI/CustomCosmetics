@@ -41,7 +41,7 @@ if (edition == 'legit') {
             if (path.startsWith('com/customcosmetics/features/gameplay/')) {
                 return !(path.tokenize('/').last().split(/[.$]/)[0] in sharedGameplay)
             }
-            return ['gui/CheatingScreen', 'gui/GameplayHudTargets', 'gui/CheatingConfigScreen', 'mixin/GameplayMixin',
+            return ['gui/CheatingScreen', 'gui/AddonSettingsScreen', 'gui/GameplayHudTargets', 'gui/CheatingConfigScreen', 'mixin/GameplayMixin',
                 'mixin/SecretChestMixin', 'mixin/RenderOptimiserMixin'].any { name ->
                 String base = 'com/customcosmetics/' + name
                 path == base + '.class' || path.startsWith(base + '$')
@@ -51,33 +51,21 @@ if (edition == 'legit') {
     return
 }
 
+def addonHostJar = providers.gradleProperty('addon_host_jar')
 def miningAddon = sourceSets.create('miningAddon') {
-    compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
-}
-repositories {
-    maven {
-        url = 'https://maven.shedaniel.me/'
-        content { includeGroupByRegex 'me[.]shedaniel([.].*)?' }
-    }
-}
-dependencies {
-    miningAddonCompileOnly 'me.shedaniel.cloth:cloth-config-fabric:26.2.155'
+    if (addonHostJar.isPresent()) compileClasspath += files(addonHostJar.get())
+    else compileClasspath += sourceSets.main.output
+    compileClasspath += sourceSets.main.compileClasspath
 }
 tasks.named('processMiningAddonResources', ProcessResources) {
     inputs.property('version', project.version)
     filesMatching('fabric.mod.json') { expand version: project.version }
 }
-def miningAddonJar = tasks.register('miningAddonJar', Jar) {
+tasks.register('miningAddonJar', Jar) {
     archiveFileName = "CustomSkyBlock-${project.version}-gameplay-addon.jar"
     from(miningAddon.output)
     from('LICENSE', 'NOTICE')
 }
-tasks.named('test', Test) {
-    dependsOn miningAddonJar
-    inputs.file(miningAddonJar.flatMap { it.archiveFile })
-    systemProperty 'customcosmetics.miningAddonJar', miningAddonJar.get().archiveFile.get().asFile.absolutePath
-}
-dependencies { testRuntimeOnly miningAddon.output }
 
 tasks.named('processResources', ProcessResources) { inputs.property('client_edition', edition) }
 

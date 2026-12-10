@@ -7,12 +7,10 @@ import com.customcosmetics.features.gameplay.CheatingAddon;
 import com.customcosmetics.features.map.DungeonSidebarReader;
 import com.customcosmetics.features.map.Freecam;
 import com.customcosmetics.features.waypoint.Waypoints;
-import com.customcosmetics.utils.MessageUtils;
 import com.customskyblock.addons.mining.gameplay.AddonConfig;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -28,22 +26,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Properties;
 import java.util.Set;
 
 public final class NearbyMining implements CheatingAddon {
     private static final Set<String> MINING_ISLANDS = Set.of("mining_1","mining_2","mining_3","crystal_hollows","mineshaft","glacite_mineshaft");
-    private static final Path SETTINGS = FabricLoader.getInstance().getConfigDir().resolve("customcosmetics/addons/nearby-mining.properties");
     private static final int MAX_TARGET_TICKS = 160;
     private static final Direction[] FACES = Direction.values();
     private final Map<BlockPos,Integer> skipped = new HashMap<>();
@@ -59,16 +50,9 @@ public final class NearbyMining implements CheatingAddon {
     @Override public String name() { return "Nearby Mining"; }
 
     @Override public void init() {
-        try {
-            if (Files.isRegularFile(SETTINGS)) {
-                var values = new Properties();
-                try (var input = Files.newInputStream(SETTINGS)) { values.load(input); }
-                ores = !values.getProperty("ores","true").equals("false");
-                gems = !values.getProperty("gemstones","true").equals("false");
-            }
-        } catch (IOException | IllegalArgumentException failure) {
-            LoggerFactory.getLogger("CustomSkyBlock/NearbyMining").warn("Could not load addon settings",failure);
-        }
+        AddonConfig.load();
+        ores = AddonConfig.INSTANCE.nearbyMiningOres;
+        gems = AddonConfig.INSTANCE.nearbyMiningGemstones;
         var key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.csb_nearby_mining.toggle",
             InputConstants.UNKNOWN.getValue(),KeyMapping.Category.MISC));
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
@@ -91,20 +75,9 @@ public final class NearbyMining implements CheatingAddon {
     }
 
     private void save() {
-        try {
-            Files.createDirectories(SETTINGS.getParent());
-            var temp = Files.createTempFile(SETTINGS.getParent(),"nearby-mining-",".tmp");
-            try {
-                Files.writeString(temp,"ores=" + ores + "\ngemstones=" + gems + "\n");
-                try { Files.move(temp,SETTINGS,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING); }
-                catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
-                    Files.move(temp,SETTINGS,StandardCopyOption.REPLACE_EXISTING);
-                }
-            } finally { Files.deleteIfExists(temp); }
-        } catch (IOException failure) {
-            LoggerFactory.getLogger("CustomSkyBlock/NearbyMining").warn("Could not save addon settings",failure);
-            MessageUtils.sendMessage("Could not save Nearby Mining settings.");
-        }
+        AddonConfig.INSTANCE.nearbyMiningOres = ores;
+        AddonConfig.INSTANCE.nearbyMiningGemstones = gems;
+        AddonConfig.save();
     }
 
     private void tick(Minecraft client) {

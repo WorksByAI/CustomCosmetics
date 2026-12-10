@@ -3,7 +3,6 @@ package com.customcosmetics.features.gameplay;
 
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.client.gui.screens.Screen;
 
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -14,7 +13,8 @@ public interface CheatingAddon {
     String name();
     void init();
     default List<Option> options() { return List.of(); }
-    default Screen settings(Screen parent) { return null; }
+    default List<AddonSettings.Category> categories() { return List.of(); }
+    default void saveSettings() {}
     default LiteralArgumentBuilder<FabricClientCommandSource> command() { return null; }
 
     record Option(String label, BooleanSupplier enabled, Consumer<Boolean> setEnabled) {}

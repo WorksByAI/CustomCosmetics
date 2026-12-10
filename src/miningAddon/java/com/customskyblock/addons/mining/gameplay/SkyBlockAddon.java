@@ -6,9 +6,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.customcosmetics.features.gameplay.AddonSettings;
 import com.customcosmetics.features.gameplay.CheatingAddon;
+import java.util.List;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.client.gui.screens.Screen;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.EndTick;
@@ -93,10 +94,11 @@ public class SkyBlockAddon implements CheatingAddon {
    }
 
    @Override public String name() { return "Gameplay Addon"; }
-   @Override public Screen settings(Screen parent) { return AddonConfigScreen.create(parent); }
+   @Override public List<AddonSettings.Category> categories() { return AddonConfigScreen.categories(); }
+   @Override public void saveSettings() { AddonConfig.save(); }
 
    @Override public void init() {
-      AddonConfigScreen.register();
+      AddonConfig.load();
       ChestEsp.register();
       CorpseEsp.register();
       PowderNuker.register();

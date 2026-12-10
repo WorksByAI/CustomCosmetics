@@ -3,15 +3,70 @@ package com.customskyblock.addons.mining.gameplay;
 
 import java.util.ArrayList;
 import java.util.List;
-import me.shedaniel.autoconfig.ConfigData;
-import me.shedaniel.autoconfig.annotation.Config;
-import me.shedaniel.autoconfig.annotation.ConfigEntry.BoundedDiscrete;
+import java.util.Properties;
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+import org.slf4j.LoggerFactory;
 
-@Config(name = "customcosmetics/addons/gameplay")
-public class AddonConfig implements ConfigData {
+public class AddonConfig {
+   private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("customcosmetics/addon.json");
+   private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+   private static boolean loaded;
    public static AddonConfig INSTANCE = new AddonConfig();
+   public boolean nearbyMiningOres = true;
+   public boolean nearbyMiningGemstones = true;
+
+   public static void load() {
+      if (loaded) return;
+      loaded = true;
+      try {
+         Path oldFolder = FILE.getParent().resolve("addons");
+         Path oldFile = oldFolder.resolve("gameplay.json");
+         Path input = Files.isRegularFile(FILE) ? FILE : oldFile;
+         if (Files.isRegularFile(input)) {
+            try (var reader = Files.newBufferedReader(input)) {
+               var config = GSON.fromJson(reader,AddonConfig.class);
+               if (config != null) INSTANCE = config;
+            }
+         }
+         Path oldMining = oldFolder.resolve("nearby-mining.properties");
+         if (!input.equals(FILE) && Files.isRegularFile(oldMining)) {
+            var values = new Properties();
+            try (var stream = Files.newInputStream(oldMining)) { values.load(stream); }
+            INSTANCE.nearbyMiningOres = Boolean.parseBoolean(values.getProperty("ores","true"));
+            INSTANCE.nearbyMiningGemstones = Boolean.parseBoolean(values.getProperty("gemstones","true"));
+         }
+         INSTANCE.applyMigrations();
+         if (!Files.exists(FILE)) save();
+      } catch (IOException | RuntimeException error) {
+         INSTANCE = new AddonConfig();
+         LoggerFactory.getLogger("CustomSkyBlock/Addon").warn("Could not load addon settings",error);
+      }
+   }
+
+   public static void save() {
+      try {
+         Files.createDirectories(FILE.getParent());
+         Path temporary = Files.createTempFile(FILE.getParent(),"addon-",".tmp");
+         try {
+            try (var writer = Files.newBufferedWriter(temporary)) { GSON.toJson(INSTANCE,writer); }
+            try { Files.move(temporary,FILE,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING); }
+            catch (AtomicMoveNotSupportedException ignored) { Files.move(temporary,FILE,StandardCopyOption.REPLACE_EXISTING); }
+         } finally {
+            Files.deleteIfExists(temporary);
+         }
+      } catch (IOException | RuntimeException error) {
+         LoggerFactory.getLogger("CustomSkyBlock/Addon").warn("Could not save addon settings",error);
+      }
+   }
+
    public boolean enableFeature = true;
-   @BoundedDiscrete(min = 1L, max = 10L)
    public int delayTicks = 4;
    public boolean powderNuker = false;
    public boolean powderAutoWalk = false;
@@ -23,17 +78,12 @@ public class AddonConfig implements ConfigData {
    public int chestMaxAngle = 360;
    public PowderWalkRegion powderWalkRegion = PowderWalkRegion.ANY;
    public boolean powderOpenChest = true;
-   @BoundedDiscrete(min = 1L, max = 6L)
    public int nukerRadius = 6;
-   @BoundedDiscrete(min = 1L, max = 5L)
    public int nukesPerTick = 1;
-   @BoundedDiscrete(min = 1L, max = 20L)
    public int holdTargetTicks = 1;
    public boolean nukeStats = true;
    public boolean nukeTargetOutline = true;
-   @BoundedDiscrete(min = 0L, max = 50L)
    public int skipChancePercent = 0;
-   @BoundedDiscrete(min = 0L, max = 5000L)
    public int sameBlockCooldownMs = 0;
    public boolean randomTarget = true;
    public boolean playerFacingFace = true;
@@ -45,58 +95,41 @@ public class AddonConfig implements ConfigData {
    public boolean chestRequireMining = true;
    public int chestMinDelay = 0;
    public int chestMaxDelay = 0;
-   @BoundedDiscrete(min = 1L, max = 6L)
    public int chestRadius = 6;
    public boolean chestRequireNoScreen = true;
    public boolean chestAutoClose = true;
-   @BoundedDiscrete(min = 0L, max = 10L)
    public int chestCloseDelay = 0;
    public boolean chestEsp = false;
-   @BoundedDiscrete(min = 8L, max = 64L)
    public int chestEspRadius = 32;
    public boolean chestEspThroughWall = true;
    public boolean chestEspFill = false;
    public boolean corpseEsp = false;
-   @BoundedDiscrete(min = 8L, max = 64L)
    public int corpseRadius = 48;
    public boolean corpseEspThroughWall = true;
    public boolean corpseEspFill = true;
    public boolean corpseEspText = true;
    public boolean playerNametag = false;
-   @BoundedDiscrete(min = 16L, max = 256L)
    public int nametagRadius = 119;
-   @BoundedDiscrete(min = 50L, max = 600L)
    public int nametagScalePercent = 153;
    public boolean nametagHideNpc = true;
    public boolean nametagShowHealth = false;
    public boolean nametagShowDistance = true;
    public boolean nametagBackground = true;
    public boolean playerRadar = false;
-   @BoundedDiscrete(min = 8L, max = 256L)
    public int radarRadius = 50;
-   @BoundedDiscrete(min = 1L, max = 30L)
    public int radarMaxEntries = 10;
-   @BoundedDiscrete(min = 0L, max = 600L)
    public int radarOffsetX = 238;
-   @BoundedDiscrete(min = 0L, max = 600L)
    public int radarOffsetY = 199;
-   @BoundedDiscrete(min = 50L, max = 200L)
    public int radarScalePercent = 88;
    public boolean radarBackground = true;
    public boolean radarHideNpc = true;
    public boolean radarShowHeight = true;
-   @BoundedDiscrete(min = 0L, max = 1200L)
    public int statsOffsetX = 8;
-   @BoundedDiscrete(min = 0L, max = 800L)
    public int statsOffsetY = 60;
-   @BoundedDiscrete(min = 50L, max = 200L)
    public int statsScalePercent = 100;
    public boolean statsBackground = true;
-   @BoundedDiscrete(min = 0L, max = 1200L)
    public int notifyOffsetX = 8;
-   @BoundedDiscrete(min = 0L, max = 800L)
    public int notifyOffsetY = 8;
-   @BoundedDiscrete(min = 50L, max = 200L)
    public int notifyScalePercent = 100;
    public boolean notifyBackground = true;
    public boolean notifyHideOff = true;
@@ -106,19 +139,14 @@ public class AddonConfig implements ConfigData {
    public boolean nukeGravel = true;
    public boolean nukeMycelium = true;
    public boolean softNukerAllowMidAir = true;
-   @BoundedDiscrete(min = 0L, max = 2000L)
    public int softNukerCooldownMs = 0;
    public boolean dwarvenMiner = false;
-   @BoundedDiscrete(min = 1L, max = 5L)
    public int dwarvenMinerRadius = 4;
    public boolean gemMiner = false;
-   @BoundedDiscrete(min = 1L, max = 5L)
    public int gemMinerRadius = 4;
    public boolean oreMiner = false;
-   @BoundedDiscrete(min = 1L, max = 5L)
    public int oreMinerRadius = 4;
    public boolean metalMiner = false;
-   @BoundedDiscrete(min = 1L, max = 5L)
    public int metalMinerRadius = 4;
    public boolean metalUmber = true;
    public boolean metalTungsten = true;
@@ -134,34 +162,25 @@ public class AddonConfig implements ConfigData {
    @Deprecated
    public boolean crystalGlaciteTunnels = false;
    @Deprecated
-   @BoundedDiscrete(min = 1L, max = 5L)
    public int crystalRadius = 4;
    public AddonConfig.PureOre crystalPureOre = AddonConfig.PureOre.ALL;
    public boolean crystalTurnPureOres = true;
    public boolean crystalTurnObsidian = true;
    public boolean crystalRequireTool = true;
-   @BoundedDiscrete(min = 100L, max = 60000L)
    public int crystalMiningSpeed = 8000;
-   @BoundedDiscrete(min = 0L, max = 10L)
    public int crystalTickMargin = 1;
-   @BoundedDiscrete(min = 0L, max = 4L)
    public int crystalSoftCapMargin = 1;
    public boolean crystalNeighborFirst = true;
-   @BoundedDiscrete(min = 0L, max = 15L)
    public int crystalLeadTicks = 3;
    public boolean crystalAutoTune = true;
-   @BoundedDiscrete(min = 5L, max = 90L)
    public int crystalTurnSpeed = 25;
    public boolean crystalViewSmooth = true;
-   @BoundedDiscrete(min = 0L, max = 90L)
    public int crystalAimTolerance = 20;
    public boolean crystalStayInCluster = true;
    public boolean crystalStickyType = true;
    public boolean crystalStats = true;
    public boolean xray = false;
-   @BoundedDiscrete(min = 0L, max = 100L)
    public int xrayOpacity = 65;
-   @BoundedDiscrete(min = 0L, max = 2L)
    public int xrayMode = 1;
    public boolean xrayFullBright = true;
    public boolean xrayShowSpecial = true;
@@ -173,46 +192,31 @@ public class AddonConfig implements ConfigData {
    public boolean structNav = true;
    public boolean structNavUnfound = true;
    public boolean structNavAnywhere = false;
-   @BoundedDiscrete(min = 50L, max = 200L)
    public int structNavScalePercent = 100;
    public int structNavOffsetX = -6;
    public int structNavOffsetY = 6;
-   @BoundedDiscrete(min = 4L, max = 20L)
    public int structScanRangeChunks = 12;
-   @BoundedDiscrete(min = 1L, max = 16L)
    public int structChunksPerTick = 6;
-   @BoundedDiscrete(min = 100L, max = 400L)
    public int structMarkScalePercent = 200;
    public boolean structFairy = true;
-   @BoundedDiscrete(min = 4L, max = 64L)
    public int structFairyMinBlocks = 12;
    public boolean structGoblinKing = true;
    public boolean autoReel = false;
-   @BoundedDiscrete(min = 5L, max = 30L)
    public int reelScanRadius = 15;
    public int reelMinDelay = 1;
    public int reelMaxDelay = 5;
-   @BoundedDiscrete(min = 10L, max = 60L)
    public int reelCooldown = 20;
    public boolean autoFish = false;
-   @BoundedDiscrete(min = 0L, max = 40L)
    public int autoFishDelayMin = 2;
-   @BoundedDiscrete(min = 1L, max = 60L)
    public int autoFishDelayMax = 7;
    public boolean autoClicker = false;
-   @BoundedDiscrete(min = 1L, max = 20L)
    public int clickMinCps = 11;
-   @BoundedDiscrete(min = 1L, max = 20L)
    public int clickMaxCps = 13;
    public boolean autoRightClicker = false;
-   @BoundedDiscrete(min = 1L, max = 20L)
    public int rightClickMinCps = 12;
-   @BoundedDiscrete(min = 1L, max = 20L)
    public int rightClickMaxCps = 14;
    public boolean meowEnabled = false;
-   @BoundedDiscrete(min = 1L, max = 120L)
    public int meowMinSeconds = 5;
-   @BoundedDiscrete(min = 1L, max = 300L)
    public int meowMaxSeconds = 15;
    public ChatChannel meowChannel = ChatChannel.PARTY;
    public List<String> meowPool = defaultMeowPool();
@@ -221,7 +225,6 @@ public class AddonConfig implements ConfigData {
    public boolean profitOnlyInCh = true;
    public long profitPartValue = 0L;
    public boolean profitPrices = true;
-   @BoundedDiscrete(min = 1L, max = 30L)
    public int profitPriceMinutes = 5;
    public boolean gardenMenu = false;
    public String gardenPlotNames = "";
