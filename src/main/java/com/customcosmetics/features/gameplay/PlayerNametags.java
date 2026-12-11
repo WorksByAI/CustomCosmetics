@@ -17,6 +17,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Files;
@@ -79,18 +82,18 @@ public final class PlayerNametags {
             if (ConfigManager.playerNametagHideNpc && connection != null
                 && (connection.getPlayerInfo(candidate.getUUID()) == null
                     || !client.hasSingleplayerServer() && candidate.getUUID().version() != 4)) continue;
-            if (!PartyDisplayRange.nametagVisible(ConfigManager.playerNametagHideDistance, distanceSq)) {
-                // Suppress the original label too, even when no replacement is submitted.
-                ids.add(candidate.getId());
-                if (!ConfigManager.playerNametagTracer) continue;
-            }
+            if (!ConfigManager.playerNametagTracer
+                && !PartyDisplayRange.nametagVisible(ConfigManager.playerNametagHideDistance, distanceSq)) continue;
             nearby.add(candidate);
         }
         if (nearby.size()>MAX_PLAYERS) {
             nearby.sort(Comparator.comparingDouble(candidate -> candidate.distanceToSqr(player)));
             nearby.subList(MAX_PLAYERS,nearby.size()).clear();
         }
-        for (var candidate : nearby) ids.add(candidate.getId());
+        for (var candidate : nearby) {
+            if (PartyDisplayRange.nametagVisible(ConfigManager.playerNametagHideDistance, candidate.distanceToSqr(player)))
+                ids.add(candidate.getId());
+        }
     }
 
     public static boolean replaces(ClientLevel world, int entityId) {
@@ -103,6 +106,8 @@ public final class PlayerNametags {
         if (nearby.isEmpty() || client.level != level || client.player == null
             || !GameplayModule.PLAYER_NAMETAG.enabled()) return;
         var camera = context.levelState().cameraRenderState;
+        var viewRotation = camera.viewRotationMatrix;
+        var billboard = new Matrix4f(viewRotation).invert();
         var font = client.font;
         var queue = context.submitNodeCollector();
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -131,20 +136,26 @@ public final class PlayerNametags {
             var text = replaced instanceof Component component ? component : label;
             var relative = cameraRelative.add(0,player.getBbHeight()+.75,0);
             double length = relative.length();
-            double renderDistance = Math.min(length, limit);
             if (length > limit) relative = relative.scale(limit/length);
-            float scale = nameScale(distance, renderDistance, ConfigManager.playerNametagCustomSize,
+            double depth = viewDepth(viewRotation, relative);
+            if (depth <= .01) continue;
+            float scale = nameScale(distance, depth, ConfigManager.playerNametagCustomSize,
                 ConfigManager.playerNametagScale);
             var pose = new PoseStack();
             pose.translate(relative.x,relative.y,relative.z);
-            pose.mulPose(new org.joml.Matrix4f().rotation(camera.orientation));
+            pose.mulPose(billboard);
             pose.scale(scale,-scale,scale);
-            boolean shadow = ConfigManager.playerNametagTextShadow;
+            boolean shadow = ConfigManager.playerNametagShadow;
             var visualText = text.getVisualOrderText();
             if (!shadow) visualText = NickRenderUtils.withoutShadow(visualText);
             queue.submitText(pose,-font.width(text)/2f,0,visualText,shadow,
                 Font.DisplayMode.SEE_THROUGH,0xF000F0,0xFFFFFFFF,background,0);
         }
+    }
+
+    static double viewDepth(Matrix4fc viewRotation, Vec3 relative) {
+        // Perspective divides by view-space depth, so the glyph and its shadow must use the same depth compensation.
+        return -(viewRotation.m02() * relative.x + viewRotation.m12() * relative.y + viewRotation.m22() * relative.z);
     }
 
     static float nameScale(double distance, double renderDistance, boolean custom, int percent) {

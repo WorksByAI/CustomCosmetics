@@ -59,6 +59,8 @@ final class AddonConfigScreen {
          .setDefaultValue(false).setSaveConsumer(value -> cfg.powderAutoDefend = value));
       powder.add(eb.startBooleanToggle(Component.literal("Ungrab Mouse"), cfg.powderUngrabMouse)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.powderUngrabMouse = value));
+      powder.add(eb.startBooleanToggle(Component.literal("Pause while a screen is open"), cfg.chestRequireNoScreen)
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.chestRequireNoScreen = value));
 
       powder.add(eb.startBooleanToggle(Component.literal("Mining tool required"), cfg.nukeRequireTool)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeRequireTool = value));
@@ -80,8 +82,6 @@ final class AddonConfigScreen {
       powder.add(eb.startBooleanToggle(Component.literal("Open chests only while mining or walking"), cfg.chestRequireMining)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.chestRequireMining = value));
       powder.add(miningDistance(eb, "Chest Reach", cfg.chestRadius, 6, value -> cfg.chestRadius = value));
-      powder.add(eb.startBooleanToggle(Component.literal("Pause while a screen is open"), cfg.chestRequireNoScreen)
-         .setDefaultValue(true).setSaveConsumer(value -> cfg.chestRequireNoScreen = value));
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.GEMSTONE_POWDER_MACRO), powder));
       List<Entry<?>> soft = new ArrayList<>();
       soft.add(keybind(eb, SkyBlockAddon.toggleSoftNukerKey));

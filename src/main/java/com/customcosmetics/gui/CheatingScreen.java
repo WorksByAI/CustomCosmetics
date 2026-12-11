@@ -535,7 +535,7 @@ public final class CheatingScreen extends ThemedScreen.English {
                 option("Nametag Background", () -> ConfigManager.playerNametagBackground, v -> ConfigManager.playerNametagBackground = v);
                 color("Nametag Background Color", ConfigManager.playerNametagBackgroundColor, v -> ConfigManager.playerNametagBackgroundColor = v);
                 slider("Nametag Background Opacity (%)", ConfigManager.playerNametagBackgroundOpacity, 0, 100, 1, v -> ConfigManager.playerNametagBackgroundOpacity = (int)v);
-                option("Text Shadow", () -> ConfigManager.playerNametagTextShadow, v -> ConfigManager.playerNametagTextShadow = v);
+                option("Text Shadow", () -> ConfigManager.playerNametagShadow, v -> ConfigManager.playerNametagShadow = v);
             }
             case CORPSE_ESP -> {
                 option("Show Outline", () -> ConfigManager.corpseOutline, v -> ConfigManager.corpseOutline = v);
@@ -625,7 +625,7 @@ public final class CheatingScreen extends ThemedScreen.English {
                 case TRAJECTORIES -> ConfigManager.resetSettings("trajectory*");
                 case PLAYER_NAMETAG -> ConfigManager.resetSettings("playerNametagRange", "playerNametagScale", "playerNametagCustomSize",
                     "playerNametagHideNpc", "playerNametagHideDistance", "playerNametagDistance", "playerNametagBackground*", "playerNametagTracer*",
-                    "playerNametagTextShadow", "playerNametagVanillaStyle");
+                    "playerNametagShadow", "playerNametagVanillaStyle");
                 case CORPSE_ESP -> ConfigManager.resetSettings("corpse*", "lapisCorpse*", "tungstenCorpse*", "umberCorpse*", "vanguardCorpse*");
                 case PEST_ESP -> ConfigManager.resetSettings("pestEsp*");
                 case SAFARI_ESP -> ConfigManager.resetSettings("safari*");

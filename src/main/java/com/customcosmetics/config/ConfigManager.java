@@ -280,7 +280,7 @@ public final class ConfigManager {
     public static int playerNametagRange = 256, playerNametagScale = 153, playerNametagHideDistance;
     public static int playerNametagBackgroundColor, playerNametagBackgroundOpacity = 15, playerNametagTracerColor = 0xFFFFFF;
     public static boolean playerNametagHideNpc = true, playerNametagDistance = true, playerNametagCustomSize, playerNametagTracer,
-        playerNametagBackground = true, playerNametagTextShadow, playerNametagVanillaStyle, playerNametagMigrated;
+        playerNametagBackground = true, playerNametagShadow = true, playerNametagVanillaStyle, playerNametagMigrated;
     public static boolean corpseOutline = true, corpseFill = true, corpseCube, corpseDepth, corpseTracer = true;
     public static boolean corpseName = true, corpseDistance = true, corpseHideClaimed = true;
     public static double corpseLineWidth = 2;

@@ -86,9 +86,16 @@ public final class PowderNuker {
       PowderDrillFuel.tick(mc, cfg);
       PowderRecovery.tick(mc, cfg);
       boolean active = cfg != null && cfg.powderNuker && mc.player != null && mc.level != null && mc.player.isAlive();
-      PowderMouse.tick(mc, active && cfg.powderUngrabMouse);
+      boolean screenPause = active && cfg.chestRequireNoScreen && ClientUiAccess.screen(mc) != null;
+      PowderMouse.tick(mc, active && !screenPause && cfg.powderUngrabMouse);
       BlockPos digDown = pendingDigDown;
       pendingDigDown = null;
+      if (screenPause) {
+         if (!cfg.openChestsActive() || !PowderChests.closeOwnedMenu(mc)) PowderChests.pause();
+         PowderDefense.tick(mc, false);
+         resetMining();
+         return;
+      }
       if (PowderRecovery.blocksMining() || PowderDrillFuel.blocksWork()
          || active && cfg.powderAutoWalk && PowderRecovery.escapingLava(mc.player)) {
          PowderChests.pause();

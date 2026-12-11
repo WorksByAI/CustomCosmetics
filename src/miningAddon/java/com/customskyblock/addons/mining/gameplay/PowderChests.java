@@ -79,6 +79,17 @@ final class PowderChests {
         lastSent = tick - MENU_WINDOW_TICKS - 1;
     }
 
+    static boolean closeOwnedMenu(Minecraft client) {
+        var screen = ClientUiAccess.screen(client);
+        if (!(screen instanceof AbstractContainerScreen) || !(client.player.containerMenu instanceof ChestMenu menu)) return false;
+        observeMenu(menu);
+        if (ownedMenu != menu) return false;
+        screen.onClose();
+        ownedMenu = null;
+        lastSent = tick - MENU_WINDOW_TICKS - 1;
+        return true;
+    }
+
     static boolean canLoot(Minecraft client, AddonConfig cfg) {
         if (!cfg.chestRequireMining || PowderNuker.miningActive()) {
             return true;
@@ -105,16 +116,8 @@ final class PowderChests {
         tick++;
         collectBlockChanges(client.player.blockPosition());
 
-        if (ClientUiAccess.screen(client) instanceof AbstractContainerScreen && client.player.containerMenu instanceof ChestMenu menu) {
-            observeMenu(menu);
-            if (ownedMenu == menu) {
-                ClientUiAccess.screen(client).onClose();
-                ownedMenu = null;
-                lastSent = tick - MENU_WINDOW_TICKS - 1;
-                return true;
-            }
-            return false;
-        }
+        if (ClientUiAccess.screen(client) instanceof AbstractContainerScreen && client.player.containerMenu instanceof ChestMenu)
+            return closeOwnedMenu(client);
         if (ownedMenu != null) {
             ownedMenu = null;
             lastSent = tick - MENU_WINDOW_TICKS - 1;
