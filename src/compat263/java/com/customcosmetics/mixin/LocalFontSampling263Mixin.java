@@ -1,29 +1,53 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.mixin;
 
+import com.customcosmetics.compatibility.LocalFontChroma263;
 import com.customcosmetics.compatibility.LocalGradientPipelines;
+import com.customcosmetics.features.nickname.GradientGlyph;
 import com.customcosmetics.gui.UiFonts;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.gui.font.GlyphRenderTypes;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.FontTexture;
 import net.minecraft.client.gui.font.TextRenderable;
+import net.minecraft.client.gui.render.GuiRenderer;
 import net.minecraft.client.renderer.state.gui.GlyphRenderState;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.function.Supplier;
 
 public final class LocalFontSampling263Mixin {
+    @Mixin(GlyphRenderTypes.class)
+    public static class WorldLayers {
+        @Shadow @Final private RenderType normal;
+        @Shadow @Final private RenderType seeThrough;
+        @Shadow @Final private RenderType polygonOffset;
+
+        @WrapMethod(method = "select")
+        private RenderType customcosmetics$selectOwnedGradientLayer(Font.DisplayMode mode, Operation<RenderType> original) {
+            if (!GradientGlyph.selectingOwnRenderType()) return original.call(mode);
+            if (mode == Font.DisplayMode.SEE_THROUGH) return seeThrough;
+            if (mode == Font.DisplayMode.POLYGON_OFFSET) return polygonOffset;
+            return normal;
+        }
+    }
+
     @Mixin(FontTexture.class)
     public static abstract class World extends AbstractTexture {
         @Inject(method = "<init>", at = @At("TAIL"))
@@ -52,6 +76,18 @@ public final class LocalFontSampling263Mixin {
             target = "Lcom/mojang/renderpearl/api/textures/FilterMode;NEAREST:Lcom/mojang/renderpearl/api/textures/FilterMode;"))
         private FilterMode customcosmetics$filter(FilterMode original) {
             return UiFonts.linearLocalAtlas(renderable.textureView()) ? FilterMode.LINEAR : original;
+        }
+    }
+
+    @Mixin(GuiRenderer.class)
+    public static class GuiChroma {
+        @ModifyVariable(method = "addElementToMesh", at = @At("STORE"), ordinal = 0)
+        private RenderPipeline customcosmetics$localFontChroma(RenderPipeline pipeline, GuiElementRenderState element) {
+            // Chroma selects its pipeline at this call site, after GlyphRenderState.pipeline().
+            if (element instanceof GlyphRenderState glyph && UiFonts.localAtlas(glyph.renderable().textureView()) != null) {
+                return LocalFontChroma263.forGrayscaleAtlas(pipeline);
+            }
+            return pipeline;
         }
     }
 }

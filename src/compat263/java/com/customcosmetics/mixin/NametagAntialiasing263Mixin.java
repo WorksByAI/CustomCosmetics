@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.mixin;
 
+import com.customcosmetics.compatibility.LocalFontChroma263;
 import com.customcosmetics.compatibility.NametagSampling263;
 import com.customcosmetics.compatibility.WorldFontCoverage;
 import com.customcosmetics.config.ConfigManager;
@@ -85,6 +86,13 @@ public final class NametagAntialiasing263Mixin {
 
     @Mixin(targets = "net.minecraft.client.renderer.ShaderManager$Configs")
     public static class TextShader {
+        @Inject(method = "getShader", at = @At("HEAD"), cancellable = true)
+        private void csb$localFontChroma(Identifier id, ShaderType stage, CallbackInfoReturnable<String> result) {
+            if (stage != ShaderType.FRAGMENT || !id.equals(LocalFontChroma263.GRAYSCALE_CHROMA)) return;
+            var source = ((ShaderSource) this).getShader(LocalFontChroma263.CHROMA, stage);
+            if (source != null) result.setReturnValue(LocalFontChroma263.useCoverageChannel(source));
+        }
+
         @ModifyReturnValue(method = "getShader", at = @At("RETURN"))
         private String csb$worldFontCoverage(String source, Identifier shader, ShaderType type) {
             return type == ShaderType.FRAGMENT ? WorldFontCoverage.apply(shader, source) : source;

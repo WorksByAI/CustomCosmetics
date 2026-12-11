@@ -14,6 +14,7 @@ import org.joml.Matrix3x2fc;
 public record GradientGlyph(TextRenderable.Styled original, NicknameGlyphEffect effect,
                             float x, float y, float advance, int foreground) implements InvocationHandler {
     private static final Class<?>[] STYLED_INTERFACES={TextRenderable.Styled.class};
+    private static final ScopedValue<Boolean> OWN_RENDER_TYPE = ScopedValue.newInstance();
     private static final ThreadLocal<RenderBuffers> RENDER_BUFFERS=ThreadLocal.withInitial(RenderBuffers::new);
     /** Each nested draw owns a separate slot. Nothing here is shared between render threads. */
     private static final class RenderBuffers {
@@ -44,12 +45,22 @@ public record GradientGlyph(TextRenderable.Styled original, NicknameGlyphEffect 
         if (Proxy.isProxyClass(glyph.getClass()) && Proxy.getInvocationHandler(glyph) instanceof GradientGlyph gradient) return gradient;
         return null;
     }
+    public static boolean selectingOwnRenderType() { return OWN_RENDER_TYPE.isBound(); }
+
     @Override public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
         if (method.getName().equals("render")) {
             render((Matrix4fc)args[0],(VertexConsumer)args[1],(int)args[2],(boolean)args[3]);return null;
         }
         if (method.getName().equals("equals")) return proxy == args[0];
         if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+        if (method.getName().equals("renderType")) {
+            // A wrapped glyph paints its own gradient. It must not inherit another glyph's shader selection.
+            return ScopedValue.where(OWN_RENDER_TYPE, true).call(() -> invokeOriginal(method, args));
+        }
+        return invokeOriginal(method, args);
+    }
+
+    private Object invokeOriginal(Method method, Object[] args) throws Throwable {
         try { return method.invoke(original,args); }
         catch (InvocationTargetException error) { throw error.getCause(); }
     }

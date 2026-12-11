@@ -44,6 +44,8 @@
 - bug fix: Rename Player Nametag to Nametag and raise labels above the player's head.
 - bug fix: Composite custom-font Nametag shadows in screen space to keep them stable while turning.
 - bug fix: Preserve vanilla see-through nametag rendering when using custom fonts, including nearby players and NPCs.
+- bug fix: Preserve glyph transparency on chroma tooltips with custom fonts on Minecraft 26.3.
+- bug fix: Prevent a world nametag crash when gradient glyphs follow Chroma glyphs.
 - bug fix: Apply the new Experimental Features mining defaults on first use and reset.
 - bug fix: Cancel active addon mining when its toggle hotkey switches it off.
 - bug fix: Enable camera aiming by default in Block Miner and remove its same-block cooldown.
