@@ -55,14 +55,14 @@ public final class NametagAntialiasing263Mixin {
         @WrapWithCondition(method = "submitNameTag", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/feature/phase/TranslucentFeatureRenderPhase;submit(Lnet/minecraft/client/renderer/feature/submit/TranslucentSubmit;)V"))
         private boolean csb$drawThroughWalls(TranslucentFeatureRenderPhase phase, TranslucentSubmit submit) {
-            return !csb$cleanNametags();
+            return !csb$cleanNametags() || NametagMixin.usesVanillaVisibility();
         }
 
         @ModifyArg(method = "submitNameTag", at = @At(value = "INVOKE", ordinal = 0,
             target = "Lnet/minecraft/client/renderer/SubmitNodeCollection;nameTag(Lorg/joml/Matrix4f;FFLnet/minecraft/util/FormattedCharSequence;IIILnet/minecraft/client/gui/Font$DisplayMode;)Lnet/minecraft/client/renderer/feature/TextFeatureRenderer$Submit;"),
             index = 6)
         private int csb$depthTestBackground(int original) {
-            if (!csb$cleanNametags()) return original;
+            if (!csb$cleanNametags() || NametagMixin.usesVanillaVisibility()) return original;
             float opacity = Minecraft.getInstance().gameRenderer.gameRenderState().optionsRenderState.getBackgroundOpacity(0.25f);
             return ARGB.color(opacity, 0xFF000000);
         }

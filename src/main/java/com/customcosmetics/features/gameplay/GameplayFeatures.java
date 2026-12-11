@@ -445,6 +445,7 @@ public final class GameplayFeatures {
     }
 
     public static void drawHud(GuiGraphicsExtractor graphics, boolean preview) {
+        if (!preview) PlayerNametags.drawLabels(graphics);
         EnabledModulesHud.draw(graphics, preview);
         if (!preview && !CheatingAddons.huds().isEmpty()) {
             var client = Minecraft.getInstance();

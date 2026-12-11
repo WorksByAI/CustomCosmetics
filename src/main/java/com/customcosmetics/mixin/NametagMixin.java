@@ -26,6 +26,22 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 public final class NametagMixin {
+    private static final ThreadLocal<Boolean> VANILLA_VISIBILITY = new ThreadLocal<>();
+
+    public static boolean usesVanillaVisibility() {
+        return Boolean.TRUE.equals(VANILLA_VISIBILITY.get());
+    }
+
+    public static void withVanillaVisibility(Runnable submit) {
+        if (usesVanillaVisibility()) {
+            submit.run();
+            return;
+        }
+        VANILLA_VISIBILITY.set(true);
+        try { submit.run(); }
+        finally { VANILLA_VISIBILITY.remove(); }
+    }
+
     @Mixin(EntityRenderState.class)
     public static class IdentityMixin implements EntityIdentity {
         @Unique private int customcosmetics$entityId = -1;

@@ -43,7 +43,8 @@
 - bug fix: Rename the addon modules to Block Miner and Gemstone Powder Macro.
 - bug fix: Remove Player Nametag health and default to 15% background opacity and 256 blocks of range.
 - bug fix: Rename Player Nametag to Nametag and raise labels above the player's head.
-- bug fix: Stabilize Nametag shadows while turning and restore vanilla labels inside the hide distance.
+- bug fix: Composite Nametag shadows in screen space to keep them stable while turning.
+- bug fix: Restore vanilla player nametag visibility through blocks inside the Nametag hide distance.
 - bug fix: Cancel active addon mining when its toggle hotkey switches it off.
 - bug fix: Enable camera aiming by default in Block Miner and remove its same-block cooldown.
 - bug fix: Activate Open Chests only while Gemstone Powder Macro is enabled.
