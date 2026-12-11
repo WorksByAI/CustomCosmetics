@@ -20,4 +20,11 @@ public abstract class LocalFontFaceMixin {
                                         Operation<Integer> original, ResourceManager resources) {
         return original.call(library, data, UiFonts.localFaceIndex(resources, defaultIndex), face);
     }
+
+    @WrapOperation(method = "load", at = @At(value = "INVOKE",
+        target = "Ljava/lang/String;equals(Ljava/lang/Object;)Z"))
+    private boolean customcosmetics$allowOpenType(String expected, Object format, Operation<Boolean> original,
+                                                 ResourceManager resources) {
+        return original.call(expected, format) || UiFonts.localOpenTypeFormat(resources, format);
+    }
 }

@@ -25,7 +25,8 @@ public final class LocalBoldGlyphMixin {
         @WrapOperation(method = "loadGlyph", at = @At(value = "INVOKE",
             target = "Lorg/lwjgl/util/freetype/FreeType;FT_Load_Glyph(Lorg/lwjgl/util/freetype/FT_Face;II)I"))
         private int customcosmetics$metrics(FT_Face face, int index, int flags, Operation<Integer> original) {
-            return LocalBoldGlyphs.baking(face) ? LocalBoldGlyphs.rasterize(face, index) : original.call(face, index, flags);
+            return LocalBoldGlyphs.baking(face) ? LocalBoldGlyphs.rasterize(face, index)
+                : original.call(face, index, LocalBoldGlyphs.loadFlags(flags));
         }
     }
 
@@ -34,7 +35,8 @@ public final class LocalBoldGlyphMixin {
         @WrapOperation(method = "copyFromFont", at = @At(value = "INVOKE",
             target = "Lorg/lwjgl/util/freetype/FreeType;FT_Load_Glyph(Lorg/lwjgl/util/freetype/FT_Face;II)I"))
         private int customcosmetics$bitmap(FT_Face face, int index, int flags, Operation<Integer> original) {
-            return LocalBoldGlyphs.baking(face) ? LocalBoldGlyphs.rasterize(face, index) : original.call(face, index, flags);
+            return LocalBoldGlyphs.baking(face) ? LocalBoldGlyphs.rasterize(face, index)
+                : original.call(face, index, LocalBoldGlyphs.loadFlags(flags));
         }
     }
 }

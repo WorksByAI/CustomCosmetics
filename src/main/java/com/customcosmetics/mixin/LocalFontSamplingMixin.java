@@ -50,7 +50,7 @@ public final class LocalFontSamplingMixin {
         @ModifyExpressionValue(method = "textureSetup", at = @At(value = "FIELD",
             target = "Lcom/mojang/blaze3d/textures/FilterMode;NEAREST:Lcom/mojang/blaze3d/textures/FilterMode;"))
         private FilterMode customcosmetics$filter(FilterMode original) {
-            return UiFonts.localAtlas(renderable.textureView()) == null ? original : FilterMode.LINEAR;
+            return UiFonts.linearLocalAtlas(renderable.textureView()) ? FilterMode.LINEAR : original;
         }
     }
 }

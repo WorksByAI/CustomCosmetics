@@ -400,11 +400,9 @@ public final class CosmeticsScreen extends ThemedScreen {
     private void resetFonts() {
         UiFonts.clear();
         ConfigManager.resetSettings("uiFont*", "useFontInGame");
-        pendingFontSize = ConfigManager.uiFontSize;
-        pendingFontSpacing = ConfigManager.uiFontSpacing;
-        pendingFontOversample = ConfigManager.uiFontOversample;
-        pendingFontBaseline = ConfigManager.uiFontBaseline;
-        pendingFontShadow = ConfigManager.uiFontShadow;
+        fontDrafts.clear();
+        fontProfile = UiFonts.Profile.DEFAULT;
+        setPendingFontStyle(UiFonts.Style.DEFAULT);
     }
 
     private static String pageTitle(Page page) {
@@ -2047,20 +2045,49 @@ public final class CosmeticsScreen extends ThemedScreen {
 
     private List<java.nio.file.Path> systemFonts;
     private boolean scanningFonts;
+    private UiFonts.Profile fontProfile = UiFonts.Profile.DEFAULT;
+    private final java.util.EnumMap<UiFonts.Profile, UiFonts.Style> fontDrafts = new java.util.EnumMap<>(UiFonts.Profile.class);
     private float pendingFontSize = ConfigManager.uiFontSize;
     private float pendingFontSpacing = ConfigManager.uiFontSpacing;
     private int pendingFontOversample = ConfigManager.uiFontOversample;
     private float pendingFontBaseline = ConfigManager.uiFontBaseline;
     private float pendingFontShadow = ConfigManager.uiFontShadow;
+    private boolean pendingFontLinear = ConfigManager.uiFontLinearSampling;
+    private boolean pendingFontFractional = ConfigManager.uiFontFractionalMetrics;
+
+    private UiFonts.Style pendingFontStyle() {
+        return new UiFonts.Style(pendingFontSize, pendingFontSpacing, pendingFontOversample,
+            pendingFontBaseline, pendingFontShadow, pendingFontLinear, pendingFontFractional);
+    }
+
+    private void setPendingFontStyle(UiFonts.Style style) {
+        pendingFontSize = style.size();
+        pendingFontSpacing = style.spacing();
+        pendingFontOversample = style.oversample();
+        pendingFontBaseline = style.baseline();
+        pendingFontShadow = style.shadow();
+        pendingFontLinear = style.linearSampling();
+        pendingFontFractional = style.fractionalMetrics();
+    }
 
     private void fonts() {
-        var selected = ConfigManager.uiFontPath;
-        var name = selected.isBlank() ? UiText.tr("Game Font") : java.nio.file.Path.of(selected).getFileName().toString();
+        dropdown("Font Profile", List.of("DEFAULT", "ENGLISH", "CHINESE"),
+            List.of("Default", "English Font", "Chinese Font"), () -> fontProfile.name(), value -> {
+                fontDrafts.put(fontProfile, pendingFontStyle());
+                fontProfile = UiFonts.Profile.valueOf(value);
+                setPendingFontStyle(fontDrafts.getOrDefault(fontProfile, ConfigManager.fontPreference(fontProfile).style()));
+            });
+        var profile = fontProfile;
+        var preference = ConfigManager.fontPreference(profile);
+        var selected = preference.path();
+        boolean fallback = profile == UiFonts.Profile.DEFAULT;
+        String inheritedLabel = fallback ? "Game Font" : "Default Font";
+        var name = selected.isBlank() ? UiText.tr(inheritedLabel) : java.nio.file.Path.of(selected).getFileName().toString();
         label(name, contentX + 6, row(20) + 4, TEXT, contentWidth - 12);
-        fullButton("Use Game Font", () -> {
-            UiFonts.clear();
-            ConfigManager.uiFontPath = "";
-            ConfigManager.uiFontBold = null;
+        fullButton(fallback ? "Use Game Font" : "Use Default Font", () -> {
+            UiFonts.clear(profile);
+            ConfigManager.setFontPreference(profile, new UiFonts.Preference("", null, preference.style()));
+            gameFontCoverageEdited = true;
             changed();
             rebuildWidgets();
         }, selected.isBlank());
@@ -2085,40 +2112,52 @@ public final class CosmeticsScreen extends ThemedScreen {
         } else {
             label("No system fonts found", contentX + 6, row(20) + 4, DIM, contentWidth - 12);
         }
-        dropdown("Character Scope", List.of("all", "chinese", "latin", "custom"),
-            List.of("All Characters", "Chinese Only", "Latin Only", "Custom Characters"),
-            () -> ConfigManager.uiFontCoverage, value -> {
-                ConfigManager.uiFontCoverage = value;
-                gameFontCoverageEdited = true;
-            });
-        if ("custom".equals(ConfigManager.uiFontCoverage)) {
-            fieldRow("Custom Characters", "Custom Characters", ConfigManager.uiFontCharacters,
-                FontCoverage.MAX_CUSTOM_LENGTH, "Paste the characters to render with the selected font.", 260,
-                value -> {
-                    ConfigManager.uiFontCharacters = value;
+        if (fallback) {
+            dropdown("Character Scope", List.of("all", "chinese", "latin", "custom"),
+                List.of("All Characters", "Chinese Only", "Latin Only", "Custom Characters"),
+                () -> ConfigManager.uiFontCoverage, value -> {
+                    ConfigManager.uiFontCoverage = value;
                     gameFontCoverageEdited = true;
-                    changed();
                 });
+            if ("custom".equals(ConfigManager.uiFontCoverage)) {
+                fieldRow("Custom Characters", "Custom Characters", ConfigManager.uiFontCharacters,
+                    FontCoverage.MAX_CUSTOM_LENGTH, "Paste the characters to render with the selected font.", 260,
+                    value -> {
+                        ConfigManager.uiFontCharacters = value;
+                        gameFontCoverageEdited = true;
+                        changed();
+                    });
+            }
         }
         toggleRow("Use Font Throughout the Game", "Also applies to chat, HUD, tooltips and world text.",
             () -> ConfigManager.useFontInGame, value -> {
                 ConfigManager.useFontInGame = value;
                 rebuildWidgets();
             });
-        toggleRow("Bold Font", UiFonts.boldAvailable() ? "" : "No matching bold and regular faces.",
-            UiFonts::boldActive, value -> applyFont(java.nio.file.Path.of(selected), value,
-                new UiFonts.Style(ConfigManager.uiFontSize, ConfigManager.uiFontSpacing, ConfigManager.uiFontOversample,
-                    ConfigManager.uiFontBaseline, ConfigManager.uiFontShadow)), false).active = UiFonts.boldAvailable();
+        toggleRow("Bold Font", UiFonts.boldAvailable(profile) ? "" : "No matching bold and regular faces.",
+            () -> UiFonts.boldActive(profile), value -> applyFont(java.nio.file.Path.of(selected), value,
+                pendingFontStyle()), false).active = UiFonts.boldAvailable(profile);
+        toggleRow("Smooth Font Sampling", "Blend glyph pixels for softer edges. Apply font settings to update the preview.",
+            () -> pendingFontLinear, value -> pendingFontLinear = value);
+        toggleRow("Fractional Font Metrics", "Use fractional glyph positions with less grid fitting.",
+            () -> pendingFontFractional, value -> pendingFontFractional = value);
+        var defaults = UiFonts.Style.DEFAULT;
         sliderGrid(List.of(
-            new NumericSetting("Font Size", () -> pendingFontSize, 7, 12, .25, 9, v -> pendingFontSize = (float) v, ""),
-            new NumericSetting("Letter Spacing", () -> pendingFontSpacing, -1, 2, .1, 0, v -> pendingFontSpacing = (float) v, ""),
-            new NumericSetting("Font Sampling", () -> pendingFontOversample, 1, UiFonts.MAX_SAMPLING, 1, UiFonts.MAX_SAMPLING, v -> pendingFontOversample = (int) v,
+            new NumericSetting("Font Size", () -> pendingFontSize, 7, 12, .25, defaults.size(), v -> pendingFontSize = (float) v, ""),
+            new NumericSetting("Letter Spacing", () -> pendingFontSpacing, -1, 2, .1, defaults.spacing(), v -> pendingFontSpacing = (float) v, ""),
+            new NumericSetting("Font Sampling", () -> pendingFontOversample, 1, UiFonts.MAX_SAMPLING, 1, defaults.oversample(), v -> pendingFontOversample = (int) v,
                 "Higher sampling smooths small text and uses more texture memory."),
-            new NumericSetting("Baseline Offset", () -> pendingFontBaseline, -2, 2, .25, 0, v -> pendingFontBaseline = (float) v, ""),
-            new NumericSetting("Text Shadow Offset", () -> pendingFontShadow, 0, 2, .1, 1, v -> pendingFontShadow = (float) v, "")));
+            new NumericSetting("Baseline Offset", () -> pendingFontBaseline, -2, 2, .25, defaults.baseline(), v -> pendingFontBaseline = (float) v, ""),
+            new NumericSetting("Text Shadow Offset", () -> pendingFontShadow, 0, 2, .1, defaults.shadow(), v -> pendingFontShadow = (float) v,
+                "Set to zero to disable the custom font's shadow.")), contentWidth >= 350 ? 2 : 1, true, false);
         fullButton("Apply Font Settings", () -> {
-            if (!ConfigManager.uiFontPath.isBlank()) applyFont(java.nio.file.Path.of(ConfigManager.uiFontPath));
+            if (!selected.isBlank()) applyFont(java.nio.file.Path.of(selected));
         }, false).active = !selected.isBlank();
+        fullButton("Reset Font Style", () -> {
+            setPendingFontStyle(UiFonts.Style.DEFAULT);
+            if (selected.isBlank()) rebuildWidgets();
+            else applyFont(java.nio.file.Path.of(selected));
+        }, false);
         label("Aa Bb Cc · 0123456789 · 中文预览", contentX + 6, row(23) + 6, TEXT, contentWidth - 12);
     }
 
@@ -2136,26 +2175,22 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void applyFont(java.nio.file.Path path) {
-        Boolean preferBold = path.toString().equals(ConfigManager.uiFontPath) ? ConfigManager.uiFontBold : null;
-        var style = new UiFonts.Style(pendingFontSize, pendingFontSpacing, pendingFontOversample,
-            pendingFontBaseline, pendingFontShadow);
-        applyFont(path, preferBold, style);
+        var preference = ConfigManager.fontPreference(fontProfile);
+        Boolean preferBold = path.toString().equals(preference.path()) ? preference.bold() : null;
+        applyFont(path, preferBold, pendingFontStyle());
     }
 
     private void applyFont(java.nio.file.Path path, Boolean preferBold, UiFonts.Style style) {
         var client = minecraft;
-        UiFonts.load(client, path, style, preferBold, applied -> {
+        var profile = fontProfile;
+        UiFonts.load(client, profile, path, style, preferBold, applied -> {
             if (applied) {
-                ConfigManager.uiFontPath = path.toString();
-                ConfigManager.uiFontBold = UiFonts.boldAvailable() ? UiFonts.boldActive() : null;
-                ConfigManager.uiFontSize = style.size();
-                ConfigManager.uiFontSpacing = style.spacing();
-                ConfigManager.uiFontOversample = style.oversample();
-                ConfigManager.uiFontBaseline = style.baseline();
-                ConfigManager.uiFontShadow = style.shadow();
+                Boolean bold = UiFonts.boldAvailable(profile) ? UiFonts.boldActive(profile) : null;
+                ConfigManager.setFontPreference(profile, new UiFonts.Preference(path.toString(), bold, style));
                 ConfigManager.saveConfig();
+                if (ConfigManager.useFontInGame) ClientUiAccess.chat(client).rescaleChat();
             }
-            if (ClientUiAccess.screen(client) == this) {
+            if (ClientUiAccess.screen(client) == this && page == Page.FONTS) {
                 if (applied) rebuildWidgets();
                 else toast("Could not load this font");
             }
@@ -2946,7 +2981,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         SESSION.remember(page.name(), scroll);
         MotionBlurPort.flushPendingSave();
         ConfigManager.saveConfig();
-        if (gameFontCoverageEdited && ConfigManager.useFontInGame && !ConfigManager.uiFontPath.isBlank()) {
+        if (gameFontCoverageEdited && ConfigManager.useFontInGame) {
             ClientUiAccess.chat(minecraft).rescaleChat();
         }
         gameFontCoverageEdited = false;

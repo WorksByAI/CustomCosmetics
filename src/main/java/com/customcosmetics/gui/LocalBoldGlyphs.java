@@ -12,6 +12,7 @@ import static org.lwjgl.util.freetype.FreeType.*;
 /** Rasterizes an emboldened outline into the existing local atlas on the first use of a bold glyph. */
 public final class LocalBoldGlyphs {
     private static final ThreadLocal<FT_Face> BAKING_FACE = new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> FRACTIONAL = new ThreadLocal<>();
 
     private LocalBoldGlyphs() {}
 
@@ -32,9 +33,16 @@ public final class LocalBoldGlyphs {
 
     public static boolean baking(FT_Face face) { return BAKING_FACE.get() == face; }
 
+    static void useFractionalMetrics() { FRACTIONAL.set(true); }
+    static void clearFractionalMetrics() { FRACTIONAL.remove(); }
+
+    public static int loadFlags(int flags) {
+        return Boolean.TRUE.equals(FRACTIONAL.get()) ? flags | FT_LOAD_NO_HINTING | FT_LOAD_NO_AUTOHINT : flags;
+    }
+
     public static int rasterize(FT_Face face, int index) {
         // Use the same load flags for the metrics pass and the atlas upload.
-        int error = FT_Load_Glyph(face, index, FT_LOAD_NO_BITMAP);
+        int error = FT_Load_Glyph(face, index, loadFlags(FT_LOAD_NO_BITMAP));
         if (error != 0) return error;
         var slot = face.glyph();
         FT_GlyphSlot_Embolden(slot);

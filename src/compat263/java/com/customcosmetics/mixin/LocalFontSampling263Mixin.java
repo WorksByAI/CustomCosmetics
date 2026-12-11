@@ -51,7 +51,7 @@ public final class LocalFontSampling263Mixin {
         @ModifyExpressionValue(method = "textureSetup", at = @At(value = "FIELD",
             target = "Lcom/mojang/renderpearl/api/textures/FilterMode;NEAREST:Lcom/mojang/renderpearl/api/textures/FilterMode;"))
         private FilterMode customcosmetics$filter(FilterMode original) {
-            return UiFonts.localAtlas(renderable.textureView()) == null ? original : FilterMode.LINEAR;
+            return UiFonts.linearLocalAtlas(renderable.textureView()) ? FilterMode.LINEAR : original;
         }
     }
 }

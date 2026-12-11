@@ -131,7 +131,9 @@ final class LocalFontFaces {
     }
 
     private static void addFace(List<Face> faces, Path path, int index, FT_Face face) {
-        if (!"TrueType".equals(FT_Get_Font_Format(face))) return;
+        if (!FT_IS_SCALABLE(face)) return;
+        String format = FT_Get_Font_Format(face);
+        if (!"TrueType".equals(format) && !"CFF".equals(format)) return;
         String family = normalize(face.family_nameString()).replaceFirst("(regular|medium|semibold|light|bold)$", "");
         String style = normalize(face.style_nameString());
         long flags = face.style_flags();

@@ -42,11 +42,47 @@ public final class UiFonts {
     private static final String ATLAS_PATH = "local_font/";
     private static final Identifier FILE = Identifier.fromNamespaceAndPath("customcosmetics", "local.ttf");
     public static final int MAX_SAMPLING = 6;
+    public static final int DEFAULT_SAMPLING = 4;
+    public static final float DEFAULT_SHADOW = 0.5f;
+    public enum Profile { DEFAULT, ENGLISH, CHINESE }
+    private static final Profile[] PROFILES = Profile.values();
     private static final FontDescription.Resource LOCAL = new FontDescription.Resource(
         Identifier.fromNamespaceAndPath("customcosmetics", "local"));
     private static final FontDescription.Resource UNIFORM = new FontDescription.Resource(
         Identifier.withDefaultNamespace("uniform"));
-    public record Style(float size, float spacing, int oversample, float baseline, float shadow) {}
+    public record Style(float size, float spacing, int oversample, float baseline, float shadow,
+                        boolean linearSampling, boolean fractionalMetrics) {
+        public static final Style DEFAULT = new Style(9, 0, DEFAULT_SAMPLING, 0, DEFAULT_SHADOW, true, true);
+
+        public Style(float size, float spacing, int oversample, float baseline, float shadow) {
+            this(size, spacing, oversample, baseline, shadow, true, true);
+        }
+
+        public Style {
+            size = bounded(size, 7, 12, 9);
+            spacing = bounded(spacing, -1, 2, 0);
+            oversample = Math.clamp(oversample, 1, MAX_SAMPLING);
+            baseline = bounded(baseline, -2, 2, 0);
+            shadow = bounded(shadow, 0, 2, DEFAULT_SHADOW);
+        }
+
+        private static float bounded(float value, float min, float max, float fallback) {
+            return Float.isFinite(value) ? Math.clamp(value, min, max) : fallback;
+        }
+    }
+
+    public record Preference(String path, Boolean bold, Style style) {
+        public static final Preference EMPTY = new Preference("", null, Style.DEFAULT);
+
+        public Preference {
+            try {
+                if (path == null || path.length() > 4096 || !path.isEmpty() && Path.of(path).getFileName() == null) path = "";
+            } catch (java.nio.file.InvalidPathException invalid) {
+                path = "";
+            }
+            if (style == null) style = Style.DEFAULT;
+        }
+    }
     private record Prepared(GlyphProvider provider, GlyphProvider inlineBold,
                             LocalFontFaces.Family family, boolean bold) implements AutoCloseable {
         @Override public void close() {
@@ -59,7 +95,10 @@ public final class UiFonts {
     }
     private static long request;
     private static Font base, view;
-    private static Loaded loaded;
+    private static final EnumMap<Profile, Loaded> LOADED = new EnumMap<>(Profile.class);
+    private static final long[] REQUESTS = new long[PROFILES.length];
+    private static final IdentityHashMap<Object, LocalAtlas> ATLASES = new IdentityHashMap<>();
+    private record LocalAtlas(Loaded owner, AbstractTexture texture) {}
     private static CoverageSelection fontCoverage;
 
     private record CoverageSelection(String mode, String characters, FontCoverage coverage) {}
@@ -77,26 +116,46 @@ public final class UiFonts {
         return selection.coverage.includes(codepoint);
     }
 
-    public static boolean boldAvailable() { return loaded != null && loaded.family.canSwitch(); }
-    public static boolean boldActive() { return loaded != null && loaded.bold; }
+    public static boolean boldAvailable() { return boldAvailable(Profile.DEFAULT); }
+    public static boolean boldActive() { return boldActive(Profile.DEFAULT); }
+    public static boolean boldAvailable(Profile profile) {
+        var active = LOADED.get(profile);
+        return active != null && active.family.canSwitch();
+    }
+    public static boolean boldActive(Profile profile) {
+        var active = LOADED.get(profile);
+        return active != null && active.bold;
+    }
 
     public static long localFaceIndex(ResourceManager resources, long defaultIndex) {
         return resources instanceof FontFile file ? file.index() : defaultIndex;
     }
 
-    // The GPU may discard texture labels. Use the actual view to identify local text.
+    public static boolean localOpenTypeFormat(ResourceManager resources, Object format) {
+        return resources instanceof FontFile && "CFF".equals(format);
+    }
+
+    // The GPU may discard texture labels. Record the actual view when Minecraft creates the atlas.
     public static boolean registerLocalAtlas(Supplier<String> name, AbstractTexture texture, Object view) {
-        var active = loaded;
-        if (active == null || name == null) return false;
+        if (LOADED.isEmpty() || name == null) return false;
         String label = name.get();
         if (label == null || !label.startsWith("customcosmetics:" + ATLAS_PATH)) return false;
-        active.atlasViews.put(view, texture);
-        return true;
+        for (var active : LOADED.values()) {
+            if (!label.startsWith(active.atlasPrefix)) continue;
+            ATLASES.put(view, new LocalAtlas(active, texture));
+            return active.style.linearSampling();
+        }
+        return false;
     }
 
     public static AbstractTexture localAtlas(Object view) {
-        var active = loaded;
-        return active == null ? null : active.atlasViews.get(view);
+        var atlas = ATLASES.get(view);
+        return atlas == null ? null : atlas.texture();
+    }
+
+    public static boolean linearLocalAtlas(Object view) {
+        var atlas = ATLASES.get(view);
+        return atlas != null && atlas.owner().style.linearSampling();
     }
 
     public static void init() {
@@ -107,28 +166,23 @@ public final class UiFonts {
     }
 
     public static void restore(Minecraft client) {
-        if (ConfigManager.uiFontPath.isBlank()) return;
-        try {
-            load(client, Path.of(ConfigManager.uiFontPath), ConfigManager.uiFontSize,
-                ConfigManager.uiFontSpacing, ignored -> {});
-        } catch (RuntimeException invalidPath) {
-            CustomCosmeticsClient.LOGGER.debug("Saved interface font path is invalid", invalidPath);
+        for (var profile : PROFILES) {
+            var preference = ConfigManager.fontPreference(profile);
+            if (!preference.path().isBlank()) {
+                load(client, profile, Path.of(preference.path()), preference.style(), preference.bold(), ignored -> {});
+            }
         }
     }
 
     public static Font get(Font original) {
-        if (loaded == null) return original;
-        if (ConfigManager.useFontInGame) return original;
+        if (LOADED.isEmpty() || ConfigManager.useFontInGame) return original;
         if (base != original || view == null) {
             base = original;
             var vanilla = ((UiFontAccess) (Object) original).customcosmetics$provider();
-
             view = new Font(new Font.Provider() {
                 @Override public GlyphSource glyphs(FontDescription description) {
-                    var active = loaded;
-                    if (active != null
-                            && (description.equals(FontDescription.DEFAULT) || description.equals(LOCAL))) {
-                        return active.source(vanilla.glyphs(FontDescription.DEFAULT));
+                    if (description.equals(FontDescription.DEFAULT) || description.equals(LOCAL)) {
+                        return source(vanilla.glyphs(FontDescription.DEFAULT));
                     }
                     return vanilla.glyphs(description);
                 }
@@ -140,39 +194,58 @@ public final class UiFonts {
 
     /** Row height that also accommodates a selected font larger than Minecraft's default. */
     public static int lineHeight(Font font) {
-        var active = loaded;
-        if (active != null && (font == view || ConfigManager.useFontInGame && font == Minecraft.getInstance().font)) {
-            return Math.max(font.lineHeight, (int) Math.ceil(active.style.size()));
+        int height = font.lineHeight;
+        if (!LOADED.isEmpty() && (font == view || ConfigManager.useFontInGame && font == Minecraft.getInstance().font)) {
+            for (var active : LOADED.values()) height = Math.max(height, (int) Math.ceil(active.style.size()));
         }
-        return font.lineHeight;
+        return height;
     }
 
     public static GlyphSource gameSource(FontDescription description, GlyphSource vanilla) {
-        var active = loaded;
-        if (active == null || !ConfigManager.useFontInGame) return vanilla;
-        if (!description.equals(FontDescription.DEFAULT) && !description.equals(UNIFORM)) return vanilla;
-        return active.source(vanilla);
+        if (!ConfigManager.useFontInGame || !description.equals(FontDescription.DEFAULT) && !description.equals(UNIFORM))
+            return vanilla;
+        return source(vanilla);
+    }
+
+    private static GlyphSource source(GlyphSource fallback) {
+        for (var profile : PROFILES) {
+            var active = LOADED.get(profile);
+            if (active != null) fallback = active.source(fallback);
+        }
+        return fallback;
     }
 
     public static GlyphSource forTextStyle(GlyphSource source, net.minecraft.network.chat.Style style) {
-        return source instanceof Loaded.LocalSource local && style.isBold() ? local.boldSource : source;
+        return style.isBold() ? boldSource(source) : source;
+    }
+
+    private static GlyphSource boldSource(GlyphSource source) {
+        return source instanceof Loaded.LocalSource local ? local.boldSource : source;
     }
 
     public static void clear() {
-        request++;
-        swap(null);
+        for (var profile : PROFILES) clear(profile);
     }
 
-    private static void swap(Loaded next) {
-        var old = loaded;
-        loaded = next;
+    public static void clear(Profile profile) {
+        REQUESTS[profile.ordinal()] = ++request;
+        swap(profile, null);
+    }
+
+    private static void swap(Profile profile, Loaded next) {
+        var old = next == null ? LOADED.remove(profile) : LOADED.put(profile, next);
         base = view = null;
-        if (old != null) old.close();
+        for (var active : LOADED.values()) active.sources.clear();
+        if (old != null) {
+            ATLASES.values().removeIf(atlas -> atlas.owner() == old);
+            old.close();
+        }
     }
 
     public static void load(Minecraft client, Path path, float size, float spacing, Consumer<Boolean> done) {
-        load(client, path, new Style(size, spacing, ConfigManager.uiFontOversample, ConfigManager.uiFontBaseline,
-            ConfigManager.uiFontShadow), done);
+        var settings = ConfigManager.fontPreference(Profile.DEFAULT).style();
+        load(client, path, new Style(size, spacing, settings.oversample(), settings.baseline(), settings.shadow(),
+            settings.linearSampling(), settings.fractionalMetrics()), done);
     }
 
     public static void load(Minecraft client, Path path, Style style, Consumer<Boolean> done) {
@@ -180,18 +253,24 @@ public final class UiFonts {
     }
 
     public static void load(Minecraft client, Path path, Style style, Boolean preferBold, Consumer<Boolean> done) {
+        load(client, Profile.DEFAULT, path, style, preferBold, done);
+    }
+
+    public static void load(Minecraft client, Profile profile, Path path, Style style, Boolean preferBold, Consumer<Boolean> done) {
         var normalized = path.toAbsolutePath().normalize();
-        var known = loaded != null && loaded.family.path().equals(normalized) ? loaded.family : null;
+        var active = LOADED.get(profile);
+        var known = active != null && active.family.path().equals(normalized) ? active.family : null;
         long id = ++request;
+        REQUESTS[profile.ordinal()] = id;
         CompletableFuture.supplyAsync(() -> read(normalized, known, style, preferBold)).thenAccept(prepared -> client.execute(() -> {
-            if (request != id) {
+            if (REQUESTS[profile.ordinal()] != id) {
                 if (prepared != null) prepared.close();
                 return;
             }
             if (prepared == null) { done.accept(false); return; }
-            var atlas = new GlyphStitcher(client.getTextureManager(),
-                Identifier.fromNamespaceAndPath("customcosmetics", ATLAS_PATH + id));
-            swap(new Loaded(prepared, atlas, style));
+            var atlasId = Identifier.fromNamespaceAndPath("customcosmetics", ATLAS_PATH + id);
+            var atlas = new GlyphStitcher(client.getTextureManager(), atlasId);
+            swap(profile, new Loaded(profile, prepared, atlas, atlasId + "/", style));
             done.accept(true);
         }));
     }
@@ -227,7 +306,7 @@ public final class UiFonts {
     static boolean isFont(Path path) {
         if (path.getFileName() == null) return false;
         var name = path.getFileName().toString().toLowerCase(Locale.ROOT);
-        return name.endsWith(".ttf") || name.endsWith(".otf") || name.endsWith(".ttc");
+        return name.endsWith(".ttf") || name.endsWith(".otf") || name.endsWith(".ttc") || name.endsWith(".otc");
     }
 
     public static List<Path> systemFonts() {
@@ -262,6 +341,8 @@ public final class UiFonts {
 
     private static final class Loaded implements AutoCloseable, UnbakedGlyph.Stitcher {
         private static final BakedGlyph MISSING = new EmptyGlyph(0).bake(null);
+        private final Profile profile;
+        private final String atlasPrefix;
         private final Prepared fonts;
         private final GlyphStitcher atlas;
         private final Style style;
@@ -273,10 +354,11 @@ public final class UiFonts {
         private final IntFunction<BakedGlyph> bakeBold = codepoint -> bake(codepoint, true);
         private final IdentityHashMap<net.minecraft.network.chat.Style, net.minecraft.network.chat.Style> drawStyles = new IdentityHashMap<>();
         private final IdentityHashMap<GlyphSource, GlyphSource> sources = new IdentityHashMap<>();
-        private final IdentityHashMap<Object, AbstractTexture> atlasViews = new IdentityHashMap<>();
         private boolean reportedBadGlyph;
 
-        private Loaded(Prepared prepared, GlyphStitcher atlas, Style style) {
+        private Loaded(Profile profile, Prepared prepared, GlyphStitcher atlas, String atlasPrefix, Style style) {
+            this.profile = profile;
+            this.atlasPrefix = atlasPrefix;
             this.fonts = prepared;
             this.family = prepared.family();
             this.bold = prepared.bold();
@@ -286,6 +368,7 @@ public final class UiFonts {
 
         private BakedGlyph bake(int codepoint, boolean formattedBold) {
             // SkyBlock icons and Devonian's symbol replacements use private-use glyphs.
+            if (style.fractionalMetrics()) LocalBoldGlyphs.useFractionalMetrics();
             try {
                 var provider = formattedBold ? fonts.inlineBold() : fonts.provider();
                 var unbaked = provider == null ? null : provider.getGlyph(codepoint);
@@ -303,6 +386,8 @@ public final class UiFonts {
                     CustomCosmeticsClient.LOGGER.warn("Could not bake a local font glyph", error);
                 }
                 return MISSING;
+            } finally {
+                if (style.fractionalMetrics()) LocalBoldGlyphs.clearFractionalMetrics();
             }
         }
 
@@ -326,12 +411,18 @@ public final class UiFonts {
             private LocalSource(GlyphSource fallback, boolean formattedBold) {
                 this.fallback = fallback;
                 this.formattedBold = formattedBold;
-                boldSource = bold || formattedBold ? this : new LocalSource(fallback, true);
+                boldSource = formattedBold ? this : new LocalSource(UiFonts.boldSource(fallback), true);
             }
 
             @Override public BakedGlyph getGlyph(int codepoint) {
-                if (!useLocalGlyph(codepoint)) return fallback.getGlyph(codepoint);
-                if (formattedBold) {
+                boolean applies = switch (profile) {
+                    case DEFAULT -> useLocalGlyph(codepoint);
+                    case CHINESE -> FontCoverage.chinese(codepoint);
+                    case ENGLISH -> (codepoint >= 0x20 && codepoint <= 0x7E)
+                        || Character.UnicodeScript.of(codepoint) == Character.UnicodeScript.LATIN;
+                };
+                if (!applies) return fallback.getGlyph(codepoint);
+                if (formattedBold && !bold) {
                     var thick = boldGlyphs.computeIfAbsent(codepoint, bakeBold);
                     if (thick != MISSING) return thick;
                 }
@@ -371,7 +462,7 @@ public final class UiFonts {
                 }
                 style = normal;
             }
-            return base.createGlyph(x, y, color, shadow, style, bold, italic);
+            return base.createGlyph(x, y, color, this.shadow == 0 ? 0 : shadow, style, bold, italic);
         }
     }
 

@@ -2012,5 +2012,16 @@
   "customcosmetics.ui.e2f4b51bc963": "Colours route outlines and map dots. Distance colours keep this opacity.",
   "customcosmetics.ui.11334078bb8e": "Fill inside world route boxes. Distance colours keep this opacity.",
   "customcosmetics.ui.3b11fc2d02a4": "Width of world route outlines and size of map route dots.",
-  "customcosmetics.ui.b274de444bdc": "An installed dungeon mod conflicts with the bundled modules. Disable it to use these settings."
+  "customcosmetics.ui.b274de444bdc": "An installed dungeon mod conflicts with the bundled modules. Disable it to use these settings.",
+  "customcosmetics.ui.font_profile": "Font Profile",
+  "customcosmetics.ui.english_font": "English Font",
+  "customcosmetics.ui.chinese_font": "Chinese Font",
+  "customcosmetics.ui.default_font": "Default Font",
+  "customcosmetics.ui.use_default_font": "Use Default Font",
+  "customcosmetics.ui.smooth_font_sampling": "Smooth Font Sampling",
+  "customcosmetics.ui.smooth_font_sampling_hint": "Blend glyph pixels for softer edges. Apply font settings to update the preview.",
+  "customcosmetics.ui.reset_font_style": "Reset Font Style",
+  "customcosmetics.ui.font_shadow_zero": "Set to zero to disable the custom font's shadow.",
+  "customcosmetics.ui.fractional_font_metrics": "Fractional Font Metrics",
+  "customcosmetics.ui.fractional_font_metrics_hint": "Use fractional glyph positions with less grid fitting."
 }

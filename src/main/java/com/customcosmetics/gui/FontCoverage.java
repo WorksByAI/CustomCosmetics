@@ -42,8 +42,8 @@ public final class FontCoverage {
         };
     }
 
-    private static boolean chinese(int codepoint) {
-        if (codepoint < 0x2E80) return false;
+    static boolean chinese(int codepoint) {
+        if (codepoint < 0x2E80) return codepoint == 0x00B7;
         var script = Character.UnicodeScript.of(codepoint);
         return script == Character.UnicodeScript.HAN
             || script == Character.UnicodeScript.BOPOMOFO

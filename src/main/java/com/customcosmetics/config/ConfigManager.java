@@ -13,6 +13,7 @@ import com.customcosmetics.client.ClientEdition;
 import com.customcosmetics.features.gameplay.dungeonapi.DeviceConfig;
 import com.customcosmetics.features.nickname.SkyBlockLevelColors;
 import com.customcosmetics.gui.FontCoverage;
+import com.customcosmetics.gui.UiFonts;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -50,6 +51,9 @@ public final class ConfigManager {
     public static String uiFontCoverage = "all", uiFontCharacters = "";
     public static Boolean uiFontBold;
     public static float uiFontSize = 9, uiFontSpacing = 0;
+    public static boolean uiFontLinearSampling = true, uiFontFractionalMetrics = true;
+    public static UiFonts.Preference uiFontChinese = UiFonts.Preference.EMPTY;
+    public static UiFonts.Preference uiFontEnglish = UiFonts.Preference.EMPTY;
     public static boolean droppedItems2dEnabled=false;
     public static boolean fastIpPingEnabled = false;
     public static boolean preventClosingScreens = true;
@@ -126,9 +130,9 @@ public final class ConfigManager {
     public static java.util.Map<String, Boolean> hypixelPackGlints = java.util.Map.of();
     public static java.util.Map<String, Integer> hypixelPackArmorColors = java.util.Map.of();
     public static boolean useFontInGame = true;
-    public static int uiFontOversample = com.customcosmetics.gui.UiFonts.MAX_SAMPLING;
+    public static int uiFontOversample = com.customcosmetics.gui.UiFonts.DEFAULT_SAMPLING;
     public static float uiFontBaseline = 0;
-    public static float uiFontShadow = 1;
+    public static float uiFontShadow = com.customcosmetics.gui.UiFonts.DEFAULT_SHADOW;
     public static boolean damageSplashEnabled=false, damageSplashBold=true, damageSplashCompact=false;
     public static boolean damageSplashStyleNormal=false, damageSplashShadow=true;
     public static String damageSplashStyle="default", damageSplashSymbol="✧", damageSplashSeparator="comma";
@@ -469,6 +473,35 @@ public final class ConfigManager {
 
     private static boolean separateDeviceConfig;
 
+    public static UiFonts.Preference fontPreference(UiFonts.Profile profile) {
+        return switch (profile) {
+            case CHINESE -> uiFontChinese;
+            case ENGLISH -> uiFontEnglish;
+            case DEFAULT -> new UiFonts.Preference(uiFontPath, uiFontBold,
+                new UiFonts.Style(uiFontSize, uiFontSpacing, uiFontOversample,
+                    uiFontBaseline, uiFontShadow, uiFontLinearSampling, uiFontFractionalMetrics));
+        };
+    }
+
+    public static void setFontPreference(UiFonts.Profile profile, UiFonts.Preference preference) {
+        switch (profile) {
+            case CHINESE -> uiFontChinese = preference;
+            case ENGLISH -> uiFontEnglish = preference;
+            case DEFAULT -> {
+                uiFontPath = preference.path();
+                uiFontBold = preference.bold();
+                var style = preference.style();
+                uiFontSize = style.size();
+                uiFontSpacing = style.spacing();
+                uiFontOversample = style.oversample();
+                uiFontBaseline = style.baseline();
+                uiFontShadow = style.shadow();
+                uiFontLinearSampling = style.linearSampling();
+                uiFontFractionalMetrics = style.fractionalMetrics();
+            }
+        }
+    }
+
     static void load(Path path) {
         boolean legacyMainExists = Files.exists(path);
         if (!legacyMainExists && (!separateDeviceConfig
@@ -483,11 +516,9 @@ public final class ConfigManager {
             JsonObject settings = legacyMainExists ? root.getAsJsonObject("settings") : new JsonObject();
             if (settings == null) return;
             boolean migrateDevice = separateDeviceConfig && restoreDeviceSettings(path.getParent(), settings);
-            uiFontPath = "";
-            uiFontBold = null;
-            uiFontOversample = com.customcosmetics.gui.UiFonts.MAX_SAMPLING;
-            uiFontSize = 9;
-            uiFontSpacing = 0;
+            for (var profile : UiFonts.Profile.values()) {
+                setFontPreference(profile, UiFonts.Preference.EMPTY);
+            }
             for (Field field : ConfigManager.class.getFields()) {
                 if (!Modifier.isStatic(field.getModifiers()) || Modifier.isTransient(field.getModifiers()) || !settings.has(field.getName())
                         || settings.get(field.getName()).isJsonNull()) continue;
@@ -526,7 +557,7 @@ public final class ConfigManager {
             inventoryDimPercent = Math.clamp(inventoryDimPercent, 0, 100);
             uiFontOversample = Math.clamp(uiFontOversample, 1, com.customcosmetics.gui.UiFonts.MAX_SAMPLING);
             uiFontBaseline = Float.isFinite(uiFontBaseline) ? Math.clamp(uiFontBaseline, -2, 2) : 0;
-            uiFontShadow = Float.isFinite(uiFontShadow) ? Math.clamp(uiFontShadow, 0, 2) : 1;
+            uiFontShadow = Float.isFinite(uiFontShadow) ? Math.clamp(uiFontShadow, 0, 2) : com.customcosmetics.gui.UiFonts.DEFAULT_SHADOW;
             uiFontSize = Float.isFinite(uiFontSize) ? Math.clamp(uiFontSize, 7, 12) : 9;
             uiFontSpacing = Float.isFinite(uiFontSpacing) ? Math.clamp(uiFontSpacing, -1, 2) : 0;
             uiAccentColor&=0xFFFFFF;

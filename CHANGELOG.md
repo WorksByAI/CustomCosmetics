@@ -6,6 +6,7 @@
 - new feat: Stop addon mining after a server-forced camera turn greater than 45 degrees.
 - new feat: Show mining target outlines with configurable color and thickness in Experimental Features.
 - new feat: Choose full-block or collision shapes for mining aim and outlines.
+- new feat: Configure separate Chinese and English fonts and text styles.
 - new feat: Configure optional addons in the native Cheating UI and save their settings in addon.json.
 - new feat: Add powder mining, Crystal Hollows navigation, fishing, Xray, HUDs and other gameplay tools to the optional addon.
 - new feat: Track natural drops and crafted, smelted or forged items separately in Profit Tracker.
@@ -30,6 +31,7 @@
 - bug fix: Render the reset icon next to settings sliders without clipping it.
 - bug fix: Keep Cheating modules and Experimental Features in English.
 - bug fix: Make mining camera turns move quickly at first and settle smoothly.
+- bug fix: Load OpenType CFF fonts and use softer custom-font shadow and sampling defaults.
 - bug fix: Restore left-button rotation in the Equipment preview on Minecraft 26.3.
 - bug fix: Require the mining crosshair to hit the selected block before digging.
 - bug fix: Remove the mining statistics HUD, its tool warning overlay, and the Region HUD settings.

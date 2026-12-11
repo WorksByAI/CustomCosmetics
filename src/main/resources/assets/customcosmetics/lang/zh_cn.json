@@ -1643,5 +1643,16 @@
   "customcosmetics.ui.36f0f4272a18": "路线填充不透明度",
   "customcosmetics.ui.ce129e32b6be": "路线填充彩虹色",
   "customcosmetics.ui.f2383c24424e": "已加载区块不透明度",
-  "customcosmetics.ui.01ff8b68f27f": "已加载区块彩虹色"
+  "customcosmetics.ui.01ff8b68f27f": "已加载区块彩虹色",
+  "customcosmetics.ui.font_profile": "字体配置",
+  "customcosmetics.ui.english_font": "英文字体",
+  "customcosmetics.ui.chinese_font": "中文字体",
+  "customcosmetics.ui.default_font": "默认字体",
+  "customcosmetics.ui.use_default_font": "使用默认字体",
+  "customcosmetics.ui.smooth_font_sampling": "平滑字体采样",
+  "customcosmetics.ui.smooth_font_sampling_hint": "混合字形边缘的像素。应用字体设置后更新预览。",
+  "customcosmetics.ui.reset_font_style": "重置字体样式",
+  "customcosmetics.ui.font_shadow_zero": "设为 0 可关闭自定义字体阴影。",
+  "customcosmetics.ui.fractional_font_metrics": "分数像素字距",
+  "customcosmetics.ui.fractional_font_metrics_hint": "允许字形按分数像素定位，减少与像素网格的强制对齐。"
 }

@@ -25,7 +25,7 @@ public final class NativeFileDialogs {
             });
         }
         public String description(){return "waypoint".equals(purpose)?"Skyblocker waypoints.json":"fme".equals(purpose)?"FME JSON Config":"skin".equals(purpose)?"Skin PNG":"font".equals(purpose)?"Font files":atlas?"Cape PNG (*.png)":"Image files";}
-        public String[] extensions(){return "waypoint".equals(purpose)||"fme".equals(purpose)?new String[]{"json"}:"font".equals(purpose)?new String[]{"ttf","otf","ttc"}:atlas?new String[]{"png"}:new String[]{"png","jpg","jpeg","bmp","gif"};}
+        public String[] extensions(){return "waypoint".equals(purpose)||"fme".equals(purpose)?new String[]{"json"}:"font".equals(purpose)?new String[]{"ttf","otf","ttc","otc"}:atlas?new String[]{"png"}:new String[]{"png","jpg","jpeg","bmp","gif"};}
     }
     public record Result(Path path,String error,boolean unavailable) {
         public static Result selected(String filename){if(filename==null||filename.isEmpty())return cancelled();try{return new Result(Path.of(filename).toAbsolutePath().normalize(),"",false);}catch(RuntimeException invalid){return new Result(null,"Invalid image path.",false);}}
