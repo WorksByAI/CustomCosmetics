@@ -4,9 +4,6 @@ package com.customcosmetics.mixin;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.gameplay.AutoClick;
 import com.customcosmetics.features.gameplay.GameplayFeatures;
-import com.customcosmetics.features.gameplay.PlayerNametags;
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -22,16 +19,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public final class GameplayMixin {
     @Mixin(net.minecraft.client.renderer.entity.EntityRenderer.class)
     public static class PlayerNametagDisplay {
-        @WrapMethod(method = "submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;I)V")
-        private void csb$submitPlayerNametag(net.minecraft.client.renderer.entity.state.EntityRenderState state,
+        @Inject(method = "submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;I)V",
+            at = @At("HEAD"), cancellable = true)
+        private void csb$skipReplacedNametag(net.minecraft.client.renderer.entity.state.EntityRenderState state,
             com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector,
-            net.minecraft.client.renderer.state.level.CameraRenderState camera, int line, Operation<Void> original) {
+            net.minecraft.client.renderer.state.level.CameraRenderState camera, int line, CallbackInfo callback) {
             var client = Minecraft.getInstance();
-            int entityId = ((com.customcosmetics.render.EntityIdentity) state).customcosmetics$getEntityId();
-            if (client.level != null && PlayerNametags.replaces(client.level, entityId)) return;
-            if (PlayerNametags.usesVanillaNearby(client, entityId)) {
-                NametagMixin.withVanillaVisibility(() -> original.call(state, pose, collector, camera, line));
-            } else original.call(state, pose, collector, camera, line);
+            if (client.level == null || !(state instanceof com.customcosmetics.render.EntityIdentity identity)) return;
+            if (com.customcosmetics.features.gameplay.PlayerNametags.replaces(client.level,identity.customcosmetics$getEntityId())) {
+                callback.cancel();
+            }
         }
     }
 

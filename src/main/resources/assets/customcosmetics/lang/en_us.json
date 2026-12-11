@@ -2018,7 +2018,7 @@
   "customcosmetics.ui.chinese_font": "Chinese Font",
   "customcosmetics.ui.mod_settings_font": "Mod Settings Font",
   "customcosmetics.ui.clean_world_nametags": "Clean World Nametags",
-  "customcosmetics.ui.clean_world_nametags_help": "Hide nametags behind blocks and remove nameplate shadows when using a custom game font.",
+  "customcosmetics.ui.clean_world_nametags_help": "Remove vanilla nametag shadows when using a custom game font.",
   "customcosmetics.ui.default_font": "Default Font",
   "customcosmetics.ui.use_default_font": "Use Default Font",
   "customcosmetics.ui.smooth_font_sampling": "Smooth Font Sampling",

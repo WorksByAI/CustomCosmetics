@@ -1649,7 +1649,7 @@
   "customcosmetics.ui.chinese_font": "中文字体",
   "customcosmetics.ui.mod_settings_font": "模组设置字体",
   "customcosmetics.ui.clean_world_nametags": "简洁名牌",
-  "customcosmetics.ui.clean_world_nametags_help": "游戏内使用自定义字体时，隐藏被方块遮挡的名牌，并去掉名牌文字阴影。",
+  "customcosmetics.ui.clean_world_nametags_help": "游戏内使用自定义字体时，去掉原版名牌的文字阴影。",
   "customcosmetics.ui.default_font": "默认字体",
   "customcosmetics.ui.use_default_font": "使用默认字体",
   "customcosmetics.ui.smooth_font_sampling": "平滑字体采样",

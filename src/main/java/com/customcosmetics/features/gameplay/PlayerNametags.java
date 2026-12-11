@@ -7,15 +7,19 @@ import com.customcosmetics.features.party.PartyDisplayRange;
 import com.customcosmetics.features.party.PartyNametagScale;
 import com.customcosmetics.features.party.PartyTracer;
 import com.customcosmetics.features.party.SharingNametag;
+import com.customcosmetics.gui.UiFonts;
 import com.customcosmetics.utils.NickRenderUtils;
 import com.google.gson.Gson;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.slf4j.LoggerFactory;
@@ -99,44 +103,59 @@ public final class PlayerNametags {
             && GameplayModule.PLAYER_NAMETAG.enabled();
     }
 
-    public static boolean usesVanillaNearby(Minecraft client, int entityId) {
-        if (!GameplayModule.PLAYER_NAMETAG.enabled() || ConfigManager.playerNametagHideDistance <= 0
-            || client.player == null || client.level == null) return false;
-        return client.level.getEntity(entityId) instanceof AbstractClientPlayer candidate
-            && candidate != client.player && !PartyDisplayRange.nametagVisible(
-                ConfigManager.playerNametagHideDistance, candidate.distanceToSqr(client.player));
-    }
-
     static void render(LevelRenderContext context) {
         var client = Minecraft.getInstance();
         if (nearby.isEmpty() || client.level != level || client.player == null
-            || !GameplayModule.PLAYER_NAMETAG.enabled() || !ConfigManager.playerNametagTracer) return;
+            || !GameplayModule.PLAYER_NAMETAG.enabled()) return;
+        boolean worldLabels = !UiFonts.inGameActive();
+        if (!worldLabels && !ConfigManager.playerNametagTracer) return;
         var camera = context.levelState().cameraRenderState;
         var queue = context.submitNodeCollector();
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         double limit = Math.max(8, camera.depthFar * .5);
         int color = 0xFF000000 | (ConfigManager.playerNametagTracerColor & 0xFFFFFF);
+        var view = camera.viewRotationMatrix;
+        var billboard = worldLabels ? new Matrix4f(view).invert() : null;
+        int background = background();
         for (var player : nearby) {
             if (player.isRemoved() || !player.isAlive()) continue;
-            var relative = player.getPosition(partial).subtract(camera.pos).add(0, player.getBbHeight() * .5, 0);
-            PartyTracer.submit(queue, camera, relative, limit, color);
+            var relative = player.getPosition(partial).subtract(camera.pos);
+            if (ConfigManager.playerNametagTracer) {
+                PartyTracer.submit(queue, camera, relative.add(0, player.getBbHeight() * .5, 0), limit, color);
+            }
+            if (!worldLabels || !ids.contains(player.getId())) continue;
+            Vec3 anchor = relative.add(0, player.getBbHeight() + .75, 0);
+            double length = anchor.length();
+            if (length > limit) anchor = anchor.scale(limit / length);
+            double depth = -(view.m02() * anchor.x + view.m12() * anchor.y + view.m22() * anchor.z);
+            if (depth <= .01) continue;
+            double distance = Math.sqrt(player.distanceToSqr(client.player));
+            var text = label(client, player, distance);
+            var pose = new PoseStack();
+            pose.translate(anchor.x, anchor.y, anchor.z);
+            pose.mulPose(billboard);
+            float scale = nameScale(distance, depth, ConfigManager.playerNametagCustomSize, ConfigManager.playerNametagScale);
+            pose.scale(scale, -scale, scale);
+            boolean shadow = ConfigManager.playerNametagShadow;
+            var glyphs = text.getVisualOrderText();
+            queue.submitText(pose, -client.font.width(text) / 2f, 0,
+                shadow ? glyphs : NickRenderUtils.withoutShadow(glyphs), shadow, Font.DisplayMode.SEE_THROUGH,
+                0xF000F0, 0xFFFFFFFF, background, 0);
         }
     }
 
     static void drawLabels(GuiGraphicsExtractor graphics) {
         var client = Minecraft.getInstance();
         if (ids.isEmpty() || client.level != level || client.player == null || client.gui.hud.isHidden()
-            || !GameplayModule.PLAYER_NAMETAG.enabled()) return;
+            || !GameplayModule.PLAYER_NAMETAG.enabled() || !UiFonts.inGameActive()) return;
         var camera = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
         if (camera.pos == null || camera.projectionMatrix == null || camera.viewRotationMatrix == null) return;
         var projection = new Matrix4f(camera.projectionMatrix).mul(camera.viewRotationMatrix);
         var clip = new Vector4f();
         var font = client.font;
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        boolean vanilla = ConfigManager.playerNametagVanillaStyle;
-        int alpha = Math.round(Math.clamp(ConfigManager.playerNametagBackgroundOpacity,0,100) * 255 / 100f);
-        int background = ConfigManager.playerNametagBackground ?
-            (alpha<<24) | (ConfigManager.playerNametagBackgroundColor & 0xFFFFFF) : 0;
+        int background = background();
+        int lineHeight = UiFonts.lineHeight(font);
         for (var player : nearby) {
             if (!ids.contains(player.getId()) || player.isRemoved() || !player.isAlive()) continue;
             var relative = player.getPosition(partial).subtract(camera.pos).add(0, player.getBbHeight() + .75, 0);
@@ -147,17 +166,10 @@ public final class PlayerNametags {
             double distance = Math.sqrt(player.distanceToSqr(client.player));
             float scale = nameScale(distance, clip.w, ConfigManager.playerNametagCustomSize,
                 ConfigManager.playerNametagScale) * camera.projectionMatrix.m11() * graphics.guiHeight() * .5f / clip.w;
-            String account = player.getGameProfile().name();
-            var name = vanilla ? SharingNametag.label(client,player.getUUID(),account) : Component.literal(account);
-            var label = name.copy();
-            if (ConfigManager.playerNametagDistance) {
-                label.append(Component.literal("  "+Math.round(distance)+"m").withStyle(ChatFormatting.AQUA));
-            }
-            var replaced = NickRenderUtils.handleFormattedText(label);
-            var text = replaced instanceof Component component ? component : label;
+            var text = label(client, player, distance);
             int width = font.width(text);
             if (x + width * scale < 0 || x - width * scale > graphics.guiWidth()
-                || y + font.lineHeight * scale < 0 || y > graphics.guiHeight()) continue;
+                || y + lineHeight * scale < 0 || y > graphics.guiHeight()) continue;
             boolean shadow = ConfigManager.playerNametagShadow;
             var visualText = text.getVisualOrderText();
             if (!shadow) visualText = NickRenderUtils.withoutShadow(visualText);
@@ -166,10 +178,26 @@ public final class PlayerNametags {
             pose.pushMatrix();
             pose.translate(x - width * scale * .5f, y);
             pose.scale(scale);
-            if ((background >>> 24) != 0) graphics.fill(-1, -1, width + 1, font.lineHeight, background);
+            if ((background >>> 24) != 0) graphics.fill(-1, -1, width + 1, lineHeight, background);
             graphics.text(font, visualText, 0, 0, 0xFFFFFFFF, shadow);
             pose.popMatrix();
         }
+    }
+
+    private static int background() {
+        int alpha = Math.round(Math.clamp(ConfigManager.playerNametagBackgroundOpacity, 0, 100) * 255 / 100f);
+        return ConfigManager.playerNametagBackground ? (alpha << 24) | (ConfigManager.playerNametagBackgroundColor & 0xFFFFFF) : 0;
+    }
+
+    private static Component label(Minecraft client, AbstractClientPlayer player, double distance) {
+        String account = player.getGameProfile().name();
+        var label = (ConfigManager.playerNametagVanillaStyle ? SharingNametag.label(client, player.getUUID(), account)
+            : Component.literal(account)).copy();
+        if (ConfigManager.playerNametagDistance) {
+            label.append(Component.literal("  " + Math.round(distance) + "m").withStyle(ChatFormatting.AQUA));
+        }
+        var replaced = NickRenderUtils.handleFormattedText(label);
+        return replaced instanceof Component component ? component : label;
     }
 
     static float nameScale(double distance, double renderDistance, boolean custom, int percent) {

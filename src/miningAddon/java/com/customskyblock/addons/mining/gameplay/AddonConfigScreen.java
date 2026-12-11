@@ -188,44 +188,46 @@ final class AddonConfigScreen {
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.METAL_MINER), metal));
 
       List<Entry<?>> sharedMining = new ArrayList<>();
+      var defaults = new AddonConfig();
       sharedMining.add(eb.startBooleanToggle(Component.literal("Target Outline"), cfg.miningTargetOutline)
-         .setDefaultValue(false).setSaveConsumer(value -> cfg.miningTargetOutline = value));
+         .setDefaultValue(defaults.miningTargetOutline).setSaveConsumer(value -> cfg.miningTargetOutline = value));
       sharedMining.add(eb.startColorField(Component.literal("Target Outline Color"), cfg.miningTargetOutlineColor)
-         .setDefaultValue(AddonConfig.DEFAULT_MINING_OUTLINE_COLOR)
+         .setDefaultValue(defaults.miningTargetOutlineColor)
          .setSaveConsumer(value -> cfg.miningTargetOutlineColor = value));
       sharedMining.add(eb.startDecimalSlider(Component.literal("Target Outline Thickness"), cfg.miningOutlineWidth(),
             AddonConfig.MIN_MINING_OUTLINE_WIDTH_TENTHS, AddonConfig.MAX_MINING_OUTLINE_WIDTH_TENTHS)
-         .setDefaultValue(AddonConfig.DEFAULT_MINING_OUTLINE_WIDTH)
+         .setDefaultValue(defaults.miningTargetOutlineWidth)
          .setTextGetter(value -> Component.literal(String.format(Locale.ROOT, "%.1f px", value)))
          .setSaveConsumer(value -> cfg.miningTargetOutlineWidth = value));
       sharedMining.add(eb.startEnumSelector(Component.literal("Target Shape"), AddonConfig.MiningTargetShape.class,
-            cfg.miningTargetShape == null ? AddonConfig.MiningTargetShape.FULL_BLOCK : cfg.miningTargetShape)
+            cfg.miningTargetShape == null ? defaults.miningTargetShape : cfg.miningTargetShape)
+         .setDefaultValue(defaults.miningTargetShape)
          .setEnumNameProvider(value -> Component.literal(value.label))
          .setTooltip(Component.literal("Use the full block or its collision shape for aiming and the target outline."))
          .setSaveConsumer(value -> cfg.miningTargetShape = value));
       sharedMining.add(eb.startIntSlider(Component.literal("Min Head Rotation Time"), cfg.headRotationTimeMin,
             AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
-         .setDefaultValue(300)
+         .setDefaultValue(defaults.headRotationTimeMin)
          .setTextGetter(value -> Component.literal(value + " ms"))
          .setTooltip(Component.literal("A duration between these limits is chosen when each turn begins."))
          .setSaveConsumer(value -> cfg.headRotationTimeMin = value));
       sharedMining.add(eb.startIntSlider(Component.literal("Max Head Rotation Time"), cfg.headRotationTimeMax,
             AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
-         .setDefaultValue(450)
+         .setDefaultValue(defaults.headRotationTimeMax)
          .setTextGetter(value -> Component.literal(value + " ms"))
          .setSaveConsumer(value -> cfg.headRotationTimeMax = value));
       sharedMining.add(eb.startIntSlider(Component.literal("Max Head Rotation Angle"),
             cfg.maximumHeadRotationAngle(), 0, 360)
-         .setDefaultValue(360)
+         .setDefaultValue(defaults.maxHeadRotationAngle)
          .setTextGetter(value -> Component.literal(value + "°"))
          .setTooltip(Component.literal("Skip targets beyond this angle from your view. 0° only mines where you already aim."))
          .setSaveConsumer(value -> cfg.maxHeadRotationAngle = value));
       sharedMining.add(eb.startBooleanToggle(Component.literal("Tools only"), cfg.crystalRequireTool)
-         .setDefaultValue(true).setSaveConsumer(value -> cfg.crystalRequireTool = value));
+         .setDefaultValue(defaults.crystalRequireTool).setSaveConsumer(value -> cfg.crystalRequireTool = value));
       sharedMining.add(eb.startIntField(Component.literal("Mining Speed"), cfg.crystalMiningSpeed)
-         .setMin(100).setMax(60000).setDefaultValue(8000).setSaveConsumer(value -> cfg.crystalMiningSpeed = value));
+         .setMin(100).setMax(60000).setDefaultValue(defaults.crystalMiningSpeed).setSaveConsumer(value -> cfg.crystalMiningSpeed = value));
       sharedMining.add(eb.startIntSlider(Component.literal("Max lead"), cfg.crystalLeadTicks, 0, 15)
-         .setDefaultValue(3).setTextGetter(value -> Component.literal(value + " ticks"))
+         .setDefaultValue(defaults.crystalLeadTicks).setTextGetter(value -> Component.literal(value + " ticks"))
          .setSaveConsumer(value -> cfg.crystalLeadTicks = value));
       mining.addEntry(eb.startSubCategory(Component.literal("Mining Settings"), sharedMining));
       Category fishing = eb.category(Component.literal("Fishing"));

@@ -37,6 +37,7 @@ public class AddonConfig {
                if (config != null) INSTANCE = config;
             }
          }
+         if (INSTANCE.miningTargetShape == null) INSTANCE.miningTargetShape = MiningTargetShape.COLLISION;
          INSTANCE.applyMigrations();
          if (!Files.exists(FILE)) save();
       } catch (IOException | RuntimeException error) {
@@ -91,13 +92,13 @@ public class AddonConfig {
    public int nukesPerTick = 1;
    public int holdTargetTicks = 1;
    static final int DEFAULT_MINING_OUTLINE_COLOR = 0x8FD9FF;
-   static final double DEFAULT_MINING_OUTLINE_WIDTH = 2.0;
+   static final double DEFAULT_MINING_OUTLINE_WIDTH = 5.0;
    static final int MIN_MINING_OUTLINE_WIDTH_TENTHS = 10;
    static final int MAX_MINING_OUTLINE_WIDTH_TENTHS = 80;
-   public boolean miningTargetOutline = false;
+   public boolean miningTargetOutline = true;
    public int miningTargetOutlineColor = DEFAULT_MINING_OUTLINE_COLOR;
    public double miningTargetOutlineWidth = DEFAULT_MINING_OUTLINE_WIDTH;
-   public MiningTargetShape miningTargetShape = MiningTargetShape.FULL_BLOCK;
+   public MiningTargetShape miningTargetShape = MiningTargetShape.COLLISION;
    private Boolean nukeTargetOutline;
 
    double miningOutlineWidth() {
@@ -173,14 +174,14 @@ public class AddonConfig {
    public int crystalRadius = 4;
    public AddonConfig.PureOre crystalPureOre = AddonConfig.PureOre.ALL;
    public boolean crystalRequireTool = true;
-   public int crystalMiningSpeed = 8000;
+   public int crystalMiningSpeed = 7300;
    public int crystalLeadTicks = 3;
    static final int MIN_HEAD_ROTATION_TIME_MS = 50;
    static final int MAX_HEAD_ROTATION_TIME_MS = 1500;
    private Integer headRotationTime;
-   public int headRotationTimeMin = 300;
-   public int headRotationTimeMax = 450;
-   public int maxHeadRotationAngle = 360;
+   public int headRotationTimeMin = 110;
+   public int headRotationTimeMax = 140;
+   public int maxHeadRotationAngle = 60;
 
    public int maximumHeadRotationAngle() {
       return Math.clamp(maxHeadRotationAngle, 0, 360);

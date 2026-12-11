@@ -39,12 +39,12 @@
 - bug fix: Load OpenType CFF fonts and use softer custom-font shadow and sampling defaults.
 - bug fix: Smooth custom fonts on world nametags and remove dark edges from grayscale glyphs.
 - bug fix: Restore transparency to occluded custom-font nametags on Minecraft 26.3.
-- bug fix: Render clean world nametags in a single depth-tested pass without shadows on Minecraft 26.3.
 - bug fix: Rename the addon modules to Block Miner and Gemstone Powder Macro.
 - bug fix: Remove Player Nametag health and default to 15% background opacity and 256 blocks of range.
 - bug fix: Rename Player Nametag to Nametag and raise labels above the player's head.
-- bug fix: Composite Nametag shadows in screen space to keep them stable while turning.
-- bug fix: Restore vanilla player nametag visibility through blocks inside the Nametag hide distance.
+- bug fix: Composite custom-font Nametag shadows in screen space to keep them stable while turning.
+- bug fix: Preserve vanilla see-through nametag rendering when using custom fonts, including nearby players and NPCs.
+- bug fix: Apply the new Experimental Features mining defaults on first use and reset.
 - bug fix: Cancel active addon mining when its toggle hotkey switches it off.
 - bug fix: Enable camera aiming by default in Block Miner and remove its same-block cooldown.
 - bug fix: Activate Open Chests only while Gemstone Powder Macro is enabled.

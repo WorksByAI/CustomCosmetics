@@ -2137,7 +2137,7 @@ public final class CosmeticsScreen extends ThemedScreen {
                 });
             if (net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft").orElseThrow()
                     .getMetadata().getVersion().getFriendlyString().startsWith("26.3")) {
-                toggleRow("Clean World Nametags", "Hide nametags behind blocks and remove nameplate shadows when using a custom game font.",
+                toggleRow("Clean World Nametags", "Remove vanilla nametag shadows when using a custom game font.",
                     () -> ConfigManager.uiFontCleanNametags, value -> ConfigManager.uiFontCleanNametags = value);
             }
         }
