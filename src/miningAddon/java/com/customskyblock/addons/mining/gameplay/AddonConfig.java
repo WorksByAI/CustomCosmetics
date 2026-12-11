@@ -15,7 +15,14 @@ public class AddonConfig {
    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("customcosmetics/addon.json");
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private static boolean loaded;
-   public static AddonConfig INSTANCE = new AddonConfig();
+   private static final int CURRENT_CONFIG_VERSION = 12;
+   public static AddonConfig INSTANCE = freshConfig();
+
+   private static AddonConfig freshConfig() {
+      var config = new AddonConfig();
+      config.configVersion = CURRENT_CONFIG_VERSION;
+      return config;
+   }
 
    public static void load() {
       if (loaded) return;
@@ -33,7 +40,7 @@ public class AddonConfig {
          INSTANCE.applyMigrations();
          if (!Files.exists(FILE)) save();
       } catch (IOException | RuntimeException error) {
-         INSTANCE = new AddonConfig();
+         INSTANCE = freshConfig();
          LoggerFactory.getLogger("CustomSkyBlock/Addon").warn("Could not load addon settings",error);
       }
    }
@@ -301,13 +308,13 @@ public class AddonConfig {
          changed = true;
       }
 
-      if (configVersion < 12) {
+      if (configVersion < CURRENT_CONFIG_VERSION) {
          if (!dryRun) {
             if (nukeTargetOutline != null) {
                miningTargetOutline = nukeTargetOutline;
                nukeTargetOutline = null;
             }
-            configVersion = 12;
+            configVersion = CURRENT_CONFIG_VERSION;
          }
          changed = true;
       }
