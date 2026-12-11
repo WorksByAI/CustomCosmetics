@@ -99,7 +99,7 @@ public final class PowderNuker {
       if (!active) {
          PowderDefense.tick(mc, false);
       }
-      if (!active || !cfg.powderOpenChest) {
+      if (!active || !cfg.openChestsActive()) {
          PowderChests.pause();
       }
       if (mc.player != null && mc.level != null && cfg != null) {
@@ -117,7 +117,7 @@ public final class PowderNuker {
             windowStartMs = 0L;
          } else {
             gateTool = holdingTool(p, cfg);
-            boolean chestAction = active && cfg.powderOpenChest && PowderChests.tick(mc, cfg);
+            boolean chestAction = active && cfg.openChestsActive() && PowderChests.tick(mc, cfg);
             boolean defending = PowderDefense.tick(mc, active && !chestAction && cfg.powderAutoDefend);
             if (!gateTool) {
                if (gateOpen) {

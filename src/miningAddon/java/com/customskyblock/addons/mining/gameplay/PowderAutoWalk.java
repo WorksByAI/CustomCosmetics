@@ -750,7 +750,7 @@ public final class PowderAutoWalk {
         visitedStands.values().removeIf(visitedAt -> tick - visitedAt >= VISIT_MEMORY_TICKS);
         PowderMiningCoverage coverage = new PowderMiningCoverage(level, start, region, SEARCH_RADIUS,
             cfg.nukerRadius, player.getEyeHeight());
-        List<BlockPos> chests = cfg.powderOpenChest ? PowderChests.lootNear(level, start, SEARCH_RADIUS + 6) : List.of();
+        List<BlockPos> chests = cfg.openChestsActive() ? PowderChests.lootNear(level, start, SEARCH_RADIUS + 6) : List.of();
         int directCoverage = Math.min(coverage.score(start), coverage.score(start.relative(forward, 3)));
         int bestMiningScore = straightClear ? directCoverage + COVERAGE_GAIN : 0;
         int straightCost = straightClear ? straightPlayerCost(player) : 0;

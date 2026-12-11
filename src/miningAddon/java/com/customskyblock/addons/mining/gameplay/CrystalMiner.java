@@ -449,7 +449,8 @@ public final class CrystalMiner {
                   return;
                }
 
-               var hit = MiningAim.hit(mc, p, target, throughWalls, reach, p.getYRot(), p.getXRot());
+               var hit = nuker(cfg, targetProf.group()) ? MiningAim.targetHit(mc, p, target, reach, throughWalls)
+                  : MiningAim.hit(mc, p, target, throughWalls, reach, p.getYRot(), p.getXRot());
                if (!hits(hit, target)) {
                   if (!turning || !canAim(mc, p, cfg, target, reach, throughWalls)) abortTarget();
                   return;
@@ -567,8 +568,10 @@ public final class CrystalMiner {
                      float angle = angleOf(dx, dy, dz, yaw, pitch);
                      boolean throughWalls = throughWalls(cfg, prof.group());
                      boolean turning = needTurn(cfg, prof.group()) && cfg.maximumHeadRotationAngle() != 0;
-                     if (turning ? canAim(mc, p, cfg, pos, pr, throughWalls)
-                           : hits(throughWalls ? MiningAim.hit(mc, p, pos, true, pr, yaw, pitch) : aimed, pos)) {
+                     boolean reachable = nuker(cfg, prof.group()) ? MiningAim.targetHit(mc, p, pos, pr, throughWalls) != null
+                        : turning ? canAim(mc, p, cfg, pos, pr, throughWalls)
+                           : hits(throughWalls ? MiningAim.hit(mc, p, pos, true, pr, yaw, pitch) : aimed, pos);
+                     if (reachable) {
                         boolean shortBudget = tickBudget(cfg, prof) <= 5;
                         double angleWeight = shortBudget ? 0.3 : 0.12;
                         double score = Math.sqrt(d2) + angle * angleWeight;
@@ -736,11 +739,22 @@ public final class CrystalMiner {
    }
 
    private static boolean needTurn(AddonConfig cfg, CrystalMiner.Group group) {
+      if (nuker(cfg, group)) return false;
       return switch (group) {
          case PURE_ORE, OBSIDIAN -> cfg.oreTurnCamera;
          case MITHRIL, TITANIUM -> cfg.dwarvenTurnCamera;
          case GEM -> cfg.gemTurnCamera;
          case GLACITE, UMBER, TUNGSTEN -> cfg.metalTurnCamera;
+         case NONE -> false;
+      };
+   }
+
+   private static boolean nuker(AddonConfig cfg, CrystalMiner.Group group) {
+      return switch (group) {
+         case PURE_ORE, OBSIDIAN -> cfg.oreNuker;
+         case MITHRIL, TITANIUM -> cfg.dwarvenNuker;
+         case GEM -> cfg.gemNuker;
+         case GLACITE, UMBER, TUNGSTEN -> cfg.metalNuker;
          case NONE -> false;
       };
    }

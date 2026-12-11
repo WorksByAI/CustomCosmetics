@@ -3,7 +3,6 @@ package com.customskyblock.addons.mining.gameplay;
 
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.compatibility.SwingAccess;
-import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -24,7 +23,6 @@ import net.minecraft.world.phys.HitResult.Type;
 public final class SoftBlockNuker {
    private static final List<SoftBlockNuker.Cand> cache = new ArrayList<>();
    private static int cacheIdx = 0;
-   private static final Long2LongOpenHashMap cooldown = new Long2LongOpenHashMap();
    private static final MiningAim AIM = new MiningAim();
    private static BlockPos aimTarget;
 
@@ -41,21 +39,29 @@ public final class SoftBlockNuker {
          return;
       }
 
-      long now = System.currentTimeMillis();
-      if (cfg.softTurnCamera) {
-         tickAimed(mc, player, cfg, now);
+      if (!cfg.softNuker && cfg.softTurnCamera) {
+         tickAimed(mc, player, cfg);
          return;
       }
       AIM.reset();
       aimTarget = null;
+      if (!cfg.softNuker) {
+         if (ClientUiAccess.screen(mc) != null || !mc.isWindowActive()) return;
+         double reach = AddonConfig.miningDistance(cfg.softNukerRadius);
+         var hit = MiningAim.hit(mc, player, null, false, reach, player.getYRot(), player.getXRot());
+         if (hit != null && hit.getType() == Type.BLOCK && isTargetBlock(mc.level.getBlockState(hit.getBlockPos()))) {
+            sendStart(player, hit.getBlockPos(), hit.getDirection());
+         }
+         return;
+      }
       for (Cand candidate : acquireBatch(mc, player, cfg.nukesPerTick)) {
          BlockPos pos = candidate.pos();
          Direction face = cfg.playerFacingFace ? pickPlayerFacingFace(player, pos) : pickNearestFace(player, pos);
-         sendStart(player, cfg, pos, face, now);
+         sendStart(player, pos, face);
       }
    }
 
-   private static void tickAimed(Minecraft client, LocalPlayer player, AddonConfig cfg, long now) {
+   private static void tickAimed(Minecraft client, LocalPlayer player, AddonConfig cfg) {
       if (ClientUiAccess.screen(client) != null || !client.isWindowActive()) {
          AIM.reset();
          return;
@@ -76,7 +82,7 @@ public final class SoftBlockNuker {
       MiningTargetOutline.Source.SOFT.select(aimTarget);
       var hit = AIM.turnAndHit(client, player, aimTarget, point, reach, cfg.softMineThroughWalls);
       if (hit != null) {
-         sendStart(player, cfg, aimTarget, hit.getDirection(), now);
+         sendStart(player, aimTarget, hit.getDirection());
          aimTarget = null;
       }
    }
@@ -86,11 +92,9 @@ public final class SoftBlockNuker {
          ? MiningAim.collisionAimPoint(client, player, pos, reach, cfg.softMineThroughWalls) : Vec3.atCenterOf(pos);
    }
 
-   private static void sendStart(LocalPlayer player, AddonConfig cfg, BlockPos pos, Direction face, long now) {
-      if (now < cooldown.getOrDefault(pos.asLong(), 0L)) return;
+   private static void sendStart(LocalPlayer player, BlockPos pos, Direction face) {
       MiningAttempt.BLOCK.start(player, pos, face);
       MiningTargetOutline.Source.SOFT.attempted(pos);
-      if (cfg.softNukerCooldownMs > 0) cooldown.put(pos.asLong(), now + cfg.softNukerCooldownMs);
       SwingAccess.swingMainHand(player);
    }
 
@@ -153,7 +157,7 @@ public final class SoftBlockNuker {
       while (out.size() < maxN) {
          while (cacheIdx < cache.size()) {
             SoftBlockNuker.Cand c = cache.get(cacheIdx++);
-            if (stillValid(mc, p, c.pos())) {
+            if (stillValid(mc, p, c.pos()) && !out.contains(c)) {
                out.add(c);
                if (out.size() >= maxN) {
                   return out;
@@ -181,7 +185,6 @@ public final class SoftBlockNuker {
       aimTarget = null;
       cache.clear();
       cacheIdx = 0;
-      cooldown.clear();
    }
 
    private static boolean stillValid(Minecraft mc, LocalPlayer p, BlockPos pos) {
@@ -189,7 +192,7 @@ public final class SoftBlockNuker {
       var cfg = AddonConfig.INSTANCE;
       return isTargetBlock(mc.level.getBlockState(pos)) && distSq(p, pos) <= reach * reach
          && (cfg.softMineThroughWalls || hasLineOfSight(mc, p, pos))
-         && (!cfg.softTurnCamera || cfg.maximumHeadRotationAngle() >= 180
+         && (cfg.softNuker || !cfg.softTurnCamera || cfg.maximumHeadRotationAngle() >= 180
             || MiningAim.allowsTarget(mc, p, pos, aimPoint(mc, p, pos, cfg, reach), reach, cfg.softMineThroughWalls));
    }
 
@@ -197,17 +200,13 @@ public final class SoftBlockNuker {
       cache.clear();
       cacheIdx = 0;
       BlockPos pp = p.blockPosition();
-      long nowMs = System.currentTimeMillis();
-      long cd = AddonConfig.INSTANCE.softNukerCooldownMs;
       var cfg = AddonConfig.INSTANCE;
       boolean losCheck = !cfg.softMineThroughWalls;
       double reach = AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius);
       int radius = (int)Math.ceil(reach);
 
       for (BlockPos pos : BlockPos.betweenClosed(pp.offset(-radius, -radius, -radius), pp.offset(radius, radius, radius))) {
-         long key = pos.asLong();
-         if ((cd <= 0L || nowMs >= cooldown.getOrDefault(key, 0L))
-            && distSq(p, pos) <= reach * reach
+         if (distSq(p, pos) <= reach * reach
             && isTargetBlock(mc.level.getBlockState(pos))
             && (!losCheck || hasLineOfSight(mc, p, pos))) {
             cache.add(new SoftBlockNuker.Cand(pos.immutable()));
@@ -216,14 +215,11 @@ public final class SoftBlockNuker {
 
       Collections.shuffle(cache, ThreadLocalRandom.current());
 
-      if (cooldown.size() > 4096) {
-         cooldown.long2LongEntrySet().removeIf(e -> nowMs >= e.getLongValue());
-      }
    }
 
    private static boolean hasLineOfSight(Minecraft mc, LocalPlayer p, BlockPos pos) {
       var cfg = AddonConfig.INSTANCE;
-      if (cfg.softTurnCamera && cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION) {
+      if ((cfg.softTurnCamera || cfg.softNuker) && cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION) {
          return MiningAim.collisionAimPoint(mc, p, pos, AddonConfig.miningDistance(cfg.softNukerRadius), false) != null;
       }
       Vec3 from = p.getEyePosition();

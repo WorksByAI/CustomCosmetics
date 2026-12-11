@@ -83,6 +83,10 @@ public class AddonConfig {
    public int chestMaxAngle = 360;
    public PowderWalkRegion powderWalkRegion = PowderWalkRegion.ANY;
    public boolean powderOpenChest = true;
+
+   boolean openChestsActive() {
+      return powderNuker && powderOpenChest;
+   }
    public double nukerRadius = DEFAULT_MINING_RANGE;
    public int nukesPerTick = 1;
    public int holdTargetTicks = 1;
@@ -124,28 +128,32 @@ public class AddonConfig {
    public boolean radarHideNpc = true;
    public boolean radarShowHeight = true;
    public boolean softBlockNuker = false;
-   public boolean softTurnCamera = false;
+   public boolean softTurnCamera = true;
+   public boolean softNuker;
    public boolean softMineThroughWalls = false;
    public boolean nukeSand = true;
    public boolean nukeRedSand = true;
    public boolean nukeGravel = true;
    public boolean nukeMycelium = true;
    public boolean softNukerAllowMidAir = true;
-   public int softNukerCooldownMs = 0;
    public boolean dwarvenMiner = false;
    public boolean dwarvenTurnCamera = true;
+   public boolean dwarvenNuker;
    public boolean dwarvenMineThroughWalls = false;
    public double dwarvenMinerRadius = DEFAULT_MINING_RANGE;
    public boolean gemMiner = false;
    public boolean gemTurnCamera = true;
+   public boolean gemNuker;
    public boolean gemMineThroughWalls = false;
    public double gemMinerRadius = DEFAULT_MINING_RANGE;
    public boolean oreMiner = false;
    public boolean oreTurnCamera = true;
+   public boolean oreNuker;
    public boolean oreMineThroughWalls = false;
    public double oreMinerRadius = DEFAULT_MINING_RANGE;
    public boolean metalMiner = false;
    public boolean metalTurnCamera = true;
+   public boolean metalNuker;
    public boolean metalMineThroughWalls = false;
    public double metalMinerRadius = DEFAULT_MINING_RANGE;
    public boolean metalUmber = true;

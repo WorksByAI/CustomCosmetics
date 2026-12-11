@@ -3,6 +3,9 @@ package com.customcosmetics.features.gameplay;
 
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.config.CosmeticsConfigDir;
+import com.customcosmetics.features.party.PartyDisplayRange;
+import com.customcosmetics.features.party.PartyNametagScale;
+import com.customcosmetics.features.party.PartyTracer;
 import com.customcosmetics.features.party.SharingNametag;
 import com.customcosmetics.utils.NickRenderUtils;
 import com.google.gson.Gson;
@@ -20,13 +23,12 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.HashSet;
 
 public final class PlayerNametags {
     private record Legacy(Boolean playerNametag, Integer nametagRadius, Integer nametagScalePercent,
-                          Boolean nametagHideNpc, Boolean nametagShowHealth, Boolean nametagShowDistance,
+                          Boolean nametagHideNpc, Boolean nametagShowDistance,
                           Boolean nametagBackground) {}
     private static final int MAX_PLAYERS = 64;
     private static final List<AbstractClientPlayer> nearby = new ArrayList<>();
@@ -45,7 +47,6 @@ public final class PlayerNametags {
             if (old.nametagRadius()!=null) ConfigManager.playerNametagRange = Math.clamp(old.nametagRadius(),16,256);
             if (old.nametagScalePercent()!=null) ConfigManager.playerNametagScale = Math.clamp(old.nametagScalePercent(),50,600);
             if (old.nametagHideNpc()!=null) ConfigManager.playerNametagHideNpc = old.nametagHideNpc();
-            if (old.nametagShowHealth()!=null) ConfigManager.playerNametagHealth = old.nametagShowHealth();
             if (old.nametagShowDistance()!=null) ConfigManager.playerNametagDistance = old.nametagShowDistance();
             if (old.nametagBackground()!=null) ConfigManager.playerNametagBackground = old.nametagBackground();
             if (old.playerNametag()) {
@@ -72,10 +73,17 @@ public final class PlayerNametags {
         for (var candidate : level.players()) {
             if (candidate == player || candidate.isRemoved() || !candidate.isAlive()
                 || candidate.isInvisibleTo(player) || GameplayFeatures.hidePlayer(candidate)
-                || candidate.distanceToSqr(player) > rangeSq || candidate.getGameProfile().name().isBlank()) continue;
+                || candidate.getGameProfile().name().isBlank()) continue;
+            double distanceSq = candidate.distanceToSqr(player);
+            if (distanceSq > rangeSq) continue;
             if (ConfigManager.playerNametagHideNpc && connection != null
                 && (connection.getPlayerInfo(candidate.getUUID()) == null
                     || !client.hasSingleplayerServer() && candidate.getUUID().version() != 4)) continue;
+            if (!PartyDisplayRange.nametagVisible(ConfigManager.playerNametagHideDistance, distanceSq)) {
+                // Suppress the original label too, even when no replacement is submitted.
+                ids.add(candidate.getId());
+                if (!ConfigManager.playerNametagTracer) continue;
+            }
             nearby.add(candidate);
         }
         if (nearby.size()>MAX_PLAYERS) {
@@ -99,31 +107,34 @@ public final class PlayerNametags {
         var queue = context.submitNodeCollector();
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         boolean vanilla = ConfigManager.playerNametagVanillaStyle;
-        int alpha = Math.clamp(ConfigManager.playerNametagBackgroundOpacity,0,100)*255/100;
+        int alpha = Math.round(Math.clamp(ConfigManager.playerNametagBackgroundOpacity,0,100) * 255 / 100f);
         int background = ConfigManager.playerNametagBackground ?
             (alpha<<24) | (ConfigManager.playerNametagBackgroundColor & 0xFFFFFF) : 0;
         for (var player : nearby) {
             if (player.isRemoved() || !player.isAlive()) continue;
-            double distance = player.distanceTo(client.player);
+            double distanceSq = player.distanceToSqr(client.player);
+            var cameraRelative = player.getPosition(partial).subtract(camera.pos);
+            double limit = Math.max(8,camera.depthFar*.5);
+            if (ConfigManager.playerNametagTracer) {
+                PartyTracer.submit(queue, camera, cameraRelative.add(0, player.getBbHeight() * .5, 0),
+                    limit, 0xFF000000 | (ConfigManager.playerNametagTracerColor & 0xFFFFFF));
+            }
+            if (!PartyDisplayRange.nametagVisible(ConfigManager.playerNametagHideDistance, distanceSq)) continue;
+            double distance = Math.sqrt(distanceSq);
             String account = player.getGameProfile().name();
             var name = vanilla ? SharingNametag.label(client,player.getUUID(),account) : Component.literal(account);
             var label = name.copy();
-            if (ConfigManager.playerNametagHealth) {
-                label.append(Component.literal(String.format(Locale.ROOT," [%.1f HP]",player.getHealth())).withStyle(ChatFormatting.GREEN));
-            }
             if (ConfigManager.playerNametagDistance) {
                 label.append(Component.literal("  "+Math.round(distance)+"m").withStyle(ChatFormatting.AQUA));
             }
             var replaced = NickRenderUtils.handleFormattedText(label);
             var text = replaced instanceof Component component ? component : label;
-            var relative = player.getPosition(partial).add(0,player.getBbHeight()+.5,0).subtract(camera.pos);
+            var relative = cameraRelative.add(0,player.getBbHeight()+.75,0);
             double length = relative.length();
-            double limit = Math.max(8,camera.depthFar*.5);
-            float scale = .025f * Math.clamp(ConfigManager.playerNametagScale,50,600)/100 * (1+(float)distance/100);
-            if (length>limit) {
-                relative = relative.scale(limit/length);
-                scale *= (float)(limit/length);
-            }
+            double renderDistance = Math.min(length, limit);
+            if (length > limit) relative = relative.scale(limit/length);
+            float scale = nameScale(distance, renderDistance, ConfigManager.playerNametagCustomSize,
+                ConfigManager.playerNametagScale);
             var pose = new PoseStack();
             pose.translate(relative.x,relative.y,relative.z);
             pose.mulPose(new org.joml.Matrix4f().rotation(camera.orientation));
@@ -131,5 +142,11 @@ public final class PlayerNametags {
             queue.submitText(pose,-font.width(text)/2f,0,text.getVisualOrderText(),ConfigManager.playerNametagShadow,
                 Font.DisplayMode.SEE_THROUGH,0xF000F0,0xFFFFFFFF,background,0);
         }
+    }
+
+    static float nameScale(double distance, double renderDistance, boolean custom, int percent) {
+        double size = custom ? Math.clamp(percent, 50, 600) / 100.0
+            : .65 + .75 * Math.sqrt(Math.clamp(distance / 256.0, 0, 1));
+        return PartyNametagScale.scale("fixed", 1, distance, renderDistance) * (float)size;
     }
 }

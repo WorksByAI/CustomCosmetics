@@ -60,6 +60,15 @@ final class MiningAim {
       return client.level.getBlockState(target).getCollisionShape(client.level, target, CollisionContext.of(player));
    }
 
+   static BlockHitResult targetHit(Minecraft client, LocalPlayer player, BlockPos target, double reach, boolean throughWalls) {
+      Vec3 eye = player.getEyePosition();
+      Vec3 point = AddonConfig.INSTANCE.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION
+         ? collisionAimPoint(client, player, target, reach, throughWalls) : Vec3.atCenterOf(target);
+      if (point == null) return null;
+      var result = hit(client, player, target, throughWalls, eye, point);
+      return hits(result, target) && eye.distanceToSqr(result.getLocation()) <= reach * reach ? result : null;
+   }
+
    static Vec3 collisionAimPoint(Minecraft client, LocalPlayer player, BlockPos target,
                                  double reach, boolean throughWalls) {
       var shape = collisionShape(client, player, target);

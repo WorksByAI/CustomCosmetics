@@ -64,7 +64,7 @@ public class SkyBlockAddon implements CheatingAddon {
 
    static final String DISPLAY_NAME = "Experimental Features";
    static final String GEMSTONE_POWDER_MACRO = "Gemstone Powder Macro";
-   static final String BLOCK_NUKER = "Block Nuker";
+   static final String BLOCK_MINER = "Block Miner";
 
    static final String MITHRIL_MINER = "Mithril Miner";
    static final String GEMSTONE_MINER = "Gemstone Miner";
@@ -89,7 +89,7 @@ public class SkyBlockAddon implements CheatingAddon {
       var hidden = new HashSet<>(ConfigManager.enabledModulesHidden);
       Map.of("Dwarven Miner", MITHRIL_MINER, "Mithril", MITHRIL_MINER,
              "Gem Miner", GEMSTONE_MINER, "Gemstone", GEMSTONE_MINER, "Ore", ORE_MINER, "Metal", METAL_MINER,
-             "Powder Nuker", GEMSTONE_POWDER_MACRO, "Soft Block Nuker", BLOCK_NUKER)
+             "Powder Nuker", GEMSTONE_POWDER_MACRO, "Soft Block Nuker", BLOCK_MINER, "Block Nuker", BLOCK_MINER)
          .forEach((previous, current) -> {
             if (hidden.remove(previous)) hidden.add(current);
          });
@@ -105,8 +105,8 @@ public class SkyBlockAddon implements CheatingAddon {
       var render = com.customcosmetics.features.gameplay.GameplayModule.Category.RENDER;
       return List.of(
          new ModuleStatus(GEMSTONE_POWDER_MACRO, other, () -> cfg.powderNuker),
-         new ModuleStatus("Open Chests", other, () -> cfg.powderNuker && cfg.powderOpenChest),
-         new ModuleStatus(BLOCK_NUKER, other, () -> cfg.softBlockNuker),
+         new ModuleStatus("Open Chests", other, cfg::openChestsActive),
+         new ModuleStatus(BLOCK_MINER, other, () -> cfg.softBlockNuker),
          new ModuleStatus(MITHRIL_MINER, other, () -> cfg.dwarvenMiner),
          new ModuleStatus(GEMSTONE_MINER, other, () -> cfg.gemMiner),
          new ModuleStatus(ORE_MINER, other, () -> cfg.oreMiner),
@@ -141,10 +141,6 @@ public class SkyBlockAddon implements CheatingAddon {
             }
          }
 
-         while (toggleChestKey.consumeClick()) {
-            AddonConfig.INSTANCE.powderOpenChest = !AddonConfig.INSTANCE.powderOpenChest;
-         }
-
          while (toggleChestEspKey.consumeClick()) {
             AddonConfig.INSTANCE.chestEsp = !AddonConfig.INSTANCE.chestEsp;
          }
@@ -177,6 +173,11 @@ public class SkyBlockAddon implements CheatingAddon {
       while (toggleNukerKey.consumeClick()) {
          config.powderNuker = !config.powderNuker;
          if (!config.powderNuker) PowderNuker.stop(client);
+      }
+      while (toggleChestKey.consumeClick()) {
+         if (!config.powderNuker) continue;
+         config.powderOpenChest = !config.powderOpenChest;
+         if (!config.powderOpenChest) PowderChests.pause();
       }
       while (toggleSoftNukerKey.consumeClick()) {
          config.softBlockNuker = !config.softBlockNuker;

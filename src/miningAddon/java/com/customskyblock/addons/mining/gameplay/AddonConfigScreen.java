@@ -85,29 +85,26 @@ final class AddonConfigScreen {
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.GEMSTONE_POWDER_MACRO), powder));
       List<Entry<?>> soft = new ArrayList<>();
       soft.add(keybind(eb, SkyBlockAddon.toggleSoftNukerKey));
-      soft.add(eb.startBooleanToggle(Component.literal("Enable " + SkyBlockAddon.BLOCK_NUKER), cfg.softBlockNuker)
+      soft.add(eb.startBooleanToggle(Component.literal("Enable " + SkyBlockAddon.BLOCK_MINER), cfg.softBlockNuker)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.softBlockNuker = value));
       soft.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.softTurnCamera)
-         .setDefaultValue(false).setSaveConsumer(value -> cfg.softTurnCamera = value));
+         .setDefaultValue(true).setSaveConsumer(value -> cfg.softTurnCamera = value));
+      soft.add(nuker(eb, cfg.softNuker, value -> cfg.softNuker = value));
       soft.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.softMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.softMineThroughWalls = value));
       soft.add(miningRange(eb, cfg.softNukerRadius,
          value -> cfg.softNukerRadius = value));
-      soft.add(eb.startBooleanToggle(Component.literal("Mine sand"), cfg.nukeSand)
+      soft.add(eb.startBooleanToggle(Component.literal("Sand"), cfg.nukeSand)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeSand = value));
-      soft.add(eb.startBooleanToggle(Component.literal("Mine red sand"), cfg.nukeRedSand)
+      soft.add(eb.startBooleanToggle(Component.literal("Red Sand"), cfg.nukeRedSand)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeRedSand = value));
-      soft.add(eb.startBooleanToggle(Component.literal("Mine gravel"), cfg.nukeGravel)
+      soft.add(eb.startBooleanToggle(Component.literal("Gravel"), cfg.nukeGravel)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeGravel = value));
-      soft.add(eb.startBooleanToggle(Component.literal("Mine mycelium"), cfg.nukeMycelium)
+      soft.add(eb.startBooleanToggle(Component.literal("Mycelium"), cfg.nukeMycelium)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeMycelium = value));
       soft.add(eb.startBooleanToggle(Component.literal("Allow mid-air mining"), cfg.softNukerAllowMidAir)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.softNukerAllowMidAir = value));
-      soft.add(eb.startIntSlider(Component.literal("Same-block cooldown (soft)"), cfg.softNukerCooldownMs, 0, 2000)
-         .setDefaultValue(0)
-         .setTextGetter(value -> value == 0 ? Component.literal("Off") : Component.literal(value + " ms"))
-         .setSaveConsumer(value -> cfg.softNukerCooldownMs = value));
-      mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.BLOCK_NUKER), soft));
+      mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.BLOCK_MINER), soft));
 
       List<Entry<?>> mithril = new ArrayList<>();
       mithril.add(keybind(eb, SkyBlockAddon.dwarvenMinerKey));
@@ -115,6 +112,7 @@ final class AddonConfigScreen {
          .setDefaultValue(false).setSaveConsumer(value -> cfg.dwarvenMiner = value));
       mithril.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.dwarvenTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.dwarvenTurnCamera = value));
+      mithril.add(nuker(eb, cfg.dwarvenNuker, value -> cfg.dwarvenNuker = value));
       mithril.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.dwarvenMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.dwarvenMineThroughWalls = value));
       mithril.add(miningRange(eb, cfg.dwarvenMinerRadius,
@@ -127,6 +125,7 @@ final class AddonConfigScreen {
          .setDefaultValue(false).setSaveConsumer(value -> cfg.gemMiner = value));
       gems.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.gemTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.gemTurnCamera = value));
+      gems.add(nuker(eb, cfg.gemNuker, value -> cfg.gemNuker = value));
       gems.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.gemMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.gemMineThroughWalls = value));
       gems.add(miningRange(eb, cfg.gemMinerRadius,
@@ -139,6 +138,7 @@ final class AddonConfigScreen {
          .setDefaultValue(false).setSaveConsumer(value -> cfg.oreMiner = value));
       ores.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.oreTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.oreTurnCamera = value));
+      ores.add(nuker(eb, cfg.oreNuker, value -> cfg.oreNuker = value));
       ores.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.oreMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.oreMineThroughWalls = value));
       ores.add(miningRange(eb, cfg.oreMinerRadius,
@@ -170,6 +170,7 @@ final class AddonConfigScreen {
          .setDefaultValue(false).setSaveConsumer(value -> cfg.metalMiner = value));
       metal.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.metalTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.metalTurnCamera = value));
+      metal.add(nuker(eb, cfg.metalNuker, value -> cfg.metalNuker = value));
       metal.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.metalMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.metalMineThroughWalls = value));
       metal.add(miningRange(eb, cfg.metalMinerRadius,
@@ -329,7 +330,7 @@ final class AddonConfigScreen {
       radar.add(
          eb.startBooleanToggle(Component.literal("Hide NPCs"), cfg.radarHideNpc)
             .setDefaultValue(true)
-            .setTooltip(new Component[]{Component.literal("Do not list NPCs (same detection as Player Nametag)")})
+            .setTooltip(new Component[]{Component.literal("Do not list NPCs (same detection as Nametag)")})
             .setSaveConsumer(value -> cfg.radarHideNpc = value)
 
       );
@@ -541,6 +542,13 @@ final class AddonConfigScreen {
    private static Entry<Double> miningRange(AddonSettings settings, double current, java.util.function.DoubleConsumer save) {
       if (!Double.isFinite(current)) current = AddonConfig.DEFAULT_MINING_RANGE;
       return miningDistance(settings, "Range", current, AddonConfig.DEFAULT_MINING_RANGE, save);
+   }
+
+   private static Entry<Boolean> nuker(AddonSettings settings, boolean enabled, java.util.function.Consumer<Boolean> save) {
+      return settings.startBooleanToggle(Component.literal("Nuker"), enabled)
+         .setDefaultValue(false)
+         .setTooltip(Component.literal("Mine nearby targets without rotating the camera."))
+         .setSaveConsumer(save);
    }
 
    private static Entry<Double> miningDistance(AddonSettings settings, String label, double current,

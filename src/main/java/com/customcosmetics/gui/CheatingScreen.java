@@ -520,10 +520,18 @@ public final class CheatingScreen extends ThemedScreen.English {
             case PLAYER_NAMETAG -> {
                 option("Vanilla Style Nametag", () -> ConfigManager.playerNametagVanillaStyle, v -> ConfigManager.playerNametagVanillaStyle = v);
                 slider("Nametag Range (blocks)", ConfigManager.playerNametagRange, 16, 256, 1, v -> ConfigManager.playerNametagRange = (int)v);
-                slider("Nametag Scale (%)", ConfigManager.playerNametagScale, 50, 600, 1, v -> ConfigManager.playerNametagScale = (int)v);
+                slider("Hide Nametags Within (0 = Off)", ConfigManager.playerNametagHideDistance, 0, 256, 1,
+                    v -> ConfigManager.playerNametagHideDistance = (int)v);
+                option("Custom Nametag Size", () -> ConfigManager.playerNametagCustomSize, v -> {
+                    ConfigManager.playerNametagCustomSize = v;
+                    rebuildWidgets();
+                });
+                if (ConfigManager.playerNametagCustomSize)
+                    slider("Nametag Scale (%)", ConfigManager.playerNametagScale, 50, 600, 1, v -> ConfigManager.playerNametagScale = (int)v);
                 option("Hide NPCs", () -> ConfigManager.playerNametagHideNpc, v -> ConfigManager.playerNametagHideNpc = v);
-                option("Show Health", () -> ConfigManager.playerNametagHealth, v -> ConfigManager.playerNametagHealth = v);
                 option("Show Distance", () -> ConfigManager.playerNametagDistance, v -> ConfigManager.playerNametagDistance = v);
+                option("Tracer", () -> ConfigManager.playerNametagTracer, v -> ConfigManager.playerNametagTracer = v);
+                color("Tracer Color", ConfigManager.playerNametagTracerColor, v -> ConfigManager.playerNametagTracerColor = v);
                 option("Nametag Background", () -> ConfigManager.playerNametagBackground, v -> ConfigManager.playerNametagBackground = v);
                 color("Nametag Background Color", ConfigManager.playerNametagBackgroundColor, v -> ConfigManager.playerNametagBackgroundColor = v);
                 slider("Nametag Background Opacity (%)", ConfigManager.playerNametagBackgroundOpacity, 0, 100, 1, v -> ConfigManager.playerNametagBackgroundOpacity = (int)v);
@@ -615,8 +623,8 @@ public final class CheatingScreen extends ThemedScreen.English {
                 case SIMON_SAYS -> ConfigManager.resetSettings("simon*");
                 case HIDE_PLAYERS -> ConfigManager.resetSettings("hideAllPlayers", "hidePlayers*", "hideNearbyPlayersRadius");
                 case TRAJECTORIES -> ConfigManager.resetSettings("trajectory*");
-                case PLAYER_NAMETAG -> ConfigManager.resetSettings("playerNametagRange", "playerNametagScale",
-                    "playerNametagHideNpc", "playerNametagHealth", "playerNametagDistance", "playerNametagBackground*",
+                case PLAYER_NAMETAG -> ConfigManager.resetSettings("playerNametagRange", "playerNametagScale", "playerNametagCustomSize",
+                    "playerNametagHideNpc", "playerNametagHideDistance", "playerNametagDistance", "playerNametagBackground*", "playerNametagTracer*",
                     "playerNametagShadow", "playerNametagVanillaStyle");
                 case CORPSE_ESP -> ConfigManager.resetSettings("corpse*", "lapisCorpse*", "tungstenCorpse*", "umberCorpse*", "vanguardCorpse*");
                 case PEST_ESP -> ConfigManager.resetSettings("pestEsp*");

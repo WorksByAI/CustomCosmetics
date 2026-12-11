@@ -98,6 +98,10 @@ final class PowderChests {
     }
 
     static boolean tick(Minecraft client, AddonConfig cfg) {
+        if (!cfg.openChestsActive()) {
+            pause();
+            return false;
+        }
         tick++;
         collectBlockChanges(client.player.blockPosition());
 

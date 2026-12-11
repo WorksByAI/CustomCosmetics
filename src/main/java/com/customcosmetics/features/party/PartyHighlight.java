@@ -76,12 +76,7 @@ public final class PartyHighlight{
     private static void submit(Target target,CameraRenderState camera,SubmitNodeCollector queue,Font font,Vec3 origin){
         var box=target.box().move(-camera.pos.x,-camera.pos.y,-camera.pos.z);double distance=target.box().getCenter().distanceTo(camera.pos);
         if(PartyTracer.enabled(target.party())){
-            var forward=new org.joml.Vector3f(0,0,-1).rotate(camera.orientation);
-            var right=new org.joml.Vector3f(1,0,0).rotate(camera.orientation);
-            var line=PartyTracer.ribbon(new Vec3(forward.x,forward.y,forward.z),new Vec3(right.x,right.y,right.z),box.getCenter(),Math.max(8,Math.min(128,camera.depthFar*.5)));
-            if(!line.isEmpty())queue.submitCustomGeometry(new PoseStack(),PartyRenderPipeline.type(),(matrix,vertices)->{
-                for(var point:line)vertices.addVertex(matrix.pose(),(float)point.x,(float)point.y,(float)point.z).setColor(PartyTracer.color(target.party()));
-            });
+            PartyTracer.submit(queue,camera,box.getCenter(),Math.max(8,Math.min(128,camera.depthFar*.5)),PartyTracer.color(target.party()));
         }
         if(!SharingVisuals.esp(target.party()))return;
         int color=SharingVisuals.color(target.party())&0xFFFFFF;String mode=SharingVisuals.style(target.party());
