@@ -6,6 +6,7 @@ import net.minecraft.client.player.LocalPlayer;
 
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 /** Tick-based camera movement that covers most of the turn before settling onto the target. */
 public final class MiningRotation {
@@ -20,6 +21,11 @@ public final class MiningRotation {
 
     public boolean aim(LocalPlayer player, Object target, float yaw, float pitch) {
         boolean sameTarget = this.player == player && target.equals(this.target);
+        if (!allows(player.getYRot(), player.getXRot(), yaw, pitch)
+            || sameTarget && !allows(fromYaw, fromPitch, yaw, pitch)) {
+            reset();
+            return false;
+        }
         if (!sameTarget || Math.abs(Mth.wrapDegrees(yaw - goalYaw)) > 18 || Math.abs(pitch - goalPitch) > 18
                 || Math.abs(Mth.wrapDegrees(player.getYRot()-lastYaw)) > 2 || Math.abs(player.getXRot()-lastPitch) > 2) {
             this.player = player;
@@ -41,6 +47,15 @@ public final class MiningRotation {
         player.setXRot(lastPitch);
         settled = player.tickCount-startTick >= ticks;
         return settled;
+    }
+
+    public static boolean allows(float fromYaw, float fromPitch, float yaw, float pitch) {
+        int angle = AddonConfig.INSTANCE.maximumHeadRotationAngle();
+        if (angle >= 180) return true;
+        if (angle == 0) return Math.abs(Mth.wrapDegrees(yaw - fromYaw)) < 0.001f && Math.abs(pitch - fromPitch) < 0.001f;
+        var from = Vec3.directionFromRotation(fromPitch, fromYaw);
+        var to = Vec3.directionFromRotation(pitch, yaw);
+        return from.dot(to) >= Math.cos(angle * Mth.DEG_TO_RAD);
     }
 
     static float approach(float progress, double response) {

@@ -17,7 +17,7 @@ public abstract class UiFontAccessor implements UiFontAccess {
 
     @ModifyReturnValue(method = "getGlyphSource", at = @At("RETURN"))
     private GlyphSource ccos$localGameFont(GlyphSource original, FontDescription description) {
-        return UiFonts.gameSource(description, original);
+        return UiFonts.isInterfaceProvider(provider) ? original : UiFonts.gameSource(description, original);
     }
 
     @ModifyExpressionValue(method = {"getGlyph", "lambda$new$0"}, at = @At(value = "INVOKE",

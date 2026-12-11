@@ -1,10 +1,10 @@
 {
   "key.csb_nearby_mining.open_config": "Open Config Menu",
-  "key.csb_nearby_mining.toggle_nuker": "Toggle Powder Nuker",
+  "key.csb_nearby_mining.toggle_nuker": "Toggle Gemstone Powder Macro",
   "key.csb_nearby_mining.toggle_chest": "Toggle Open Chests",
   "key.csb_nearby_mining.toggle_chest_esp": "Toggle Chest ESP",
   "key.csb_nearby_mining.toggle_radar": "Toggle Player Radar",
-  "key.csb_nearby_mining.toggle_soft_nuker": "Toggle Soft Block Nuker",
+  "key.csb_nearby_mining.toggle_soft_nuker": "Toggle Block Nuker",
   "key.csb_nearby_mining.dwarven_miner": "Toggle Mithril Miner",
   "key.csb_nearby_mining.gem_miner": "Toggle Gemstone Miner",
   "key.csb_nearby_mining.ore_miner": "Toggle Ore Miner",

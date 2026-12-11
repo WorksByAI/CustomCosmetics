@@ -18,8 +18,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
-import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.ClipContext.Block;
@@ -227,17 +225,10 @@ public final class PowderNuker {
          }
       }
       double reach = AddonConfig.miningDistance(cfg.nukerRadius);
-      Vec3 point;
-      if (cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION) {
-         point = MiningAim.collisionAimPoint(client, player, heldPos, reach, cfg.powderMineThroughWalls);
-      } else if (cfg.powderMineThroughWalls) {
-         point = Vec3.atCenterOf(heldPos);
-      } else {
-         var visible = visibleMiningFace(client, player, heldPos);
-         point = visible == null ? null : visible.getLocation();
-      }
-      if (point == null) {
+      Vec3 point = aimPoint(client, player, heldPos, cfg, reach);
+      if (!MiningAim.allowsTarget(client, player, heldPos, point, reach, cfg.powderMineThroughWalls)) {
          heldPos = null;
+         AIM.reset();
          return;
       }
       MiningTargetOutline.Source.POWDER.select(heldPos);
@@ -246,6 +237,14 @@ public final class PowderNuker {
          sendStart(player, cfg, heldPos, hit.getDirection());
          heldTicks++;
       }
+   }
+
+   private static Vec3 aimPoint(Minecraft client, LocalPlayer player, BlockPos position, AddonConfig cfg, double reach) {
+      if (cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION)
+         return MiningAim.collisionAimPoint(client, player, position, reach, cfg.powderMineThroughWalls);
+      if (cfg.powderMineThroughWalls) return Vec3.atCenterOf(position);
+      var visible = visibleMiningFace(client, player, position);
+      return visible == null ? null : visible.getLocation();
    }
 
    private static void tickHold(Minecraft mc, LocalPlayer player, AddonConfig cfg) {
@@ -270,7 +269,11 @@ public final class PowderNuker {
          return false;
       }
 
-      return inMiningRange(pos, p.getX(), p.getEyeY(), p.getZ());
+      if (!inMiningRange(pos, p.getX(), p.getEyeY(), p.getZ())) return false;
+      var cfg = AddonConfig.INSTANCE;
+      if (!cfg.powderTurnCamera || cfg.maximumHeadRotationAngle() >= 180) return true;
+      double reach = AddonConfig.miningDistance(cfg.nukerRadius);
+      return MiningAim.allowsTarget(mc, p, pos, aimPoint(mc, p, pos, cfg, reach), reach, cfg.powderMineThroughWalls);
    }
 
    private static void sendStart(Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos pos) {
@@ -299,7 +302,7 @@ public final class PowderNuker {
          return;
       }
       lastAttempt = pos.immutable();
-      p.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK, pos, face, MiningSequence.next()));
+      MiningAttempt.POWDER.start(p, pos, face);
       miningPacketTimes.addLast(System.nanoTime());
       PowderRecovery.observeBreak(p, cfg, pos);
       long nowMs = System.currentTimeMillis();
@@ -424,6 +427,7 @@ public final class PowderNuker {
    }
 
    private static void resetMining() {
+      MiningAttempt.POWDER.cancel(Minecraft.getInstance());
       AIM.reset();
       cache.clear();
       cacheIdx = 0;
@@ -435,15 +439,7 @@ public final class PowderNuker {
 
    private static boolean stillValid(Minecraft mc, LocalPlayer p, BlockPos pos) {
       long now = System.currentTimeMillis();
-      if (inFlight.getOrDefault(pos.asLong(), 0L) > now) {
-         return false;
-      }
-
-      if (!isAvailableTarget(mc, pos)) {
-         return false;
-      }
-
-      return inMiningRange(pos, p.getX(), p.getEyeY(), p.getZ());
+      return inFlight.getOrDefault(pos.asLong(), 0L) <= now && canHold(mc, p, pos);
    }
 
    private static void refill(Minecraft mc, LocalPlayer p) {

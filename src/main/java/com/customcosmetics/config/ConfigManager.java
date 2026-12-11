@@ -54,6 +54,8 @@ public final class ConfigManager {
     public static boolean uiFontLinearSampling = true, uiFontFractionalMetrics = true;
     public static UiFonts.Preference uiFontChinese = UiFonts.Preference.EMPTY;
     public static UiFonts.Preference uiFontEnglish = UiFonts.Preference.EMPTY;
+    public static UiFonts.Preference uiFontSettings = UiFonts.Preference.EMPTY;
+    public static boolean uiFontCleanNametags = true;
     public static boolean droppedItems2dEnabled=false;
     public static boolean fastIpPingEnabled = false;
     public static boolean preventClosingScreens = true;
@@ -477,6 +479,7 @@ public final class ConfigManager {
         return switch (profile) {
             case CHINESE -> uiFontChinese;
             case ENGLISH -> uiFontEnglish;
+            case SETTINGS -> uiFontSettings;
             case DEFAULT -> new UiFonts.Preference(uiFontPath, uiFontBold,
                 new UiFonts.Style(uiFontSize, uiFontSpacing, uiFontOversample,
                     uiFontBaseline, uiFontShadow, uiFontLinearSampling, uiFontFractionalMetrics));
@@ -487,6 +490,7 @@ public final class ConfigManager {
         switch (profile) {
             case CHINESE -> uiFontChinese = preference;
             case ENGLISH -> uiFontEnglish = preference;
+            case SETTINGS -> uiFontSettings = preference;
             case DEFAULT -> {
                 uiFontPath = preference.path();
                 uiFontBold = preference.bold();

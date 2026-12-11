@@ -44,8 +44,9 @@ public final class UiFonts {
     public static final int MAX_SAMPLING = 6;
     public static final int DEFAULT_SAMPLING = 4;
     public static final float DEFAULT_SHADOW = 0.5f;
-    public enum Profile { DEFAULT, ENGLISH, CHINESE }
+    public enum Profile { DEFAULT, ENGLISH, CHINESE, SETTINGS }
     private static final Profile[] PROFILES = Profile.values();
+    private static final Profile[] GAME_PROFILES = {Profile.DEFAULT, Profile.ENGLISH, Profile.CHINESE};
     private static final FontDescription.Resource LOCAL = new FontDescription.Resource(
         Identifier.fromNamespaceAndPath("customcosmetics", "local"));
     private static final FontDescription.Resource UNIFORM = new FontDescription.Resource(
@@ -94,7 +95,7 @@ public final class UiFonts {
         }
     }
     private static long request;
-    private static Font base, view;
+    private static Font base, view, settingsView;
     private static final EnumMap<Profile, Loaded> LOADED = new EnumMap<>(Profile.class);
     private static final long[] REQUESTS = new long[PROFILES.length];
     private static final IdentityHashMap<Object, LocalAtlas> ATLASES = new IdentityHashMap<>();
@@ -175,28 +176,66 @@ public final class UiFonts {
     }
 
     public static Font get(Font original) {
-        if (LOADED.isEmpty() || ConfigManager.useFontInGame) return original;
-        if (base != original || view == null) {
-            base = original;
-            var vanilla = ((UiFontAccess) (Object) original).customcosmetics$provider();
-            view = new Font(new Font.Provider() {
-                @Override public GlyphSource glyphs(FontDescription description) {
-                    if (description.equals(FontDescription.DEFAULT) || description.equals(LOCAL)) {
-                        return source(vanilla.glyphs(FontDescription.DEFAULT));
-                    }
-                    return vanilla.glyphs(description);
-                }
-                @Override public EffectGlyph effect() { return vanilla.effect(); }
-            });
-        }
+        if (original == view || original == settingsView) return original;
+        var settings = LOADED.get(Profile.SETTINGS);
+        if (settings == null) return gameUi(original);
+        useBase(original);
+        if (settingsView == null) settingsView = createView(original, settings::source);
+        return settingsView;
+    }
+
+    public static Font gameUi(Font original) {
+        if (!hasGameProfiles() || ConfigManager.useFontInGame || original == view) return original;
+        useBase(original);
+        if (view == null) view = createView(original, UiFonts::source);
         return view;
+    }
+
+    private static void useBase(Font original) {
+        if (base != original) {
+            base = original;
+            view = settingsView = null;
+        }
+    }
+
+    private static Font createView(Font original, java.util.function.UnaryOperator<GlyphSource> source) {
+        var vanilla = ((UiFontAccess) (Object) original).customcosmetics$provider();
+        return new Font(new InterfaceProvider(vanilla, source));
+    }
+
+    public static boolean isInterfaceProvider(Font.Provider provider) {
+        return provider instanceof InterfaceProvider;
+    }
+
+    private record InterfaceProvider(Font.Provider vanilla, java.util.function.UnaryOperator<GlyphSource> source) implements Font.Provider {
+        @Override public GlyphSource glyphs(FontDescription description) {
+            if (description.equals(FontDescription.DEFAULT) || description.equals(LOCAL))
+                return source.apply(vanilla.glyphs(FontDescription.DEFAULT));
+            return vanilla.glyphs(description);
+        }
+
+        @Override public EffectGlyph effect() { return vanilla.effect(); }
+    }
+
+    private static boolean hasGameProfiles() {
+        return LOADED.size() > (LOADED.containsKey(Profile.SETTINGS) ? 1 : 0);
+    }
+
+    public static boolean inGameActive() {
+        return ConfigManager.useFontInGame && hasGameProfiles();
     }
 
     /** Row height that also accommodates a selected font larger than Minecraft's default. */
     public static int lineHeight(Font font) {
         int height = font.lineHeight;
-        if (!LOADED.isEmpty() && (font == view || ConfigManager.useFontInGame && font == Minecraft.getInstance().font)) {
-            for (var active : LOADED.values()) height = Math.max(height, (int) Math.ceil(active.style.size()));
+        if (font == settingsView) {
+            return Math.max(height, (int) Math.ceil(LOADED.get(Profile.SETTINGS).style.size()));
+        }
+        if (hasGameProfiles() && (font == view || ConfigManager.useFontInGame && font == Minecraft.getInstance().font)) {
+            for (var profile : GAME_PROFILES) {
+                var active = LOADED.get(profile);
+                if (active != null) height = Math.max(height, (int) Math.ceil(active.style.size()));
+            }
         }
         return height;
     }
@@ -208,7 +247,7 @@ public final class UiFonts {
     }
 
     private static GlyphSource source(GlyphSource fallback) {
-        for (var profile : PROFILES) {
+        for (var profile : GAME_PROFILES) {
             var active = LOADED.get(profile);
             if (active != null) fallback = active.source(fallback);
         }
@@ -234,7 +273,7 @@ public final class UiFonts {
 
     private static void swap(Profile profile, Loaded next) {
         var old = next == null ? LOADED.remove(profile) : LOADED.put(profile, next);
-        base = view = null;
+        base = view = settingsView = null;
         for (var active : LOADED.values()) active.sources.clear();
         if (old != null) {
             ATLASES.values().removeIf(atlas -> atlas.owner() == old);
@@ -417,6 +456,7 @@ public final class UiFonts {
             @Override public BakedGlyph getGlyph(int codepoint) {
                 boolean applies = switch (profile) {
                     case DEFAULT -> useLocalGlyph(codepoint);
+                    case SETTINGS -> Character.getType(codepoint) != Character.PRIVATE_USE;
                     case CHINESE -> FontCoverage.chinese(codepoint);
                     case ENGLISH -> (codepoint >= 0x20 && codepoint <= 0x7E)
                         || Character.UnicodeScript.of(codepoint) == Character.UnicodeScript.LATIN;

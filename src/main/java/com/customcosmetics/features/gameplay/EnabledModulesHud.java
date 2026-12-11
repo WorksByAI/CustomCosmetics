@@ -103,7 +103,7 @@ public final class EnabledModulesHud {
     private static int spacing() { return Math.clamp(ConfigManager.enabledModulesSpacing,0,12); }
     private static Font font() {
         var gameFont = Minecraft.getInstance().font;
-        return ConfigManager.enabledModulesUseClickGuiFont ? UiFonts.get(gameFont) : gameFont;
+        return ConfigManager.enabledModulesUseClickGuiFont ? UiFonts.gameUi(gameFont) : gameFont;
     }
     private static int rawWidth(Font font) { return lines.stream().mapToInt(font::width).max().orElse(0) + 8; }
     private static int rowHeight(Font font) { return UiFonts.lineHeight(font) + spacing(); }

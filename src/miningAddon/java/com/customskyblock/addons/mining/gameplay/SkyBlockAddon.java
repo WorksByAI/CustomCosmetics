@@ -63,6 +63,8 @@ public class SkyBlockAddon implements CheatingAddon {
    }
 
    static final String DISPLAY_NAME = "Experimental Features";
+   static final String GEMSTONE_POWDER_MACRO = "Gemstone Powder Macro";
+   static final String BLOCK_NUKER = "Block Nuker";
 
    static final String MITHRIL_MINER = "Mithril Miner";
    static final String GEMSTONE_MINER = "Gemstone Miner";
@@ -86,7 +88,8 @@ public class SkyBlockAddon implements CheatingAddon {
    private static void migrateHiddenMiningModules() {
       var hidden = new HashSet<>(ConfigManager.enabledModulesHidden);
       Map.of("Dwarven Miner", MITHRIL_MINER, "Mithril", MITHRIL_MINER,
-             "Gem Miner", GEMSTONE_MINER, "Gemstone", GEMSTONE_MINER, "Ore", ORE_MINER, "Metal", METAL_MINER)
+             "Gem Miner", GEMSTONE_MINER, "Gemstone", GEMSTONE_MINER, "Ore", ORE_MINER, "Metal", METAL_MINER,
+             "Powder Nuker", GEMSTONE_POWDER_MACRO, "Soft Block Nuker", BLOCK_NUKER)
          .forEach((previous, current) -> {
             if (hidden.remove(previous)) hidden.add(current);
          });
@@ -101,9 +104,9 @@ public class SkyBlockAddon implements CheatingAddon {
       var other = com.customcosmetics.features.gameplay.GameplayModule.Category.OTHER;
       var render = com.customcosmetics.features.gameplay.GameplayModule.Category.RENDER;
       return List.of(
-         new ModuleStatus("Powder Nuker", other, () -> cfg.powderNuker),
+         new ModuleStatus(GEMSTONE_POWDER_MACRO, other, () -> cfg.powderNuker),
          new ModuleStatus("Open Chests", other, () -> cfg.powderNuker && cfg.powderOpenChest),
-         new ModuleStatus("Soft Block Nuker", other, () -> cfg.softBlockNuker),
+         new ModuleStatus(BLOCK_NUKER, other, () -> cfg.softBlockNuker),
          new ModuleStatus(MITHRIL_MINER, other, () -> cfg.dwarvenMiner),
          new ModuleStatus(GEMSTONE_MINER, other, () -> cfg.gemMiner),
          new ModuleStatus(ORE_MINER, other, () -> cfg.oreMiner),
@@ -154,45 +157,49 @@ public class SkyBlockAddon implements CheatingAddon {
 
 
       });
+      ClientTickEvents.START_CLIENT_TICK.register(SkyBlockAddon::handleMiningKeys);
+      ClientTickEvents.END_CLIENT_TICK.register(SkyBlockAddon::handleMiningKeys);
       ClientTickEvents.END_CLIENT_TICK.register(PowderNuker::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(ChestEsp::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(AutoFish::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(Xray::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(Region::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
-         while (toggleNukerKey.consumeClick()) {
-            AddonConfig.INSTANCE.powderNuker = !AddonConfig.INSTANCE.powderNuker;
-         }
-      });
       ClientTickEvents.END_CLIENT_TICK.register(SoftBlockNuker::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
-         while (toggleSoftNukerKey.consumeClick()) {
-            AddonConfig.INSTANCE.softBlockNuker = !AddonConfig.INSTANCE.softBlockNuker;
-         }
-      });
       ClientTickEvents.START_CLIENT_TICK.register(CrystalMiner::onPreTick);
       ClientTickEvents.END_CLIENT_TICK.register(CrystalMiner::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
-         while (dwarvenMinerKey.consumeClick()) {
-            AddonConfig.INSTANCE.dwarvenMiner = !AddonConfig.INSTANCE.dwarvenMiner;
-         }
-
-         while (gemMinerKey.consumeClick()) {
-            AddonConfig.INSTANCE.gemMiner = !AddonConfig.INSTANCE.gemMiner;
-         }
-
-         while (oreMinerKey.consumeClick()) {
-            AddonConfig.INSTANCE.oreMiner = !AddonConfig.INSTANCE.oreMiner;
-         }
-
-         while (metalMinerKey.consumeClick()) {
-            AddonConfig.INSTANCE.metalMiner = !AddonConfig.INSTANCE.metalMiner;
-         }
-
-         while (xrayKey.consumeClick()) {
-            AddonConfig.INSTANCE.xray = !AddonConfig.INSTANCE.xray;
-         }
+      ClientTickEvents.END_CLIENT_TICK.register(client -> {
+         while (xrayKey.consumeClick()) AddonConfig.INSTANCE.xray = !AddonConfig.INSTANCE.xray;
       });
+   }
+
+   private static void handleMiningKeys(Minecraft client) {
+      var config = AddonConfig.INSTANCE;
+      while (toggleNukerKey.consumeClick()) {
+         config.powderNuker = !config.powderNuker;
+         if (!config.powderNuker) PowderNuker.stop(client);
+      }
+      while (toggleSoftNukerKey.consumeClick()) {
+         config.softBlockNuker = !config.softBlockNuker;
+         if (!config.softBlockNuker) SoftBlockNuker.reset();
+      }
+      boolean stoppedMiner = false;
+      while (dwarvenMinerKey.consumeClick()) {
+         config.dwarvenMiner = !config.dwarvenMiner;
+         stoppedMiner |= !config.dwarvenMiner;
+      }
+      while (gemMinerKey.consumeClick()) {
+         config.gemMiner = !config.gemMiner;
+         stoppedMiner |= !config.gemMiner;
+      }
+      while (oreMinerKey.consumeClick()) {
+         config.oreMiner = !config.oreMiner;
+         stoppedMiner |= !config.oreMiner;
+      }
+      while (metalMinerKey.consumeClick()) {
+         config.metalMiner = !config.metalMiner;
+         stoppedMiner |= !config.metalMiner;
+      }
+      if (stoppedMiner) CrystalMiner.reset();
    }
 
    @Override

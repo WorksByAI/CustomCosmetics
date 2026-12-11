@@ -9,8 +9,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 
 import java.util.function.Predicate;
 
@@ -89,25 +89,37 @@ final class MiningTargetOutline {
         var outer = GizmoStyle.stroke(OUTER_EDGE_ALPHA << 24 | rgb, width + 0.8f);
         var inner = GizmoStyle.stroke(INNER_EDGE_ALPHA << 24 | rgb, width);
         var core = GizmoStyle.stroke(0xFF000000 | rgb, Math.max(0.25f, width - 0.8f));
+        Vec3 camera = client.gameRenderer.mainCamera().position();
+        BlockPos nearest = null;
+        double distance = Double.POSITIVE_INFINITY;
         var positions = VISIBLE.iterator();
         while (positions.hasNext()) {
             var position = BlockPos.of(positions.nextLong());
             if (client.level.isEmptyBlock(position)) continue;
-            if (config.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION) {
-                var shape = MiningAim.collisionShape(client, client.player, position);
-                shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
-                    var start = new Vec3(position.getX() + x1, position.getY() + y1, position.getZ() + z1);
-                    var end = new Vec3(position.getX() + x2, position.getY() + y2, position.getZ() + z2);
-                    Gizmos.line(start, end, outer.stroke(), outer.strokeWidth());
-                    Gizmos.line(start, end, inner.stroke(), inner.strokeWidth());
-                    Gizmos.line(start, end, core.stroke(), core.strokeWidth());
-                });
-            } else {
-                var bounds = new AABB(position).inflate(0.002);
-                Gizmos.cuboid(bounds, outer);
-                Gizmos.cuboid(bounds, inner);
-                Gizmos.cuboid(bounds, core);
+            double nextDistance = camera.distanceToSqr(Vec3.atCenterOf(position));
+            if (nextDistance < distance) {
+                nearest = position;
+                distance = nextDistance;
             }
         }
+        if (nearest == null) return;
+        BlockPos drawPosition = nearest;
+        var shape = config.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION
+            ? MiningAim.collisionShape(client, client.player, drawPosition) : Shapes.block();
+        Vec3 center = Vec3.atCenterOf(drawPosition);
+        shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
+            var start = new Vec3(drawPosition.getX() + x1, drawPosition.getY() + y1, drawPosition.getZ() + z1);
+            var end = new Vec3(drawPosition.getX() + x2, drawPosition.getY() + y2, drawPosition.getZ() + z2);
+            // Hide edges behind another face of the target even when its block material is transparent.
+            var middle = start.lerp(end, 0.5);
+            var hit = shape.clip(camera, middle.add(middle.subtract(camera).normalize().scale(0.01)), drawPosition);
+            if (hit != null && !hit.isInside() && hit.getLocation().distanceToSqr(camera) + 0.01 < middle.distanceToSqr(camera)) return;
+            // Keep the wire outside the block face so it does not compete for the same depth samples.
+            start = start.add(start.subtract(center).scale(0.004));
+            end = end.add(end.subtract(center).scale(0.004));
+            Gizmos.line(start, end, outer.stroke(), outer.strokeWidth());
+            Gizmos.line(start, end, inner.stroke(), inner.strokeWidth());
+            Gizmos.line(start, end, core.stroke(), core.strokeWidth());
+        });
     }
 }

@@ -32,7 +32,7 @@ final class AddonConfigScreen {
       }));
       Category mining = eb.category(Component.literal("Mining"));
       List<Entry<?>> powder = new ArrayList<>();
-      powder.add(eb.startBooleanToggle(Component.literal("Enable Powder Nuker"), cfg.powderNuker)
+      powder.add(eb.startBooleanToggle(Component.literal("Enable " + SkyBlockAddon.GEMSTONE_POWDER_MACRO), cfg.powderNuker)
          .setDefaultValue(false)
          .setTooltip(Component.literal("Insta mining hardstones and ores while in Crystal Hollows. (Without Rotation!)"))
          .setSaveConsumer(value -> cfg.powderNuker = value));
@@ -82,10 +82,10 @@ final class AddonConfigScreen {
       powder.add(miningDistance(eb, "Chest Reach", cfg.chestRadius, 6, value -> cfg.chestRadius = value));
       powder.add(eb.startBooleanToggle(Component.literal("Pause while a screen is open"), cfg.chestRequireNoScreen)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.chestRequireNoScreen = value));
-      mining.addEntry(eb.startSubCategory(Component.literal("Powder Nuker"), powder));
+      mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.GEMSTONE_POWDER_MACRO), powder));
       List<Entry<?>> soft = new ArrayList<>();
       soft.add(keybind(eb, SkyBlockAddon.toggleSoftNukerKey));
-      soft.add(eb.startBooleanToggle(Component.literal("Enable Soft Block Nuker"), cfg.softBlockNuker)
+      soft.add(eb.startBooleanToggle(Component.literal("Enable " + SkyBlockAddon.BLOCK_NUKER), cfg.softBlockNuker)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.softBlockNuker = value));
       soft.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.softTurnCamera)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.softTurnCamera = value));
@@ -107,7 +107,7 @@ final class AddonConfigScreen {
          .setDefaultValue(0)
          .setTextGetter(value -> value == 0 ? Component.literal("Off") : Component.literal(value + " ms"))
          .setSaveConsumer(value -> cfg.softNukerCooldownMs = value));
-      mining.addEntry(eb.startSubCategory(Component.literal("Soft Block Nuker"), soft));
+      mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.BLOCK_NUKER), soft));
 
       List<Entry<?>> mithril = new ArrayList<>();
       mithril.add(keybind(eb, SkyBlockAddon.dwarvenMinerKey));
@@ -213,6 +213,12 @@ final class AddonConfigScreen {
          .setDefaultValue(450)
          .setTextGetter(value -> Component.literal(value + " ms"))
          .setSaveConsumer(value -> cfg.headRotationTimeMax = value));
+      sharedMining.add(eb.startIntSlider(Component.literal("Max Head Rotation Angle"),
+            cfg.maximumHeadRotationAngle(), 0, 360)
+         .setDefaultValue(360)
+         .setTextGetter(value -> Component.literal(value + "°"))
+         .setTooltip(Component.literal("Skip targets beyond this angle from your view. 0° only mines where you already aim."))
+         .setSaveConsumer(value -> cfg.maxHeadRotationAngle = value));
       sharedMining.add(eb.startBooleanToggle(Component.literal("Tools only"), cfg.crystalRequireTool)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.crystalRequireTool = value));
       sharedMining.add(eb.startIntField(Component.literal("Mining Speed"), cfg.crystalMiningSpeed)

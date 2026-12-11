@@ -164,6 +164,11 @@ public class AddonConfig {
    private Integer headRotationTime;
    public int headRotationTimeMin = 300;
    public int headRotationTimeMax = 450;
+   public int maxHeadRotationAngle = 360;
+
+   public int maximumHeadRotationAngle() {
+      return Math.clamp(maxHeadRotationAngle, 0, 360);
+   }
 
    public int minimumHeadRotationTime() {
       return Math.clamp(Math.min(headRotationTimeMin, headRotationTimeMax), MIN_HEAD_ROTATION_TIME_MS, MAX_HEAD_ROTATION_TIME_MS);

@@ -12,8 +12,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
-import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.ClipContext.Block;
 import net.minecraft.world.level.ClipContext.Fluid;
@@ -69,9 +67,8 @@ public final class SoftBlockNuker {
          aimTarget = candidates.getFirst().pos();
       }
       double reach = AddonConfig.miningDistance(cfg.softNukerRadius);
-      Vec3 point = cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION
-         ? MiningAim.collisionAimPoint(client, player, aimTarget, reach, cfg.softMineThroughWalls) : Vec3.atCenterOf(aimTarget);
-      if (point == null) {
+      Vec3 point = aimPoint(client, player, aimTarget, cfg, reach);
+      if (!MiningAim.allowsTarget(client, player, aimTarget, point, reach, cfg.softMineThroughWalls)) {
          aimTarget = null;
          AIM.reset();
          return;
@@ -84,9 +81,14 @@ public final class SoftBlockNuker {
       }
    }
 
+   private static Vec3 aimPoint(Minecraft client, LocalPlayer player, BlockPos pos, AddonConfig cfg, double reach) {
+      return cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION
+         ? MiningAim.collisionAimPoint(client, player, pos, reach, cfg.softMineThroughWalls) : Vec3.atCenterOf(pos);
+   }
+
    private static void sendStart(LocalPlayer player, AddonConfig cfg, BlockPos pos, Direction face, long now) {
       if (now < cooldown.getOrDefault(pos.asLong(), 0L)) return;
-      player.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK, pos, face, MiningSequence.next()));
+      MiningAttempt.BLOCK.start(player, pos, face);
       MiningTargetOutline.Source.SOFT.attempted(pos);
       if (cfg.softNukerCooldownMs > 0) cooldown.put(pos.asLong(), now + cfg.softNukerCooldownMs);
       SwingAccess.swingMainHand(player);
@@ -174,6 +176,7 @@ public final class SoftBlockNuker {
    }
 
    static void reset() {
+      MiningAttempt.BLOCK.cancel(Minecraft.getInstance());
       AIM.reset();
       aimTarget = null;
       cache.clear();
@@ -185,7 +188,9 @@ public final class SoftBlockNuker {
       double reach = AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius);
       var cfg = AddonConfig.INSTANCE;
       return isTargetBlock(mc.level.getBlockState(pos)) && distSq(p, pos) <= reach * reach
-         && (cfg.softMineThroughWalls || hasLineOfSight(mc, p, pos));
+         && (cfg.softMineThroughWalls || hasLineOfSight(mc, p, pos))
+         && (!cfg.softTurnCamera || cfg.maximumHeadRotationAngle() >= 180
+            || MiningAim.allowsTarget(mc, p, pos, aimPoint(mc, p, pos, cfg, reach), reach, cfg.softMineThroughWalls));
    }
 
    private static void refill(Minecraft mc, LocalPlayer p) {

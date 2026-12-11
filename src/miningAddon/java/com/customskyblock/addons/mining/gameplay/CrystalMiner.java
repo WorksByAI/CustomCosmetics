@@ -20,8 +20,6 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
-import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ClipContext;
@@ -306,7 +304,7 @@ public final class CrystalMiner {
             BlockPos aim = pendingAim && pending != null ? pending : target;
             var group = aim == null ? Group.NONE : profileOf(mc.level.getBlockState(aim)).group();
             Vec3 point = null;
-            if (aim != null && needTurn(cfg, group)) {
+            if (aim != null && needTurn(cfg, group) && cfg.maximumHeadRotationAngle() != 0) {
                point = cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION
                   ? MiningAim.collisionAimPoint(mc, p, aim, taskRadius(cfg, taskOf(group)), throughWalls(cfg, group))
                   : Vec3.atCenterOf(aim);
@@ -438,12 +436,12 @@ public final class CrystalMiner {
 
             MiningTargetOutline.Source.CRYSTAL.select(target);
             if (!sent) {
-               boolean turning = needTurn(cfg, targetProf.group());
+               boolean turning = needTurn(cfg, targetProf.group()) && cfg.maximumHeadRotationAngle() != 0;
                boolean throughWalls = throughWalls(cfg, targetProf.group());
                boolean collision = cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION;
                double reach = taskRadius(cfg, taskOf(targetProf.group()));
-               if (turning && collision && !visActive
-                     && MiningAim.collisionAimPoint(mc, p, target, reach, throughWalls) == null) {
+               if (turning && !ROTATION.ready(target)
+                     && !canAim(mc, p, cfg, target, reach, throughWalls)) {
                   abortTarget();
                   return;
                }
@@ -568,8 +566,9 @@ public final class CrystalMiner {
                      double dz = pos.getZ() + 0.5 - eye.z;
                      float angle = angleOf(dx, dy, dz, yaw, pitch);
                      boolean throughWalls = throughWalls(cfg, prof.group());
-                     if (angle <= 100.0F && (needTurn(cfg, prof.group()) ? canAim(mc, p, cfg, pos, pr, throughWalls)
-                           : hits(throughWalls ? MiningAim.hit(mc, p, pos, true, pr, yaw, pitch) : aimed, pos))) {
+                     boolean turning = needTurn(cfg, prof.group()) && cfg.maximumHeadRotationAngle() != 0;
+                     if (turning ? canAim(mc, p, cfg, pos, pr, throughWalls)
+                           : hits(throughWalls ? MiningAim.hit(mc, p, pos, true, pr, yaw, pitch) : aimed, pos)) {
                         boolean shortBudget = tickBudget(cfg, prof) <= 5;
                         double angleWeight = shortBudget ? 0.3 : 0.12;
                         double score = Math.sqrt(d2) + angle * angleWeight;
@@ -598,8 +597,10 @@ public final class CrystalMiner {
 
    private static boolean canAim(Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos pos, double reach, boolean throughWalls) {
       if (cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION) {
-         return MiningAim.collisionAimPoint(mc, p, pos, reach, throughWalls) != null;
+         return MiningAim.allowsTarget(mc, p, pos, MiningAim.collisionAimPoint(mc, p, pos, reach, throughWalls),
+            reach, throughWalls);
       }
+      if (!MiningAim.allowsTarget(mc, p, pos, Vec3.atCenterOf(pos), reach, throughWalls)) return false;
       if (throughWalls) return true;
       BlockHitResult hit = mc.level
          .clip(new ClipContext(p.getEyePosition(), Vec3.atCenterOf(pos), net.minecraft.world.level.ClipContext.Block.OUTLINE, Fluid.NONE, p));
@@ -611,8 +612,7 @@ public final class CrystalMiner {
    }
 
    private static void sendStart(LocalPlayer player, BlockHitResult hit) {
-      player.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK,
-         hit.getBlockPos(), hit.getDirection(), MiningSequence.next()));
+      MiningAttempt.MINER.start(player, hit.getBlockPos(), hit.getDirection());
    }
 
    private static void turnToward(LocalPlayer player, BlockPos pos, Vec3 point) {
@@ -869,6 +869,7 @@ public final class CrystalMiner {
    }
 
    static void reset() {
+      MiningAttempt.MINER.cancel(Minecraft.getInstance());
       target = null;
       sent = false;
       outputTicks = 0;

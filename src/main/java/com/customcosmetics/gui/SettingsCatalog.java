@@ -100,7 +100,7 @@ public final class SettingsCatalog {
         add(entries, "Pack Disabler", "PACK_DISABLER", "Official server resource pack", "Reload Hypixel Pack");
         add(entries, "Hit Color", "HIT_COLOR", "Hurt color palette hex", "Hit Color|Hurt Flash Color|Opacity");
         add(entries, "Fonts", "FONTS", "Game text and system fonts",
-            "Font Profile|English Font|Chinese Font|Find System Fonts|Choose System Font|Character Scope|Custom Characters|Use Font Throughout the Game|Font Size|Letter Spacing|Font Sampling|Smooth Font Sampling|Baseline Offset|Text Shadow Offset|Reset Font Style");
+            "Font Profile|English Font|Chinese Font|Mod Settings Font|Find System Fonts|Choose System Font|Character Scope|Custom Characters|Use Font Throughout the Game|Clean World Nametags|Font Size|Letter Spacing|Font Sampling|Smooth Font Sampling|Baseline Offset|Text Shadow Offset|Reset Font Style");
         add(entries,"Interface","THEME","Local theme colors and finite screen animations","Mode|Accent Color|Interface Animations|Background Blur|Frosted Glass|Glass Opacity (%)|Reset Theme");
         add(entries, "Settings", "SYNC", "Connections automatic sync online offline",
             "Mode|Automatic Sync|Refresh Interval (seconds)|Notifications|Sync Now");

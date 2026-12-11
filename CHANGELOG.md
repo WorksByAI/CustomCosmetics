@@ -7,6 +7,8 @@
 - new feat: Show mining target outlines with configurable color and thickness in Experimental Features.
 - new feat: Choose full-block or collision shapes for mining aim and outlines.
 - new feat: Configure separate Chinese and English fonts and text styles.
+- new feat: Choose a separate font and text style for mod settings.
+- new feat: Limit automatic mining camera turns with a configurable maximum angle.
 - new feat: Add a collapsible outline color palette and a responsive two-column addon settings layout.
 - new feat: Configure optional addons in the native Cheating UI and save their settings in addon.json.
 - new feat: Add powder mining, Crystal Hollows navigation, fishing, Xray, HUDs and other gameplay tools to the optional addon.
@@ -34,6 +36,11 @@
 - bug fix: Make mining camera turns move quickly at first and settle smoothly.
 - bug fix: Load OpenType CFF fonts and use softer custom-font shadow and sampling defaults.
 - bug fix: Smooth custom fonts on world nametags and remove dark edges from grayscale glyphs.
+- bug fix: Restore transparency to occluded custom-font nametags on Minecraft 26.3.
+- bug fix: Render clean world nametags in a single depth-tested pass without shadows on Minecraft 26.3.
+- bug fix: Rename the addon modules to Block Nuker and Gemstone Powder Macro.
+- bug fix: Cancel active addon mining when its toggle hotkey switches it off.
+- bug fix: Show a single mining target outline and hide edges behind its front faces.
 - bug fix: Use consistent Miner names in the addon settings, keybinds and module list.
 - bug fix: Soften jagged edges on mining target outlines.
 - bug fix: Group shared outline and rotation options under Mining Settings.

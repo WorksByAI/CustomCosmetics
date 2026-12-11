@@ -2071,8 +2071,8 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void fonts() {
-        dropdown("Font Profile", List.of("DEFAULT", "ENGLISH", "CHINESE"),
-            List.of("Default", "English Font", "Chinese Font"), () -> fontProfile.name(), value -> {
+        dropdown("Font Profile", List.of("DEFAULT", "ENGLISH", "CHINESE", "SETTINGS"),
+            List.of("Default", "English Font", "Chinese Font", "Mod Settings Font"), () -> fontProfile.name(), value -> {
                 fontDrafts.put(fontProfile, pendingFontStyle());
                 fontProfile = UiFonts.Profile.valueOf(value);
                 setPendingFontStyle(fontDrafts.getOrDefault(fontProfile, ConfigManager.fontPreference(fontProfile).style()));
@@ -2087,7 +2087,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         fullButton(fallback ? "Use Game Font" : "Use Default Font", () -> {
             UiFonts.clear(profile);
             ConfigManager.setFontPreference(profile, new UiFonts.Preference("", null, preference.style()));
-            gameFontCoverageEdited = true;
+            if (profile != UiFonts.Profile.SETTINGS) gameFontCoverageEdited = true;
             changed();
             rebuildWidgets();
         }, selected.isBlank());
@@ -2129,11 +2129,18 @@ public final class CosmeticsScreen extends ThemedScreen {
                     });
             }
         }
-        toggleRow("Use Font Throughout the Game", "Also applies to chat, HUD, tooltips and world text.",
-            () -> ConfigManager.useFontInGame, value -> {
-                ConfigManager.useFontInGame = value;
-                rebuildWidgets();
-            });
+        if (profile != UiFonts.Profile.SETTINGS) {
+            toggleRow("Use Font Throughout the Game", "Also applies to chat, HUD, tooltips and world text.",
+                () -> ConfigManager.useFontInGame, value -> {
+                    ConfigManager.useFontInGame = value;
+                    rebuildWidgets();
+                });
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft").orElseThrow()
+                    .getMetadata().getVersion().getFriendlyString().startsWith("26.3")) {
+                toggleRow("Clean World Nametags", "Hide nametags behind blocks and remove nameplate shadows when using a custom game font.",
+                    () -> ConfigManager.uiFontCleanNametags, value -> ConfigManager.uiFontCleanNametags = value);
+            }
+        }
         toggleRow("Bold Font", UiFonts.boldAvailable(profile) ? "" : "No matching bold and regular faces.",
             () -> UiFonts.boldActive(profile), value -> applyFont(java.nio.file.Path.of(selected), value,
                 pendingFontStyle()), false).active = UiFonts.boldAvailable(profile);
@@ -2188,7 +2195,7 @@ public final class CosmeticsScreen extends ThemedScreen {
                 Boolean bold = UiFonts.boldAvailable(profile) ? UiFonts.boldActive(profile) : null;
                 ConfigManager.setFontPreference(profile, new UiFonts.Preference(path.toString(), bold, style));
                 ConfigManager.saveConfig();
-                if (ConfigManager.useFontInGame) ClientUiAccess.chat(client).rescaleChat();
+                if (profile != UiFonts.Profile.SETTINGS && ConfigManager.useFontInGame) ClientUiAccess.chat(client).rescaleChat();
             }
             if (ClientUiAccess.screen(client) == this && page == Page.FONTS) {
                 if (applied) rebuildWidgets();

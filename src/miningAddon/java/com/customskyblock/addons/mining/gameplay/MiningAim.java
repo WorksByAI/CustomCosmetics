@@ -22,6 +22,11 @@ final class MiningAim {
 
    BlockHitResult turnAndHit(Minecraft client, LocalPlayer player, BlockPos target, Vec3 point,
                              double reach, boolean throughWalls) {
+      if (AddonConfig.INSTANCE.maximumHeadRotationAngle() == 0) {
+         rotation.reset();
+         var aimed = hit(client, player, target, throughWalls, reach, player.getYRot(), player.getXRot());
+         return hits(aimed, target) ? aimed : null;
+      }
       Vec3 delta = point.subtract(player.getEyePosition());
       float yaw = (float)(Math.atan2(delta.z, delta.x) * Mth.RAD_TO_DEG) - 90;
       float pitch = (float)(-Math.atan2(delta.y, delta.horizontalDistance()) * Mth.RAD_TO_DEG);
@@ -31,6 +36,17 @@ final class MiningAim {
       if (!ready || !hits(hit(client, player, target, throughWalls, reach, oldYaw, oldPitch), target)) return null;
       BlockHitResult result = hit(client, player, target, throughWalls, reach, player.getYRot(), player.getXRot());
       return hits(result, target) ? result : null;
+   }
+
+   static boolean allowsTarget(Minecraft client, LocalPlayer player, BlockPos pos, Vec3 point,
+                               double reach, boolean throughWalls) {
+      if (point == null) return false;
+      int limit = AddonConfig.INSTANCE.maximumHeadRotationAngle();
+      if (limit >= 180) return true;
+      float yaw = player.getYRot(), pitch = player.getXRot();
+      if (limit == 0) return hits(hit(client, player, pos, throughWalls, reach, yaw, pitch), pos);
+      Vec3 delta = point.subtract(player.getEyePosition());
+      return Vec3.directionFromRotation(pitch, yaw).dot(delta.normalize()) >= Math.cos(limit * Mth.DEG_TO_RAD);
    }
 
    static BlockHitResult hit(Minecraft client, LocalPlayer player, BlockPos target, boolean throughWalls,

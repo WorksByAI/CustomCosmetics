@@ -9,20 +9,25 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import java.util.ArrayList;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.feature.TextFeatureRenderer;
+import net.minecraft.client.renderer.feature.phase.TranslucentFeatureRenderPhase;
+import net.minecraft.client.renderer.feature.submit.TranslucentSubmit;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.FormattedCharSequence;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,6 +35,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -40,8 +46,30 @@ public final class NametagAntialiasing263Mixin {
     public static class Submission {
         @ModifyVariable(method = "nameTag", at = @At("HEAD"), argsOnly = true)
         private static FormattedCharSequence csb$markWorldNametag(FormattedCharSequence text) {
-            return ConfigManager.nickTweaksNametagAntialiasing && RenderSystem.isRenderingLevel
-                ? new NametagSampling263.Sequence(text) : text;
+            if (!RenderSystem.isRenderingLevel) return text;
+            boolean clean = csb$cleanNametags();
+            boolean smooth = ConfigManager.nickTweaksNametagAntialiasing;
+            return clean || smooth ? new NametagSampling263.Sequence(text, smooth, clean) : text;
+        }
+
+        @WrapWithCondition(method = "submitNameTag", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/feature/phase/TranslucentFeatureRenderPhase;submit(Lnet/minecraft/client/renderer/feature/submit/TranslucentSubmit;)V"))
+        private boolean csb$drawThroughWalls(TranslucentFeatureRenderPhase phase, TranslucentSubmit submit) {
+            return !csb$cleanNametags();
+        }
+
+        @ModifyArg(method = "submitNameTag", at = @At(value = "INVOKE", ordinal = 0,
+            target = "Lnet/minecraft/client/renderer/SubmitNodeCollection;nameTag(Lorg/joml/Matrix4f;FFLnet/minecraft/util/FormattedCharSequence;IIILnet/minecraft/client/gui/Font$DisplayMode;)Lnet/minecraft/client/renderer/feature/TextFeatureRenderer$Submit;"),
+            index = 6)
+        private int csb$depthTestBackground(int original) {
+            if (!csb$cleanNametags()) return original;
+            float opacity = Minecraft.getInstance().gameRenderer.gameRenderState().optionsRenderState.getBackgroundOpacity(0.25f);
+            return ARGB.color(opacity, 0xFF000000);
+        }
+
+        @Unique
+        private static boolean csb$cleanNametags() {
+            return RenderSystem.isRenderingLevel && ConfigManager.uiFontCleanNametags && UiFonts.inGameActive();
         }
     }
 
@@ -51,7 +79,7 @@ public final class NametagAntialiasing263Mixin {
             target = "Lnet/minecraft/client/gui/Font$PreparedText;visit(Lnet/minecraft/client/gui/Font$GlyphVisitor;)V"))
         private static void csb$sampleNametag(Font.PreparedText prepared, Font.GlyphVisitor visitor,
                                              Operation<Void> original, @Local(argsOnly = true) TextFeatureRenderer.Content.Text text) {
-            if (!(text.string() instanceof NametagSampling263.Sequence)) {
+            if (!(text.string() instanceof NametagSampling263.Sequence sequence) || !sequence.smooth()) {
                 original.call(prepared, visitor);
                 return;
             }
@@ -121,22 +149,30 @@ public final class NametagAntialiasing263Mixin {
         }
 
         @ModifyReturnValue(method = "prepare", at = @At("RETURN"))
-        private PreparedRenderType csb$bindLinearSampler(PreparedRenderType original) {
-            if (!name.startsWith(CSB_NAMETAG)) return original;
+        private PreparedRenderType csb$prepareText(PreparedRenderType original) {
+            var pipeline = NametagSampling263.blendGrayscaleSeeThrough(original.pipeline());
+            var oit = original.oitPipelineSet();
             var textures = original.textures();
-            for (int i = 0; i < textures.size(); i++) {
-                var binding = textures.get(i);
-                if (!binding.name().equals("Sampler0")) continue;
-                var pipeline = NametagSampling263.sharpen(original.pipeline());
-                var oit = NametagSampling263.sharpen(original.oitPipelineSet());
-                if (pipeline == original.pipeline() && oit == original.oitPipelineSet()) return original;
-                var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-                var updated = new ArrayList<>(textures);
-                updated.set(i, new PreparedRenderType.Texture(binding.name(), binding.textureView(), sampler));
-                return new PreparedRenderType(original.name(), pipeline, oit,
-                    original.dynamicTransforms(), original.scissorState(), updated);
+            if (name.startsWith(CSB_NAMETAG)) {
+                for (int i = 0; i < textures.size(); i++) {
+                    var binding = textures.get(i);
+                    if (!binding.name().equals("Sampler0")) continue;
+                    var sharp = NametagSampling263.sharpen(pipeline);
+                    var sharpOit = NametagSampling263.sharpen(oit);
+                    if (sharp != pipeline || sharpOit != oit) {
+                        var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+                        var updated = new ArrayList<>(textures);
+                        updated.set(i, new PreparedRenderType.Texture(binding.name(), binding.textureView(), sampler));
+                        textures = updated;
+                        pipeline = sharp;
+                        oit = sharpOit;
+                    }
+                    break;
+                }
             }
-            return original;
+            if (pipeline == original.pipeline() && oit == original.oitPipelineSet()) return original;
+            return new PreparedRenderType(original.name(), pipeline, oit,
+                original.dynamicTransforms(), original.scissorState(), textures);
         }
     }
 }
