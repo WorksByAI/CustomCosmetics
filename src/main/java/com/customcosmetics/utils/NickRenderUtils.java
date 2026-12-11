@@ -40,6 +40,11 @@ import java.util.concurrent.atomic.AtomicLong;
 
 @Environment(EnvType.CLIENT)
 public final class NickRenderUtils {
+    public static FormattedCharSequence withoutShadow(FormattedCharSequence text) {
+        return sink -> text.accept((index, style, codepoint) -> sink.accept(index,
+            style.getShadowColor() == null ? style : style.withShadowColor(0), codepoint));
+    }
+
     private static final long TARGET_CACHE_MS = 1000L;
     private static volatile long targetsCacheAt = 0L;
     private static final AtomicLong TARGET_VERSION = new AtomicLong();

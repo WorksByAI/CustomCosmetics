@@ -2,6 +2,7 @@
 package com.customcosmetics.compatibility;
 
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.customcosmetics.utils.NickRenderUtils;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
@@ -69,9 +70,7 @@ public final class NametagSampling263 {
 
     public record Sequence(FormattedCharSequence original, boolean smooth, boolean removeShadow) implements FormattedCharSequence {
         @Override public boolean accept(FormattedCharSink sink) {
-            if (!removeShadow) return original.accept(sink);
-            return original.accept((index, style, codepoint) -> sink.accept(index,
-                style.getShadowColor() == null ? style : style.withShadowColor(0), codepoint));
+            return (removeShadow ? NickRenderUtils.withoutShadow(original) : original).accept(sink);
         }
     }
 

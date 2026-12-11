@@ -139,7 +139,10 @@ public final class PlayerNametags {
             pose.translate(relative.x,relative.y,relative.z);
             pose.mulPose(new org.joml.Matrix4f().rotation(camera.orientation));
             pose.scale(scale,-scale,scale);
-            queue.submitText(pose,-font.width(text)/2f,0,text.getVisualOrderText(),ConfigManager.playerNametagShadow,
+            boolean shadow = ConfigManager.playerNametagTextShadow;
+            var visualText = text.getVisualOrderText();
+            if (!shadow) visualText = NickRenderUtils.withoutShadow(visualText);
+            queue.submitText(pose,-font.width(text)/2f,0,visualText,shadow,
                 Font.DisplayMode.SEE_THROUGH,0xF000F0,0xFFFFFFFF,background,0);
         }
     }
