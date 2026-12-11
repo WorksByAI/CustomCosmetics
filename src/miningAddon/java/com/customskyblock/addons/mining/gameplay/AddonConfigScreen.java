@@ -143,7 +143,7 @@ final class AddonConfigScreen {
 
       List<Entry<?>> mithril = new ArrayList<>();
       mithril.add(keybind(eb, SkyBlockAddon.dwarvenMinerKey));
-      mithril.add(eb.startBooleanToggle(Component.literal("Enable Mithril"), cfg.dwarvenMiner)
+      mithril.add(eb.startBooleanToggle(Component.literal("Enable " + SkyBlockAddon.MITHRIL_MINER), cfg.dwarvenMiner)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.dwarvenMiner = value));
       mithril.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.dwarvenTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.dwarvenTurnCamera = value));
@@ -151,11 +151,11 @@ final class AddonConfigScreen {
          .setDefaultValue(false).setSaveConsumer(value -> cfg.dwarvenMineThroughWalls = value));
       mithril.add(miningDistance(eb, "Scan Radius", cfg.dwarvenMinerRadius, 4,
          value -> cfg.dwarvenMinerRadius = value));
-      mining.addEntry(eb.startSubCategory(Component.literal("Mithril"), mithril));
+      mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.MITHRIL_MINER), mithril));
 
       List<Entry<?>> gems = new ArrayList<>();
       gems.add(keybind(eb, SkyBlockAddon.gemMinerKey));
-      gems.add(eb.startBooleanToggle(Component.literal("Enable Gemstone"), cfg.gemMiner)
+      gems.add(eb.startBooleanToggle(Component.literal("Enable " + SkyBlockAddon.GEMSTONE_MINER), cfg.gemMiner)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.gemMiner = value));
       gems.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.gemTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.gemTurnCamera = value));
@@ -163,11 +163,11 @@ final class AddonConfigScreen {
          .setDefaultValue(false).setSaveConsumer(value -> cfg.gemMineThroughWalls = value));
       gems.add(miningDistance(eb, "Scan Radius", cfg.gemMinerRadius, 4,
          value -> cfg.gemMinerRadius = value));
-      mining.addEntry(eb.startSubCategory(Component.literal("Gemstone"), gems));
+      mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.GEMSTONE_MINER), gems));
 
       List<Entry<?>> ores = new ArrayList<>();
       ores.add(keybind(eb, SkyBlockAddon.oreMinerKey));
-      ores.add(eb.startBooleanToggle(Component.literal("Enable Ore"), cfg.oreMiner)
+      ores.add(eb.startBooleanToggle(Component.literal("Enable " + SkyBlockAddon.ORE_MINER), cfg.oreMiner)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.oreMiner = value));
       ores.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.oreTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.oreTurnCamera = value));
@@ -194,11 +194,11 @@ final class AddonConfigScreen {
          .setSaveConsumer(value -> cfg.crystalPureOre = value));
       ores.add(eb.startBooleanToggle(Component.literal("Obsidian"), cfg.crystalObsidian)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.crystalObsidian = value));
-      mining.addEntry(eb.startSubCategory(Component.literal("Ore"), ores));
+      mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.ORE_MINER), ores));
 
       List<Entry<?>> metal = new ArrayList<>();
       metal.add(keybind(eb, SkyBlockAddon.metalMinerKey));
-      metal.add(eb.startBooleanToggle(Component.literal("Enable Metal"), cfg.metalMiner)
+      metal.add(eb.startBooleanToggle(Component.literal("Enable " + SkyBlockAddon.METAL_MINER), cfg.metalMiner)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.metalMiner = value));
       metal.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.metalTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.metalTurnCamera = value));
@@ -216,7 +216,7 @@ final class AddonConfigScreen {
          .setSaveConsumer(value -> cfg.metalTungstenCobble = value));
       metal.add(eb.startBooleanToggle(Component.literal("Glacite"), cfg.metalGlacite)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.metalGlacite = value));
-      mining.addEntry(eb.startSubCategory(Component.literal("Metal"), metal));
+      mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.METAL_MINER), metal));
 
       List<Entry<?>> crystal = new ArrayList<>();
       crystal.add(eb.startBooleanToggle(Component.literal("Tools only"), cfg.crystalRequireTool)

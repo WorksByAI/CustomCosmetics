@@ -95,6 +95,7 @@
     "LocalBoldGlyphMixin$Metrics",
     "LocalBoldGlyphMixin$Bitmap",
     "LocalFontSamplingMixin$World",
+    "LocalFontSamplingMixin$WorldShader",
     "LocalFontSamplingMixin$Gui",
     "LocalFontSampling263Mixin$World",
     "LocalFontSampling263Mixin$Gui",

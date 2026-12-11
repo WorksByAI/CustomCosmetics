@@ -2,7 +2,9 @@
 package com.customcosmetics.mixin;
 
 import com.customcosmetics.compatibility.NametagSampling263;
+import com.customcosmetics.compatibility.WorldFontCoverage;
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.gui.UiFonts;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -14,6 +16,7 @@ import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import java.util.ArrayList;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.feature.TextFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
@@ -67,13 +70,19 @@ public final class NametagAntialiasing263Mixin {
 
         @ModifyExpressionValue(method = "acceptRenderable", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/font/TextRenderable;renderType(Lnet/minecraft/client/gui/Font$DisplayMode;)Lnet/minecraft/client/renderer/rendertype/RenderType;"))
-        private RenderType csb$selectSampler(RenderType original) {
-            return csb$linear ? ((NametagSampling263.Type) original).csb$linearNametagType() : original;
+        private RenderType csb$selectSampler(RenderType original, TextRenderable glyph) {
+            return csb$linear && UiFonts.localAtlas(glyph.textureView()) == null
+                ? ((NametagSampling263.Type) original).csb$linearNametagType() : original;
         }
     }
 
     @Mixin(targets = "net.minecraft.client.renderer.ShaderManager$Configs")
     public static class TextShader {
+        @ModifyReturnValue(method = "getShader", at = @At("RETURN"))
+        private String csb$worldFontCoverage(String source, Identifier shader, ShaderType type) {
+            return type == ShaderType.FRAGMENT ? WorldFontCoverage.apply(shader, source) : source;
+        }
+
         @Inject(method = "getShader", at = @At("HEAD"), cancellable = true)
         private void csb$samplePixelEdges(Identifier id, ShaderType stage, CallbackInfoReturnable<String> result) {
             if (stage != ShaderType.FRAGMENT || !id.equals(NametagSampling263.SHARP_TEXT)) return;

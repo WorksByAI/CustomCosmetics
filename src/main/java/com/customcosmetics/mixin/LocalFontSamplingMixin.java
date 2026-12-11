@@ -2,17 +2,21 @@
 package com.customcosmetics.mixin;
 
 import com.customcosmetics.compatibility.LocalGradientPipelines;
+import com.customcosmetics.compatibility.WorldFontCoverage;
 import com.customcosmetics.gui.UiFonts;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.shaders.ShaderType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import net.minecraft.client.gui.font.GlyphRenderTypes;
 import net.minecraft.client.gui.font.FontTexture;
 import net.minecraft.client.gui.font.TextRenderable;
+import net.minecraft.client.renderer.ShaderManager;
 import net.minecraft.client.renderer.state.gui.GlyphRenderState;
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -23,6 +27,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.function.Supplier;
 
 public final class LocalFontSamplingMixin {
+    @Mixin(ShaderManager.class)
+    public static class WorldShader {
+        @ModifyReturnValue(method = "getShader", at = @At("RETURN"))
+        private String customcosmetics$coverage(String source, Identifier shader, ShaderType type) {
+            return type == ShaderType.FRAGMENT ? WorldFontCoverage.apply(shader, source) : source;
+        }
+    }
+
     @Mixin(FontTexture.class)
     public static abstract class World extends AbstractTexture {
         @Inject(method = "<init>", at = @At("TAIL"))

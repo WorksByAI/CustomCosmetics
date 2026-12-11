@@ -64,6 +64,11 @@ public class SkyBlockAddon implements CheatingAddon {
 
    static final String DISPLAY_NAME = "Experimental Features";
 
+   static final String MITHRIL_MINER = "Mithril Miner";
+   static final String GEMSTONE_MINER = "Gemstone Miner";
+   static final String ORE_MINER = "Ore Miner";
+   static final String METAL_MINER = "Metal Miner";
+
    @Override public String name() { return DISPLAY_NAME; }
 
    static void clearQueuedMiningToggles() {
@@ -80,7 +85,8 @@ public class SkyBlockAddon implements CheatingAddon {
 
    private static void migrateHiddenMiningModules() {
       var hidden = new HashSet<>(ConfigManager.enabledModulesHidden);
-      Map.of("Dwarven Miner", "Mithril", "Gem Miner", "Gemstone", "Ore Miner", "Ore", "Metal Miner", "Metal")
+      Map.of("Dwarven Miner", MITHRIL_MINER, "Mithril", MITHRIL_MINER,
+             "Gem Miner", GEMSTONE_MINER, "Gemstone", GEMSTONE_MINER, "Ore", ORE_MINER, "Metal", METAL_MINER)
          .forEach((previous, current) -> {
             if (hidden.remove(previous)) hidden.add(current);
          });
@@ -98,10 +104,10 @@ public class SkyBlockAddon implements CheatingAddon {
          new ModuleStatus("Powder Nuker", other, () -> cfg.powderNuker),
          new ModuleStatus("Open Chests", other, () -> cfg.powderNuker && cfg.powderOpenChest),
          new ModuleStatus("Soft Block Nuker", other, () -> cfg.softBlockNuker),
-         new ModuleStatus("Mithril", other, () -> cfg.dwarvenMiner),
-         new ModuleStatus("Gemstone", other, () -> cfg.gemMiner),
-         new ModuleStatus("Ore", other, () -> cfg.oreMiner),
-         new ModuleStatus("Metal", other, () -> cfg.metalMiner),
+         new ModuleStatus(MITHRIL_MINER, other, () -> cfg.dwarvenMiner),
+         new ModuleStatus(GEMSTONE_MINER, other, () -> cfg.gemMiner),
+         new ModuleStatus(ORE_MINER, other, () -> cfg.oreMiner),
+         new ModuleStatus(METAL_MINER, other, () -> cfg.metalMiner),
          new ModuleStatus("Auto Fish", other, () -> cfg.autoFish),
          new ModuleStatus("Xray", render, () -> cfg.xray),
          new ModuleStatus("Chest ESP", render, () -> cfg.chestEsp),

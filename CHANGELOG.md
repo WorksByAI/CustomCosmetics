@@ -32,6 +32,8 @@
 - bug fix: Keep Cheating modules and Experimental Features in English.
 - bug fix: Make mining camera turns move quickly at first and settle smoothly.
 - bug fix: Load OpenType CFF fonts and use softer custom-font shadow and sampling defaults.
+- bug fix: Smooth custom fonts on world nametags and remove dark edges from grayscale glyphs.
+- bug fix: Use consistent Miner names in the addon settings, keybinds and module list.
 - bug fix: Restore left-button rotation in the Equipment preview on Minecraft 26.3.
 - bug fix: Require the mining crosshair to hit the selected block before digging.
 - bug fix: Remove the mining statistics HUD, its tool warning overlay, and the Region HUD settings.
