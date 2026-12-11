@@ -62,7 +62,7 @@ final class AddonConfigScreen {
 
       powder.add(eb.startBooleanToggle(Component.literal("Mining tool required"), cfg.nukeRequireTool)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeRequireTool = value));
-      powder.add(miningDistance(eb, "Scan Radius", cfg.nukerRadius, 6, value -> cfg.nukerRadius = value));
+      powder.add(miningRange(eb, cfg.nukerRadius, value -> cfg.nukerRadius = value));
       powder.add(eb.startIntSlider(Component.literal("Packets per tick"), cfg.nukesPerTick, 1, 5)
          .setDefaultValue(1).setSaveConsumer(value -> cfg.nukesPerTick = value));
       powder.add(eb.startIntSlider(Component.literal("Hold ticks per target"), cfg.holdTargetTicks, 1, 20)
@@ -91,7 +91,7 @@ final class AddonConfigScreen {
          .setDefaultValue(false).setSaveConsumer(value -> cfg.softTurnCamera = value));
       soft.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.softMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.softMineThroughWalls = value));
-      soft.add(miningDistance(eb, "Scan Radius", cfg.softNukerRadius, 4,
+      soft.add(miningRange(eb, cfg.softNukerRadius,
          value -> cfg.softNukerRadius = value));
       soft.add(eb.startBooleanToggle(Component.literal("Mine sand"), cfg.nukeSand)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeSand = value));
@@ -117,7 +117,7 @@ final class AddonConfigScreen {
          .setDefaultValue(true).setSaveConsumer(value -> cfg.dwarvenTurnCamera = value));
       mithril.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.dwarvenMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.dwarvenMineThroughWalls = value));
-      mithril.add(miningDistance(eb, "Scan Radius", cfg.dwarvenMinerRadius, 4,
+      mithril.add(miningRange(eb, cfg.dwarvenMinerRadius,
          value -> cfg.dwarvenMinerRadius = value));
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.MITHRIL_MINER), mithril));
 
@@ -129,7 +129,7 @@ final class AddonConfigScreen {
          .setDefaultValue(true).setSaveConsumer(value -> cfg.gemTurnCamera = value));
       gems.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.gemMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.gemMineThroughWalls = value));
-      gems.add(miningDistance(eb, "Scan Radius", cfg.gemMinerRadius, 4,
+      gems.add(miningRange(eb, cfg.gemMinerRadius,
          value -> cfg.gemMinerRadius = value));
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.GEMSTONE_MINER), gems));
 
@@ -141,7 +141,7 @@ final class AddonConfigScreen {
          .setDefaultValue(true).setSaveConsumer(value -> cfg.oreTurnCamera = value));
       ores.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.oreMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.oreMineThroughWalls = value));
-      ores.add(miningDistance(eb, "Scan Radius", cfg.oreMinerRadius, 4,
+      ores.add(miningRange(eb, cfg.oreMinerRadius,
          value -> cfg.oreMinerRadius = value));
       ores.add(eb.startEnumSelector(Component.literal("Ore type"), AddonConfig.PureOre.class, cfg.crystalPureOre)
          .setDefaultValue(AddonConfig.PureOre.ALL)
@@ -172,7 +172,7 @@ final class AddonConfigScreen {
          .setDefaultValue(true).setSaveConsumer(value -> cfg.metalTurnCamera = value));
       metal.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.metalMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.metalMineThroughWalls = value));
-      metal.add(miningDistance(eb, "Scan Radius", cfg.metalMinerRadius, 4,
+      metal.add(miningRange(eb, cfg.metalMinerRadius,
          value -> cfg.metalMinerRadius = value));
       metal.add(eb.startBooleanToggle(Component.literal("Umber"), cfg.metalUmber)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.metalUmber = value));
@@ -536,6 +536,11 @@ final class AddonConfigScreen {
 
    private static Entry<KeyMapping> keybind(AddonSettings settings, KeyMapping mapping) {
       return settings.fillKeybindingField(Component.translatable(mapping.getName()), mapping);
+   }
+
+   private static Entry<Double> miningRange(AddonSettings settings, double current, java.util.function.DoubleConsumer save) {
+      if (!Double.isFinite(current)) current = AddonConfig.DEFAULT_MINING_RANGE;
+      return miningDistance(settings, "Range", current, AddonConfig.DEFAULT_MINING_RANGE, save);
    }
 
    private static Entry<Double> miningDistance(AddonSettings settings, String label, double current,

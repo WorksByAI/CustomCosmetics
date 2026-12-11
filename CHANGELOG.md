@@ -41,6 +41,7 @@
 - bug fix: Rename the addon modules to Block Nuker and Gemstone Powder Macro.
 - bug fix: Cancel active addon mining when its toggle hotkey switches it off.
 - bug fix: Show a single mining target outline and hide edges behind its front faces.
+- bug fix: Label addon mining distance controls Range and default them to 5.5 blocks.
 - bug fix: Use consistent Miner names in the addon settings, keybinds and module list.
 - bug fix: Soften jagged edges on mining target outlines.
 - bug fix: Group shared outline and rotation options under Mining Settings.

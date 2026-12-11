@@ -55,12 +55,13 @@ public class AddonConfig {
    }
 
    static final int MAX_MINING_DISTANCE_TENTHS = 60;
+   static final double DEFAULT_MINING_RANGE = 5.5;
 
    static double miningDistance(double value) {
       return Double.isFinite(value) ? Math.clamp(value, 1.0, MAX_MINING_DISTANCE_TENTHS / 10.0) : 4.0;
    }
 
-   public double softNukerRadius = 4.0;
+   public double softNukerRadius = DEFAULT_MINING_RANGE;
    private Boolean miningTurnCamera;
    private Boolean miningAllowObstructedTargets;
 
@@ -75,7 +76,7 @@ public class AddonConfig {
    public int chestMaxAngle = 360;
    public PowderWalkRegion powderWalkRegion = PowderWalkRegion.ANY;
    public boolean powderOpenChest = true;
-   public double nukerRadius = 6;
+   public double nukerRadius = DEFAULT_MINING_RANGE;
    public int nukesPerTick = 1;
    public int holdTargetTicks = 1;
    static final int DEFAULT_MINING_OUTLINE_COLOR = 0x8FD9FF;
@@ -127,19 +128,19 @@ public class AddonConfig {
    public boolean dwarvenMiner = false;
    public boolean dwarvenTurnCamera = true;
    public boolean dwarvenMineThroughWalls = false;
-   public double dwarvenMinerRadius = 4;
+   public double dwarvenMinerRadius = DEFAULT_MINING_RANGE;
    public boolean gemMiner = false;
    public boolean gemTurnCamera = true;
    public boolean gemMineThroughWalls = false;
-   public double gemMinerRadius = 4;
+   public double gemMinerRadius = DEFAULT_MINING_RANGE;
    public boolean oreMiner = false;
    public boolean oreTurnCamera = true;
    public boolean oreMineThroughWalls = false;
-   public double oreMinerRadius = 4;
+   public double oreMinerRadius = DEFAULT_MINING_RANGE;
    public boolean metalMiner = false;
    public boolean metalTurnCamera = true;
    public boolean metalMineThroughWalls = false;
-   public double metalMinerRadius = 4;
+   public double metalMinerRadius = DEFAULT_MINING_RANGE;
    public boolean metalUmber = true;
    public boolean metalTungsten = true;
    public boolean metalTungstenCobble = false;
