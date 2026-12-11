@@ -5,7 +5,6 @@ import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.features.gameplay.AddonSettings;
 import com.customcosmetics.features.gameplay.AddonSettings.Category;
 import com.customcosmetics.features.gameplay.AddonSettings.Entry;
-import com.customcosmetics.features.pack.TextColorOverrides;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -32,37 +31,6 @@ final class AddonConfigScreen {
          ClientUiAccess.setScreen(client,new com.customcosmetics.gui.HudLayoutEditor(ClientUiAccess.screen(client),true));
       }));
       Category mining = eb.category(Component.literal("Mining"));
-      mining.addEntry(eb.startBooleanToggle(Component.literal("Target Outline"), cfg.miningTargetOutline)
-         .setDefaultValue(false).setSaveConsumer(value -> cfg.miningTargetOutline = value));
-      mining.addEntry(eb.startStrField(Component.literal("Target Outline Color (#RRGGBB)"),
-            TextColorOverrides.hex(cfg.miningTargetOutlineColor & 0xFFFFFF))
-         .setDefaultValue(TextColorOverrides.hex(AddonConfig.DEFAULT_MINING_OUTLINE_COLOR))
-         .setTooltip(Component.literal("Enter a hex color, such as #8FD9FF."))
-         .setSaveConsumer(value -> {
-            Integer color = TextColorOverrides.parse(value);
-            if (color != null) cfg.miningTargetOutlineColor = color;
-         }));
-      mining.addEntry(eb.startDecimalSlider(Component.literal("Target Outline Thickness"), cfg.miningOutlineWidth(),
-            AddonConfig.MIN_MINING_OUTLINE_WIDTH_TENTHS, AddonConfig.MAX_MINING_OUTLINE_WIDTH_TENTHS)
-         .setDefaultValue(AddonConfig.DEFAULT_MINING_OUTLINE_WIDTH)
-         .setTextGetter(value -> Component.literal(String.format(Locale.ROOT, "%.1f px", value)))
-         .setSaveConsumer(value -> cfg.miningTargetOutlineWidth = value));
-      mining.addEntry(eb.startEnumSelector(Component.literal("Target Shape"), AddonConfig.MiningTargetShape.class,
-            cfg.miningTargetShape == null ? AddonConfig.MiningTargetShape.FULL_BLOCK : cfg.miningTargetShape)
-         .setEnumNameProvider(value -> Component.literal(value.label))
-         .setTooltip(Component.literal("Use the full block or its collision shape for aiming and the target outline."))
-         .setSaveConsumer(value -> cfg.miningTargetShape = value));
-      mining.addEntry(eb.startIntSlider(Component.literal("Min Head Rotation Time"), cfg.headRotationTimeMin,
-            AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
-         .setDefaultValue(300)
-         .setTextGetter(value -> Component.literal(value + " ms"))
-         .setTooltip(Component.literal("A duration between these limits is chosen when each turn begins."))
-         .setSaveConsumer(value -> cfg.headRotationTimeMin = value));
-      mining.addEntry(eb.startIntSlider(Component.literal("Max Head Rotation Time"), cfg.headRotationTimeMax,
-            AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
-         .setDefaultValue(450)
-         .setTextGetter(value -> Component.literal(value + " ms"))
-         .setSaveConsumer(value -> cfg.headRotationTimeMax = value));
       List<Entry<?>> powder = new ArrayList<>();
       powder.add(eb.startBooleanToggle(Component.literal("Enable Powder Nuker"), cfg.powderNuker)
          .setDefaultValue(false)
@@ -218,15 +186,41 @@ final class AddonConfigScreen {
          .setDefaultValue(false).setSaveConsumer(value -> cfg.metalGlacite = value));
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.METAL_MINER), metal));
 
-      List<Entry<?>> crystal = new ArrayList<>();
-      crystal.add(eb.startBooleanToggle(Component.literal("Tools only"), cfg.crystalRequireTool)
+      List<Entry<?>> sharedMining = new ArrayList<>();
+      sharedMining.add(eb.startBooleanToggle(Component.literal("Target Outline"), cfg.miningTargetOutline)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.miningTargetOutline = value));
+      sharedMining.add(eb.startColorField(Component.literal("Target Outline Color"), cfg.miningTargetOutlineColor)
+         .setDefaultValue(AddonConfig.DEFAULT_MINING_OUTLINE_COLOR)
+         .setSaveConsumer(value -> cfg.miningTargetOutlineColor = value));
+      sharedMining.add(eb.startDecimalSlider(Component.literal("Target Outline Thickness"), cfg.miningOutlineWidth(),
+            AddonConfig.MIN_MINING_OUTLINE_WIDTH_TENTHS, AddonConfig.MAX_MINING_OUTLINE_WIDTH_TENTHS)
+         .setDefaultValue(AddonConfig.DEFAULT_MINING_OUTLINE_WIDTH)
+         .setTextGetter(value -> Component.literal(String.format(Locale.ROOT, "%.1f px", value)))
+         .setSaveConsumer(value -> cfg.miningTargetOutlineWidth = value));
+      sharedMining.add(eb.startEnumSelector(Component.literal("Target Shape"), AddonConfig.MiningTargetShape.class,
+            cfg.miningTargetShape == null ? AddonConfig.MiningTargetShape.FULL_BLOCK : cfg.miningTargetShape)
+         .setEnumNameProvider(value -> Component.literal(value.label))
+         .setTooltip(Component.literal("Use the full block or its collision shape for aiming and the target outline."))
+         .setSaveConsumer(value -> cfg.miningTargetShape = value));
+      sharedMining.add(eb.startIntSlider(Component.literal("Min Head Rotation Time"), cfg.headRotationTimeMin,
+            AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
+         .setDefaultValue(300)
+         .setTextGetter(value -> Component.literal(value + " ms"))
+         .setTooltip(Component.literal("A duration between these limits is chosen when each turn begins."))
+         .setSaveConsumer(value -> cfg.headRotationTimeMin = value));
+      sharedMining.add(eb.startIntSlider(Component.literal("Max Head Rotation Time"), cfg.headRotationTimeMax,
+            AddonConfig.MIN_HEAD_ROTATION_TIME_MS, AddonConfig.MAX_HEAD_ROTATION_TIME_MS)
+         .setDefaultValue(450)
+         .setTextGetter(value -> Component.literal(value + " ms"))
+         .setSaveConsumer(value -> cfg.headRotationTimeMax = value));
+      sharedMining.add(eb.startBooleanToggle(Component.literal("Tools only"), cfg.crystalRequireTool)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.crystalRequireTool = value));
-      crystal.add(eb.startIntField(Component.literal("Mining Speed"), cfg.crystalMiningSpeed)
+      sharedMining.add(eb.startIntField(Component.literal("Mining Speed"), cfg.crystalMiningSpeed)
          .setMin(100).setMax(60000).setDefaultValue(8000).setSaveConsumer(value -> cfg.crystalMiningSpeed = value));
-      crystal.add(eb.startIntSlider(Component.literal("Max lead"), cfg.crystalLeadTicks, 0, 15)
+      sharedMining.add(eb.startIntSlider(Component.literal("Max lead"), cfg.crystalLeadTicks, 0, 15)
          .setDefaultValue(3).setTextGetter(value -> Component.literal(value + " ticks"))
          .setSaveConsumer(value -> cfg.crystalLeadTicks = value));
-      mining.addEntry(eb.startSubCategory(Component.literal("Mining Settings"), crystal));
+      mining.addEntry(eb.startSubCategory(Component.literal("Mining Settings"), sharedMining));
       Category fishing = eb.category(Component.literal("Fishing"));
       List<Entry<?>> fish = new ArrayList<>();
       fish.add(
@@ -234,6 +228,9 @@ final class AddonConfigScreen {
             .setDefaultValue(false)
             .setSaveConsumer(value -> cfg.autoFish = value)
       );
+      fish.add(eb.startBooleanToggle(Component.literal("Auto Cast"), cfg.autoFishCast)
+         .setDefaultValue(false)
+         .setSaveConsumer(value -> cfg.autoFishCast = value));
       fish.add(
          eb.startIntSlider(Component.literal("Min Reel Delay"), cfg.autoFishDelayMin, 0, 40)
             .setDefaultValue(2)
@@ -246,9 +243,6 @@ final class AddonConfigScreen {
             .setTextGetter(value -> Component.literal(value + " tick"))
             .setSaveConsumer(value -> cfg.autoFishDelayMax = value)
       );
-      fish.add(eb.startBooleanToggle(Component.literal("Auto Cast"), cfg.autoFishCast)
-         .setDefaultValue(false)
-         .setSaveConsumer(value -> cfg.autoFishCast = value));
       fish.add(eb.startIntSlider(Component.literal("Min Cast Delay"), cfg.autoFishCastDelayMin,
             0, AddonConfig.MAX_FISH_CAST_DELAY_TICKS)
          .setDefaultValue(8)

@@ -7,6 +7,7 @@
 - new feat: Show mining target outlines with configurable color and thickness in Experimental Features.
 - new feat: Choose full-block or collision shapes for mining aim and outlines.
 - new feat: Configure separate Chinese and English fonts and text styles.
+- new feat: Add a collapsible outline color palette and a responsive two-column addon settings layout.
 - new feat: Configure optional addons in the native Cheating UI and save their settings in addon.json.
 - new feat: Add powder mining, Crystal Hollows navigation, fishing, Xray, HUDs and other gameplay tools to the optional addon.
 - new feat: Track natural drops and crafted, smelted or forged items separately in Profit Tracker.
@@ -34,6 +35,8 @@
 - bug fix: Load OpenType CFF fonts and use softer custom-font shadow and sampling defaults.
 - bug fix: Smooth custom fonts on world nametags and remove dark edges from grayscale glyphs.
 - bug fix: Use consistent Miner names in the addon settings, keybinds and module list.
+- bug fix: Soften jagged edges on mining target outlines.
+- bug fix: Group shared outline and rotation options under Mining Settings.
 - bug fix: Restore left-button rotation in the Equipment preview on Minecraft 26.3.
 - bug fix: Require the mining crosshair to hit the selected block before digging.
 - bug fix: Remove the mining statistics HUD, its tool warning overlay, and the Region HUD settings.

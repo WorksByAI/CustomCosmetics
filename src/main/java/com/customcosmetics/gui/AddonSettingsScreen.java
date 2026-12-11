@@ -6,6 +6,7 @@ import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.gameplay.AddonSettings;
 import com.customcosmetics.features.gameplay.CheatingAddon;
+import com.customcosmetics.features.pack.TextColorOverrides;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -23,6 +24,8 @@ import java.util.function.Consumer;
 import static com.customcosmetics.gui.PinkUi.*;
 
 public final class AddonSettingsScreen extends ThemedScreen.English {
+    private static final int COLUMN_GAP = 16;
+    private static final int MIN_COLUMN_WIDTH = 214;
     private final Screen parent;
     private final List<AddonSettings.Category> categories;
     private final Runnable save;
@@ -67,16 +70,31 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
                 rebuildWidgets();
             }).leftAligned().selected(() -> index == category));
         }
-        categories.get(category).entries().forEach(entry -> addEntry(entry,0));
+        heightUsed = addEntries(categories.get(category).entries(), contentX, contentWidth, 0);
         updateScroll(scroll);
     }
 
+    private int addEntries(List<AddonSettings.Entry<?>> entries, int x, int width, int used) {
+        if (width < 2 * MIN_COLUMN_WIDTH + COLUMN_GAP) {
+            for (var entry : entries) used = addEntry(entry, x, width, used);
+            return used;
+        }
+        int leftWidth = (width - COLUMN_GAP) / 2;
+        int rightWidth = width - COLUMN_GAP - leftWidth;
+        int rightX = x + leftWidth + COLUMN_GAP;
+        for (int i = 0; i < entries.size(); i += 2) {
+            if (i + 1 == entries.size()) return addEntry(entries.get(i), x, width, used);
+            int left = addEntry(entries.get(i), x, leftWidth, used);
+            int right = addEntry(entries.get(i + 1), rightX, rightWidth, used);
+            used = Math.max(left, right);
+        }
+        return used;
+    }
+
     @SuppressWarnings("unchecked")
-    private void addEntry(AddonSettings.Entry<?> entry, int indent) {
-        int x = contentX + indent;
-        int available = contentWidth - indent;
+    private int addEntry(AddonSettings.Entry<?> entry, int x, int available, int used) {
         int right = x + available;
-        int y = top + heightUsed;
+        int y = top + used;
         String label = entry.label.getString();
         int valueWidth = Math.min(160,available/2);
         AbstractWidget widget = null;
@@ -126,6 +144,9 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
                 widget = field(right-valueWidth,y,valueWidth,label,text.value,value -> update(text,value));
                 available -= valueWidth + 6;
             }
+            case COLOR -> {
+                return used + addColor((AddonSettings.Entry<Integer>)entry, x, y, available);
+            }
             case ENUM -> {
                 Action choice = new Action(right-valueWidth,y,valueWidth,22,entry.text().getString(),false,() -> {
                     entry.cycle();
@@ -151,10 +172,53 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
             addWidget(widget);
         }
         rows.add(new Row(y,x,available,rowHeight,label,widget));
-        heightUsed += rowHeight;
+        used += rowHeight;
         if (entry.kind == AddonSettings.Kind.GROUP && entry.expanded) {
-            entry.children.forEach(child -> addEntry(child,indent+9));
+            used = addEntries(entry.children, x + 8, available - 16, used);
         }
+        return used;
+    }
+
+    private int addColor(AddonSettings.Entry<Integer> entry, int x, int y, int width) {
+        String label = entry.label.getString();
+        int buttonWidth = 36;
+        int hexWidth = 76;
+        int right = x + width;
+        boolean stacked = UiFonts.get(font).width(label) + hexWidth + buttonWidth + 16 > width;
+        int controlsY = stacked ? y + 16 : y;
+        rows.add(new Row(y, x, stacked ? width : width - hexWidth - buttonWidth - 12, 20, label, null));
+        var hex = new Field(font, right - hexWidth - buttonWidth - 4, controlsY, hexWidth, label + " HEX", 21);
+        hex.setMaxLength(7);
+        hex.setValue(TextColorOverrides.hex(entry.value));
+        var picker = new ColorPicker(x + 4, controlsY + 27, width - 8, 62, entry.value,
+            rgb -> hex.setValue(TextColorOverrides.hex(rgb)));
+        hex.setResponder(text -> {
+            Integer rgb = text.matches("#?[0-9a-fA-F]{6}") ? TextColorOverrides.parse(text) : null;
+            hex.invalid(rgb == null);
+            if (rgb == null) return;
+            if (rgb != picker.rgb()) picker.setColor(rgb);
+            update(entry, rgb);
+        });
+        var button = new Action(right - buttonWidth, controlsY, buttonWidth, 22, "Color palette", false, () -> {
+            entry.expanded = !entry.expanded;
+            rebuildWidgets();
+        }) {
+            @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
+                super.extractWidgetRenderState(g, mx, my, dt);
+                rounded(g, getX() + 6, getY() + 7, 8, 8, 2, 0xFF000000 | entry.value);
+            }
+        };
+        button.displayAs(entry.expanded ? "▴" : "▾");
+        button.setTooltip(Tooltip.create(Component.literal("Color palette")));
+        addColorWidget(hex);
+        addColorWidget(button);
+        if (entry.expanded) addColorWidget(picker);
+        return controlsY - y + (entry.expanded ? 95 : 25);
+    }
+
+    private void addColorWidget(AbstractWidget widget) {
+        addWidget(widget);
+        rows.add(new Row(widget.getY(), widget.getX(), widget.getWidth(), widget.getHeight(), "", widget));
     }
 
     private static String decimalText(double value) {
@@ -197,7 +261,14 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta) {
         ClickGuiChrome.draw(g,layout.x(),layout.y(),layout.width(),layout.height(),layout.sidebarWidth(),false);
         int titleX = layout.x() + 12, titleY = layout.y() + 19;
-        UiFonts.drawTitle(g,getTitle().getString(),titleX,titleY,TEXT,layout.sidebarWidth()-20);
+        var titleFont = UiFonts.get(font);
+        String title = getTitle().getString();
+        float scale = Math.min(1.4f, (layout.sidebarWidth() - 24f) / Math.max(1, titleFont.width(title)));
+        g.pose().pushMatrix();
+        g.pose().translate(titleX, titleY - 2);
+        g.pose().scale(scale, scale);
+        text(g, titleFont, title, 0, 0, TEXT, titleFont.width(title) + 1);
+        g.pose().popMatrix();
         UiFonts.drawTitle(g,categories.get(category).label.getString(),contentX,titleY,TEXT,contentWidth-23);
         super.extractRenderState(g,mx,my,delta);
         g.nextStratum();

@@ -18,6 +18,8 @@ final class MiningTargetOutline {
     private static final long ATTEMPT_VISIBLE_NS = 140_000_000L;
     private static final Source[] SOURCES = Source.values();
     private static final LongOpenHashSet VISIBLE = new LongOpenHashSet();
+    private static final int OUTER_EDGE_ALPHA = 48;
+    private static final int INNER_EDGE_ALPHA = 142;
 
     private MiningTargetOutline() {}
 
@@ -81,20 +83,30 @@ final class MiningTargetOutline {
         }
         if (VISIBLE.isEmpty()) return;
 
-        int color = 0xFF000000 | (config.miningTargetOutlineColor & 0xFFFFFF);
+        int rgb = config.miningTargetOutlineColor & 0xFFFFFF;
         float width = (float) config.miningOutlineWidth();
-        var style = GizmoStyle.stroke(color, width);
+        // Feather the gizmo edges in screen pixels while retaining its normal depth test.
+        var outer = GizmoStyle.stroke(OUTER_EDGE_ALPHA << 24 | rgb, width + 0.8f);
+        var inner = GizmoStyle.stroke(INNER_EDGE_ALPHA << 24 | rgb, width);
+        var core = GizmoStyle.stroke(0xFF000000 | rgb, Math.max(0.25f, width - 0.8f));
         var positions = VISIBLE.iterator();
         while (positions.hasNext()) {
             var position = BlockPos.of(positions.nextLong());
             if (client.level.isEmptyBlock(position)) continue;
             if (config.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION) {
                 var shape = MiningAim.collisionShape(client, client.player, position);
-                shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> Gizmos.line(
-                    new Vec3(position.getX() + x1, position.getY() + y1, position.getZ() + z1),
-                    new Vec3(position.getX() + x2, position.getY() + y2, position.getZ() + z2), color, width));
+                shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
+                    var start = new Vec3(position.getX() + x1, position.getY() + y1, position.getZ() + z1);
+                    var end = new Vec3(position.getX() + x2, position.getY() + y2, position.getZ() + z2);
+                    Gizmos.line(start, end, outer.stroke(), outer.strokeWidth());
+                    Gizmos.line(start, end, inner.stroke(), inner.strokeWidth());
+                    Gizmos.line(start, end, core.stroke(), core.strokeWidth());
+                });
             } else {
-                Gizmos.cuboid(new AABB(position).inflate(0.002), style);
+                var bounds = new AABB(position).inflate(0.002);
+                Gizmos.cuboid(bounds, outer);
+                Gizmos.cuboid(bounds, inner);
+                Gizmos.cuboid(bounds, core);
             }
         }
     }

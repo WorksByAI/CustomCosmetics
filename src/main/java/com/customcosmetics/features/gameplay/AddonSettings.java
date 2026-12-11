@@ -11,7 +11,7 @@ import java.util.function.Function;
 
 /** Settings an optional addon can expose using the same controls as the host. */
 public final class AddonSettings {
-    public enum Kind { TOGGLE, INTEGER, LONG, DECIMAL_TENTHS, TEXT, ENUM, NOTE, GROUP, KEY, ACTION }
+    public enum Kind { TOGGLE, INTEGER, LONG, DECIMAL_TENTHS, TEXT, ENUM, NOTE, GROUP, KEY, ACTION, COLOR }
 
     public static final class Entry<T> {
         public final Component label;
@@ -84,6 +84,10 @@ public final class AddonSettings {
 
     public Entry<String> startStrField(Component label, String value) {
         return new Entry<>(label,Kind.TEXT,value);
+    }
+
+    public Entry<Integer> startColorField(Component label, int rgb) {
+        return new Entry<>(label,Kind.COLOR,rgb & 0xFFFFFF);
     }
 
     public Entry<Runnable> action(Component label, Runnable action) {
