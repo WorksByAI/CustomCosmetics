@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.nickname;
 
+import com.customcosmetics.client.ModErrors;
+
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.config.PlayerBlocklist;
@@ -48,8 +50,8 @@ public final class SkyBlockLevelAppearance {
     private SkyBlockLevelAppearance() {}
 
     public static void init() {
-        ClientTickEvents.END_CLIENT_TICK.register(SkyBlockLevelAppearance::refresh);
-        ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {
+        ClientTickEvents.END_CLIENT_TICK.register(client -> ModErrors.tick(ModErrors.Key.LEVEL_APPEARANCE,client,SkyBlockLevelAppearance::refresh));
+        ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> ModErrors.run(ModErrors.Key.LEVEL_APPEARANCE,() -> {
             var client = Minecraft.getInstance();
             var own = localLevel(client);
             if (own == null || !inSkyBlock || client.player == null
@@ -61,7 +63,7 @@ public final class SkyBlockLevelAppearance {
                 var rewritten = replace(line, NAMED_LEVEL, own);
                 if (rewritten != line) lines.set(i, rewritten);
             }
-        });
+        }));
     }
 
     private static SkyBlockLevel localLevel(Minecraft client) {

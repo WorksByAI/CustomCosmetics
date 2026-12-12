@@ -8,7 +8,7 @@ import net.minecraft.client.Screenshot;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
-/** Small standalone render test for the differing 26.1/26.2/26.3 graphics APIs. */
+/** Small standalone render test for the differing 26.2 and 26.3 graphics APIs. */
 public final class ChamsGameTest implements FabricClientGameTest {
     @Override public void runTest(ClientGameTestContext context){
         context.runOnClient(client->{ConfigManager.offlineMode=true;ConfigManager.syncEnabled=false;ConfigManager.swordBlockingSyncEnabled=false;ConfigManager.partyEspEnabled=false;ConfigManager.partyChatEnabled=false;ConfigManager.sharingChamsEnabled=false;});

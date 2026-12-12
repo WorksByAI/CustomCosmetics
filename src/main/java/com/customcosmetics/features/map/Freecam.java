@@ -5,7 +5,7 @@ import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.camera.CameraKeys;
 import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import com.customcosmetics.features.shortcuts.CsbKeybinds;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.*;
 import net.minecraft.client.player.*;
@@ -27,10 +27,10 @@ public final class Freecam {
     private Freecam(){}
 
     public static void init(){
-        key=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.customcosmetics.freecam",InputConstants.UNKNOWN.getValue(),KeyMapping.Category.register(Identifier.fromNamespaceAndPath("customcosmetics","map_editor"))));
+        key=CsbKeybinds.register("key.customcosmetics.freecam",InputConstants.UNKNOWN.getValue(),KeyMapping.Category.register(Identifier.fromNamespaceAndPath("customcosmetics","map_editor")));
         if (!FabricLoader.getInstance().isModLoaded("freecam")) {
-            generalKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.customcosmetics.freecam_general",
-                InputConstants.UNKNOWN.getValue(), CameraKeys.CATEGORY));
+            generalKey = CsbKeybinds.register("key.customcosmetics.freecam_general",
+                InputConstants.UNKNOWN.getValue(), CameraKeys.CATEGORY);
         }
     }
     public static boolean available(){return generalKey != null;}

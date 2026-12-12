@@ -82,7 +82,7 @@ public final class PinkUi {
         private final Runnable action;
         private final boolean primary;
         private BooleanSupplier selected = () -> false;
-        private boolean leftAligned,rawLabel;private String displayOverride;
+        private boolean leftAligned,rawLabel,filled,keepEnabledAppearance,textLink,flat;private String displayOverride;
         private int cachedLanguage=-1;
         private Component cachedLabel;
         private int cachedWidth = -1, cachedLabelWidth;
@@ -100,11 +100,16 @@ public final class PinkUi {
 
         public Action selected(BooleanSupplier selected) { this.selected = selected; return this; }
         public Action leftAligned() { leftAligned = true; return this; }
+        public Action filled() { filled = true; return this; }
+        Action flat() { flat = true; return this; }
+        Action textLink() { textLink = true; return flat(); }
+        Action keepEnabledAppearance() { keepEnabledAppearance = true; return this; }
         public Action displayAs(String text){displayOverride=text;cachedMessage=null;return this;}
         public Action rawLabel(){rawLabel=true;cachedMessage=null;return this;}
 
         @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
             boolean hot = isMouseOver(mx,my) && active;
+            boolean enabledAppearance = active || keepEnabledAppearance;
             boolean chosen = selected.getAsBoolean();
             boolean animate=com.customcosmetics.config.ConfigManager.uiAnimationsEnabled;
             boolean mouseHot=hot;
@@ -113,23 +118,24 @@ public final class PinkUi {
             float warmth=hover.value(hot?1:0,animate),picked=selection.value(chosen?1:0,animate),pressed=press.value(0,animate);
             float sweep=sheen.value(1,animate);
             float visual=animate&&active?warmth:0,compression=animate&&active?pressed:0;
-            int base=primary?PINK:leftAligned?SIDEBAR:CARD;
+            int base=primary?PINK:leftAligned&&!filled?SIDEBAR:CARD;
             int bg=mix(base,primary?mix(PINK,TEXT,.15):HOVER,warmth*.8+pressed*.2);
             if(!primary&&picked>0)bg=mix(bg,mix(CARD,PINK,.17),picked);
             int border=primary?PINK:isFocused()?PINK:leftAligned?bg:BORDER;
             if(hot||visual>.01f)border=mix(border,PINK,Math.max(0,warmth)*.65);
-            if (!primary && active && com.customcosmetics.config.ConfigManager.uiGlassTheme) {
-                int opacity = Math.round((leftAligned ? 0 : 116) + warmth * 80 + picked * 96);
+            if (!primary && enabledAppearance && com.customcosmetics.config.ConfigManager.uiGlassTheme) {
+                int opacity = Math.round((filled ? 96 : leftAligned ? 0 : 116) + warmth * 80 + picked * 96);
                 bg = alpha(bg, opacity);
                 if (!isFocused()) border = alpha(leftAligned && !chosen ? TEXT : border,
-                    leftAligned ? Math.round(warmth * 42 + picked * 72) : hot ? 112 : 32);
+                    leftAligned && !filled ? Math.round(warmth * 42 + picked * 72) : hot ? 112 : 32);
             }
             int x=getX(),y=getY();
-            {
+            if (!flat) {
                 int inset=Math.clamp(Math.round(2-2*Math.clamp(visual,0,1)+compression),0,3);
                 int bx=x+inset,by=y+1,bw=width-inset*2,bh=height-2;
-                if (animate && active) UiMotionTrail.resize(g,bx,by,bw,bh,4,border,hover.travel()*2-press.travel(),0);
-                smoothOutline(g,bx,by,bw,bh,4,border,active?bg:SIDEBAR);
+                int radius = filled ? 6 : 4;
+                if (animate && active) UiMotionTrail.resize(g,bx,by,bw,bh,radius,border,hover.travel()*2-press.travel(),0);
+                smoothOutline(g,bx,by,bw,bh,radius,border,enabledAppearance?bg:SIDEBAR);
                 if(animate&&active&&sweep<1){
                     int band=Math.min(48,Math.max(18,bw/4));
                     int center=bx-band+Math.round((bw+band*2)*sweep);
@@ -145,20 +151,24 @@ public final class PinkUi {
                     int center=Math.clamp(mx,bx+5+highlight/2,bx+bw-5-highlight/2);
                     g.fill(center-highlight/2,by,center+(highlight+1)/2,by+1,alpha(PINK,Math.round(150*Math.clamp(visual,0,1))));
                 }
-                Font font = UiFonts.get(Minecraft.getInstance().font);
-                if (cachedMessage != getMessage() || cachedWidth != width || cachedLanguage!=UiText.revision()) {
-                    cachedMessage = getMessage(); cachedWidth = width;cachedLanguage=UiText.revision();
-                    String original = displayOverride!=null?displayOverride:UiText.display(getMessage().getString(),rawLabel);
-                    int available = Math.max(0, width - (leftAligned ? 22 : 12));
-                    String label = font.width(original) <= available ? original
-                        : font.plainSubstrByWidth(original, Math.max(0, available - font.width("…"))) + "…";
-                    cachedLabel = Component.literal(label);
-                    cachedLabelWidth = font.width(label);
-                }
-                if(picked>.01f&&leftAligned)rounded(g,x+5,y+6,2,Math.max(1,Math.round((height-12)*picked)),1,PINK);
-                g.text(font,cachedLabel,x+(leftAligned?11:(width-cachedLabelWidth)/2),y+(height-9)/2,
-                    !active?DIM:primary?INK:TEXT,false);
             }
+            Font font = UiFonts.get(Minecraft.getInstance().font);
+            if (cachedMessage != getMessage() || cachedWidth != width || cachedLanguage!=UiText.revision()) {
+                cachedMessage = getMessage(); cachedWidth = width;cachedLanguage=UiText.revision();
+                String original = displayOverride!=null?displayOverride:UiText.display(getMessage().getString(),rawLabel);
+                int available = Math.max(0, width - (leftAligned ? 22 : 12));
+                String label = font.width(original) <= available ? original
+                    : font.plainSubstrByWidth(original, Math.max(0, available - font.width("…"))) + "…";
+                cachedLabel = Component.literal(label);
+                cachedLabelWidth = font.width(label);
+            }
+            if(picked>.01f&&leftAligned)rounded(g,x+5,y+6,2,Math.max(1,Math.round((height-12)*picked)),1,PINK);
+            int textX = x + (leftAligned ? 11 : (width - cachedLabelWidth) / 2);
+            int textY = y + (height - 9) / 2;
+            if (textLink && (hot || isFocused())) {
+                g.fill(textX, textY + 10, textX + cachedLabelWidth, textY + 11, PINK);
+            }
+            g.text(font, cachedLabel, textX, textY, !enabledAppearance ? DIM : primary ? INK : TEXT, false);
         }
 
         /** Keep custom catalogue text pixel-aligned; feedback comes from color and inset changes. */
@@ -207,6 +217,23 @@ public final class PinkUi {
             g.fill(x + 3, y + 2, x + 4, y + 5, color);
             g.fill(x + 4, y + 3, x + 5, y + 5, color);
             g.fill(x + 5, y + 4, x + 6, y + 5, color);
+        }
+    }
+
+    static final class Disclosure extends Action {
+        private static final net.minecraft.resources.Identifier DOWN = net.minecraft.resources.Identifier.fromNamespaceAndPath("customcosmetics", "disclosure-down");
+        private static final net.minecraft.resources.Identifier UP = net.minecraft.resources.Identifier.fromNamespaceAndPath("customcosmetics", "disclosure-up");
+        private final boolean expanded;
+
+        Disclosure(int x, int y, int size, String title, boolean expanded, Runnable action) {
+            super(x, y, size, size, title, false, action);
+            this.expanded = expanded;
+        }
+
+        @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
+            int color = isMouseOver(mx, my) || isFocused() ? mix(MUTED, TEXT, .65) : MUTED;
+            com.customcosmetics.compatibility.GuiSprites.draw(g, expanded ? UP : DOWN,
+                getX() + (width - 14) / 2, getY() + (height - 9) / 2, 14, 9, color);
         }
     }
 

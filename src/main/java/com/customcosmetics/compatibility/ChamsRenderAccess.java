@@ -19,8 +19,6 @@ public final class ChamsRenderAccess {
     private static Object targetColorFormat,targetDepthFormat;
     private static org.joml.Matrix4f view;
     private static final boolean EXPLICIT_PASS=Arrays.stream(RenderSetup.class.getDeclaredFields()).noneMatch(f->f.getName().equals("outputTarget"));
-    private static Object legacyDispatcher;
-    private static Double emptyDepth;
     private ChamsRenderAccess(){}
 
     public static void begin(){captured=null;view=null;active=true;hasGeometry=false;}
@@ -68,7 +66,7 @@ public final class ChamsRenderAccess {
             Object encoder=call(device(),"createCommandEncoder");
             var clear=method(encoder,"clearColorAndDepthTextures",4);
             Object clearColor=clear.getParameterTypes()[1]==int.class?0:new org.joml.Vector4f(0,0,0,0);
-            clear.invoke(encoder,call(target,"getColorTexture"),clearColor,call(target,"getDepthTexture"),emptyDepth());
+            clear.invoke(encoder,call(target,"getColorTexture"),clearColor,call(target,"getDepthTexture"),0d);
             var dispatcherField=LevelRenderer.class.getDeclaredField("featureRenderDispatcher");dispatcherField.setAccessible(true);Object dispatcher=dispatcherField.get(renderer);
             replaying=true;
             try{if(EXPLICIT_PASS){
@@ -77,8 +75,7 @@ public final class ChamsRenderAccess {
                 try{RenderSystem.class.getMethod("bindDefaultUniforms",Class.forName("com.mojang.renderpearl.api.commands.RenderPass")).invoke(null,pass);method(dispatcher,"renderAllFeatures",2).invoke(null,pass,frame);}
                 finally{((AutoCloseable)pass).close();((AutoCloseable)frame).close();}
             }else{
-                try{call(dispatcher,"renderAllFeatures",captured);}
-                catch(NoSuchMethodException legacy){renderLegacy(dispatcher);}
+                call(dispatcher,"renderAllFeatures",captured);
             }}finally{replaying=false;}
             var blit=Arrays.stream(target.getClass().getMethods()).filter(m->m.getName().equals("blitAndBlendToTexture")).findFirst().orElseThrow();
             if(blit.getParameterCount()==1)blit.invoke(target,call(main,"getColorTextureView"));
@@ -91,30 +88,6 @@ public final class ChamsRenderAccess {
         try{return call(client.gameRenderer,"mainRenderTarget");}catch(NoSuchMethodException older){return call(client,"getMainRenderTarget");}
     }
     private static Object device()throws ReflectiveOperationException{return RenderSystem.class.getMethod("getDevice").invoke(null);}
-    private static void renderLegacy(Object original)throws ReflectiveOperationException{
-        // 26.1's dispatcher owns its queue and writes into buffered render sources.
-        if(legacyDispatcher==null){
-            String[] names={"modelManager","bufferSource","atlasManager","outlineBufferSource","crumblingBufferSource","font","gameRenderState"};
-            Object[] args=new Object[8];args[0]=captured;
-            for(int i=0;i<names.length;i++)args[i+1]=field(original,names[i]);
-            legacyDispatcher=original.getClass().getConstructors()[0].newInstance(args);
-        }else{
-            var storage=legacyDispatcher.getClass().getDeclaredField("submitNodeStorage");storage.setAccessible(true);storage.set(legacyDispatcher,captured);
-        }
-        call(legacyDispatcher,"renderAllFeatures");
-        call(field(original,"bufferSource"),"endBatch");
-        call(field(original,"crumblingBufferSource"),"endBatch");
-    }
-    private static Object field(Object object,String name)throws ReflectiveOperationException{var f=object.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(object);}
-    private static double emptyDepth()throws ReflectiveOperationException{
-        if(emptyDepth==null){
-            var source=RenderTypes.entitySolid(net.minecraft.resources.Identifier.withDefaultNamespace("textures/entity/player/wide/steve.png"));
-            Object pipeline=RenderType.class.getMethod("pipeline").invoke(source);
-            Object depth=call(pipeline,"getDepthStencilState");
-            // 26.2 introduced reversed Z; 26.1 still clears conventional depth to one.
-            emptyDepth=call(depth,"depthTest").toString().startsWith("GREATER")?0d:1d;
-        }return emptyDepth;
-    }
     private static void ensureTarget(Object main)throws ReflectiveOperationException{
         int width=main.getClass().getField("width").getInt(main),height=main.getClass().getField("height").getInt(main);
         Object colorFormat=call(call(main,"getColorTexture"),"getFormat"),depthFormat=call(call(main,"getDepthTexture"),"getFormat");
@@ -126,7 +99,7 @@ public final class ChamsRenderAccess {
         targetColorFormat=colorFormat;targetDepthFormat=depthFormat;
     }
     private static void closeTarget()throws ReflectiveOperationException{if(target!=null){call(target,"destroyBuffers");target=null;}}
-    public static void close(){try{closeTarget();if(legacyDispatcher!=null){call(legacyDispatcher,"close");legacyDispatcher=null;}}catch(ReflectiveOperationException error){throw new IllegalStateException(error);}finally{captured=null;active=false;hasGeometry=false;replaying=false;}}
+    public static void close(){try{closeTarget();}catch(ReflectiveOperationException error){throw new IllegalStateException(error);}finally{captured=null;active=false;hasGeometry=false;replaying=false;}}
     private static Object call(Object receiver,String name,Object...args)throws ReflectiveOperationException{return method(receiver,name,args.length).invoke(receiver,args);}
     private static Method method(Object receiver,String name,int count)throws NoSuchMethodException{
         // Public declarations avoid methods declared on package-private backend classes.

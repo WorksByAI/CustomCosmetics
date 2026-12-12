@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.gameplay;
 
+import com.customcosmetics.client.ModErrors;
+
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.compatibility.PartyRenderPipeline;
 import com.customcosmetics.config.ConfigManager;
@@ -130,7 +132,7 @@ public final class GameplayFeatures {
         com.customcosmetics.gui.GameplayHudTargets.init();
         AutoClick.init();
         CrystalHollowsScanner.init();
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> ModErrors.run(ModErrors.Key.GAMEPLAY,() -> {
             if (overlay || !ConfigManager.gameplayPanelConfirmed || ConfigManager.gameplayModules.isEmpty()) return;
             var client = Minecraft.getInstance();
             if (!PresenceWorld.isHypixel(client) || !PresenceWorld.isSkyblock(client)) return;
@@ -153,10 +155,10 @@ public final class GameplayFeatures {
                     break;
                 }
             }
-        });
+        }));
         LevelRenderEvents.COLLECT_SUBMITS.register(Trajectories::render);
         LevelRenderEvents.COLLECT_SUBMITS.register(CorpseHighlight::render);
-        LevelRenderEvents.COLLECT_SUBMITS.register(PlayerNametags::render);
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> ModErrors.run(ModErrors.Key.NAMETAG,() -> PlayerNametags.render(context)));
         LevelRenderEvents.COLLECT_SUBMITS.register(EntityHighlights::render);
         LevelRenderEvents.COLLECT_SUBMITS.register(CrystalHollowsScanner::render);
         LevelRenderEvents.COLLECT_SUBMITS.register(FloorSevenDevices::renderSimon);
@@ -178,7 +180,7 @@ public final class GameplayFeatures {
     }
 
     public static void tick(Minecraft client) {
-        PlayerNametags.tick(client);
+        ModErrors.tick(ModErrors.Key.NAMETAG,client,PlayerNametags::tick);
         if (level != client.level) {
             level = client.level;
             phase = -1;
@@ -445,7 +447,7 @@ public final class GameplayFeatures {
     }
 
     public static void drawHud(GuiGraphicsExtractor graphics, boolean preview) {
-        if (!preview) PlayerNametags.drawLabels(graphics);
+        if (!preview) ModErrors.run(ModErrors.Key.NAMETAG,() -> PlayerNametags.drawLabels(graphics));
         EnabledModulesHud.draw(graphics, preview);
         if (!preview && !CheatingAddons.huds().isEmpty()) {
             var client = Minecraft.getInstance();

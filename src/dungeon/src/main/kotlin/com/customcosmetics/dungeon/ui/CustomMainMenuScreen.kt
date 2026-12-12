@@ -92,11 +92,7 @@ class CustomMainMenuScreen(
     override fun extractBackground(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, deltaTicks: Float) {
         val background = loadedImage
         if (background != null) drawCover(guiGraphics, BACKGROUND_ID)
-        //? if <26.2 {
-        /*else minecraft.gameRenderer.panorama.extractRenderState(guiGraphics, width, height, true)
-        *///?} else {
         else minecraft.gameRenderer.panorama().extractRenderState(guiGraphics, width, height)
-        //?}
 
         val dim = (CustomMainMenu.dimAmount.coerceIn(0f, 1f) * 255).toInt() shl 24
         guiGraphics.fill(0, 0, width, height, dim)

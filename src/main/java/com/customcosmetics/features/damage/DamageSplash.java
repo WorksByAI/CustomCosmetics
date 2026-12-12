@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later */
 package com.customcosmetics.features.damage;
 
+import com.customcosmetics.client.ModErrors;
+
 import com.customcosmetics.config.ConfigManager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -35,7 +37,9 @@ public final class DamageSplash {
     private record Label(Vec3 position, Component text, FormattedCharSequence visual, int characters,
                          boolean critical, long started, double driftX, double driftZ, double phase) {}
     private DamageSplash() {}
-    public static void init() { LevelRenderEvents.COLLECT_SUBMITS.register(DamageSplash::render); }
+    public static void init() {
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> ModErrors.run(ModErrors.Key.DAMAGE,() -> render(context)));
+    }
 
     public static boolean isSkyblock(Minecraft client) {
         if (client.level == null || client.player == null || client.hasSingleplayerServer()) return false;

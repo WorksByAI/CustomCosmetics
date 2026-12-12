@@ -3,11 +3,15 @@ package com.customskyblock.addons.mining.gameplay;
 
 import com.customskyblock.addons.mining.MiningCamera;
 import com.customskyblock.addons.mining.MiningRotation;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Predicate;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -18,7 +22,61 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 final class MiningAim {
    private final MiningRotation rotation = new MiningRotation();
 
-   void reset() { rotation.reset(); }
+   private ClientLevel aimLevel;
+   private BlockPos aimBlock;
+   private BlockState aimState;
+   private AddonConfig.MiningTargetShape aimShape;
+   private Vec3 aimPoint;
+
+   void reset() {
+      rotation.reset();
+      aimLevel = null;
+      aimPoint = null;
+   }
+
+   Vec3 point(Minecraft client, LocalPlayer player, BlockPos target, double reach, Predicate<BlockPos> canMineNext) {
+      var eye = player.getEyePosition();
+      var state = client.level.getBlockState(target);
+      var shapeMode = AddonConfig.INSTANCE.miningTargetShape;
+      if (aimPoint != null && aimLevel == client.level && target.equals(aimBlock) && state == aimState
+            && shapeMode == aimShape && reaches(client, player, target, eye, aimPoint, reach)) {
+         return aimPoint;
+      }
+      aimLevel = client.level;
+      aimBlock = target.immutable();
+      aimState = state;
+      aimShape = shapeMode;
+      aimPoint = nativeAimPoint(client, player, target, reach);
+      if (aimPoint == null) return null;
+
+      var order = new MiningOrder(client.level, player, target);
+      order.considerNeighbors(pos -> canMineNext.test(pos) && nativeAimPoint(client, player, pos, reach) != null);
+      var next = order.target();
+      var context = CollisionContext.of(player);
+      var shape = shapeMode == AddonConfig.MiningTargetShape.COLLISION
+         ? state.getCollisionShape(client.level, target, context) : state.getShape(client.level, target, context);
+      for (var bounds : shape.toAabbs()) {
+         var box = bounds.move(target.getX(), target.getY(), target.getZ());
+         if (!box.contains(aimPoint)) continue;
+         var random = ThreadLocalRandom.current();
+         for (int attempt = 0; attempt < 5; attempt++) {
+            double x = aimFraction(random, next == null ? 0 : next.getX() - target.getX());
+            double y = aimFraction(random, next == null ? 0 : next.getY() - target.getY());
+            double z = aimFraction(random, next == null ? 0 : next.getZ() - target.getZ());
+            var sample = new Vec3(Mth.lerp(x, box.minX, box.maxX), Mth.lerp(y, box.minY, box.maxY),
+               Mth.lerp(z, box.minZ, box.maxZ));
+            if (reaches(client, player, target, eye, sample, reach)) {
+               aimPoint = sample;
+               return sample;
+            }
+         }
+      }
+      return aimPoint;
+   }
+
+   private static double aimFraction(ThreadLocalRandom random, int towardNext) {
+      return .5 + .13 * towardNext + random.nextDouble(-.14, .14);
+   }
 
    BlockHitResult turnAndHit(Minecraft client, LocalPlayer player, BlockPos target, Vec3 point,
                              double reach, boolean throughWalls) {
@@ -54,6 +112,40 @@ final class MiningAim {
       Vec3 eye = player.getEyePosition();
       Vec3 end = eye.add(Vec3.directionFromRotation(pitch, yaw).scale(reach));
       return hit(client, player, target, throughWalls, eye, end);
+   }
+
+   static Vec3 nativeAimPoint(Minecraft client, LocalPlayer player, BlockPos pos, double reach) {
+      Vec3 eye = player.getEyePosition();
+      Vec3 center = Vec3.atCenterOf(pos);
+      if (eye.distanceToSqr(center) > (reach + 0.87) * (reach + 0.87)) return null;
+      var state = client.level.getBlockState(pos);
+      var context = CollisionContext.of(player);
+      boolean collision = AddonConfig.INSTANCE.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION;
+      if (!collision && reaches(client, player, pos, eye, center, reach)) return center;
+      var shape = collision ? state.getCollisionShape(client.level, pos, context) : state.getShape(client.level, pos, context);
+      for (var box : shape.toAabbs()) {
+         Vec3 middle = box.getCenter().add(pos.getX(), pos.getY(), pos.getZ());
+         if (reaches(client, player, pos, eye, middle, reach)) return middle;
+         double x = Mth.clamp(eye.x - pos.getX(), box.minX + 0.001, box.maxX - 0.001);
+         double y = Mth.clamp(eye.y - pos.getY(), box.minY + 0.001, box.maxY - 0.001);
+         double z = Mth.clamp(eye.z - pos.getZ(), box.minZ + 0.001, box.maxZ - 0.001);
+         Vec3 nearest = new Vec3(pos.getX() + x, pos.getY() + y, pos.getZ() + z);
+         if (reaches(client, player, pos, eye, nearest, reach)) return nearest;
+         for (var axis : net.minecraft.core.Direction.Axis.values()) {
+            for (boolean high : new boolean[] {false, true}) {
+               double coordinate = pos.get(axis) + (high ? box.max(axis) - 0.001 : box.min(axis) + 0.001);
+               Vec3 sample = middle.with(axis, coordinate);
+               if (reaches(client, player, pos, eye, sample, reach)) return sample;
+            }
+         }
+      }
+      return null;
+   }
+
+   private static boolean reaches(Minecraft client, LocalPlayer player, BlockPos pos, Vec3 eye, Vec3 point, double reach) {
+      if (point.distanceToSqr(eye) < 1.0E-8 || !allowsTarget(client, player, pos, point, reach, false)) return false;
+      var hit = hit(client, player, pos, false, eye, point);
+      return hits(hit, pos) && eye.distanceToSqr(hit.getLocation()) <= reach * reach;
    }
 
    static VoxelShape collisionShape(Minecraft client, LocalPlayer player, BlockPos target) {

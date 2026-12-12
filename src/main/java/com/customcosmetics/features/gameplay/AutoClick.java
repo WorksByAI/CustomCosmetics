@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import com.customcosmetics.features.shortcuts.CsbKeybinds;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
@@ -90,7 +91,7 @@ public final class AutoClick {
     }
 
     private static KeyMapping register(String name, KeyMapping.Category category) {
-        return KeyMappingHelper.registerKeyMapping(new KeyMapping(name, InputConstants.UNKNOWN.getValue(), category));
+        return CsbKeybinds.register(name, InputConstants.UNKNOWN.getValue(), category);
     }
 
     public static KeyMapping key(boolean left) { return (left ? LEFT : RIGHT).key; }

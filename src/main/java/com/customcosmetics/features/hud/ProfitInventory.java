@@ -24,11 +24,13 @@ final class ProfitInventory {
     }
 
     record Batch(Map<String,Long> changes,boolean acceptsPickups) {}
+    private static final Batch UNCHANGED = new Batch(Map.of(),false);
     private record ItemKey(String id,String baseId) {}
     private static final ItemKey UNKNOWN = new ItemKey("", "");
     private final Map<CustomData,ItemKey> identities = new IdentityHashMap<>();
     private final Map<String,PendingDrop> drops = new HashMap<>();
-    private Map<String,Long> previous;
+    private Map<String,Long> previous=new HashMap<>(), scratch=new HashMap<>();
+    private boolean hasBaseline;
     private long nextSample, settleUntil, craftUntil;
     private boolean craftingNow;
 
@@ -43,14 +45,20 @@ final class ProfitInventory {
         if (externalMenu) guardContainer(now);
         craftingNow=crafting;
         var slots=player.getInventory();
-        var current=new HashMap<String,Long>();
+        var current=scratch;
+        current.clear();
         for (int i=0; i<slots.getContainerSize(); i++) add(current,slots.getItem(i));
         add(current,player.containerMenu.getCarried());
         var craft=player.inventoryMenu.getCraftSlots();
         for (int i=0; i<craft.getContainerSize(); i++) add(current,craft.getItem(i));
         var baseline=previous;
         previous=current;
-        if (baseline==null) return null;
+        scratch=baseline;
+        if (!hasBaseline) { hasBaseline=true; return null; }
+        if (baseline.equals(current)) {
+            if (!drops.isEmpty()) drops.values().removeIf(drop -> now>=drop.expires);
+            return UNCHANGED;
+        }
         var delta=difference(baseline,current);
         reconcileDrops(delta,now);
         if (crafting && delta.values().stream().anyMatch(count->count<0)) suppressCraftOutputs(now);
@@ -110,16 +118,22 @@ final class ProfitInventory {
     void suppressCraftOutputs(long now) { craftUntil=now+35_000; }
 
     void start(long now) {
-        previous=null; nextSample=0; settleUntil=now+1_500; craftUntil=0;
+        hasBaseline=false; nextSample=0; settleUntil=now+1_500; craftUntil=0;
+        previous.clear(); scratch.clear();
         craftingNow=false;
         identities.clear();
         drops.clear();
     }
 
     static Map<String,Long> difference(Map<String,Long> before,Map<String,Long> after) {
-        var delta=new HashMap<>(after);
-        before.forEach((id,count)->delta.merge(id,-count,Long::sum));
-        delta.values().removeIf(count->count==0);
+        var delta=new HashMap<String,Long>();
+        after.forEach((id,count) -> {
+            long change=count-before.getOrDefault(id,0L);
+            if (change!=0) delta.put(id,change);
+        });
+        before.forEach((id,count) -> {
+            if (!after.containsKey(id) && count!=0) delta.put(id,-count);
+        });
         return delta;
     }
 

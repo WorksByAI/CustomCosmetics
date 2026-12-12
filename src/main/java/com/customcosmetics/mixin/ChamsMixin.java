@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public final class ChamsMixin {
-    /** 26.1/26.2 resolve destinations per material, including generated enchantment glints. */
+    /** 26.2 resolves destinations per material, including generated enchantment glints. */
     @Pseudo @Mixin(targets="net.minecraft.client.renderer.rendertype.OutputTarget")
     public static class Targets {
         @Inject(method="getRenderTarget",at=@At("HEAD"),cancellable=true)

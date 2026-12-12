@@ -5,6 +5,8 @@
   "client": [
     "ActionBarMixin",
     "FishingHookAccessor",
+    "MiningAttackMixin",
+    "MiningProgressMixin",
     "MiningServerRotationMixin",
     "PowderWalkInputMixin",
     "PowderFocusPauseMixin",

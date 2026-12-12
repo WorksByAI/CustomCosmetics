@@ -253,6 +253,73 @@ class ProfitTrackerTest {
         assertEquals(44_000,time.elapsed(119_000,120_000));
         assertFalse(time.idle(119_000,120_000));
     }
+
+    @Test void firstSackGainSeedsUptimeAndMakesTheHourlyRateAvailableImmediately() {
+        long window=ProfitTracker.sackWindowMillis("§a[Sacks] +15,303 items, -15,392 items. §7(Last 14s.)");
+        assertEquals(14_000,window);
+        assertEquals(0,ProfitTracker.sackWindowMillis("[Sacks] +1 item."));
+        assertEquals(0,ProfitTracker.sackWindowMillis("[Sacks] +1 item. (Last 0s.)"));
+
+        var time=new ProfitUptime();
+        long idleLimit=60_000;
+        time.gain(20_000,idleLimit,window);
+        assertEquals(14_000,time.elapsed(20_000,idleLimit));
+        assertTrue(time.elapsed(20_000,idleLimit)>=time.minimumRateMillis(idleLimit));
+        time.gain(34_000,idleLimit,window);
+        assertEquals(28_000,time.elapsed(34_000,idleLimit));
+        assertFalse(time.idle(93_999,idleLimit));
+        assertTrue(time.idle(94_000,idleLimit));
+
+        time.reset();
+        time.gain(100_000,idleLimit);
+        time.gain(105_000,idleLimit,window);
+        assertEquals(5_000,time.elapsed(105_000,idleLimit));
+        assertEquals(30_000,time.minimumRateMillis(idleLimit));
+    }
+
+    @Test void firstSackGainUsesTheFullReportedWindowEvenIfItExceedsTheIdleLimit() {
+        var time=new ProfitUptime();
+        time.gain(50_000,15_000,30_000);
+        assertEquals(30_000,time.elapsed(50_000,15_000));
+        assertFalse(time.idle(50_000,15_000));
+        assertEquals(31_000,time.elapsed(51_000,15_000));
+    }
+
+    @Test void aSackGainAfterIdleCreditsItsWindowUpToTheIdleLimit() {
+        long idleLimit=15_000;
+        for (long sackWindow : new long[]{11_000,30_000}) {
+            var time=new ProfitUptime();
+            for (long now=0; now<=585_000; now+=5_000) time.gain(now,idleLimit);
+            assertTrue(time.idle(900_000,idleLimit));
+            assertEquals(600_000,time.elapsed(900_000,idleLimit));
+
+            time.gain(900_000,idleLimit,sackWindow);
+            long resumed=600_000+Math.min(sackWindow,idleLimit);
+            assertEquals(resumed,time.elapsed(900_000,idleLimit));
+            assertFalse(time.idle(900_000,idleLimit));
+            time.gain(905_000,idleLimit,sackWindow);
+            assertEquals(resumed+5_000,time.elapsed(905_000,idleLimit));
+        }
+    }
+
+    @Test void manualPauseFreezesTimeUntilResumeEvenIfSackGainsKeepArriving() {
+        var time=new ProfitUptime();
+        long idleLimit=15_000;
+        time.gain(10_000,idleLimit,11_000);
+        time.togglePause(14_000,idleLimit);
+        time.gain(40_000,idleLimit,30_000);
+        assertTrue(time.manuallyPaused());
+        assertFalse(time.idle(60_000,idleLimit));
+        assertEquals(15_000,time.elapsed(60_000,idleLimit));
+        time.togglePause(60_000,idleLimit);
+        assertFalse(time.manuallyPaused());
+        assertEquals(15_000,time.elapsed(60_000,idleLimit));
+        time.gain(62_000,idleLimit,30_000);
+        assertEquals(17_000,time.elapsed(62_000,idleLimit));
+        time.reset();
+        assertEquals(0,time.elapsed(80_000,idleLimit));
+    }
+
     @Test void parsesAnySackAndKeepsCategoryInformationForNewItems() {
         String added="§aAdded items:\n+2,500 Mithril (Mining Sack)\n+3 Pufferfish (Fishing Sack)\n+2 Carrot (Agronomy Sack)"
             +"\n+1 Uncatalogued Spring Leaf (Foraging Sack)";
@@ -496,11 +563,12 @@ class ProfitTrackerTest {
         assertEquals(1,ledger.quantity("COBBLESTONE",true,true));
     }
 
-    @Test void prefersInstantSellThenAuctionLowestBinAndSupportsLegacyIds() {
+    @Test void usesTheSelectedBazaarSideThenAuctionLowestBinAndSupportsLegacyIds() {
         var bazaar=ProfitMarket.parse("""
             {"success":true,"lastUpdated":42,"products":{
             "INK_SACK:4":{"sell_summary":[{"pricePerUnit":9}],"buy_summary":[{"pricePerUnit":11}]},
-            "FLAWLESS_JADE_GEM":{"sell_summary":[{"pricePerUnit":4096000}]}}}
+            "FLAWLESS_JADE_GEM":{"sell_summary":[{"pricePerUnit":4096000}],"buy_summary":[{"pricePerUnit":5120000}]},
+            "CARROT_ITEM":{"sell_summary":[],"buy_summary":[{"pricePerUnit":15}]}}}
             """);
         var auction=ProfitMarket.parseAuction("""
             {"INK_SACK:4":12,"HYPERION":500000000,"INVALID":-4,"NOTE":"example"}
@@ -508,8 +576,22 @@ class ProfitTrackerTest {
         assertEquals(42,bazaar.updatedAt());
         assertEquals(45,auction.updatedAt());
         assertEquals(2,auction.prices().size());
-        assertEquals(9,ProfitTracker.marketPrice(ProfitCatalog.item("INK_SACK-4"),bazaar.prices(),auction.prices(),"DEFAULT"));
-        assertEquals(500_000_000,ProfitTracker.marketPrice(ProfitCatalog.item("HYPERION"),bazaar.prices(),auction.prices(),"DEFAULT"));
-        assertEquals(8,ProfitTracker.marketPrice(ProfitCatalog.item("ROUGH_JADE_GEM"),bazaar.prices(),auction.prices(),"FLAWLESS"));
+        String previous=ConfigManager.profitTrackerBazaarPrice;
+        try {
+            ConfigManager.profitTrackerBazaarPrice="instant_sell";
+            var sell=ProfitTracker.bazaarValuation(bazaar);
+            assertEquals(9,ProfitTracker.marketPrice(ProfitCatalog.item("INK_SACK-4"),sell,auction.prices(),"DEFAULT"));
+            assertEquals(8,ProfitTracker.marketPrice(ProfitCatalog.item("ROUGH_JADE_GEM"),sell,auction.prices(),"FLAWLESS"));
+            assertFalse(sell.containsKey("CARROT_ITEM"));
+
+            ConfigManager.profitTrackerBazaarPrice="instant_buy";
+            var buy=ProfitTracker.bazaarValuation(bazaar);
+            assertEquals(11,ProfitTracker.marketPrice(ProfitCatalog.item("INK_SACK-4"),buy,auction.prices(),"DEFAULT"));
+            assertEquals(10,ProfitTracker.marketPrice(ProfitCatalog.item("ROUGH_JADE_GEM"),buy,auction.prices(),"FLAWLESS"));
+            assertEquals(15,ProfitTracker.marketPrice(ProfitCatalog.item("CARROT_ITEM"),buy,auction.prices(),"DEFAULT"));
+            assertEquals(500_000_000,ProfitTracker.marketPrice(ProfitCatalog.item("HYPERION"),buy,auction.prices(),"DEFAULT"));
+        } finally {
+            ConfigManager.profitTrackerBazaarPrice=previous;
+        }
     }
 }

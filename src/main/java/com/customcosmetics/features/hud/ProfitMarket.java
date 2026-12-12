@@ -23,8 +23,9 @@ final class ProfitMarket {
     private static final class Client {
         static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
     }
-    record Snapshot(Map<String,Double> prices, long updatedAt) {
-        static final Snapshot EMPTY = new Snapshot(Map.of(), 0);
+    record Snapshot(Map<String,Double> prices, Map<String,Double> instantBuyPrices, long updatedAt) {
+        static final Snapshot EMPTY = new Snapshot(Map.of(), Map.of(), 0);
+        boolean isEmpty() { return prices.isEmpty() && instantBuyPrices.isEmpty(); }
     }
     private static final class HttpStatusException extends IOException {
         final int status;
@@ -73,16 +74,20 @@ final class ProfitMarket {
         var root = JsonParser.parseString(json).getAsJsonObject();
         if (!root.get("success").getAsBoolean()) throw new IllegalArgumentException("Invalid Bazaar response");
         var products = root.getAsJsonObject("products");
-        var prices = new HashMap<String,Double>();
+        var instantSell = new HashMap<String,Double>();
+        var instantBuy = new HashMap<String,Double>();
         for (var entry : products.entrySet()) {
             String id = entry.getKey();
             var product = entry.getValue().getAsJsonObject();
-            var bids = product.getAsJsonArray("sell_summary");
-            if (bids == null || bids.isEmpty()) continue;
-            double bid = bids.get(0).getAsJsonObject().get("pricePerUnit").getAsDouble();
-            putPrice(prices,id,bid);
+            readTopOrder(instantSell,id,product.getAsJsonArray("sell_summary"));
+            readTopOrder(instantBuy,id,product.getAsJsonArray("buy_summary"));
         }
-        return new Snapshot(Map.copyOf(prices), root.get("lastUpdated").getAsLong());
+        return new Snapshot(Map.copyOf(instantSell),Map.copyOf(instantBuy),root.get("lastUpdated").getAsLong());
+    }
+
+    private static void readTopOrder(Map<String,Double> prices,String id,com.google.gson.JsonArray orders) {
+        if (orders!=null && !orders.isEmpty())
+            putPrice(prices,id,orders.get(0).getAsJsonObject().get("pricePerUnit").getAsDouble());
     }
 
     static Snapshot parseAuction(String json,long now) {
@@ -92,7 +97,7 @@ final class ProfitMarket {
                 putPrice(prices,entry.getKey(),value.getAsDouble());
         }
         if (prices.isEmpty()) throw new IllegalArgumentException("Empty Auction House prices");
-        return new Snapshot(Map.copyOf(prices),now);
+        return new Snapshot(Map.copyOf(prices),Map.of(),now);
     }
 
     private static void putPrice(Map<String,Double> prices,String id,double value) {

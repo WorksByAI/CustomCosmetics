@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.sky;
 
+import com.customcosmetics.client.ModErrors;
+
 import com.customcosmetics.features.sky.skybox.SkyboxResourceHelper;
 import com.customcosmetics.features.sky.skybox.impl.Skybox;
 import com.customcosmetics.features.sky.skybox.impl.components.Blend;
@@ -35,13 +37,13 @@ public final class Skyboxify {
     private static List<Skybox> preparedSkies;
     private static ResourceKey<Level> preparedDimension;
     private static boolean preparedFallback;
-    private static boolean failed;
     private Skyboxify(){}
     public static void init(){
         if(EXTERNAL)return;
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(locationOrNull("skybox_reader"),new SkyboxResourceHelper());
-        ClientTickEvents.END_LEVEL_TICK.register(Skyboxify::tick);
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client->{if(renderer!=null)renderer.close();});
+        ClientTickEvents.END_LEVEL_TICK.register(level -> ModErrors.run(ModErrors.Key.SKY,() -> tick(level)));
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client ->
+            ModErrors.cleanup(ModErrors.Key.SKY,() -> { if (renderer!=null) renderer.close(); }));
     }
     public static Identifier locationOrNull(String path){return Identifier.fromNamespaceAndPath("customcosmetics",path);}
     public static Identifier dimension(int old){return switch(old){
@@ -55,7 +57,6 @@ public final class Skyboxify {
     public static void replace(List<Skybox> loaded) {
         skies = loaded;
         preparedSkies = null;
-        failed = false;
         var client = Minecraft.getInstance();
         if (enabled() && ConfigManager.customSkyPreloadTextures) {
             var textures = client.getTextureManager();
@@ -73,7 +74,7 @@ public final class Skyboxify {
         return ConfigManager.customSkyLinearFiltering;
     }
     public static List<Skybox> skies(){return skies;}
-    public static boolean enabled(){return !EXTERNAL&&!failed&&ConfigManager.customSkyEnabled&&FeatureModules.enabled(FeatureModules.Feature.SKYBOX);}
+    public static boolean enabled(){return !EXTERNAL&&ModErrors.active(ModErrors.Key.SKY)&&ConfigManager.customSkyEnabled&&FeatureModules.enabled(FeatureModules.Feature.SKYBOX);}
     public static boolean debug(){return ConfigManager.customSkyDebug;}
     public static boolean fallback(){return ConfigManager.customSkyFallback;}
     public static boolean active(ClientLevel level){
@@ -133,7 +134,7 @@ public final class Skyboxify {
         return renderer;
     }
     private static void reportFailure(Throwable error){
-        failed=true;
-        com.customcosmetics.client.CustomCosmeticsClient.LOGGER.error("Custom sky rendering failed",error);
+        ModErrors.report(ModErrors.Key.SKY,error instanceof java.lang.reflect.InvocationTargetException wrapped
+            && wrapped.getCause()!=null ? wrapped.getCause() : error);
     }
 }

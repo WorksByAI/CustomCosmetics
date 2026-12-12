@@ -7,7 +7,7 @@ import net.minecraft.resources.Identifier;
 
 final class ClickGuiChrome {
     private static final int GLASS_RADIUS = 11;
-    private static final Identifier REFLECTION = Identifier.fromNamespaceAndPath("customcosmetics", "textures/gui/glass-reflection.png");
+    private static final Identifier REFLECTION = Identifier.fromNamespaceAndPath("customcosmetics", "glass-reflection");
 
     private ClickGuiChrome() {}
 
@@ -24,20 +24,23 @@ final class ClickGuiChrome {
         g.pose().translate(-centerX, -centerY);
     }
 
-    static void draw(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int sidebarWidth, boolean solidSidebar) {
-        if (!drawGlassPanel(graphics, x, y, width, height)) {
-            PinkUi.outline(graphics, x, y, width, height, 5, PinkUi.BORDER, PinkUi.PANEL);
-            if (solidSidebar) PinkUi.rounded(graphics, x + 1, y + 1, sidebarWidth, height - 2, 4, PinkUi.SIDEBAR);
-            return;
-        }
-        int divider = x + sidebarWidth;
-        graphics.fill(divider, y + 10, divider + 1, y + height - 10, PinkUi.alpha(PinkUi.TEXT, lightTheme() ? 29 : 23));
-    }
-
     static void drawPanel(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int solidRadius) {
         if (!drawGlassPanel(graphics, x, y, width, height)) {
             PinkUi.outline(graphics, x, y, width, height, solidRadius, PinkUi.BORDER, PinkUi.PANEL);
         }
+    }
+
+    static void drawRail(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+        if (width < 10 || height <= 0) return;
+        int color = ConfigManager.uiGlassTheme
+            ? PinkUi.alpha(PinkUi.TEXT, glassOpacity() * 9 / 100)
+            : PinkUi.SIDEBAR;
+        PinkUi.rounded(graphics, x, y, width, height, 7, color);
+    }
+
+    static int tileTint(int color, int opacity) {
+        int strength = ConfigManager.uiGlassTheme ? opacity * glassOpacity() / 100 : opacity;
+        return PinkUi.alpha(color, strength);
     }
 
     static int previewTint() {
@@ -47,12 +50,15 @@ final class ClickGuiChrome {
     private static boolean drawGlassPanel(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
         if (!ConfigManager.uiGlassTheme || width < 40 || height < 40) return false;
         boolean light = lightTheme();
+        int opacity=glassOpacity();
         PinkUi.outline(graphics, x - 2, y - 2, width + 4, height + 4, GLASS_RADIUS + 2, 0x0602050D, 0);
         PinkUi.outline(graphics, x - 1, y - 1, width + 2, height + 2, GLASS_RADIUS + 1, 0x1002050D, 0);
         PinkUi.outline(graphics, x, y, width, height, GLASS_RADIUS, light ? 0x75FFFFFF : 0x30D9E9FC,
-            PinkUi.alpha(light ? 0xE9EFF6 : 0x151821, glassOpacity() * 255 / 100));
+            PinkUi.alpha(light ? 0xE9EFF6 : 0x151821, opacity * 255 / 100));
 
-        graphics.blit(REFLECTION, x + 3, y + 3, x + width - 3, y + height - 3, 0f, 1f, 0f, 1f);
+        if (opacity>0) com.customcosmetics.compatibility.GuiSprites.draw(graphics, REFLECTION,
+            x + 3, y + 3, width - 6, height - 6,
+            PinkUi.alpha(0xFFFFFF,Math.min(255,opacity * 255 / UiTheme.DEFAULT_GLASS_OPACITY)));
         return true;
     }
 

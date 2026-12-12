@@ -25,4 +25,22 @@ class StudioLayoutTest {
         assertFalse(StudioLayout.contains(35, 60, 20, 30, 50, 60));
         assertFalse(StudioLayout.contains(19, 40, 20, 30, 50, 60));
     }
+
+    @Test void clickGuiSeparatesCategoriesAndModulesOnlyWhenThereIsRoom() {
+        for (boolean glass : new boolean[]{false,true}) {
+            var wide=StudioLayout.clickGui(800,450,glass);
+            assertTrue(wide.moduleWidth()>128);
+            var wider=StudioLayout.clickGui(1200,650,glass);
+            assertEquals(160, wider.moduleWidth());
+            assertTrue(wider.moduleWidth() >= wide.moduleWidth());
+            assertTrue(wide.contentX()>=wide.x()+wide.sidebarWidth()+wide.moduleWidth()+12);
+            assertTrue(wide.contentWidth()>=350);
+            assertEquals(wide.x()+wide.sidebarWidth()+20, wide.contentX(false));
+            assertEquals(wide.contentWidth()+wide.moduleWidth(), wide.contentWidth(false));
+            assertEquals(wide.contentX()+wide.contentWidth(), wide.contentX(false)+wide.contentWidth(false));
+            assertEquals(0,StudioLayout.clickGui(640,450,glass).moduleWidth());
+            assertEquals(0,StudioLayout.clickGui(800,240,glass).moduleWidth());
+            assertEquals(0,StudioLayout.of(800,450,glass).moduleWidth());
+        }
+    }
 }

@@ -4,7 +4,7 @@ package com.customcosmetics.features.map;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.gui.MapBlockScreen;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import com.customcosmetics.features.shortcuts.CsbKeybinds;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.*;
 import net.minecraft.client.*;
 import net.minecraft.resources.Identifier;
@@ -15,8 +15,8 @@ public final class MapEditorUi {
     private MapEditorUi(){}
     public static void init(){
         var category=KeyMapping.Category.register(Identifier.fromNamespaceAndPath("customcosmetics","map_editor_tools"));
-        palette=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.customcosmetics.map_blocks",InputConstants.UNKNOWN.getValue(),category));
-        edit=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.customcosmetics.map_edit",InputConstants.UNKNOWN.getValue(),category));
+        palette=CsbKeybinds.register("key.customcosmetics.map_blocks",InputConstants.UNKNOWN.getValue(),category);
+        edit=CsbKeybinds.register("key.customcosmetics.map_edit",InputConstants.UNKNOWN.getValue(),category);
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,Identifier.fromNamespaceAndPath("customcosmetics","map_editor"),(g,delta)->{
             var client=Minecraft.getInstance();if(!MapEditor.enabled||!MapEditor.editing||!MapEditor.showHud||client.player==null||ClientUiAccess.screen(client)!=null)return;
             int x=10,y=32;String[] lines={"Map Editor · Visual Only","Room: "+MapEditor.roomLabel(),"Last edited: "+MapEditor.lastRoom,"Right: place · Left: hide/delete · Middle: pick"};

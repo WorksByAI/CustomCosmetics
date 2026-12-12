@@ -8,9 +8,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.customcosmetics.dungeon.utils.skyblock.player.container.task.ContainerManager;
 
-//? if <26.2
-//@Mixin(net.minecraft.client.Minecraft.class)
-//? if >=26.2
 @Mixin(Gui.class)
 public class GuiMixin {
     @Inject(

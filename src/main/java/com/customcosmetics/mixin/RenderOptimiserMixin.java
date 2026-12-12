@@ -35,7 +35,7 @@ public final class RenderOptimiserMixin {
         }
     }
 
-    @Mixin(targets = {"net.minecraft.client.gui.Gui", "net.minecraft.client.gui.Hud"})
+    @Mixin(targets = "net.minecraft.client.gui.Hud")
     public static class Hud {
         @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
         private void csb$effects(CallbackInfo ci) {

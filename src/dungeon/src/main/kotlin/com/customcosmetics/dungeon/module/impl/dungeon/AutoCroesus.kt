@@ -8,12 +8,11 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
 import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket
-import net.minecraft.network.protocol.game.ServerboundInteractPacket
 import net.minecraft.world.InteractionHand
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Items
 import net.minecraft.world.phys.EntityHitResult
-import net.minecraft.world.phys.HitResult
-import net.minecraft.world.phys.Vec3
 import com.customcosmetics.dungeon.api.abobaui.dsl.px
 import com.customcosmetics.dungeon.api.abobaui.elements.impl.Text.Companion.shadow
 import com.customcosmetics.dungeon.api.abobaui.elements.impl.Text.Companion.textSupplied
@@ -36,10 +35,13 @@ import com.customcosmetics.dungeon.module.impl.dungeon.autocroesus.*
 import com.customcosmetics.dungeon.module.settings.UIComponent.Companion.childOf
 import com.customcosmetics.dungeon.module.settings.impl.ListSetting
 import com.customcosmetics.dungeon.utils.ChatUtils.modMessage
+import com.customcosmetics.dungeon.utils.EntityUtils.getEntities
 import com.customcosmetics.dungeon.utils.romanToInt
 import com.customcosmetics.dungeon.utils.skyblock.item.ItemUtils.cleanName
 import com.customcosmetics.dungeon.utils.skyblock.item.ItemUtils.getCleanLore
 import com.customcosmetics.dungeon.utils.skyblock.player.container.ContainerUtils.clickSlot
+import com.customcosmetics.dungeon.utils.skyblock.player.interact.AuraAction
+import com.customcosmetics.dungeon.utils.skyblock.player.interact.AuraManager
 import kotlin.math.roundToLong
 
 // UnclaimedBloom6
@@ -49,6 +51,12 @@ object AutoCroesus : Module(
     desc = "Automatically claims profitable Croesus dungeon chests.",
     area = Island.DungeonHub
 ) {
+    private enum class InteractionMode { Aura, Triggerbot }
+
+    private val interactionMode by selector(
+        "Interaction mode", InteractionMode.Triggerbot,
+        desc = "Aura interacts with nearby Croesus. Triggerbot uses vanilla interaction when you look at Croesus."
+    )
     private val clickDelay by slider("Click delay", 500L, 50L, 1_000L, 50L, desc = "Delay between automatic clicks.", unit = "ms")
 
     @Suppress("unused")
@@ -569,7 +577,10 @@ object AutoCroesus : Module(
     private fun startClaiming() {
         claiming = true
         if (!clickCroesus()) {
-            modMessage("&cAuto Croesus could not start. Look directly at Croesus and stay in interaction range.")
+            modMessage(when (interactionMode.selected) {
+                InteractionMode.Aura -> "&cAuto Croesus could not start. Move within 4 blocks of Croesus."
+                InteractionMode.Triggerbot -> "&cAuto Croesus could not start. Look directly at Croesus and stay in interaction range."
+            })
             reset()
             return
         }
@@ -577,18 +588,23 @@ object AutoCroesus : Module(
     }
 
     private fun clickCroesus(): Boolean {
-        val hitResult = mc.hitResult as? EntityHitResult ?: return false.also { log.add("hitResult was not an entity") }
-        if (hitResult.type != HitResult.Type.ENTITY) return false
-        val entity = hitResult.entity
-        if (entity.uuid.version() != 2) return false
-        val displayEntity = level.getEntities(entity, entity.boundingBox.expandTowards(1.0, 1.0, 1.0))
-            .firstOrNull { it.customName?.string == "Croesus" && it.position() == entity.position() }
-            ?: return false
-        if (displayEntity.customName?.string != "Croesus") return false
-
-        connection.send(
-            ServerboundInteractPacket(entity.id, InteractionHand.MAIN_HAND, Vec3(0.0, 0.0, 0.0), player.isShiftKeyDown)
-        )
+        if (com.customcosmetics.dungeon.compat.GameAccess.screen() != null || player.isUsingItem) return false
+        val nameTag = getEntities<Entity>(4.0) {
+            it.customName?.string == "Croesus" && it.distanceToSqr(player) <= 16.0
+        }.firstOrNull() ?: return false
+        val croesus = getEntities<Player>(nameTag.position(), 1.0) {
+            it.uuid.version() == 2 && it.position() == nameTag.position()
+        }.singleOrNull() ?: return false
+        when (interactionMode.selected) {
+            InteractionMode.Aura -> AuraManager.interactEntity(croesus, AuraAction.INTERACT)
+            InteractionMode.Triggerbot -> {
+                val hit = mc.hitResult as? EntityHitResult ?: return false
+                if (hit.entity !== croesus) return false
+                val reach = player.entityInteractionRange()
+                if (player.eyePosition.distanceToSqr(hit.location) > reach * reach) return false
+                gameMode.interact(player, croesus, hit, InteractionHand.MAIN_HAND)
+            }
+        }
         return true
     }
 

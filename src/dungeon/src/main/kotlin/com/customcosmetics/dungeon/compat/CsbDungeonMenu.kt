@@ -17,7 +17,6 @@ import com.customcosmetics.dungeon.module.impl.general.PetKeybinds
 import com.customcosmetics.dungeon.module.impl.general.SlotBinds
 import com.customcosmetics.dungeon.module.impl.mining.CrystalHollowsMap
 import com.customcosmetics.dungeon.module.impl.misc.AutoLasso
-import com.customcosmetics.dungeon.module.impl.misc.CustomTriggers
 import com.customcosmetics.dungeon.module.impl.render.SlayerNametags
 import com.customcosmetics.dungeon.module.settings.Saving
 import com.customcosmetics.dungeon.module.settings.Setting
@@ -37,7 +36,7 @@ object CsbDungeonMenu : DungeonMenu {
             val settings by lazy { controls(module.settings) }
             val category = when (module) {
                 LoadoutKeybinds, PetKeybinds, SlotBinds -> Category.GENERAL
-                AutoLasso, CrystalHollowsMap, CustomTriggers -> Category.OTHER
+                AutoLasso, CrystalHollowsMap -> Category.OTHER
                 SlayerNametags -> Category.RENDER
                 else -> Category.DUNGEON
             }

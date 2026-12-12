@@ -98,7 +98,7 @@ class LicensePackagingTest {
     }
     @Test void clientDoesNotBundleFontFiles() throws Exception {
         try (var zip = new ZipFile(System.getProperty("customcosmetics.binaryJar"))) {
-            assertFalse(zip.stream().anyMatch(entry -> entry.getName().matches("(?i).*\\.(ttf|ttc|otf)$")));
+            assertTrue(zip.stream().map(java.util.zip.ZipEntry::getName).filter(path -> path.matches("(?i).*[.](ttf|ttc|otf)$")).allMatch(path -> path.equals("assets/customcosmetics/font/regular.ttf")));
         }
     }
     private static final Path ROOT = Path.of(System.getProperty("customcosmetics.projectDir"));
@@ -154,7 +154,7 @@ class LicensePackagingTest {
                     metadata.getAsJsonObject("contact").get("sources").getAsString());
             }
             assertTrue(jar.stream().noneMatch(item -> item.getName().startsWith("net/minecraft/")
-                || item.getName().startsWith("net/fabricmc/") || (item.getName().endsWith(".jar") && !item.getName().matches("META-INF/dungeon/dungeon-(?:common|26[.]1[.]2|26[.]2|26[.]3)[.]jar"))),
+                || item.getName().startsWith("net/fabricmc/") || (item.getName().endsWith(".jar") && !item.getName().matches("META-INF/dungeon/dungeon-(?:common|26[.]2|26[.]3)[.]jar"))),
                 "The mod must not redistribute game binaries or dependencies");
             assertTrue(jar.stream().noneMatch(item -> item.getName().startsWith("com/customcosmetics/gametest/")),
                 "Game input automation belongs only in the isolated test mod");
@@ -239,7 +239,7 @@ class LicensePackagingTest {
         String readme = Files.readString(ROOT.resolve("README.md"));
         assertTrue(readme.length() < 4500, "The bilingual README should stay a short feature overview");
         assertTrue(readme.contains("## English") && readme.contains("玩家间同步") && readme.contains("Fabric cosmetics"));
-        assertTrue(readme.contains("26.1～26.3") && readme.contains("26.1–26.3"));
+        assertTrue(readme.contains("26.2～26.3") && readme.contains("26.2–26.3"));
         assertFalse(readme.contains("26.1.x / 26.2 / 26.3"));
         assertFalse(readme.contains("/docs/") || readme.contains("SOURCE-DELIVERY.md"));
         String changes = Files.readString(ROOT.resolve("CHANGELOG.md"));

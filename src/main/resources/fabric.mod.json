@@ -15,13 +15,12 @@
   "mixins": [
     "customcosmetics.mixins.json",
     "customcosmetics-cheating.mixins.json",
-    "csb-motionblur-261.mixins.json", "csb-motionblur-262.mixins.json", "csb-motionblur-263.mixins.json"
+    "csb-motionblur-262.mixins.json", "csb-motionblur-263.mixins.json"
   ],
   "environment": "client",
   "custom": {"customcosmetics:edition": "cheating"},
   "jars": [
     {"file": "META-INF/dungeon/dungeon-common.jar"},
-    {"file": "META-INF/dungeon/dungeon-26.1.2.jar"},
     {"file": "META-INF/dungeon/dungeon-26.2.jar"},
     {"file": "META-INF/dungeon/dungeon-26.3.jar"}
   ],
@@ -35,7 +34,7 @@
   },
   "depends": {
     "fabricloader": ">=${loader_version}",
-    "minecraft": ">=26.1 <26.4",
+    "minecraft": ">=26.2 <26.4",
     "java": ">=25",
     "fabric-api": ">=0.145.1"
   },

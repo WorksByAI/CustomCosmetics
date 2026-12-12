@@ -17,4 +17,13 @@ class ModErrorsTest {
         UiText.configure("zh_cn","en_us");assertTrue(ModErrors.message("test").contains("请联系模组作者"));
         UiText.configure("en_us","en_us");assertTrue(ModErrors.message("test").contains("Please contact the mod author"));
     }
+
+    @Test void failedInputHookFallsBackToTheOriginalInputAndOnlyPausesItsFeature() {
+        assertEquals("original",ModErrors.orElse(ModErrors.Key.SHORTCUTS,() -> {
+            throw new IllegalStateException("test command rewrite failure");
+        },"original"));
+        assertEquals("next",ModErrors.orElse(ModErrors.Key.SHORTCUTS,() -> fail("Shortcut callback should be paused"),"next"));
+        assertTrue(ModErrors.orElse(ModErrors.Key.PROFIT_TRACKER,() -> true,false));
+        assertEquals(1,ModErrors.pendingCount());
+    }
 }

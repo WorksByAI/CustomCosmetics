@@ -118,7 +118,7 @@ class CosmeticsScreenTest {
         assertTrue(navigation.containsAll(List.of("Home", "Nick Changer", "Party Sharing", "Location Sharing", "Animations")));
         var groups = code(screen, "buildNavigation").stream().filter(FieldInstruction.class::isInstance)
             .map(FieldInstruction.class::cast).filter(field -> field.owner().name().stringValue().equals(SCREEN + "$Section"))
-            .map(field -> field.name().stringValue()).toList();
+            .map(field -> field.name().stringValue()).distinct().toList();
         assertEquals(List.of("APPEARANCE", "CONNECTIONS", "QOL", "SKYBLOCK"), groups);
         assertTrue(navigation.indexOf("Location Sharing") < navigation.indexOf("Party Sharing"));
         var previewCalls=screen.methods().stream().filter(method -> method.methodName().stringValue().equals("playerPreview") || method.methodName().stringValue().startsWith("lambda$playerPreview$")).flatMap(method -> instructions(method).stream()).filter(InvokeInstruction.class::isInstance).map(InvokeInstruction.class::cast).toList();

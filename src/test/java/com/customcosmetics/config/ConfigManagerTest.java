@@ -473,6 +473,27 @@ class ConfigManagerTest {
         assertEquals("zh_cn",ConfigManager.uiLanguage);assertEquals("sample.ttf",ConfigManager.uiFontPath);assertEquals(10.5f,ConfigManager.uiFontSize);assertEquals(.4f,ConfigManager.uiFontSpacing);
         Files.writeString(path,"{\"settings\":{\"uiFont\":\"unknown\"}}");ConfigManager.load(path);assertEquals("",ConfigManager.uiFontPath);
     }
+    @Test
+    void builtInFontReplacesUnsetAndPreviousPresetButPreservesExplicitSelections() throws Exception {
+        var profile = com.customcosmetics.gui.UiFonts.Profile.DEFAULT;
+        var previous = ConfigManager.uiFontPath;
+        var path = directory.resolve("font-default.json");
+        try {
+            for (String value : java.util.List.of("", "csb-work-sans-latin.ttf", "csb-game-font", "sample.ttf")) {
+                var settings = new com.google.gson.JsonObject();
+                settings.addProperty("uiFontPath", value);
+                var root = new com.google.gson.JsonObject();
+                root.add("settings", settings);
+                Files.writeString(path, root.toString());
+                ConfigManager.load(path);
+                String expected = value.isBlank() || value.equals("csb-work-sans-latin.ttf") ? "csb-regular.ttf" : value;
+                assertEquals(expected, ConfigManager.fontPreference(profile).path());
+            }
+        } finally {
+            ConfigManager.uiFontPath = previous;
+        }
+    }
+
     @Test void nicknameIsLimitedWhenReadingAndSavingConfiguration() throws Exception {
         var path = directory.resolve("config.json");
         String value = "&d" + "昵称".repeat(30);

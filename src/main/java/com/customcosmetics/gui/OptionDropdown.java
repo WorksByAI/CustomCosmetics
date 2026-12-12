@@ -10,10 +10,18 @@ import java.util.function.*;
 import static com.customcosmetics.gui.PinkUi.*;
 /** Scrollable selection popup; labels are cached by Action and idle frames do not allocate components. */
 final class OptionDropdown extends PinkUi.Action {
-    record Option(String value,String label){}
+    record Option(String value, String label, int swatch) {
+        Option(String value, String label) { this(value, label, 0); }
+    }
     private final String title;private List<Option> options;private final Supplier<String> value;private final Consumer<String> choose;
     private String displayed;private boolean open;private int highlighted,first,menuTop,visibleRows;
-    OptionDropdown(int x,int y,int w,String title,List<Option> options,Supplier<String> value,Consumer<String> choose){super(x,y,w,24,title,false,()->{});this.title=title;this.options=List.copyOf(options);this.value=value;this.choose=choose;refresh();}
+    OptionDropdown(int x,int y,int w,String title,List<Option> options,Supplier<String> value,Consumer<String> choose){
+        this(x,y,w,24,title,options,value,choose);
+    }
+    OptionDropdown(int x,int y,int w,int height,String title,List<Option> options,Supplier<String> value,Consumer<String> choose){
+        super(x,y,w,height,title,false,()->{});
+        this.title=title;this.options=List.copyOf(options);this.value=value;this.choose=choose;refresh();
+    }
     OptionDropdown(int x,int y,int w,String title,Consumer<String> choose){
         this(x,y,w,title,List.of(),null,choose);
         setMessage(Component.literal(title+"  ▾"));
@@ -51,7 +59,13 @@ final class OptionDropdown extends PinkUi.Action {
         for(int row=0;row<visibleRows;row++){int i=first+row,y=menuTop+4+row*22;boolean hot=mx>=getX()&&mx<getRight()&&my>=y&&my<y+22;
             if(hot||i==highlighted)rounded(g,getX()+3,y,width-6,22,3,PINK_DARK);
             var option=options.get(i);
-            text(g,font,value==null?option.label:UiText.tr(option.label),getX()+9,y+6,option.value.equals(current)?PINK:TEXT,width-18);
+            int textX = getX() + 9;
+            if (option.swatch() != 0) {
+                outline(g, textX, y + 6, 10, 10, 3, BORDER, option.swatch());
+                textX += 16;
+            }
+            text(g, font, value == null ? option.label : UiText.tr(option.label), textX, y + 6,
+                option.value.equals(current) ? PINK : TEXT, getRight() - textX - 9);
         }
         if(value==null&&options.size()>visibleRows){
             int track=height-8,thumb=Math.max(6,track*visibleRows/options.size());

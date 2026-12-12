@@ -1,5 +1,48 @@
 # Changelog
 
+## 3.5.0
+
+- new feat: Bind Auto Fish and set reel and cast delays in seconds with millisecond precision.
+- new feat: Add Netherrack as a Block Miner target.
+- new feat: Choose Bazaar instant sell or instant buy prices in Profit Tracker.
+- new feat: Pause and resume the Profit Tracker timer from its inventory controls.
+- new feat: Add Aura and Triggerbot interaction modes to Auto Croesus.
+- new feat: Add a three-column ClickGUI layout with an animated category column and a two-column Home.
+- new feat: Align ClickGUI controls in responsive rows and distinguish sections with typography.
+- new feat: Redesign the Cheating menu with rounded module cards and a shared glass layout.
+- new feat: Use held vanilla mining input while rotating to addon targets.
+- new feat: Use the bundled Work Sans ShuSong font by default, with Chinese glyphs.
+- new feat: Apply font style changes automatically and remove redundant font style buttons.
+- new feat: Use dropdowns and a compact preview for Hypixel Rank.
+- new feat: Use a skin model dropdown and simplify skin file actions.
+- new feat: Save CustomSkyBlock keybinds in the mod configuration and migrate existing bindings.
+- new feat: Reorganize SkyBlock settings with grouped controls and compact previews.
+- bug fix: Keep HUD Manager corners clear by collecting tools in a larger popup menu.
+- bug fix: Use theme-aware disclosure icons and rounded hover outlines in Cheating.
+- bug fix: Use text links for Vanilla Fixes navigation.
+- bug fix: Group Party Sharing and Location Sharing controls by type.
+- bug fix: Choose stable aim points inside visible mining targets, with a slight bias toward the next block.
+- bug fix: Honor the configured range while rotating to mining targets and prioritize partially mined blocks.
+- bug fix: Allow Metal Miner to select cobblestone targets independently of clay.
+- bug fix: Reel in when the SkyBlock bite marker appears near the player's fishing hook.
+- bug fix: Synchronize mining swing animations with nearby players on Minecraft 26.3.
+- bug fix: Align the minimum and maximum delay controls in the Auto Fish settings.
+- bug fix: Keep Auto Fish reeling and casting while Minecraft is unfocused.
+- bug fix: Seed Profit Tracker uptime and hourly profit from the first Sack gain's full reported duration.
+- bug fix: Isolate recoverable errors in additional client callbacks and report them in chat.
+- bug fix: Credit Sack activity when Profit Tracker resumes from idle, capped at the idle timeout.
+- bug fix: Reduce repeated inventory allocations and HUD text layout work in Profit Tracker.
+- bug fix: Update dungeon quiz answers and recognize three more Ice Fill room variants.
+- bug fix: Align Bold Font next to Text Shadow Offset in the Fonts settings.
+- bug fix: Fade the glass reflection with the panel opacity.
+- bug fix: Place Character Scope beside Font Profile in Fonts.
+- bug fix: Restore theme-colored accents beside ClickGUI section headings.
+- bug fix: Align sword blocking buttons and sharing controls in Animations.
+- bug fix: Keep module row colors consistent during ClickGUI column transitions.
+- bug fix: Remove ClickGUI divider lines and the duplicate version label in Settings.
+- bug fix: Remove Custom Triggers from Cheating.
+- bug fix: Remove Minecraft 26.1.2 compatibility code.
+
 ## 3.4.4
 
 - new feat: Add the Experimental Features addon and show the Addons tab when installed.

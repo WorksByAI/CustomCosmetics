@@ -16,7 +16,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.EndTick;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import com.customcosmetics.features.shortcuts.CsbKeybinds;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping.Category;
@@ -45,9 +45,10 @@ public class SkyBlockAddon implements CheatingAddon {
    public static KeyMapping oreMinerKey;
    public static KeyMapping metalMinerKey;
    public static KeyMapping xrayKey;
+   public static KeyMapping autoFishKey;
 
    private static KeyMapping registerKey(String id) {
-      return KeyMappingHelper.registerKeyMapping(new KeyMapping(id, InputConstants.UNKNOWN.getValue(), CSB_ADDON_CATEGORY));
+      return CsbKeybinds.register(id, InputConstants.UNKNOWN.getValue(), CSB_ADDON_CATEGORY);
    }
 
    private static void probe(int radius) {
@@ -129,6 +130,7 @@ public class SkyBlockAddon implements CheatingAddon {
       oreMinerKey = registerKey("key.csb_nearby_mining.ore_miner");
       metalMinerKey = registerKey("key.csb_nearby_mining.metal_miner");
       xrayKey = registerKey("key.csb_nearby_mining.xray");
+      autoFishKey = registerKey("key.csb_nearby_mining.auto_fish");
       toggleNukerKey = registerKey("key.csb_nearby_mining.toggle_nuker");
       toggleChestEspKey = registerKey("key.csb_nearby_mining.toggle_chest_esp");
       toggleRadarKey = registerKey("key.csb_nearby_mining.toggle_radar");
@@ -155,14 +157,23 @@ public class SkyBlockAddon implements CheatingAddon {
       });
       ClientTickEvents.START_CLIENT_TICK.register(SkyBlockAddon::handleMiningKeys);
       ClientTickEvents.END_CLIENT_TICK.register(SkyBlockAddon::handleMiningKeys);
+      ClientTickEvents.END_CLIENT_TICK.register(MiningAttack::beginTick);
       ClientTickEvents.END_CLIENT_TICK.register(PowderNuker::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(ChestEsp::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register(AutoFish::onTick);
+      ClientTickEvents.END_CLIENT_TICK.register(client -> {
+         while (autoFishKey.consumeClick()) {
+            if (client.player == null || ClientUiAccess.screen(client) != null || ClientUiAccess.hasOverlay(client)) continue;
+            AddonConfig.INSTANCE.autoFish = !AddonConfig.INSTANCE.autoFish;
+            AddonConfig.save();
+         }
+         AutoFish.onTick(client);
+      });
       ClientTickEvents.END_CLIENT_TICK.register(Xray::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(Region::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(SoftBlockNuker::onTick);
       ClientTickEvents.START_CLIENT_TICK.register(CrystalMiner::onPreTick);
       ClientTickEvents.END_CLIENT_TICK.register(CrystalMiner::onTick);
+      ClientTickEvents.END_CLIENT_TICK.register(MiningAttack::finishTick);
       ClientTickEvents.END_CLIENT_TICK.register(client -> {
          while (xrayKey.consumeClick()) AddonConfig.INSTANCE.xray = !AddonConfig.INSTANCE.xray;
       });

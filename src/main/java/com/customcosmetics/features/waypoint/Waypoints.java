@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.waypoint;
 
+import com.customcosmetics.client.ModErrors;
+
 import com.customcosmetics.compatibility.PartyRenderPipeline;
 import com.customcosmetics.config.ConfigManager;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -62,11 +64,11 @@ public final class Waypoints {
         try { data = store.load(); }
         catch (IOException failure) { status = failure.getMessage(); }
         WaypointWorld.init();
-        ClientTickEvents.END_CLIENT_TICK.register(Waypoints::tick);
-        LevelRenderEvents.COLLECT_SUBMITS.register(Waypoints::render);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+        ClientTickEvents.END_CLIENT_TICK.register(client -> ModErrors.tick(ModErrors.Key.WAYPOINTS,client,Waypoints::tick));
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> ModErrors.run(ModErrors.Key.WAYPOINTS,() -> render(context)));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ModErrors.cleanup(ModErrors.Key.WAYPOINTS,() -> {
             WaypointWorld.reset(); scope = ""; level = null; ROUTES.clear(); activeRoutes = NO_ROUTES; markers = visible = EMPTY; visibleCount = 0; dirtyScope = true;
-        });
+        }));
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             WRITER.shutdown();
             try { WRITER.awaitTermination(3, TimeUnit.SECONDS); }

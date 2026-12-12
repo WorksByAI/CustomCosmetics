@@ -11,7 +11,7 @@ import java.util.function.Function;
 
 /** Settings an optional addon can expose using the same controls as the host. */
 public final class AddonSettings {
-    public enum Kind { TOGGLE, INTEGER, LONG, DECIMAL_TENTHS, TEXT, ENUM, NOTE, GROUP, KEY, ACTION, COLOR }
+    public enum Kind { TOGGLE, INTEGER, LONG, DECIMAL_TENTHS, TEXT, ENUM, NOTE, GROUP, KEY, ACTION, COLOR, DECIMAL_THOUSANDTHS }
 
     public static final class Entry<T> {
         public final Component label;
@@ -22,6 +22,7 @@ public final class AddonSettings {
         public List<T> choices = List.of();
         public List<Entry<?>> children = List.of();
         public boolean expanded;
+        public boolean fullWidth;
         public Component[] tooltip = {};
         private Function<T,Component> text = value -> Component.literal(String.valueOf(value));
         private Consumer<T> save = ignored -> {};
@@ -41,6 +42,7 @@ public final class AddonSettings {
         public Entry<T> setMin(long value) { min = value; return this; }
         public Entry<T> setMax(long value) { max = value; return this; }
         public Entry<T> setExpanded(boolean value) { expanded = value; return this; }
+        public Entry<T> setFullWidth() { fullWidth = true; return this; }
         public Component text() { return text.apply(value); }
         public void update(T next) { value = next; save.accept(next); }
         public void cycle() { update(choices.get((choices.indexOf(value) + 1) % choices.size())); }
@@ -72,6 +74,10 @@ public final class AddonSettings {
 
     public Entry<Double> startDecimalSlider(Component label, double value, int minimumTenths, int maximumTenths) {
         return new Entry<>(label, Kind.DECIMAL_TENTHS, value).setMin(minimumTenths).setMax(maximumTenths);
+    }
+
+    public Entry<Double> startPreciseDecimalSlider(Component label, double value, int minimumThousandths, int maximumThousandths) {
+        return new Entry<>(label, Kind.DECIMAL_THOUSANDTHS, value).setMin(minimumThousandths).setMax(maximumThousandths);
     }
 
     public Entry<Integer> startIntField(Component label, int value) {

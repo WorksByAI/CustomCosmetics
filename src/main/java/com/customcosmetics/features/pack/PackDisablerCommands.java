@@ -11,7 +11,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.serialization.JsonOps;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import com.customcosmetics.features.shortcuts.CsbKeybinds;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
@@ -45,10 +45,8 @@ public final class PackDisablerCommands {
     public static void init() {
         if (!HypixelPackDisabler.available()) return;
         var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("customcosmetics", "pack_disabler"));
-        whitelistKey = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.customcosmetics.pack_whitelist", InputConstants.KEY_P, category));
-        debugKey = KeyMappingHelper.registerKeyMapping(
-            new KeyMapping("key.customcosmetics.pack_debug", InputConstants.UNKNOWN.getValue(), category));
+        whitelistKey = CsbKeybinds.register("key.customcosmetics.pack_whitelist", InputConstants.KEY_P, category);
+        debugKey = CsbKeybinds.register("key.customcosmetics.pack_debug", InputConstants.UNKNOWN.getValue(), category);
     }
 
     public static boolean handleKey(KeyEvent event, ItemStack stack) {

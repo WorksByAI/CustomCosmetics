@@ -102,6 +102,8 @@ final class AddonConfigScreen {
          .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeGravel = value));
       soft.add(eb.startBooleanToggle(Component.literal("Mycelium"), cfg.nukeMycelium)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeMycelium = value));
+      soft.add(eb.startBooleanToggle(Component.literal("Netherrack"), cfg.nukeNetherrack)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.nukeNetherrack = value));
       soft.add(eb.startBooleanToggle(Component.literal("Allow mid-air mining"), cfg.softNukerAllowMidAir)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.softNukerAllowMidAir = value));
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.BLOCK_MINER), soft));
@@ -237,31 +239,24 @@ final class AddonConfigScreen {
             .setDefaultValue(false)
             .setSaveConsumer(value -> cfg.autoFish = value)
       );
-      fish.add(eb.startBooleanToggle(Component.literal("Auto Cast"), cfg.autoFishCast)
+      fish.add(keybind(eb, SkyBlockAddon.autoFishKey));
+      var autoCast = eb.startBooleanToggle(Component.literal("Auto Cast"), cfg.autoFishCast)
          .setDefaultValue(false)
-         .setSaveConsumer(value -> cfg.autoFishCast = value));
-      fish.add(
-         eb.startIntSlider(Component.literal("Min Reel Delay"), cfg.autoFishDelayMin, 0, 40)
-            .setDefaultValue(2)
-            .setTextGetter(value -> Component.literal(value + " tick"))
-            .setSaveConsumer(value -> cfg.autoFishDelayMin = value)
-      );
-      fish.add(
-         eb.startIntSlider(Component.literal("Max Reel Delay"), cfg.autoFishDelayMax, 1, 60)
-            .setDefaultValue(7)
-            .setTextGetter(value -> Component.literal(value + " tick"))
-            .setSaveConsumer(value -> cfg.autoFishDelayMax = value)
-      );
-      fish.add(eb.startIntSlider(Component.literal("Min Cast Delay"), cfg.autoFishCastDelayMin,
-            0, AddonConfig.MAX_FISH_CAST_DELAY_TICKS)
-         .setDefaultValue(8)
-         .setTextGetter(value -> Component.literal(value + " ticks"))
-         .setSaveConsumer(value -> cfg.autoFishCastDelayMin = value));
-      fish.add(eb.startIntSlider(Component.literal("Max Cast Delay"), cfg.autoFishCastDelayMax,
-            0, AddonConfig.MAX_FISH_CAST_DELAY_TICKS)
-         .setDefaultValue(16)
-         .setTextGetter(value -> Component.literal(value + " ticks"))
-         .setSaveConsumer(value -> cfg.autoFishCastDelayMax = value));
+         .setSaveConsumer(value -> cfg.autoFishCast = value);
+      fish.add(autoCast);
+      try {
+         autoCast.setFullWidth();
+      } catch (NoSuchMethodError olderHost) {
+         fish.add(eb.startTextDescription(Component.empty()));
+      }
+      fish.add(fishDelay(eb, "Min Reel Delay", cfg.autoFishReelDelayMinMs, defaults.autoFishReelDelayMinMs,
+         AddonConfig.MAX_FISH_REEL_DELAY_MS, value -> cfg.autoFishReelDelayMinMs = value));
+      fish.add(fishDelay(eb, "Max Reel Delay", cfg.autoFishReelDelayMaxMs, defaults.autoFishReelDelayMaxMs,
+         AddonConfig.MAX_FISH_REEL_DELAY_MS, value -> cfg.autoFishReelDelayMaxMs = value));
+      fish.add(fishDelay(eb, "Min Cast Delay", cfg.autoFishCastDelayMinMs, defaults.autoFishCastDelayMinMs,
+         AddonConfig.MAX_FISH_CAST_DELAY_MS, value -> cfg.autoFishCastDelayMinMs = value));
+      fish.add(fishDelay(eb, "Max Cast Delay", cfg.autoFishCastDelayMaxMs, defaults.autoFishCastDelayMaxMs,
+         AddonConfig.MAX_FISH_CAST_DELAY_MS, value -> cfg.autoFishCastDelayMaxMs = value));
       fishing.addEntry(eb.startSubCategory(Component.literal("Auto Fish"), fish));
       Category visual = eb.category(Component.literal("Visual"));
       List<Entry<?>> radar = new ArrayList<>();
@@ -453,7 +448,7 @@ final class AddonConfigScreen {
                new Component[]{
                   Component.literal(
                      "100% = only ores, terrain gone (the old behaviour); 65% = you still see the terrain outline and the ores at a glance; 0% = nothing removed."
-                        + "\n★ This culls blocks by coordinate hash - it reads as translucency from a distance and as a dot pattern up close. 26.1.2 bakes blend state into pipeline objects; real alpha would mean replacing both the vanilla and the Sodium terrain pipelines, and getting it wrong means a black screen."
+                        + "\n★ This culls blocks by coordinate hash - it reads as translucency from a distance and as a dot pattern up close. Minecraft bakes blend state into pipeline objects; real alpha would mean replacing both the vanilla and the Sodium terrain pipelines, and getting it wrong means a black screen."
                         + "\n★ Changes apply after about half a second (chunks are not rebuilt while you drag, or it would stutter)."
                   )
                }
@@ -539,6 +534,22 @@ final class AddonConfigScreen {
 
    private static Entry<KeyMapping> keybind(AddonSettings settings, KeyMapping mapping) {
       return settings.fillKeybindingField(Component.translatable(mapping.getName()), mapping);
+   }
+
+   private static Entry<?> fishDelay(AddonSettings settings, String label, int current, int defaults, int limit, IntConsumer save) {
+      int milliseconds = Math.clamp(current, 0, limit);
+      try {
+         return settings.startPreciseDecimalSlider(Component.literal(label), milliseconds / 1000.0, 0, limit)
+            .setDefaultValue(defaults / 1000.0)
+            .setTextGetter(value -> Component.literal(String.format(Locale.ROOT, "%.3f s", value)))
+            .setSaveConsumer(value -> save.accept((int) Math.round(value * 1000)));
+      } catch (NoSuchMethodError olderHost) {
+         // The released host accepts whole numbers in its slider input field.
+         return settings.startIntSlider(Component.literal(label + " (input ms)"), milliseconds, 0, limit)
+            .setDefaultValue(defaults)
+            .setTextGetter(value -> Component.literal(String.format(Locale.ROOT, "%.3f s", value / 1000.0)))
+            .setSaveConsumer(save::accept);
+      }
    }
 
    private static Entry<Double> miningRange(AddonSettings settings, double current, java.util.function.DoubleConsumer save) {

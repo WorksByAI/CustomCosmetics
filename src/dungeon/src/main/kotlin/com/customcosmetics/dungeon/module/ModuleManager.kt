@@ -20,7 +20,6 @@ object ModuleManager : EventListener {
             com.customcosmetics.dungeon.module.impl.render.SlayerNametags,
             com.customcosmetics.dungeon.module.impl.mining.CrystalHollowsMap,
             com.customcosmetics.dungeon.module.impl.misc.AutoLasso,
-            com.customcosmetics.dungeon.module.impl.misc.CustomTriggers,
             com.customcosmetics.dungeon.module.impl.dungeon.AutoBloodRush,
             com.customcosmetics.dungeon.module.impl.dungeon.autoclear.impl.AutoRoutes,
             com.customcosmetics.dungeon.module.impl.dungeon.autoclear.impl.InteractiveMap,

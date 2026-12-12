@@ -7,6 +7,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** Bounded, session-only isolation at recoverable mod-owned boundaries. Never catches VM failures. */
 public final class ModErrors {
@@ -18,7 +19,9 @@ public final class ModErrors {
         REALTIME("Real-time Connection"),SKINS("Skins"),DEBUG("Debug"),ANIMATIONS("Animations"),BLOCKHIT("Blockhit"),
         APPEARANCE("Peer Appearance"),WAYPOINTS("Waypoints"),SHORTCUTS("Shortcuts"),COMMANDS("Commands"),
         PACK("Pack Disabler"), GAMEPLAY("Gameplay Features"), MOTION_BLUR("Motion Blur"), DUNGEON("Dungeon"),
-        NICK_HIDER("Nick Hider"), MODERATION("Moderation"), ITEM_COOLDOWN("Item Cooldown"), MINESHAFT_ANNOUNCE("Mineshaft Announce");
+        NICK_HIDER("Nick Hider"), MODERATION("Moderation"), ITEM_COOLDOWN("Item Cooldown"), MINESHAFT_ANNOUNCE("Mineshaft Announce"),
+        PROFIT_TRACKER("Profit Tracker"), SKY("OptiFine Skies"), WINDOW("Window Appearance"), FONTS("Fonts"),
+        GRADIENT("Nickname Gradient"), NAMETAG("Nametag"), LEVEL_APPEARANCE("SkyBlock Level Appearance");
         public final String label;Key(String label){this.label=label;}
     }
     private record Notice(Key key,String error){}
@@ -37,6 +40,13 @@ public final class ModErrors {
     }
     public static boolean attempt(Key key,Runnable action){try{action.run();return true;}catch(RuntimeException|LinkageError|AssertionError error){report(key,error);return false;}}
     public static void run(Key key,Runnable action){if(active(key))attempt(key,action);}
+    public static <T> T orElse(Key key,Supplier<T> action,T fallback) {
+        if (active(key)) {
+            try { return action.get(); }
+            catch (RuntimeException | LinkageError | AssertionError failure) { report(key,failure); }
+        }
+        return fallback;
+    }
     public static void tick(Key key,Minecraft client,Consumer<Minecraft> action){if(!active(key))return;try{action.accept(client);}catch(RuntimeException|LinkageError|AssertionError error){report(key,error);}}
     public static void cleanup(Key key,Runnable action){try{action.run();}catch(RuntimeException|LinkageError|AssertionError error){report(key,error);}}
     /** A bad button/field is disabled individually; other UI actions remain available. */
@@ -46,8 +56,15 @@ public final class ModErrors {
     public static void flush(Minecraft client){
         if(pending.isEmpty()||notificationsFailed||client.player==null)return;
         long now=System.nanoTime();if(now<nextNotice)return;nextNotice=now+5_000_000_000L;
-        var details=new StringJoiner(", ");for(int i=0;i<3;i++){var notice=pending.poll();if(notice==null)break;details.add(UiText.tr(notice.key.label)+" ("+notice.error+")");}
-        try{com.customcosmetics.compatibility.ClientUiAccess.chat(client).addClientSystemMessage(com.customcosmetics.utils.MessageUtils.createMessageWithPrefix(message(details.toString())));}
+        try {
+            var details=new StringJoiner(", ");
+            for (int i=0;i<3;i++) {
+                var notice=pending.poll();
+                if (notice==null) break;
+                details.add(UiText.tr(notice.key.label)+" ("+notice.error+")");
+            }
+            com.customcosmetics.compatibility.ClientUiAccess.chat(client).addClientSystemMessage(com.customcosmetics.utils.MessageUtils.createMessageWithPrefix(message(details.toString())));
+        }
         catch(RuntimeException|LinkageError|AssertionError failure){notificationsFailed=true;LOGGER.error("Unable to display the mod error notice; see preceding errors",failure);}
     }
     static void resetForTests(){failed.set(0);pending.clear();nextNotice=0;notificationsFailed=false;}

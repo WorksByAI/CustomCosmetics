@@ -131,8 +131,7 @@ public final class CheatingConfigs {
                 }
                 for (var entry : values.entrySet()) entry.getKey().set(null, entry.getValue());
                 ConfigManager.gameplayKeybinds = GameplayKeybinds.normalize(ConfigManager.gameplayKeybinds);
-                keys.forEach(net.minecraft.client.KeyMapping::setKey);
-                if(!keys.isEmpty()) net.minecraft.client.KeyMapping.resetMapping();
+                com.customcosmetics.features.shortcuts.CsbKeybinds.bindAll(keys);
                 if (ConfigManager.gameplayDeviceEnabled != before.getAsJsonObject("local").get("gameplayDeviceEnabled").getAsBoolean())
                     DungeonIntegration.deviceGateChanged();
                 ConfigManager.requestSave();

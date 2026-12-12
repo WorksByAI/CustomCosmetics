@@ -15,7 +15,7 @@ public class AddonConfig {
    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("customcosmetics/addon.json");
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private static boolean loaded;
-   private static final int CURRENT_CONFIG_VERSION = 12;
+   private static final int CURRENT_CONFIG_VERSION = 13;
    public static AddonConfig INSTANCE = freshConfig();
 
    private static AddonConfig freshConfig() {
@@ -38,8 +38,7 @@ public class AddonConfig {
             }
          }
          if (INSTANCE.miningTargetShape == null) INSTANCE.miningTargetShape = MiningTargetShape.COLLISION;
-         INSTANCE.applyMigrations();
-         if (!Files.exists(FILE)) save();
+         if (INSTANCE.applyMigrations(false) || !Files.exists(FILE)) save();
       } catch (IOException | RuntimeException error) {
          INSTANCE = freshConfig();
          LoggerFactory.getLogger("CustomSkyBlock/Addon").warn("Could not load addon settings",error);
@@ -136,6 +135,7 @@ public class AddonConfig {
    public boolean nukeRedSand = true;
    public boolean nukeGravel = true;
    public boolean nukeMycelium = true;
+   public boolean nukeNetherrack = false;
    public boolean softNukerAllowMidAir = true;
    public boolean dwarvenMiner = false;
    public boolean dwarvenTurnCamera = true;
@@ -203,12 +203,14 @@ public class AddonConfig {
    public boolean xrayHideGrayClay = true;
    public boolean autoFish = false;
    public boolean autoFishCast = false;
-   static final int MAX_FISH_CAST_DELAY_TICKS = 100;
+   static final int MAX_FISH_CAST_DELAY_MS = 5000;
+   static final int MAX_FISH_REEL_DELAY_MS = 3000;
    private Integer autoFishCastDelay;
-   public int autoFishCastDelayMin = 8;
-   public int autoFishCastDelayMax = 16;
-   public int autoFishDelayMin = 2;
-   public int autoFishDelayMax = 7;
+   private Integer autoFishCastDelayMin, autoFishCastDelayMax, autoFishDelayMin, autoFishDelayMax;
+   public int autoFishCastDelayMinMs = 400;
+   public int autoFishCastDelayMaxMs = 800;
+   public int autoFishReelDelayMinMs = 100;
+   public int autoFishReelDelayMaxMs = 350;
 
    public void applyMigrations() {
       this.applyMigrations(false);
@@ -293,7 +295,7 @@ public class AddonConfig {
       if (configVersion < 10) {
          if (!dryRun) {
             if (autoFishCastDelay != null) {
-               autoFishCastDelayMin = autoFishCastDelayMax = Math.clamp(autoFishCastDelay, 0, MAX_FISH_CAST_DELAY_TICKS);
+               autoFishCastDelayMin = autoFishCastDelayMax = Math.clamp(autoFishCastDelay, 0, 100);
                autoFishCastDelay = null;
             }
             configVersion = 10;
@@ -317,13 +319,29 @@ public class AddonConfig {
          changed = true;
       }
 
-      if (configVersion < CURRENT_CONFIG_VERSION) {
+      if (configVersion < 12) {
          if (!dryRun) {
             if (nukeTargetOutline != null) {
                miningTargetOutline = nukeTargetOutline;
                nukeTargetOutline = null;
             }
-            configVersion = CURRENT_CONFIG_VERSION;
+            configVersion = 12;
+         }
+         changed = true;
+      }
+
+      if (configVersion < 13) {
+         if (!dryRun) {
+            int reelMin = Math.clamp(autoFishDelayMin == null ? 2 : autoFishDelayMin, 0, 40);
+            int reelMax = Math.clamp(autoFishDelayMax == null ? 7 : autoFishDelayMax, reelMin, 60);
+            int castMin = Math.clamp(autoFishCastDelayMin == null ? 8 : autoFishCastDelayMin, 0, 100);
+            int castMax = Math.clamp(autoFishCastDelayMax == null ? 16 : autoFishCastDelayMax, 0, 100);
+            autoFishReelDelayMinMs = reelMin * 50;
+            autoFishReelDelayMaxMs = reelMax * 50;
+            autoFishCastDelayMinMs = Math.min(castMin, castMax) * 50;
+            autoFishCastDelayMaxMs = Math.max(castMin, castMax) * 50;
+            autoFishDelayMin = autoFishDelayMax = autoFishCastDelayMin = autoFishCastDelayMax = null;
+            configVersion = 13;
          }
          changed = true;
       }

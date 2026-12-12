@@ -14,7 +14,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import com.customcosmetics.features.shortcuts.CsbKeybinds;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 
@@ -51,8 +51,8 @@ public final class MotionBlurPort {
         if (!integrated()) return;
         load();
         IntegratedClientPorts.launch("motionblur", "NaturalMotionBlurMod");
-        var key = KeyMappingHelper.registerKeyMapping(new KeyMapping("Toggle Motion Blur",
-            InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MISC));
+        var key = CsbKeybinds.register("Toggle Motion Blur",
+            InputConstants.UNKNOWN.getValue(), KeyMapping.Category.MISC);
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> flushPendingSave());
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
             if (saveAt != 0 && System.currentTimeMillis() >= saveAt) save();

@@ -92,6 +92,8 @@ public final class TextReplacements {
 
     public static void beginFrame() { if (ConfigManager.textReplacementsEnabled || playerAliases.pattern != null) frame++; }
 
+    public static long layoutRevision() { return revision << 1 | (ConfigManager.textReplacementsEnabled ? 1 : 0); }
+
     public static void refreshChat(Minecraft client) {
         if (client.gui != null) ClientUiAccess.chat(client).rescaleChat();
     }

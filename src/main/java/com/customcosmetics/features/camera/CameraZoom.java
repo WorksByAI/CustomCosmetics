@@ -4,7 +4,7 @@ package com.customcosmetics.features.camera;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.config.ConfigManager;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import com.customcosmetics.features.shortcuts.CsbKeybinds;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -21,7 +21,7 @@ public final class CameraZoom {
 
     public static void init() {
         if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("zoomify")) return;
-        key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.customcosmetics.zoom", ClientInput.C, CameraKeys.CATEGORY));
+        key = CsbKeybinds.register("key.customcosmetics.zoom", ClientInput.C, CameraKeys.CATEGORY);
     }
 
     public static float fov(float vanilla) {

@@ -33,11 +33,14 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
     public void onInitializeClient() {
         CosmeticsConfigDir.init();
         ConfigManager.loadConfig();
-        ClientLifecycleEvents.CLIENT_STARTED.register(com.customcosmetics.features.window.WindowAppearance::start);
-        ClientLifecycleEvents.CLIENT_STARTED.register(client -> com.customcosmetics.features.pack.HypixelPackDisabler.warmManifest());
+        com.customcosmetics.features.shortcuts.CsbKeybinds.captureLegacy();
+        ClientLifecycleEvents.CLIENT_STARTED.register(client ->
+            ModErrors.run(ModErrors.Key.CONFIG, com.customcosmetics.features.shortcuts.CsbKeybinds::load));
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> ModErrors.tick(ModErrors.Key.WINDOW,client,com.customcosmetics.features.window.WindowAppearance::start));
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> ModErrors.run(ModErrors.Key.PACK,com.customcosmetics.features.pack.HypixelPackDisabler::warmManifest));
         ModErrors.run(ModErrors.Key.MOTION_BLUR, com.customcosmetics.features.motionblur.MotionBlurPort::init);
-        com.customcosmetics.gui.UiFonts.init();
-        com.customcosmetics.features.sky.Skyboxify.init();
+        ModErrors.run(ModErrors.Key.FONTS,com.customcosmetics.gui.UiFonts::init);
+        ModErrors.run(ModErrors.Key.SKY,com.customcosmetics.features.sky.Skyboxify::init);
         com.customcosmetics.gui.UiLocale.refresh();
         ModErrors.run(ModErrors.Key.CAPE, com.customcosmetics.features.cape.CapeCosmetics::init);
         ModErrors.run(ModErrors.Key.STARTUP, com.customcosmetics.features.nickname.NicknamePresets::init);
@@ -48,10 +51,10 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
         ModErrors.run(ModErrors.Key.SKINS, com.customcosmetics.features.skins.LocalSkins::init);
         ModErrors.run(ModErrors.Key.SYNC, PresenceSync::init);
         ModErrors.run(ModErrors.Key.WORLD, com.customcosmetics.features.animations.PresenceWorld::init);
-        com.customcosmetics.sync.ModModeration.init();
+        ModErrors.run(ModErrors.Key.MODERATION,com.customcosmetics.sync.ModModeration::init);
         ModErrors.run(ModErrors.Key.PARTY, com.customcosmetics.features.party.PartyFeatures::init);
         ModErrors.run(ModErrors.Key.NICK_HIDER, NickHider::init);
-        ModErrors.run(ModErrors.Key.STARTUP, com.customcosmetics.features.nickname.SkyBlockLevelAppearance::init);
+        ModErrors.run(ModErrors.Key.LEVEL_APPEARANCE, com.customcosmetics.features.nickname.SkyBlockLevelAppearance::init);
         ModErrors.run(ModErrors.Key.DAMAGE, com.customcosmetics.features.damage.DamageSplash::init);
         ModErrors.run(ModErrors.Key.UPDATES, com.customcosmetics.update.UpdateChecker::init);
         ModErrors.run(ModErrors.Key.WAYPOINTS, com.customcosmetics.features.waypoint.Waypoints::init);
@@ -63,7 +66,7 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
         ModErrors.run(ModErrors.Key.GAMEPLAY, com.customcosmetics.features.gameplay.TooltipTweaks::init);
         ModErrors.run(ModErrors.Key.MINESHAFT_ANNOUNCE, com.customcosmetics.features.waypoint.MineshaftAnnounce::init);
         ModErrors.run(ModErrors.Key.ITEM_COOLDOWN, com.customcosmetics.features.hud.ItemCooldown::init);
-        ModErrors.run(ModErrors.Key.GAMEPLAY, com.customcosmetics.features.hud.ProfitTracker::init);
+        ModErrors.run(ModErrors.Key.PROFIT_TRACKER, com.customcosmetics.features.hud.ProfitTracker::init);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> ModErrors.attempt(ModErrors.Key.COMMANDS,()->SyncCommands.register(dispatcher)));
         // Callback objects are built once; ordinary ticks do not allocate guard lambdas.
         var steps = new java.util.ArrayList<>(java.util.List.of(
@@ -74,7 +77,7 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
             new TickStep(ModErrors.Key.FREECAM,com.customcosmetics.features.map.Freecam::tick),
             new TickStep(ModErrors.Key.SNAPLOOK,com.customcosmetics.features.camera.Snaplook::tick),
             new TickStep(ModErrors.Key.DAMAGE,com.customcosmetics.features.damage.DamageSplash::tick),
-            new TickStep(ModErrors.Key.GAMEPLAY,com.customcosmetics.features.hud.ProfitTracker::tick),
+            new TickStep(ModErrors.Key.PROFIT_TRACKER,com.customcosmetics.features.hud.ProfitTracker::tick),
             new TickStep(ModErrors.Key.CAPE,c->com.customcosmetics.features.cape.CapeCosmetics.tick()),
             new TickStep(ModErrors.Key.ITEMS,c->com.customcosmetics.features.items.ItemCosmetics.tick()),
             new TickStep(ModErrors.Key.SYNC,c->PresenceSync.tick()),
@@ -97,7 +100,7 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
                 var page=openGuiPageNextTick;openGuiPageNextTick=CosmeticsScreen.Page.MAIN;var screen=requestedScreen;requestedScreen=null;openGuiNextTick=false;
                 ModErrors.attempt(ModErrors.Key.GUI_OPEN,()->com.customcosmetics.compatibility.ClientUiAccess.setScreen(client,screen==null?new CosmeticsScreen(null,page):screen.get()));
             }
-            MouseFocusRecovery.tick(client);
+            ModErrors.tick(ModErrors.Key.WINDOW,client,MouseFocusRecovery::tick);
             ModErrors.flush(client);
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {

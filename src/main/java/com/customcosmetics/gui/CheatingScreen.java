@@ -39,6 +39,9 @@ public final class CheatingScreen extends ThemedScreen.English {
     @Override public boolean keepsHudVisible() { return true; }
     private static final ScreenSession SESSION = new ScreenSession(GameplayModule.Category.GENERAL.name());
     private static final String ENABLED_PAGE = "ENABLED";
+    private static final int CARD_HEIGHT = 32;
+    private static final int CARD_STEP = 40;
+    private static final int SETTINGS_BUTTON_SIZE = 28;
     private static final GameplayModule[] MODULES = Arrays.stream(GameplayModule.values())
         .filter(GameplayModule::localControl)
         .sorted(Comparator.comparing(module -> module.label)).toArray(GameplayModule[]::new);
@@ -61,6 +64,7 @@ public final class CheatingScreen extends ThemedScreen.English {
     private PinkUi.Field search;
     private int scroll, cardsTop, cardsBottom;
     private int detailsTop, detailsY, detailsHeight;
+    private int pendingOptionBottom = -1;
     private int editingRow, revealRow, contentHeight;
     private String leapPreset = "", leapPresetNotice = "";
     private final ArrayList<Detail> details = new ArrayList<>();
@@ -257,12 +261,13 @@ public final class CheatingScreen extends ThemedScreen.English {
         cards.clear();
         details.clear();
         detailLabels.clear();
+        pendingOptionBottom = -1;
         addRenderableWidget(new PinkUi.Action(layout.x() + layout.width() - 32, layout.y() + 12,
             20, 20, "×", false, this::onClose));
-        int row = layout.y() + 44;
+        int row = layout.y() + 56;
         var addons = CheatingAddons.loaded();
         int categoryCount = GameplayModule.Category.values().length + (addons.isEmpty() ? 0 : 1);
-        int categoryStep = Math.clamp((layout.height() - (addons.isEmpty() ? 86 : 112)) / categoryCount, 12, 26);
+        int categoryStep = Math.clamp((layout.height() - 130) / categoryCount, 13, 28);
         for (var option : GameplayModule.Category.values()) {
             addRenderableWidget(new PinkUi.Action(layout.x() + 9, row, layout.sidebarWidth() - 18, categoryStep - 2,
                 option.label, false, () -> {
@@ -282,11 +287,14 @@ public final class CheatingScreen extends ThemedScreen.English {
             addRenderableWidget(new PinkUi.Action(layout.x() + 9, row, layout.sidebarWidth() - 18, categoryStep - 2,
                 "Addons", false, () -> ClientUiAccess.setScreen(minecraft, new AddonsScreen(this, addons, null))).leftAligned());
         }
-        addRenderableWidget(new PinkUi.Action(layout.x() + 9, layout.y() + layout.height() - 64, layout.sidebarWidth() - 18, 24, "Config Manager", false, () -> ClientUiAccess.setScreen(minecraft, new CheatingConfigScreen(this))));
-        addRenderableWidget(hudButton(layout.x() + 9, layout.y() + layout.height() - 35, layout.sidebarWidth() - 18, 24));
+        addRenderableWidget(new PinkUi.Action(layout.x() + 9, layout.y() + layout.height() - 68, layout.sidebarWidth() - 18, 26, "Config Manager", false, () -> ClientUiAccess.setScreen(minecraft, new CheatingConfigScreen(this))));
+        addRenderableWidget(hudButton(layout.x() + 9, layout.y() + layout.height() - 37, layout.sidebarWidth() - 18, 26));
         if (requestedModule != null) { query = requestedModule; enabledOnly = false; scroll = 0; }
-        int enabledWidth = Math.min(112, layout.contentWidth() / 2);
-        search = new PinkUi.Field(font, layout.contentX(), layout.y() + 42, layout.contentWidth() - enabledWidth - 6, "Search modules…", 23);
+        int right = layout.contentX() + layout.contentWidth();
+        int enabledWidth = Math.min(110, layout.contentWidth() / 2);
+        int searchRight = layout.x() + layout.width() - 42;
+        int searchWidth = Math.min(174, searchRight - layout.contentX());
+        search = new PinkUi.Field(font, searchRight - searchWidth, layout.y() + 10, searchWidth, "Search modules…", 28);
         search.setMaxLength(64);
         search.setHint(Component.literal("Search modules…"));
         search.setValue(query);
@@ -304,8 +312,8 @@ public final class CheatingScreen extends ThemedScreen.English {
             search.moveCursorToEnd(false);
         });
         addRenderableWidget(search);
-        addRenderableWidget(new PinkUi.Action(layout.contentX() + layout.contentWidth() - enabledWidth, layout.y() + 42,
-            enabledWidth, 23, "Enabled Modules", false, () -> {
+        addRenderableWidget(new PinkUi.Action(right - enabledWidth, layout.y() + 50,
+            enabledWidth, 28, "Enabled Modules", false, () -> {
                 enabledOnly = !enabledOnly;
                 editing = null;
                 openGroups.clear();
@@ -315,12 +323,13 @@ public final class CheatingScreen extends ThemedScreen.English {
                 scroll = 0;
                 rebuildWidgets();
             }).selected(() -> enabledOnly));
-        cardsTop = layout.y() + 73;
+        cardsTop = layout.y() + 88;
         cardsBottom = layout.contentBottom();
         String filter = query.strip().toLowerCase(Locale.ROOT);
-        int gap = 6;
-        int column = (layout.contentWidth() - 2 * gap) / 3;
-        int settingsWidth = Math.min(24, Math.max(8, column / 3));
+        int gap = 10;
+        int columns = layout.contentWidth() >= 525 ? 3 : layout.contentWidth() >= 314 ? 2 : 1;
+        int column = (layout.contentWidth() - (columns - 1) * gap) / columns;
+        int settingsWidth = SETTINGS_BUTTON_SIZE;
         int count = 0;
         editingRow = -1;
         detailsHeight = 0;
@@ -337,15 +346,15 @@ public final class CheatingScreen extends ThemedScreen.English {
             if (enabledOnly && !module.enabled()) continue;
             if (filter.isEmpty() ? !enabledOnly && module.category() != category
                 : !module.matches(filter)) continue;
-            int x = layout.contentX() + count % 3 * (column + gap);
-            int y = cardsTop + count / 3 * 39;
+            int x = layout.contentX() + count % columns * (column + gap);
+            int y = cardsTop + count / columns * CARD_STEP;
             if (module.label().equals(requestedModule)) {
                 editing = module;
                 revealRow = y;
                 RecentModules.visit(RecentModules.GAME + module.label());
             }
             boolean expanded = module.equals(editing);
-            var toggle = new PinkUi.Action(x, y, column - settingsWidth, 34, module.label(), false, () -> {
+            var toggle = new PinkUi.Action(x + 2, y + 1, column - settingsWidth - 5, CARD_HEIGHT - 2, module.label(), false, () -> {
                 RecentModules.visit(RecentModules.GAME + module.label());
                 if (module.local() != null) module.local().toggle();
                 else if (module.dungeon().toggle() != null) {
@@ -357,10 +366,12 @@ public final class CheatingScreen extends ThemedScreen.English {
                     rebuildWidgets();
                 }
             })
-                .selected(module::enabled);
-            tooltip(toggle, module.dungeon() == null || module.dungeon().description().isEmpty() ? module.label() : module.dungeon().description());
-            var settings = new PinkUi.Action(x + column - settingsWidth, y, settingsWidth, 34, expanded ? "⌃" : "⚙", false,
-                () -> showSettings(module)).selected(() -> module.equals(editing));
+                .leftAligned().flat().selected(module::enabled);
+            String description = module.dungeon() == null ? "" : module.dungeon().description();
+            tooltip(toggle, description.isBlank() ? module.label() : module.label() + "\n" + description);
+            var settings = new PinkUi.Disclosure(x + column - settingsWidth - 2, y + 2, settingsWidth,
+                "Settings for " + module.label(), expanded, () -> showSettings(module));
+            tooltip(settings, "Settings for " + module.label());
             addWidget(toggle);
             addWidget(settings);
             cards.add(new Card(module, toggle, settings, y));
@@ -369,7 +380,7 @@ public final class CheatingScreen extends ThemedScreen.English {
         }
         requestedModule = null;
         if (editingRow != -1) addDetails();
-        contentHeight = (count + 2) / 3 * 39 + detailsHeight;
+        contentHeight = (count + columns - 1) / columns * CARD_STEP + detailsHeight;
         if (revealRow > cardsTop) scroll = Math.max(scroll, revealRow - cardsTop);
         revealRow = 0;
         positionCards();
@@ -411,26 +422,24 @@ public final class CheatingScreen extends ThemedScreen.English {
     }
 
     private void addDetails() {
-        detailsTop = editingRow + 39;
-        detailsY = detailsTop + 7;
+        detailsTop = editingRow + CARD_STEP;
+        detailsY = detailsTop + 5;
         MenuEntry module = editing;
-        int x = layout.contentX() + 7, y = detailsY, w = detailWidth();
-        var reset = new SettingsResetButton(x + w, y, 20, () -> resetModule(module)).english();
+        int x = layout.contentX() + 7, w = detailWidth();
+        addDetail(new SettingsResetButton(x + w, detailsY, 26, () -> resetModule(module)).english());
+        int y = detailsY;
         if (module.isDevice()) {
-            addLocalKeyControls(GameplayModule.DEVICE, x, y, w - SettingsResetButton.WIDTH - 6);
-            addDetail(reset);
+            addLocalKeyControls(GameplayModule.DEVICE, x, y, w);
             addDeviceDetails(module);
             detailsHeight = detailsY - detailsTop + 7;
             return;
         }
         if (module.dungeon() != null) {
-            addDetail(reset);
             addDungeonControls(module.dungeon().settings().get());
             detailsHeight = detailsY - detailsTop + 7;
             return;
         }
-        addLocalKeyControls(module.local(), x, y, w - SettingsResetButton.WIDTH - 6);
-        addDetail(reset);
+        addLocalKeyControls(module.local(), x, y, w);
         switch (editing.local()) {
             case FAST_LEAP -> fastLeapSettings();
             case AUTO_CLICKER -> autoClickSettings();
@@ -1211,11 +1220,18 @@ public final class CheatingScreen extends ThemedScreen.English {
     }
 
     private PinkUi.Action option(String title, java.util.function.BooleanSupplier value, java.util.function.Consumer<Boolean> setter) {
-        var button = new PinkUi.Action(layout.contentX() + 7, detailsY, detailWidth(), 23, title, false, () -> {
+        int width = detailWidth();
+        int half = (width - 8) / 2;
+        boolean paired = width >= 304 && font.width(title) <= half - 22;
+        boolean join = paired && pendingOptionBottom == detailsY;
+        int x = layout.contentX() + 7 + (join ? half + 8 : 0);
+        int y = detailsY - (join ? CARD_HEIGHT : 0);
+        var button = new PinkUi.Action(x, y, paired ? half : width, CARD_HEIGHT - 5, title, false, () -> {
             setter.accept(!value.getAsBoolean());
             ConfigManager.requestSave();
         }).leftAligned().selected(value);
         addDetail(button);
+        pendingOptionBottom = paired && !join ? detailsY : -1;
         return button;
     }
 
@@ -1291,9 +1307,7 @@ public final class CheatingScreen extends ThemedScreen.English {
         }
         if (recordedMapping != null) {
             if (key != null) {
-                recordedMapping.setKey(key);
-                net.minecraft.client.KeyMapping.resetMapping();
-                minecraft.options.save();
+                com.customcosmetics.features.shortcuts.CsbKeybinds.bind(recordedMapping, key);
             }
             recordedMapping = null;
             rebuildWidgets();
@@ -1326,9 +1340,9 @@ public final class CheatingScreen extends ThemedScreen.English {
         scroll = Math.clamp(scroll, 0, scrollLimit());
         for (var card : cards) {
             int y = card.y() - scroll + (card.y() > editingRow ? detailsHeight : 0);
-            card.toggle().setY(y);
-            card.settings().setY(y);
-            card.toggle().visible = card.settings().visible = y + 34 > cardsTop && y < cardsBottom;
+            card.toggle().setY(y + 1);
+            card.settings().setY(y + 2);
+            card.toggle().visible = card.settings().visible = y + CARD_HEIGHT > cardsTop && y < cardsBottom;
         }
         for (var detail : details) {
             var widget = detail.widget();
@@ -1366,7 +1380,7 @@ public final class CheatingScreen extends ThemedScreen.English {
         y = entranceY(y);
         if (vertical != 0 && StudioLayout.contains(x, y, layout.contentX(), cardsTop,
                 layout.contentX() + layout.contentWidth() + 3, cardsBottom)) {
-            scroll -= (int) Math.round(vertical * 39);
+            scroll -= (int) Math.round(vertical * CARD_STEP);
             positionCards();
             return true;
         }
@@ -1405,12 +1419,12 @@ public final class CheatingScreen extends ThemedScreen.English {
     }
 
     private void drawPanel(GuiGraphicsExtractor graphics, int x, int y, float delta) {
-        ClickGuiChrome.draw(graphics, layout.x(), layout.y(), layout.width(), layout.height(), layout.sidebarWidth(), false);
-        if (!ConfigManager.uiGlassTheme)
-            graphics.fill(layout.x() + layout.sidebarWidth(), layout.y() + 1, layout.x() + layout.sidebarWidth() + 1,
-                layout.y() + layout.height() - 1, BORDER);
-        UiFonts.drawTitle(graphics, "Cheating", layout.x() + 12, layout.y() + 19, TEXT, layout.sidebarWidth() - 20);
-        UiFonts.drawTitle(graphics, enabledOnly ? "Enabled Modules" : category.label, layout.contentX(), layout.y() + 19, TEXT, layout.contentWidth() - 24);
+        ClickGuiChrome.drawPanel(graphics, layout.x(), layout.y(), layout.width(), layout.height(), 9);
+        ClickGuiChrome.drawRail(graphics, layout.x() + 6, layout.y() + 47, layout.sidebarWidth() - 12, layout.height() - 57);
+        String heading = enabledOnly ? "Enabled Modules" : query.isBlank() ? category.label : "Search Results";
+        int filterWidth = Math.min(110, layout.contentWidth() / 2);
+        UiFonts.drawTitle(graphics, heading, layout.contentX(), layout.y() + 57,
+            TEXT, layout.contentWidth() - filterWidth - 14, 1.55f);
         graphics.nextStratum();
         super.extractRenderState(graphics, x, y, delta);
         int lineY = cardsTop - dungeonNotice.size() * 10 - 6;
@@ -1430,6 +1444,8 @@ public final class CheatingScreen extends ThemedScreen.English {
                 ConfigManager.uiGlassTheme ? alpha(BORDER, 110) : BORDER,
                 ConfigManager.uiGlassTheme ? ClickGuiChrome.previewTint() : PANEL);
             graphics.nextStratum();
+            UiFonts.drawTitle(graphics, editing.label(), left + 7, top + 14, TEXT,
+                Math.max(1, detailWidth() - SettingsResetButton.WIDTH - 8), 1.29f);
             for (var label : detailLabels) {
                 int labelY = label.y() - scroll;
                 if (labelY + 11 > cardsTop && labelY < cardsBottom)
@@ -1439,6 +1455,13 @@ public final class CheatingScreen extends ThemedScreen.English {
         }
         for (var card : cards) if (card.toggle().visible) {
             graphics.nextStratum();
+            int tileX = card.toggle().getX() - 2;
+            int tileY = card.toggle().getY() - 1;
+            int tileWidth = card.settings().getRight() + 2 - tileX;
+            boolean highlighted = card.toggle().isMouseOver(x, hoverY) || card.settings().isMouseOver(x, hoverY)
+                || card.toggle().isFocused() || card.settings().isFocused();
+            rounded(graphics, tileX, tileY, tileWidth, CARD_HEIGHT, 7, ClickGuiChrome.tileTint(CARD, 137));
+            if (highlighted) outline(graphics, tileX, tileY, tileWidth, CARD_HEIGHT, 7, alpha(PINK, 200), 0);
             card.toggle().extractRenderState(graphics, x, hoverY, delta);
             card.settings().extractRenderState(graphics, x, hoverY, delta);
         }

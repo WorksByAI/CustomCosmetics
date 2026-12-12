@@ -8,7 +8,7 @@ import com.customcosmetics.features.items.ItemNameText;
 import com.customcosmetics.features.pack.LegacyPackItems;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import com.customcosmetics.features.shortcuts.CsbKeybinds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -46,9 +46,9 @@ public final class TooltipTweaks {
     private TooltipTweaks() {}
 
     public static void init() {
-        hexKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.customcosmetics.tooltip_hex",
+        hexKey = CsbKeybinds.register("key.customcosmetics.tooltip_hex",
             InputConstants.UNKNOWN.getValue(), KeyMapping.Category.register(net.minecraft.resources.Identifier
-                .fromNamespaceAndPath("customcosmetics", "tooltip_tweaks"))));
+                .fromNamespaceAndPath("customcosmetics", "tooltip_tweaks")));
         ItemTooltipCallback.EVENT.register((stack, context, flags, lines) -> {
             if ((ConfigManager.tooltipHideGearScore || ConfigManager.tooltipShowAge || ConfigManager.tooltipShowHex) && skyblock()) {
                 updateTooltip(stack, lines, System.currentTimeMillis(), hexKey.isUnbound() || (hexHeld && Minecraft.getInstance().isWindowActive()));

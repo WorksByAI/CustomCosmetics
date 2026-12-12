@@ -12,9 +12,6 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer
 import net.minecraft.client.renderer.entity.state.CatRenderState
 import net.minecraft.client.renderer.state.level.CameraRenderState
 import net.minecraft.resources.Identifier
-//? if <26.2
-//import net.minecraft.world.entity.EntityType
-//? if >=26.2
 import net.minecraft.world.entity.EntityTypes as EntityType
 import com.customcosmetics.dungeon.module.impl.misc.catmode.CatMode
 import com.customcosmetics.dungeon.module.settings.group.ToggleableGroup

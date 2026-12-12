@@ -24,6 +24,12 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
     public static void installModuleSupport(Supplier<List<HudEditTarget>> targets,Function<Screen,Screen> styleEditor) {
         moduleSupport = new ModuleSupport(targets,styleEditor);
     }
+    private static final int TOOL_HEIGHT = 29;
+    private static final int TOOL_MARGIN = 10;
+    private static final int TOOL_GAP = 5;
+    private final List<PinkUi.Action> toolItems = new ArrayList<>();
+    private boolean toolsOpen;
+    private int toolbarX, toolbarWidth, menuWidth;
     private final Screen parent;
     private boolean modules;
     private List<HudEditTarget> general = List.of(), moduleTargets = List.of();
@@ -57,25 +63,57 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         moduleEntries.add(mining);
         moduleTargets = List.copyOf(moduleEntries);
 
-        int buttonWidth = Math.min(112, Math.max(0, (width - 24) / 2));
-        int right = width - 8 - buttonWidth;
-        int bottom = height - 28, middle = bottom - 24, top = middle - 24;
-        addRenderableWidget(new PinkUi.Action(8,top,buttonWidth,21,"5 px Grid",false,
-            () -> { ConfigManager.hudLayoutGrid = !ConfigManager.hudLayoutGrid; ConfigManager.requestSave(); })
-            .selected(() -> ConfigManager.hudLayoutGrid));
-        addRenderableWidget(new PinkUi.Action(right,top,buttonWidth,21,"Module HUDs",false,() -> {
-            finishHudDrag(); selected.clear(); namedSelection = null; modules = !modules;
-        }).selected(() -> modules));
-        if (support != null) {
-            addRenderableWidget(new PinkUi.Action(right,middle,buttonWidth,21,"Module List Style",false,
-                () -> { modules=true; ClientUiAccess.setScreen(minecraft, support.styleEditor().apply(this)); }).rawLabel());
-        }
-        addRenderableWidget(new PinkUi.Action(8,bottom,buttonWidth,21,"Done",true,this::onClose));
-        addRenderableWidget(new PinkUi.Action(8,middle,buttonWidth,21,"Next HUD",false,this::nextHud));
-        addRenderableWidget(new PinkUi.Action(right,bottom,buttonWidth,21,"Reset HUD",false,() -> {
-            for (var target:selected) { target.reset(); target.save(); }
+        toolItems.clear();
+        toolsOpen = false;
+        toolbarWidth = Math.min(180, width - 20);
+        toolbarX = (width - toolbarWidth) / 2;
+        menuWidth = Math.min(154, toolbarWidth);
+        int doneWidth = 62;
+        addRenderableWidget(new PinkUi.Action(toolbarX, TOOL_MARGIN, toolbarWidth - doneWidth - TOOL_GAP, TOOL_HEIGHT,
+            "HUD Tools", false, () -> setToolsOpen(!toolsOpen)).filled().selected(() -> toolsOpen));
+        addRenderableWidget(new PinkUi.Action(toolbarX + toolbarWidth - doneWidth, TOOL_MARGIN, doneWidth, TOOL_HEIGHT,
+            "Done", true, this::onClose).filled());
+        addTool("5 px Grid", () -> {
+            ConfigManager.hudLayoutGrid = !ConfigManager.hudLayoutGrid;
             ConfigManager.requestSave();
-        }));
+        }).selected(() -> ConfigManager.hudLayoutGrid);
+        addTool("Next HUD", this::nextHud);
+        addTool("Module HUDs", () -> {
+            finishHudDrag();
+            selected.clear();
+            namedSelection = null;
+            modules = !modules;
+        }).selected(() -> modules);
+        if (support != null) {
+            addTool("Module List Style", () -> {
+                modules = true;
+                ClientUiAccess.setScreen(minecraft, support.styleEditor().apply(this));
+            }).rawLabel();
+        }
+        addTool("Reset HUD", () -> {
+            for (var target : selected) { target.reset(); target.save(); }
+            ConfigManager.requestSave();
+        });
+        setToolsOpen(false);
+    }
+
+    private PinkUi.Action addTool(String title, Runnable callback) {
+        int y = TOOL_MARGIN + TOOL_HEIGHT + 11 + toolItems.size() * (TOOL_HEIGHT - 3);
+        var item = addRenderableWidget(new PinkUi.Action(toolbarX, y, menuWidth, TOOL_HEIGHT - 4, title, false, () -> {
+            setToolsOpen(false);
+            callback.run();
+        }).leftAligned().filled());
+        toolItems.add(item);
+        return item;
+    }
+
+    private void setToolsOpen(boolean open) {
+        toolsOpen = open;
+        for (var item : toolItems) {
+            item.visible = open;
+            item.active = open;
+        }
+        if (!open && toolItems.contains(getFocused())) setFocused(null);
     }
 
     @Override public boolean previewsModuleHuds() { return modules; }
@@ -92,8 +130,15 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
     @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float d) {
         drawPreview(g,x,y);
         g.nextStratum();
+        PinkUi.outline(g, toolbarX - 4, TOOL_MARGIN - 4, toolbarWidth + 8, TOOL_HEIGHT + 8, 8, PinkUi.BORDER, PinkUi.PANEL);
+        if (toolsOpen) {
+            var last = toolItems.getLast();
+            int menuTop = toolItems.getFirst().getY() - 5;
+            PinkUi.outline(g, toolbarX - 4, menuTop, menuWidth + 8, last.getBottom() + 5 - menuTop, 8, PinkUi.BORDER, PinkUi.PANEL);
+        }
+        g.nextStratum();
         super.extractRenderState(g,x,y,d);
-        if (anchor==null && overlappingPress==null && !selecting) {
+        if (anchor==null && overlappingPress==null && !selecting && getChildAt(x, y).isEmpty()) {
             var hovered=hit(x,y);
             if (hovered!=null) showHudTooltip(g,hovered,x,y);
         }
@@ -145,6 +190,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         return null;
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) {
+        if (toolsOpen && getChildAt(e.x(), e.y()).isEmpty()) setToolsOpen(false);
         if (e.button()==ClientInput.MOUSE_LEFT && getChildAt(e.x(),e.y()).isPresent() && hit(e.x(),e.y())!=null) {
             overlappingPress=e;
             overlappingDoubleClick=twice;

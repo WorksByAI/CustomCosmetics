@@ -1,8 +1,5 @@
 package com.customcosmetics.dungeon.config
 
-import com.customcosmetics.dungeon.api.customtriggers.triggers.Trigger
-import com.customcosmetics.dungeon.api.customtriggers.actions.TriggerAction
-import com.customcosmetics.dungeon.api.customtriggers.conditions.TriggerCondition
 import com.google.gson.*
 import com.google.gson.internal.Streams
 import com.google.gson.reflect.TypeToken
@@ -21,7 +18,6 @@ import java.io.File
 import java.lang.reflect.Type
 import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KClass
-import kotlin.reflect.full.createInstance
 import kotlin.reflect.full.findAnnotation
 
 // https://github.com/Noamm9/CatgirlAddons/blob/main/src/main/kotlin/catgirlroutes/utils/ConfigSystem.kt
@@ -33,9 +29,6 @@ object ConfigSystem {
     val gson: Gson = GsonBuilder()
         .registerTypeHierarchyAdapter(Vec3::class.java, Vec3Adapter())
         .registerTypeHierarchyAdapter(BlockPos::class.java, BlockPosAdapter())
-        .registerTypeAdapterFactory(typeAdapter<TriggerAction>())
-        .registerTypeAdapterFactory(typeAdapter<TriggerCondition>())
-        .registerTypeAdapterFactory(typeAdapter<Trigger>())
         .registerTypeAdapterFactory(routeNodeAdapter<RouteNode>(RouteRegistry._nodeTypes))
         .registerTypeAdapterFactory(routeNodeAdapter<RouteAwait>(RouteRegistry.awaitTypes))
         .setPrettyPrinting()
@@ -186,62 +179,6 @@ interface TypeNamed
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
 annotation class TypeName(val value: String)
-
-inline fun <reified T> typeAdapter(
-    discriminator: String = "type"
-): TypeAdapterFactory where T : Any, T : TypeNamed {
-    if (!T::class.isSealed) {
-        return object : TypeAdapterFactory {
-            override fun <R> create(gson: Gson, type: TypeToken<R>): TypeAdapter<R>? = null
-        }
-    }
-
-    val subtypesByName = T::class.sealedSubclasses.associate { subclass ->
-        val typeName = subclass.java.getAnnotation(TypeName::class.java)?.value
-            ?: error("seally subclass ${subclass.simpleName} gotta be annotated with @TypeName")
-        typeName to subclass.java
-    }
-
-    return object : TypeAdapterFactory {
-        override fun <R> create(gson: Gson, type: TypeToken<R>): TypeAdapter<R>? {
-            if (type.rawType != T::class.java) return null
-
-            return object : TypeAdapter<R>() {
-                override fun write(out: JsonWriter, value: R) {
-                    val json = gson.toJsonTree(value).asJsonObject
-                    json.addProperty(discriminator, (value as TypeNamed).typeName)
-                    Streams.write(json, out)
-                }
-
-                override fun read(reader: JsonReader): R {
-                    val json = Streams.parse(reader).asJsonObject
-                    val label = json.get(discriminator)?.asString
-                        ?: error("no discriminator '$discriminator'")
-                    val javaType = subtypesByName[label]
-                        ?: error("unknow type label: $label")
-                    @Suppress("UNCHECKED_CAST")
-                    return gson.fromJson(json, javaType) as R
-                }
-            }.nullSafe()
-        }
-    }
-}
-
-inline fun <reified T> typedEntries(): List<Pair<String, () -> T>> where T : Any, T : TypeNamed {
-    return T::class.sealedSubclasses
-        .filter { !it.isAbstract }
-        .map { kClass ->
-            val name = kClass.findAnnotation<TypeName>()?.value ?: error("this should never happen")
-
-            val instance = {
-                runCatching {
-                    kClass.createInstance()
-                }.getOrNull() ?: error("no good. ensure all constructors have default params (x: Int = 0, etc)")
-            }
-
-            name to instance
-        }
-}
 
 val TypeNamed.typeName: String
     get() = this::class.java.getAnnotation(TypeName::class.java)?.value

@@ -3,13 +3,12 @@
 // Keep crash-report source locations in distributed classes; full local-variable
 // tables are useful when stepping through a development client.
 tasks.withType(JavaCompile).configureEach {
-    if (name in ['compileJava', 'compileCompat261', 'compileCompat263']
+    if (name in ['compileJava', 'compileCompat263']
             && !providers.gradleProperty('client_debug_locals').getOrElse('false').toBoolean()) {
         options.debugOptions.debugLevel = 'source,lines'
     }
 }
 def variants = [
-    '261': ['26.1.2', '4e618f09a0c649dde3fdf829df443ce0b8831e65'],
     '263': ['26.3', 'e877b6a07acd633fb3bb475002175cec036e7b87'],
 ]
 
@@ -56,7 +55,7 @@ variants.each { suffix, info ->
         dependsOn(prepare, main)
         source(variantSources)
         classpath = files(client, main.flatMap { it.destinationDirectory }) + configurations.compileClasspath
-        if (suffix == '263') classpath += configurations.detachedConfiguration(dependencies.create('org.lwjgl:lwjgl-sdl:3.4.3'))
+        classpath += configurations.detachedConfiguration(dependencies.create('org.lwjgl:lwjgl-sdl:3.4.3'))
         destinationDirectory = layout.buildDirectory.dir("classes/java/compat${suffix}")
         javaCompiler = main.flatMap { it.javaCompiler }
         options.compilerArgs.add('-proc:none')

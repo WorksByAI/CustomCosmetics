@@ -211,24 +211,10 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
      throw new AssertionError("Scanner settings should belong to the map");
     if (com.customcosmetics.features.gameplay.GameplayModule.WORLD_SCANNER.category !=
         com.customcosmetics.features.gameplay.GameplayModule.Category.OTHER) throw new AssertionError("World Scanner category");
-    var triggers = entry(modules, "Custom Triggers", DungeonMenu.Category.OTHER);
-    var triggerManager = Class.forName("com.customcosmetics.dungeon.api.customtriggers.TriggerManager");
-    var instance = triggerManager.getField("INSTANCE").get(null);
-    var actions = triggerManager.getMethod("getActionEntries").invoke(instance).toString();
-    for (var id : java.util.List.of("swap_item", "use_item", "module")) {
-     if (!actions.contains("(" + id + ",")) throw new AssertionError("Missing packaged trigger action: " + id);
-    }
-    ClientUiAccess.setScreen(client, new CheatingConfigScreen(null));
-    ((DungeonMenu.Button) control(triggers, "Open editor").input()).action().run();
+    if (modules.stream().anyMatch(m -> m.name().equals("Custom Triggers")))
+     throw new AssertionError("Removed module is still registered");
    });
-   context.waitTicks(3);
-   context.runOnClient(client -> {
-    var editor = ClientUiAccess.screen(client);
-    if (!editor.getTitle().getString().equals("Custom Triggers")) throw new AssertionError("Trigger editor did not open");
-    editor.onClose();
-    if (!(ClientUiAccess.screen(client) instanceof CheatingConfigScreen)) throw new AssertionError("Trigger editor lost its parent screen");
-   });
-   System.out.println("CHEATING_UPSTREAM_MODULES_AND_TRIGGER_EDITOR_OK");
+   System.out.println("CHEATING_UPSTREAM_MODULES_OK");
    context.getInput().resizeWindow(1280, 720);
    context.waitTicks(3);
    context.runOnClient(client -> {

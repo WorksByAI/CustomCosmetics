@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.shortcuts;
 
+import com.customcosmetics.client.ModErrors;
+
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.CosmeticsConfigDir;
 import com.customcosmetics.gui.ShortcutsScreen;
@@ -32,12 +34,12 @@ public final class Shortcuts {
         initialized = true;
         store = new ShortcutStore(CosmeticsConfigDir.getCosmeticsConfigDir().resolve("shortcuts.json"));
         reload();
-        ClientSendMessageEvents.MODIFY_COMMAND.register(Shortcuts::modifyCommand);
+        ClientSendMessageEvents.MODIFY_COMMAND.register(command -> ModErrors.orElse(ModErrors.Key.SHORTCUTS,() -> modifyCommand(command),command));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> keys.clear());
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        ClientTickEvents.END_CLIENT_TICK.register(client -> ModErrors.run(ModErrors.Key.SHORTCUTS,() -> {
             if (opening) { opening = false; ClientUiAccess.setScreen(client, new ShortcutsScreen(null)); }
             if (!keys.empty() && !canUseKeys(client)) keys.clear();
-        });
+        }));
     }
 
     public static int openNextTick() { opening = true; return 1; }

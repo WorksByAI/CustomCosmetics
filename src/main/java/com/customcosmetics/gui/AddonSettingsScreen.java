@@ -82,11 +82,15 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
         int leftWidth = (width - COLUMN_GAP) / 2;
         int rightWidth = width - COLUMN_GAP - leftWidth;
         int rightX = x + leftWidth + COLUMN_GAP;
-        for (int i = 0; i < entries.size(); i += 2) {
-            if (i + 1 == entries.size()) return addEntry(entries.get(i), x, width, used);
-            int left = addEntry(entries.get(i), x, leftWidth, used);
-            int right = addEntry(entries.get(i + 1), rightX, rightWidth, used);
-            used = Math.max(left, right);
+        for (int i = 0; i < entries.size();) {
+            var entry = entries.get(i++);
+            if (entry.fullWidth || i == entries.size() || entries.get(i).fullWidth) {
+                used = addEntry(entry, x, width, used);
+            } else {
+                int left = addEntry(entry, x, leftWidth, used);
+                int right = addEntry(entries.get(i++), rightX, rightWidth, used);
+                used = Math.max(left, right);
+            }
         }
         return used;
     }
@@ -113,8 +117,9 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
                 widget = new Toggle(x,y,label,() -> toggle.value,() -> update(toggle,!toggle.value)).rowWidth(available);
                 available -= 38;
             }
-            case INTEGER, LONG, DECIMAL_TENTHS -> {
-                boolean decimal = entry.kind == AddonSettings.Kind.DECIMAL_TENTHS;
+            case INTEGER, LONG, DECIMAL_TENTHS, DECIMAL_THOUSANDTHS -> {
+                boolean precise = entry.kind == AddonSettings.Kind.DECIMAL_THOUSANDTHS;
+                boolean decimal = precise || entry.kind == AddonSettings.Kind.DECIMAL_TENTHS;
                 if (!decimal && (entry.min < 0 || entry.max > 100_000)) {
                     widget = field(right-valueWidth,y,valueWidth,label,entry.text().getString(),text -> {
                         try {
@@ -124,13 +129,16 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
                     });
                     available -= valueWidth + 6;
                 } else {
-                    double unit = decimal ? 0.1 : 1.0;
+                    double units = precise ? 1000 : decimal ? 10 : 1;
+                    double step = 1 / units;
                     var controls = sliderInput(font, x, y, available, label, ((Number)entry.value).doubleValue(),
-                        entry.min * unit, entry.max * unit, unit, decimal ? AddonSettingsScreen::decimalText
+                        entry.min / units, entry.max / units, step, precise ? value -> String.format(java.util.Locale.ROOT, "%.3f", value)
+                            : decimal ? AddonSettingsScreen::decimalText
                             : value -> Long.toString(Math.round(value)), value -> {
-                            if (decimal) update((AddonSettings.Entry<Double>)entry, Math.round(value * 10) / 10.0);
+                            if (decimal) update((AddonSettings.Entry<Double>)entry, Math.round(value * units) / units);
                             else updateNumber(entry, Math.round(value));
-                        }, text -> text.matches(decimal ? "[0-9]{1,2}([.,][0-9]?)?" : "[0-9]+"));
+                        }, text -> text.matches(precise ? "[0-9]+([.,][0-9]{0,3})?"
+                            : decimal ? "[0-9]{1,2}([.,][0-9]?)?" : "[0-9]+"));
                     var input = controls.field();
                     addWidget(input);
                     rows.add(new Row(y + 5, input.getX(), input.getWidth(), 21, "", input));
@@ -259,7 +267,7 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta) {
-        ClickGuiChrome.draw(g,layout.x(),layout.y(),layout.width(),layout.height(),layout.sidebarWidth(),false);
+        ClickGuiChrome.drawPanel(g,layout.x(),layout.y(),layout.width(),layout.height(),9);
         int titleX = layout.x() + 12, titleY = layout.y() + 19;
         var titleFont = UiFonts.get(font);
         String title = getTitle().getString();
@@ -331,10 +339,8 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
     }
 
     private void finishBinding(InputConstants.Key key) {
-        capture.setKey(key);
-        capture=null;
-        KeyMapping.resetMapping();
-        minecraft.options.save();
+        com.customcosmetics.features.shortcuts.CsbKeybinds.bind(capture, key);
+        capture = null;
         rebuildWidgets();
     }
 

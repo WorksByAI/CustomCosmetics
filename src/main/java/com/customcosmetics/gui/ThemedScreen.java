@@ -68,18 +68,7 @@ public abstract class ThemedScreen extends Screen {
     int widgetOffsetY() { return 0; }
 
     protected final void resetKeys(String... names) {
-        var owned = java.util.Set.of(names);
-        boolean changed = false;
-        for (var mapping : minecraft.options.keyMappings) {
-            if (owned.contains(mapping.getName()) && !mapping.isDefault()) {
-                mapping.setKey(mapping.getDefaultKey());
-                changed = true;
-            }
-        }
-        if (changed) {
-            net.minecraft.client.KeyMapping.resetMapping();
-            minecraft.options.save();
-        }
+        com.customcosmetics.features.shortcuts.CsbKeybinds.reset(names);
     }
     /** Content previews use the live game renderer, including resource packs and font-mod hooks. */
     protected final net.minecraft.client.gui.Font previewFont(){

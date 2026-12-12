@@ -28,12 +28,12 @@ public final class MineshaftAnnounce {
     private MineshaftAnnounce() {}
 
     public static void init() {
-        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> ModErrors.run(ModErrors.Key.MINESHAFT_ANNOUNCE,() -> {
             if (overlay || !ConfigManager.mineshaftAnnounceEnabled
                     || !message.getString().strip().equals("Sending to Mineshaft...")) return;
             var client = Minecraft.getInstance();
             if ("mining_3".equals(WaypointWorld.islandMode(client)) && PresenceWorld.isHypixel(client)) ARRIVAL.arm();
-        });
+        }));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ARRIVAL.clear());
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (ARRIVAL.pending()) ModErrors.tick(ModErrors.Key.MINESHAFT_ANNOUNCE, client, MineshaftAnnounce::tick);

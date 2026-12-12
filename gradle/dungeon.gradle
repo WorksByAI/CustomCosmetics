@@ -69,7 +69,7 @@ tasks.register('miningAddonJar', Jar) {
 
 tasks.named('processResources', ProcessResources) { inputs.property('client_edition', edition) }
 
-def dungeonVariants = ['26.1.2', '26.2', '26.3']
+def dungeonVariants = ['26.2', '26.3']
 def dungeonDir = layout.buildDirectory.dir('dungeon')
 def dungeonVersion = project.version.toString()
 def dungeonBuilds = dungeonVariants.collectEntries { mc ->
@@ -83,6 +83,7 @@ def prepareDungeon = tasks.register('prepareDungeon') {
     inputs.files(dungeonBuilds.values())
     outputs.dir(dungeonDir)
     doLast {
+        delete(fileTree(dungeonDir) { include 'dungeon-*.jar' })
         def jars = [:]
         def mixinConfigurations = [:]
         try {
@@ -194,8 +195,7 @@ jar {
 tasks.named('runClientGameTest') {
     dependsOn prepareDungeon
     doFirst {
-        def variant = project.minecraft_version.startsWith('26.1') ? '26.1.2' : project.minecraft_version
-        systemProperty 'fabric.addMods', files("build/dungeon/dungeon-${variant}.jar", 'build/dungeon/dungeon-common.jar').asPath
+        systemProperty 'fabric.addMods', files("build/dungeon/dungeon-${project.minecraft_version}.jar", 'build/dungeon/dungeon-common.jar').asPath
     }
 }
 

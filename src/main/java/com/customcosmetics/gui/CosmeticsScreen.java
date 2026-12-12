@@ -60,8 +60,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         Arrays.stream(com.customcosmetics.config.FeatureModules.Feature.values())
             .sorted(java.util.Comparator.comparing(feature -> feature.label, String.CASE_INSENSITIVE_ORDER)).toList();
     private static final net.minecraft.resources.Identifier MOD_LOGO=net.minecraft.resources.Identifier.fromNamespaceAndPath("customcosmetics","textures/gui/mod-logo.png");
-    private static final String INSTALLED_VERSION = com.customcosmetics.client.CustomCosmeticsClient.version();
-    private static final String DISPLAY_VERSION = "v" + INSTALLED_VERSION.split("[+-]", 2)[0];
+    private static final String DISPLAY_VERSION = "v" + com.customcosmetics.client.CustomCosmeticsClient.version().split("[+-]", 2)[0];
     private static final ScreenSession SESSION = new ScreenSession();
     private final Screen parent;
     private Page page;
@@ -72,10 +71,16 @@ public final class CosmeticsScreen extends ThemedScreen {
     private HomeQuote.ButtonState quoteButtonState;
     private HudLayout.Element hudElement=HudLayout.Element.ITEM_NAME;
     private final List<AbstractWidget> navigation = new ArrayList<>();
+    private final List<AbstractWidget> pinnedControls = new ArrayList<>();
     private enum Section {
-        APPEARANCE("Appearance"), CONNECTIONS("Connections"), QOL("QOL"), SKYBLOCK("SkyBlock");
+        APPEARANCE("Appearance", Page.ANIMATIONS), CONNECTIONS("Connections", Page.LOCATION_SHARING),
+        QOL("QOL", Page.FREECAM), SKYBLOCK("SkyBlock", Page.DAMAGE);
         final String label;
-        Section(String label) { this.label = label; }
+        final Page firstPage;
+        Section(String label, Page firstPage) {
+            this.label = label;
+            this.firstPage = firstPage;
+        }
     }
     private static final int CHEATING_BUTTON_HEIGHT = 25;
     private record NavEntry(AbstractWidget widget, Section parent, Section header) {}
@@ -84,15 +89,19 @@ public final class CosmeticsScreen extends ThemedScreen {
     private final int[] navChildCounts = new int[Section.values().length];
     private int[] navClipBottom = new int[0];
     private float[] navTravel = new float[0];
-    private Section expanded, navBuilding;
+    private Section expanded, navBuilding, closingSection;
+    private final UiMotion moduleReveal = new UiMotion(0);
+    private int visibleModuleWidth;
     private boolean navInitialized;
     private boolean navAnimating;
     private boolean gameFontCoverageEdited;
+    private boolean fontLayoutDirty;
+    private long fontStyleDue;
     private int positionedNavScroll = Integer.MIN_VALUE;
     private final List<Placement> controls = new ArrayList<>();
     private final List<Consumer<GuiGraphicsExtractor>> art = new ArrayList<>();
     private final List<Consumer<GuiGraphicsExtractor>> pinnedArt = new ArrayList<>();
-    private int panelX, panelY, panelWidth, panelHeight, sideWidth;
+    private int panelX, panelY, panelWidth, panelHeight, sideWidth, moduleWidth;
     private int contentX, contentWidth, viewTop, viewBottom, rowY, contentBottom;
     private int playerPreviewHeight;
     private PreviewLayout.PlayerPanel playerPanel;
@@ -125,8 +134,13 @@ public final class CosmeticsScreen extends ThemedScreen {
     private java.util.TreeMap<String, String> textColorDraft;
     private boolean textColorsDraftEnabled;
     private String textRuleSource = "", textRuleReplacement = "", editingTextRule;
-    private int pendingToggleY=Integer.MIN_VALUE,pendingToggleBottom;
-    private boolean pendingToggleRight;
+    private static final int FORM_GAP = 18;
+    private static final int FORM_ROW_HEIGHT = 36;
+    private static final int BUTTON_HEIGHT = 30;
+    private int compactRowBottom, compactColumns, compactColumn;
+    private record FormCell(int x, int y, int width) {
+        int right() { return x + width; }
+    }
     private boolean pinnedNickname, draggingScroll,wardrobeRequested;
     private final List<SettingsSearch.Entry> searchOptions=new ArrayList<>();
     private String searchQuery="";
@@ -156,17 +170,26 @@ public final class CosmeticsScreen extends ThemedScreen {
         font = UiFonts.get(minecraft.font);
         if(wardrobeRequested){wardrobeRequested=false;ClientUiAccess.setScreen(minecraft,new WardrobeScreen(this));return;}
         UiLocale.refresh();UiTheme.refresh();
-        positionedScroll=Integer.MIN_VALUE;pendingToggleY=Integer.MIN_VALUE;pendingToggleRight=false;
-        navigation.clear(); sidebarControls.clear(); controls.clear(); art.clear(); pinnedArt.clear();
+        positionedScroll=Integer.MIN_VALUE; compactColumns=0;
+        navigation.clear(); pinnedControls.clear(); sidebarControls.clear(); controls.clear(); art.clear(); pinnedArt.clear();
         searchOptions.clear();
         hexField = null; picker = null;
         refreshIntervalField = null; syncNowButton = null; quoteButton = null; quoteButtonState = null;
         choiceMenus.clear();blockingMode = null;
         blockingStyle = null;
-        var layout = StudioLayout.of(width, height, ConfigManager.uiGlassTheme);
+        var layout = StudioLayout.clickGui(width, height, ConfigManager.uiGlassTheme);
         panelWidth = layout.width(); panelHeight = layout.height();
         panelX = layout.x(); panelY = layout.y(); sideWidth = layout.sidebarWidth();
-        contentX = layout.contentX(); contentWidth = layout.contentWidth();
+        boolean wasSplit = splitNavigation();
+        moduleWidth = layout.moduleWidth();
+        if (!navInitialized || wasSplit != splitNavigation()) {
+            navInitialized = true;
+            selectSection(sectionFor(page), false);
+            moduleReveal.snap(hasModuleColumn() ? 1 : 0);
+            closingSection = null;
+        }
+        updateModuleWidth();
+        contentX = layout.contentX(hasModuleColumn()); contentWidth = layout.contentWidth(hasModuleColumn());
         viewTop = layout.contentTop(); viewBottom = layout.contentBottom();
         boolean cheating = com.customcosmetics.client.ClientEdition.hasCheating();
         int hudY = layout.navigationBottom() - CHEATING_BUTTON_HEIGHT;
@@ -180,18 +203,25 @@ public final class CosmeticsScreen extends ThemedScreen {
             "HUD Manager", false, this::openHudEditor).leftAligned()));
         navigation.add(addWidget(new RepositoryButton(panelX + 12, panelY + panelHeight - 42)));
         navigation.add(addWidget(new PinkUi.Action(panelX+47,panelY+panelHeight-42,sideWidth-55,30,"Settings",false,()->open(Page.SYNC)).selected(()->page==Page.SYNC)));
-        navigation.add(addWidget(new PinkUi.Action(panelX + panelWidth - 32, panelY + 14, 20, 20, "×", false, this::onClose)));
+        navigation.add(addWidget(new PinkUi.Action(panelX + panelWidth - 36, panelY + 11, 24, 24, "×", false, this::onClose)));
         resetAvailable = canResetPage();
         if (resetAvailable) {
-            var reset = addWidget(new SettingsResetButton(panelX + panelWidth - 39, panelY + 14, 20, this::resetPage));
+            var reset = addWidget(new SettingsResetButton(panelX + panelWidth - (splitNavigation() ? 20 : 39),
+                panelY + (splitNavigation() ? 55 : 14), 20, this::resetPage));
             reset.active = page != Page.WINDOW || !WindowAppearance.busy();
             navigation.add(reset);
         }
-        searchField=new PinkUi.Field(font,contentX,panelY+54,contentWidth,"Search Settings",24);
+        int searchWidth=splitNavigation() ? Math.min(180,layout.contentWidth()/2) : contentWidth;
+        int searchX=splitNavigation() ? panelX+panelWidth-48-searchWidth : contentX;
+        searchField=new PinkUi.Field(font,searchX,panelY+(splitNavigation() ? 10 : 51),searchWidth,"Search Settings",28);
         searchField.setMaxLength(128);searchField.setHint(UiText.component(editingPins ? "Search modules…" : "Search settings..."));searchField.setValue(searchQuery);
         searchField.setResponder(value->{
             searchQuery=value;scroll=0;activity();
-            if (!editingPins) page=Page.SEARCH;rebuildWidgets();setFocused(searchField);searchField.moveCursorToEnd(false);
+            if (!editingPins) {
+                flushFontStyle();
+                page = Page.SEARCH;
+            }
+            rebuildWidgets();setFocused(searchField);searchField.moveCursorToEnd(false);
         });
         navigation.add(addWidget(searchField));
         pinnedNickname = panelHeight >= 390 && (page == Page.NICK || page == Page.COLOR || page == Page.CHROMA || page == Page.NICK_HIDER || page == Page.PRESETS);
@@ -199,11 +229,14 @@ public final class CosmeticsScreen extends ThemedScreen {
             previewCard(); tabs();
             pinnedArt.addAll(art);
             art.clear();
-            for (Placement placement : controls) navigation.add(placement.widget());
+            for (Placement placement : controls) pinnedControls.add(placement.widget());
             controls.clear();
             viewTop = rowY;
         }
-        if (VANILLA_FIX_OPTIONS.contains(page)) fullButton("Back to Vanilla Fixes", () -> open(Page.VANILLA_FIX), false);
+        if (VANILLA_FIX_OPTIONS.contains(page)) {
+            textAction("Back to Vanilla Fixes", "", () -> open(Page.VANILLA_FIX));
+            compactColumns = 0;
+        }
         switch (page) {
             case MAIN -> { if (editingPins) pinEditor(); else home(); }
             case SIZE -> playerSize();
@@ -247,9 +280,11 @@ public final class CosmeticsScreen extends ThemedScreen {
             case PLAYER_SPIN -> playerSpin();
             case TOOLTIP_TWEAKS -> tooltipTweaks();
             case ITEM_COOLDOWN -> itemCooldown();
-            case MINESHAFT_ANNOUNCE -> toggleRow("Mineshaft Announce",
-                "Send the shaft ID and corpse counts to party chat after entering from the Dwarven Mines.",
-                () -> ConfigManager.mineshaftAnnounceEnabled, value -> ConfigManager.mineshaftAnnounceEnabled = value);
+            case MINESHAFT_ANNOUNCE -> {
+                section("Party chat", "");
+                toggleRow("Mineshaft Announce", "Send the shaft ID and corpse counts to party chat after entering from the Dwarven Mines.",
+                    () -> ConfigManager.mineshaftAnnounceEnabled, value -> ConfigManager.mineshaftAnnounceEnabled = value);
+            }
             case DROP_2D -> {toggleRow("2D Drop","Render dropped items as flat sprites facing the camera.",()->ConfigManager.droppedItems2dEnabled,v->ConfigManager.droppedItems2dEnabled=v);}
             case ITEMS -> itemCosmetics();
             case MAP -> mapEditor();
@@ -398,9 +433,12 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void resetFonts() {
+        fontStyleDue = 0;
         UiFonts.clear();
         ConfigManager.resetSettings("uiFont*", "useFontInGame");
+        UiFonts.restore(minecraft);
         fontDrafts.clear();
+        fontLoads.clear();
         fontProfile = UiFonts.Profile.DEFAULT;
         setPendingFontStyle(UiFonts.Style.DEFAULT);
     }
@@ -459,10 +497,6 @@ public final class CosmeticsScreen extends ThemedScreen {
         positionedNavScroll = Integer.MIN_VALUE;
         java.util.Arrays.fill(navChildCounts, 0);
         navBuilding = null;
-        if (!navInitialized) {
-            navInitialized = true;
-            selectSection(sectionFor(page), false);
-        }
         navItem("Home", Page.MAIN);
         navSection(Section.APPEARANCE);
         navItem("Animations", Page.ANIMATIONS);
@@ -512,6 +546,17 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void selectSection(Section section, boolean animate) {
+        if (splitNavigation()) {
+            if (expanded != section) {
+                closingSection = section == null ? expanded : null;
+                if (section != null) navScroll = 0;
+                draggingNavigation = false;
+            }
+            expanded = section;
+            positionedNavScroll = Integer.MIN_VALUE;
+            moduleReveal.value(hasModuleColumn() ? 1 : 0, animate);
+            return;
+        }
         expanded = section;
         positionedNavScroll = Integer.MIN_VALUE;
         for (Section candidate : Section.values()) {
@@ -521,7 +566,13 @@ public final class CosmeticsScreen extends ThemedScreen {
 
     private void navSection(Section section) {
         var button = new PinkUi.Action(panelX + 8, navTop, sideWidth - 18, 25, section.label, false,
-            () -> selectSection(expanded == section ? null : section, ConfigManager.uiAnimationsEnabled))
+            () -> {
+                if (splitNavigation()) {
+                    if (expanded != section) open(section.firstPage);
+                } else {
+                    selectSection(expanded == section ? null : section, ConfigManager.uiAnimationsEnabled);
+                }
+            })
             .leftAligned().selected(() -> expanded == section);
         sidebarControls.add(new NavEntry(addWidget(button), null, section));
         navBuilding = section;
@@ -538,18 +589,52 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void navAction(String name, Runnable callback, BooleanSupplier selected) {
-        int indent = navBuilding == null ? 8 : 15;
-        var widget = new PinkUi.Action(panelX + indent, navTop, sideWidth - indent - 10, 21, name, false, callback)
+        boolean module=splitNavigation() && navBuilding!=null;
+        int indent = navBuilding == null || module ? 8 : 15;
+        int x=module ? panelX+sideWidth : panelX;
+        int width=module ? moduleWidth : sideWidth;
+        var widget = new PinkUi.Action(x + indent, navTop, width - indent - 10, 21, name, false, callback)
             .leftAligned().selected(selected);
-        if (navBuilding != null) navChildCounts[navBuilding.ordinal()]++;
+        if (module) widget.keepEnabledAppearance();
+        if (navBuilding != null) {
+            navChildCounts[navBuilding.ordinal()]++;
+            if (font.width(UiText.tr(name)) > widget.getWidth() - 22) {
+                widget.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(name)));
+            }
+        }
         sidebarControls.add(new NavEntry(addWidget(widget), navBuilding, null));
     }
 
     private int maxNavScroll() { return Math.max(0, navContentBottom - navBottom); }
 
+    private boolean splitNavigation() { return moduleWidth > 0; }
+    private boolean hasModuleColumn() { return splitNavigation() && expanded != null; }
+    private int navigationRight() { return panelX + sideWidth + visibleModuleWidth; }
+    private int navigationScrollLeft() { return splitNavigation() ? panelX + sideWidth : panelX + 1; }
+
+    private void updateModuleWidth() {
+        int width = Math.round(moduleWidth * moduleReveal.value(hasModuleColumn() ? 1 : 0, ConfigManager.uiAnimationsEnabled));
+        if (width != visibleModuleWidth) positionedNavScroll = Integer.MIN_VALUE;
+        visibleModuleWidth = width;
+        if (width == 0 && !moduleReveal.running()) closingSection = null;
+    }
+
+    private int contentOffset() {
+        return visibleModuleWidth - (hasModuleColumn() ? moduleWidth : 0);
+    }
+
+    private boolean contentInTransition(double x, double y) {
+        return contentOffset() != 0 && StudioLayout.contains(x, y,
+            panelX + sideWidth, panelY + 48, panelX + panelWidth, panelY + panelHeight);
+    }
+
     private void positionNavigation() {
         if (!navAnimating && positionedNavScroll == navScroll) return;
         navAnimating = false;
+        if (splitNavigation()) {
+            positionSplitNavigation();
+            return;
+        }
         int y = navTop, clip = navBottom, endOfSection = y;
         float groupTravel = 0, nextSectionTravel = 0;
         boolean animate = ConfigManager.uiAnimationsEnabled;
@@ -588,6 +673,31 @@ public final class CosmeticsScreen extends ThemedScreen {
         navScroll = positionedNavScroll = clamped;
     }
 
+    private void positionSplitNavigation() {
+        int categoryY=navTop, moduleY=navTop;
+        Section displayed = expanded;
+        if (displayed == null && visibleModuleWidth > 0) displayed = closingSection;
+        navContentBottom=navTop+(displayed==null ? 0 : navChildCounts[displayed.ordinal()]*25);
+        navScroll=positionedNavScroll=Math.clamp(navScroll,0,maxNavScroll());
+        for (int i=0;i<sidebarControls.size();i++) {
+            var entry=sidebarControls.get(i);
+            var widget=entry.widget();
+            navClipBottom[i]=navBottom;
+            navTravel[i]=0;
+            if (entry.parent()==null) {
+                widget.setY(categoryY);
+                categoryY+=26;
+            } else if (entry.parent()==displayed) {
+                widget.setY(moduleY-navScroll);
+                moduleY+=25;
+            }
+            widget.visible=(entry.parent()==null || entry.parent()==displayed && visibleModuleWidth > 8)
+                && widget.getBottom()>navTop && widget.getY()<navBottom;
+            widget.active=widget.visible && widget.getY()>=navTop && widget.getBottom()<=navBottom
+                && (entry.parent()==null || entry.parent()==expanded && visibleModuleWidth==moduleWidth);
+        }
+    }
+
     private void experimental() {
         fullButton("Vanilla Fixes", () -> open(Page.VANILLA_FIX), false);
         fullButton("Motion Blur", () -> open(Page.MOTION_BLUR), false);
@@ -597,7 +707,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void vanillaFix() {
-        for (Page option : VANILLA_FIX_OPTIONS) fullButton(pageTitle(option), () -> open(option), false);
+        for (Page option : VANILLA_FIX_OPTIONS) textAction(pageTitle(option), "", () -> open(option));
     }
 
     private void longSignText() {
@@ -626,6 +736,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             paragraph("The installed PackDisabler mod handles this feature.", MUTED);
             return;
         }
+        section("Resource Pack", "");
         toggleRow("Hide Hypixel SkyBlock Pack", "Reloads textures when changed in SkyBlock.",
             () -> ConfigManager.hideHypixelSkyBlockPack, value -> {
                 ConfigManager.hideHypixelSkyBlockPack = value;
@@ -639,7 +750,8 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Hypixel Tooltip Background", "", () -> ConfigManager.hypixelPackTooltipBackground,
             value -> ConfigManager.hypixelPackTooltipBackground = value).setTooltip(null);
         packColorPreview();
-        fullButton("Reload Hypixel Pack", com.customcosmetics.features.pack.PackDisablerCommands::reload, false);
+        textAction("Keybind", "", () -> openKeybinds("Pack Disabler", "key.customcosmetics.pack_whitelist", "key.customcosmetics.pack_debug"));
+        textAction("Reload Hypixel Pack", "", com.customcosmetics.features.pack.PackDisablerCommands::reload);
         paragraph("Hover an inventory item and press the Pack Disabler whitelist key to toggle its model.", MUTED);
         paragraph("/csb pack help", MUTED);
     }
@@ -865,6 +977,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void miningProfit() {
+        section("Tracking", "");
         toggleRow("Profit Tracker","Estimate the value of loot added to sacks and your inventory.",()->ConfigManager.miningProfitEnabled,
             value->ConfigManager.miningProfitEnabled=value);
         toggleRow("Track Sack Drops","",()->ConfigManager.profitTrackerSackDrops,value->ConfigManager.profitTrackerSackDrops=value);
@@ -882,8 +995,14 @@ public final class CosmeticsScreen extends ThemedScreen {
             });
         toggleRow("Track Purse Changes","Count coins gained or spent outside bank and market transactions.",
             ()->ConfigManager.profitTrackerTrackPurse,ProfitTracker::trackPurse);
-        toggleRow("Show Profit HUD","Keep tracking drops while the display is hidden.",
-            ()->ConfigManager.profitTrackerHudVisible,value->ConfigManager.profitTrackerHudVisible=value);
+        compactColumns = 0;
+        textAction("Manage Tracked Items", "", () -> ClientUiAccess.setScreen(minecraft, new ProfitTrackerScreen(this)));
+        section("Pricing and timing", "");
+        dropdown("Bazaar Pricing",List.of("instant_sell","instant_buy"),List.of("Bazaar Instant Sell","Bazaar Instant Buy"),
+            () -> ConfigManager.profitTrackerBazaarPrice,value -> {
+                ConfigManager.profitTrackerBazaarPrice=value;
+                ProfitTracker.displayChanged();
+            });
         dropdown("Gemstone Type",ProfitTracker.GEMSTONE_TIERS,List.of("Drop Tier","Rough","Flawed","Fine","Flawless"),
             () -> ConfigManager.miningProfitGemstoneTier,value -> {
                 ConfigManager.miningProfitGemstoneTier=value;
@@ -895,6 +1014,9 @@ public final class CosmeticsScreen extends ThemedScreen {
         sliderGrid(List.of(new NumericSetting("Idle Timeout (s)",()->ConfigManager.profitTrackerIdleSeconds,
             15,120,1,60,value->ProfitTracker.idleSeconds((int)value),
             "Pause or reset after this long without new loot.")),1,false,true);
+        section("HUD Display", "");
+        toggleRow("Show Profit HUD","Keep tracking drops while the display is hidden.",
+            ()->ConfigManager.profitTrackerHudVisible,value->ConfigManager.profitTrackerHudVisible=value);
         toggleRow("Abbreviate Item Quantities","",()->ConfigManager.profitTrackerCompactQuantities,value->{
             ConfigManager.profitTrackerCompactQuantities=value;
             ProfitTracker.displayChanged();
@@ -907,16 +1029,16 @@ public final class CosmeticsScreen extends ThemedScreen {
             ConfigManager.profitTrackerFullTotals=!value;
             ProfitTracker.displayChanged();
         });
-        fullButton("Configure Profit HUD Key",() -> ClientUiAccess.setScreen(minecraft,
-            new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this,minecraft.options)),false);
-        fullButton("Manage Tracked Items",() -> ClientUiAccess.setScreen(minecraft,new ProfitTrackerScreen(this)),true);
-        fullButton("Edit HUD Positions",() -> openHudEditor(true),false);
+        compactColumns = 0;
         dropdown("HUD Background",List.of("off","panel","rows"),List.of("Off","Full Panel","Per Row"),
             ()->ConfigManager.miningProfitBackground,value->ConfigManager.miningProfitBackground=value);
-        sliderGrid(List.of(new NumericSetting("Background Opacity",()->ConfigManager.miningProfitBackgroundOpacity,
-            0,1,.05,.4,value->ConfigManager.miningProfitBackgroundOpacity=(float)value)),1,false,true);
         dropdown("Text Shadow",List.of("off","vanilla","strong"),List.of("Off","Vanilla","Strong"),
             ()->ConfigManager.miningProfitTextShadow,value->ConfigManager.miningProfitTextShadow=value);
+        sliderGrid(List.of(new NumericSetting("Background Opacity",()->ConfigManager.miningProfitBackgroundOpacity,
+            0,1,.05,.4,value->ConfigManager.miningProfitBackgroundOpacity=(float)value)),1,false,true);
+        compactColumns = 0;
+        textAction("Configure Profit HUD Key", "", () -> openKeybinds("Configure Profit HUD Key", "key.customcosmetics.profit_tracker_hud"));
+        textAction("Edit HUD Positions", "", () -> openHudEditor(true));
         int y = row(30);
         label("Enable Sack Notifications in SkyBlock.",contentX+5,y+4,DIM,contentWidth-10);
         label("Hover over the HUD in your inventory for options.",contentX+5,y+17,DIM,contentWidth-10);
@@ -966,7 +1088,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         var welcome = UiText.tr("Welcome Back");
         HomeQuote.refresh(false);
         int buttonWidth = 0;
-        for (var state : HomeQuote.ButtonState.values()) buttonWidth = Math.max(buttonWidth, font.width(UiText.tr(state.label)) + 16);
+        for (var state : HomeQuote.ButtonState.values()) buttonWidth = Math.max(buttonWidth, font.width(UiText.tr(state.label)) + 24);
         buttonWidth = Math.min(textWidth, buttonWidth);
         boolean stacked = textWidth - buttonWidth - 8 < Math.ceil(font.width(welcome) * 1.4);
         int titleWidth = stacked ? textWidth : textWidth - buttonWidth - 8;
@@ -974,50 +1096,49 @@ public final class CosmeticsScreen extends ThemedScreen {
         String intro = displayedQuote == null ? UiText.tr("Every island starts with a single block.") : displayedQuote;
         var lines = UiParagraphWrap.lines(intro, textWidth, font::width);
         int bodyHeight = 48 + lines.size() * 12;
-        int height = bodyHeight + (stacked ? 23 : 0);
+        int height = bodyHeight + (stacked ? 32 : 4);
         quoteButton = add(new PinkUi.Action(x + 13 + (stacked ? 0 : textWidth - buttonWidth),
-            y + (stacked ? bodyHeight - 4 : 15), buttonWidth, 18, "Refresh Quote", false, () -> {
+            y + (stacked ? bodyHeight - 4 : 15), buttonWidth, 27, "Refresh Quote", false, () -> {
                 HomeQuote.refresh(true);
                 updateQuoteButton();
             }));
         updateQuoteButton();
         art.add(bounded(y, y + height, g -> {
-            outline(g, x, y, w, height, 7, mix(BORDER, PINK, .24), mix(CARD, PINK, .09));
-            rounded(g, x + 13, y + 10, 15, 3, 1, PINK);
-            UiFonts.drawTitle(g, welcome, x + 13, y + 21, TEXT, titleWidth);
+            rounded(g, x, y, w, height, 9, ClickGuiChrome.tileTint(mix(CARD, PINK, .12), 202));
+            UiFonts.drawTitle(g, welcome, x + 13, y + 20, TEXT, titleWidth, 1.55f);
             for (int i = 0; i < lines.size(); i++)
                 g.text(font, lines.get(i), x + 13, y + 40 + i * 12, MUTED, false);
             if (island) HomeIsland.draw(g, x + w - 83, y + (height - 54) / 2);
         }));
-        rowY += height + 8;
+        rowY += height + 14;
 
         var recent = new ArrayList<String>(RecentModules.LIMIT);
         for (var key : RecentModules.entries()) {
             if (historyLabel(key) != null && !recent.contains(key)) recent.add(key);
             if (recent.size() == RecentModules.LIMIT) break;
         }
-        int clearWidth = Math.min(w / 2, font.width(UiText.tr("Clear History")) + 18);
-        label("Recently Used", x + 2, rowY + 6, TEXT, w - (recent.isEmpty() ? 4 : clearWidth + 8));
-        if (!recent.isEmpty()) add(new PinkUi.Action(x + w - clearWidth, rowY, clearWidth, 20, "Clear History", false, () -> {
+        int clearWidth = Math.min(w / 2, font.width(UiText.tr("Clear History")) + 24);
+        heading("Recently Used", x, rowY + 8, w - (recent.isEmpty() ? 0 : clearWidth + 8));
+        if (!recent.isEmpty()) add(new PinkUi.Action(x + w - clearWidth, rowY, clearWidth, 27, "Clear History", false, () -> {
             RecentModules.clear(); scroll = 0; rebuildWidgets();
         }));
-        rowY += 25;
+        rowY += 34;
         if (recent.isEmpty()) paragraph("Modules you open will appear here.", MUTED);
         else {
             int i = 0;
             for (String key : recent) {
-                shortcut(i, recent.size(), key, i == 0, () -> reopen(key));
+                shortcut(i, recent.size(), key, false, () -> reopen(key));
                 i++;
             }
         }
 
         rowY += 8;
-        int editWidth = Math.min(w / 2, font.width(UiText.tr("Edit Pins")) + 18);
-        label("Quick Access", x + 2, rowY + 6, TEXT, w - editWidth - 8);
-        add(new PinkUi.Action(x + w - editWidth, rowY, editWidth, 20, "Edit Pins", false, () -> {
+        int editWidth = Math.min(w / 2, font.width(UiText.tr("Edit Pins")) + 24);
+        heading("Quick Access", x, rowY + 8, w - editWidth - 8);
+        add(new PinkUi.Action(x + w - editWidth, rowY, editWidth, 27, "Edit Pins", false, () -> {
             pinCatalog = availablePins(); editingPins = true; scroll = 0; searchQuery = ""; rebuildWidgets();
         }));
-        rowY += 25;
+        rowY += 34;
         var pins = HomePins.entries().stream().filter(key -> historyLabel(key) != null).distinct().toList();
         if (pins.isEmpty()) paragraph("Pin modules here with Edit Pins.", MUTED);
         for (int i = 0; i < pins.size(); i++) {
@@ -1087,15 +1208,15 @@ public final class CosmeticsScreen extends ThemedScreen {
         } else open(Page.valueOf(key));
     }
     private void shortcut(int index, int count, String key, boolean primary, Runnable action) {
-        int columns = Math.min(count, contentWidth >= 420 ? 3 : contentWidth >= 235 ? 2 : 1);
-        int gap = 6, col = index % columns;
+        int columns = contentWidth >= 600 ? 4 : contentWidth >= 420 ? 3 : contentWidth >= 238 ? 2 : 1;
+        int gap = 9, col = index % columns;
         int usable = contentWidth - gap * (columns - 1);
         int x = contentX + col * gap + col * usable / columns;
-        int width = (col + 1) * usable / columns - col * usable / columns;
-        var button = new PinkUi.Action(x, rowY, width, 24, historyLabel(key), primary, action);
+        int width = Math.min(172, (col + 1) * usable / columns - col * usable / columns);
+        var button = new PinkUi.Action(x, rowY, width, BUTTON_HEIGHT, historyLabel(key), primary, action).leftAligned().filled();
         if (key.startsWith(RecentModules.GAME)) button.rawLabel();
         add(button);
-        if (col == columns - 1 || index + 1 == count) rowY += 29;
+        if (col == columns - 1 || index + 1 == count) rowY += 37;
     }
 
     private void theme() {
@@ -1140,10 +1261,18 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void section(String title, String description) {
-        rowY += 9; label(title, contentX, rowY, TEXT, contentWidth); rowY += 17;
-        // Detailed explanations live on the controls, keeping section headings compact.
-        rowY += 3;
+        heading(title, contentX, rowY + 12, contentWidth);
+        rowY += 34;
     }
+
+    private void heading(String title, int x, int y, int width) {
+        String text = UiText.tr(title);
+        art.add(bounded(y, y + 16, g -> {
+            rounded(g, x, y + 1, 3, 11, 1, PINK);
+            UiFonts.drawTitle(g, text, x + 9, y, TEXT, width - 9, 1.29f);
+        }));
+    }
+
     private void paragraph(String text, int color) {
         var component=UiText.guiComponent(text);
         for (String wrapped : UiParagraphWrap.lines(component.getString(), Math.max(1,contentWidth),line->font.width(Component.literal(line).withStyle(component.getStyle())))) {
@@ -1172,12 +1301,12 @@ public final class CosmeticsScreen extends ThemedScreen {
                 positionControls();
             },false);
             action.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(result.section()+" · "+result.title())));
-            label(result.section(),contentX+8,y+29,DIM,contentWidth-16);rowY+=14;
+            label(result.section(),contentX+8,y+37,DIM,contentWidth-16);rowY+=14;
         }
     }
 
     private void damageSplash() {
-        int top=card(100);
+        int top = previewPanel(80);
         label("Preview",contentX+10,top+9,PINK,contentWidth-20);
         label("Critical",contentX+12,top+29,MUTED,contentWidth/2-24);
         label("Normal",contentX+contentWidth/2+12,top+29,MUTED,contentWidth/2-24);
@@ -1194,36 +1323,40 @@ public final class CosmeticsScreen extends ThemedScreen {
                 float size=(float)Math.min(ConfigManager.damageSplashSize*frame.scale(),(contentWidth/2.0-24)/Math.max(1,gameFont.width(sample)));
                 g.pose().pushMatrix();
                 try{
-                    g.pose().translate((float)(contentX+contentWidth*(i==0?.25:.75)+frame.x()*35),(float)(top+66-frame.y()*35));
+                    g.pose().translate((float)(contentX+contentWidth*(i==0?.25:.75)+frame.x()*35),(float)(top+54-frame.y()*22));
                     g.pose().scale(size,size);
                     g.text(gameFont,sample,-gameFont.width(sample)/2,0,((int)(frame.alpha()*255)<<24)|0xFFFFFF,ConfigManager.damageSplashShadow);
                 }finally{g.pose().popMatrix();}
             }
         });
+        section("Damage numbers", "");
         toggleRow("Damage Splash","Customize SkyBlock damage numbers.",()->ConfigManager.damageSplashEnabled,v->ConfigManager.damageSplashEnabled=v);
-        dropdown("Animation",com.customcosmetics.features.damage.DamageAnimation.STYLES,()->ConfigManager.damageSplashStyle,v->ConfigManager.damageSplashStyle=v);
-        sliderGrid(List.of(
-            new NumericSetting("Size",()->ConfigManager.damageSplashSize,.25,3,.05,1,v->ConfigManager.damageSplashSize=v),
-            new NumericSetting("Duration (seconds)",()->ConfigManager.damageSplashDuration,.3,3,.1,1.2,v->ConfigManager.damageSplashDuration=v)));
-        fullButton("Color Mode: "+capitalize(com.customcosmetics.features.damage.DamageColors.normalize(ConfigManager.damageSplashColorMode)),()->{
-            ConfigManager.damageSplashColorMode="rainbow".equals(com.customcosmetics.features.damage.DamageColors.normalize(ConfigManager.damageSplashColorMode))?"gradient":"rainbow";
-            changed();rebuildWidgets();
-        },false);
-        if("rainbow".equals(com.customcosmetics.features.damage.DamageColors.normalize(ConfigManager.damageSplashColorMode)))
-            sliderGrid(List.of(new NumericSetting("Rainbow Speed",()->ConfigManager.damageSplashRainbowSpeed,0,4,.1,1,v->ConfigManager.damageSplashRainbowSpeed=v)));
-        else {damageColor("Gradient Start",true);damageColor("Gradient End",false);}
+        toggleRow("Bold","",()->ConfigManager.damageSplashBold,v->ConfigManager.damageSplashBold=v);
+        toggleRow("Style Normal Damage","Apply the selected colors and bold style to non-critical damage too.",()->ConfigManager.damageSplashStyleNormal,v->ConfigManager.damageSplashStyleNormal=v);
+        toggleRow("Compact Numbers","Example: 1,234,567 becomes 1.2M.",()->ConfigManager.damageSplashCompact,v->ConfigManager.damageSplashCompact=v);
+        toggleRow("Text Shadow","",()->ConfigManager.damageSplashShadow,v->ConfigManager.damageSplashShadow=v);
+        compactColumns = 0;
+        dropdown("Separator",List.of("none","comma","space","underscore"),()->ConfigManager.damageSplashSeparator,v->ConfigManager.damageSplashSeparator=v);
+        compactColumns = 0;
         var symbol=fieldRow("Critical Symbol","Critical Symbol",ConfigManager.damageSplashSymbol,2,"One character; leave empty to hide.",90,value->{});
         symbol.setResponder(value->{
             String limited=com.customcosmetics.features.damage.DamageText.symbol(value);
             if(!value.equals(limited)){symbol.setValue(limited);return;}
             ConfigManager.damageSplashSymbol=limited;changed();
         });
-        toggleRow("Bold","",()->ConfigManager.damageSplashBold,v->ConfigManager.damageSplashBold=v);
-        toggleRow("Style Normal Damage","Apply the selected colors and bold style to non-critical damage too.",()->ConfigManager.damageSplashStyleNormal,v->ConfigManager.damageSplashStyleNormal=v);
-        toggleRow("Compact Numbers","Example: 1,234,567 becomes 1.2M.",()->ConfigManager.damageSplashCompact,v->ConfigManager.damageSplashCompact=v);
-        dropdown("Separator",List.of("none","comma","space","underscore"),()->ConfigManager.damageSplashSeparator,v->ConfigManager.damageSplashSeparator=v);
-        toggleRow("Text Shadow","",()->ConfigManager.damageSplashShadow,v->ConfigManager.damageSplashShadow=v);
+        section("Animation and color", "");
+        dropdown("Animation",com.customcosmetics.features.damage.DamageAnimation.STYLES,()->ConfigManager.damageSplashStyle,v->ConfigManager.damageSplashStyle=v);
+        dropdown("Color Mode", List.of("gradient", "rainbow"), List.of("Gradient", "Rainbow"),
+            () -> com.customcosmetics.features.damage.DamageColors.normalize(ConfigManager.damageSplashColorMode),
+            value -> ConfigManager.damageSplashColorMode = value);
+        sliderGrid(List.of(
+            new NumericSetting("Size",()->ConfigManager.damageSplashSize,.25,3,.05,1,v->ConfigManager.damageSplashSize=v),
+            new NumericSetting("Duration (seconds)",()->ConfigManager.damageSplashDuration,.3,3,.1,1.2,v->ConfigManager.damageSplashDuration=v)));
+        if("rainbow".equals(com.customcosmetics.features.damage.DamageColors.normalize(ConfigManager.damageSplashColorMode)))
+            sliderGrid(List.of(new NumericSetting("Rainbow Speed",()->ConfigManager.damageSplashRainbowSpeed,0,4,.1,1,v->ConfigManager.damageSplashRainbowSpeed=v)));
+        else {damageColor("Gradient Start",true);damageColor("Gradient End",false);}
     }
+
     private static String capitalize(String value){return value.substring(0,1).toUpperCase(Locale.ROOT)+value.substring(1);}
     private void damageColor(String title,boolean start){
         var field=fieldRow(title,title+" Color",hex(start?ConfigManager.damageSplashStartColor:ConfigManager.damageSplashEndColor),7,"#RRGGBB",110,value->{});
@@ -1233,97 +1366,136 @@ public final class CosmeticsScreen extends ThemedScreen {
         });
     }
 
-    private void party(){
+    private void party() {
         section("Party visuals", "Control how teammates appear in your world.");
-        toggleRow("Party ESP","Highlight your teammates and share your position.",()->ConfigManager.partyEspEnabled,v->ConfigManager.partyEspEnabled=v);
-        toggleRow("Chams","See loaded shared players through walls with their original skin, armor, cape and equipment.",()->ConfigManager.sharingChamsEnabled,v->ConfigManager.sharingChamsEnabled=v);
+        toggleRow("Party ESP", "Highlight your teammates and share your position.",
+            () -> ConfigManager.partyEspEnabled, v -> ConfigManager.partyEspEnabled = v);
+        toggleRow("Chams", "See loaded shared players through walls with their original skin, armor, cape and equipment.",
+            () -> ConfigManager.sharingChamsEnabled, v -> ConfigManager.sharingChamsEnabled = v);
+        toggleRow("Tracers", "Draw lines from the crosshair to your teammates.",
+            () -> ConfigManager.partyTracersEnabled, v -> ConfigManager.partyTracersEnabled = v);
+        toggleRow("Show Names", "Show teammate names and distances.",
+            () -> ConfigManager.partyShowNames, v -> ConfigManager.partyShowNames = v);
+        toggleRow("Distant Markers", "Show teammates who share positions in your Hypixel instance, even when their character is out of range.",
+            () -> ConfigManager.partyFarMarkers, v -> ConfigManager.partyFarMarkers = v);
+
         section("Party chat", "Messages and notification sounds for connected teammates.");
-        toggleRow("IRC For Party Members","Send messages to your connected party members.",()->ConfigManager.partyChatEnabled,v->ConfigManager.partyChatEnabled=v);
-        toggleRow("Chat Notification Sound","Play a sound for other party members' IRC messages.",()->ConfigManager.partyChatSoundEnabled,v->ConfigManager.partyChatSoundEnabled=v);
-        fullButton("Chat Sound: "+com.customcosmetics.features.party.PartyChatSound.label(ConfigManager.partyChatSound),()->ClientUiAccess.setScreen(minecraft,new PartyChatSoundScreen(this)),false,"Choose a notification sound, including sounds from your resource pack.");
-        sliderGrid(List.of(
-            new NumericSetting("Chat Sound Volume (%)",()->ConfigManager.partyChatSoundVolume*100,0,100,5,50,v->ConfigManager.partyChatSoundVolume=v/100),
-            new NumericSetting("Chat Sound Pitch",()->ConfigManager.partyChatSoundPitch,.5,2,.05,1,v->ConfigManager.partyChatSoundPitch=v)
-        ));
-        fullButton("Preview Chat Sound",()->{if(!com.customcosmetics.features.party.PartyChatSound.preview(minecraft))com.customcosmetics.features.party.PartyFeatures.notice("The selected sound is not available in your current resource pack.");},false,"Try the selected sound, volume and pitch.");
-        toggleRow("Connection Notifications","Show connection results after joining a party.",()->ConfigManager.partyConnectionNotifications,v->ConfigManager.partyConnectionNotifications=v);
+        toggleRow("IRC For Party Members", "Send messages to your connected party members.",
+            () -> ConfigManager.partyChatEnabled, v -> ConfigManager.partyChatEnabled = v);
+        toggleRow("Chat Notification Sound", "Play a sound for other party members' IRC messages.",
+            () -> ConfigManager.partyChatSoundEnabled, v -> ConfigManager.partyChatSoundEnabled = v);
+        toggleRow("Connection Notifications", "Show connection results after joining a party.",
+            () -> ConfigManager.partyConnectionNotifications, v -> ConfigManager.partyConnectionNotifications = v);
+        compactColumns = 0;
+        fullButton("Chat Sound: " + com.customcosmetics.features.party.PartyChatSound.label(ConfigManager.partyChatSound),
+            () -> ClientUiAccess.setScreen(minecraft, new PartyChatSoundScreen(this)), false,
+            "Choose a notification sound, including sounds from your resource pack.");
+        fullButton("Preview Chat Sound", () -> {
+            if (!com.customcosmetics.features.party.PartyChatSound.preview(minecraft)) {
+                com.customcosmetics.features.party.PartyFeatures.notice("The selected sound is not available in your current resource pack.");
+            }
+        }, false, "Try the selected sound, volume and pitch.");
+        compactColumns = 0;
         var prefixField=fieldRow("Chat Prefix","Chat Prefix",ConfigManager.partyChatPrefix,32,"Leave empty to send regular chat to the mod party chat channel; commands are unaffected.",140,value->{});
         prefixField.setResponder(value->{
             activity();boolean valid=value.equals(com.customcosmetics.features.party.PartyChatRules.prefix(value));prefixField.invalid(!valid);
             if(valid){ConfigManager.partyChatPrefix=value;changed();}
         });
+        sliderGrid(List.of(
+            new NumericSetting("Chat Sound Volume (%)", () -> ConfigManager.partyChatSoundVolume * 100, 0, 100, 5, 50,
+                v -> ConfigManager.partyChatSoundVolume = v / 100),
+            new NumericSetting("Chat Sound Pitch", () -> ConfigManager.partyChatSoundPitch, .5, 2, .05, 1,
+                v -> ConfigManager.partyChatSoundPitch = v)
+        ));
+
         section("Markers & names", "Colors, distance limits and labels.");
+        dropdown("ESP Style", List.of("outline", "fill", "both", "none"), List.of("Outline", "Fill", "Fill + Outline", "None"),
+            () -> ConfigManager.partyEspStyle, v -> ConfigManager.partyEspStyle = v);
+        dropdown("Nametag Style", List.of("simple", "vanilla"), List.of("Simple", "Vanilla"),
+            () -> ConfigManager.partyNametagStyle, v -> ConfigManager.partyNametagStyle = v)
+            .setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(
+                "Simple or Vanilla: Vanilla preserves the original name, level, colors and icons. Local data only; unavailable names fall back to the account ID.")));
+        dropdown("Nametag Scaling", List.of("distance", "fixed"), List.of("Distance", "Fixed Screen Size"),
+            () -> ConfigManager.partyNametagMode, v -> ConfigManager.partyNametagMode = v);
+        compactColumns = 0;
         var distanceField=fieldRow("Max Display Distance (blocks)","Max Display Distance",String.format(Locale.ROOT,"%.0f",ConfigManager.partyMaxDisplayDistance),8,"0 = unlimited",100,value->{});
         distanceField.setResponder(value->{
             activity();boolean valid=value.matches("[0-9]{1,8}")&&Double.parseDouble(value)<=com.customcosmetics.features.party.PartyDisplayRange.MAX;distanceField.invalid(!valid);
             if(valid){ConfigManager.partyMaxDisplayDistance=Double.parseDouble(value);changed();}
         });
-        dropdown("ESP Style",List.of("outline","fill","both","none"),List.of("Outline","Fill","Fill + Outline","None"),()->ConfigManager.partyEspStyle,v->ConfigManager.partyEspStyle=v);
-        var field=fieldRow("ESP Color","ESP Color",hex(ConfigManager.partyEspColor),7,"",110,value->{});
-        field.setResponder(value->{activity();boolean valid=value.matches("#?[0-9a-fA-F]{6}");field.invalid(!valid);if(valid){ConfigManager.partyEspColor=Integer.parseInt(value.replace("#",""),16);changed();}});
-        sliderGrid(List.of(
-            new NumericSetting("Fill Opacity",()->ConfigManager.partyEspOpacity,.05,.75,.05,.2,v->ConfigManager.partyEspOpacity=v),
-            new NumericSetting("Outline Width",()->ConfigManager.partyEspLineWidth,.5,4,.25,1.5,v->ConfigManager.partyEspLineWidth=v)));
-        toggleRow("Tracers","Draw lines from the crosshair to your teammates.",()->ConfigManager.partyTracersEnabled,v->ConfigManager.partyTracersEnabled=v);
-        var tracerField=fieldRow("Tracer Color","Tracer Color",hex(ConfigManager.partyTracerColor),7,"",110,value->{});
-        tracerField.setResponder(value->{activity();boolean valid=value.matches("#?[0-9a-fA-F]{6}");tracerField.invalid(!valid);if(valid){ConfigManager.partyTracerColor=Integer.parseInt(value.replace("#",""),16);changed();}});
-        toggleRow("Show Names","Show teammate names and distances.",()->ConfigManager.partyShowNames,v->ConfigManager.partyShowNames=v);
-        fullButton("Nametag Style: "+capitalize(ConfigManager.partyNametagStyle),()->{
-            ConfigManager.partyNametagStyle="vanilla".equals(ConfigManager.partyNametagStyle)?"simple":"vanilla";changed();rebuildWidgets();
-        },false,"Simple or Vanilla: Vanilla preserves the original name, level, colors and icons. Local data only; unavailable names fall back to the account ID.");
         var namesDistance=fieldRow("Hide Names Within (blocks)","Hide Names Within",String.format(Locale.ROOT,"%.0f",ConfigManager.partyNametagHideDistance),8,"0 = disabled",100,value->{});
         namesDistance.setResponder(value->{
             activity();boolean valid=value.matches("[0-9]{1,8}")&&Double.parseDouble(value)<=com.customcosmetics.features.party.PartyDisplayRange.MAX;namesDistance.invalid(!valid);
             if(valid){ConfigManager.partyNametagHideDistance=Double.parseDouble(value);changed();}
         });
-        fullButton("Nametag Scaling: "+("distance".equals(ConfigManager.partyNametagMode)?"Distance":"Fixed Screen Size"),()->{
-            ConfigManager.partyNametagMode="distance".equals(ConfigManager.partyNametagMode)?"fixed":"distance";changed();rebuildWidgets();
-        },false);
-        sliderRow("Nametag Size","",()->ConfigManager.partyNametagSize,.5,3,.1,1,v->ConfigManager.partyNametagSize=v);
-        toggleRow("Distant Markers","Show teammates who share positions in your Hypixel instance, even when their character is out of range.",()->ConfigManager.partyFarMarkers,v->ConfigManager.partyFarMarkers=v);
-        label("Without Mod API: /p list for nearby ESP and chat.",contentX,rowY+4,DIM,contentWidth);rowY+=24;
+        compactColumns = 0;
+        var field=fieldRow("ESP Color","ESP Color",hex(ConfigManager.partyEspColor),7,"",110,value->{});
+        field.setResponder(value->{activity();boolean valid=value.matches("#?[0-9a-fA-F]{6}");field.invalid(!valid);if(valid){ConfigManager.partyEspColor=Integer.parseInt(value.replace("#",""),16);changed();}});
+        var tracerField=fieldRow("Tracer Color","Tracer Color",hex(ConfigManager.partyTracerColor),7,"",110,value->{});
+        tracerField.setResponder(value->{activity();boolean valid=value.matches("#?[0-9a-fA-F]{6}");tracerField.invalid(!valid);if(valid){ConfigManager.partyTracerColor=Integer.parseInt(value.replace("#",""),16);changed();}});
+        sliderGrid(List.of(
+            new NumericSetting("Fill Opacity", () -> ConfigManager.partyEspOpacity, .05, .75, .05, .2,
+                v -> ConfigManager.partyEspOpacity = v),
+            new NumericSetting("Outline Width", () -> ConfigManager.partyEspLineWidth, .5, 4, .25, 1.5,
+                v -> ConfigManager.partyEspLineWidth = v),
+            new NumericSetting("Nametag Size", () -> ConfigManager.partyNametagSize, .5, 3, .1, 1,
+                v -> ConfigManager.partyNametagSize = v)
+        ));
+        paragraph("Without Mod API: /p list for nearby ESP and chat.", DIM);
     }
 
-    private void locationSharing(){
+    private void locationSharing() {
         section("Location sharing", "Choose who can see your position.");
-        toggleRow("Share My Position","Hypixel only. Replaces the Party audience while enabled.",()->ConfigManager.positionSharingEnabled,v->ConfigManager.positionSharingEnabled=v);
-        fullButton("Audience: "+("public".equals(ConfigManager.positionSharingMode)?"Public · Same World":"Selected Players"),()->{
-            ConfigManager.positionSharingMode="public".equals(ConfigManager.positionSharingMode)?"selected":"public";changed();rebuildWidgets();
-        },false);
-        fullButton("Selected Players: "+ConfigManager.positionSharingTargets.size(),()->open(Page.POSITION_RECIPIENTS),false);
-        toggleRow("Show Shared Positions","Show names and distances shared by non-party players.",()->ConfigManager.positionSharingReceive,v->ConfigManager.positionSharingReceive=v);
+        toggleRow("Share My Position", "Hypixel only. Replaces the Party audience while enabled.",
+            () -> ConfigManager.positionSharingEnabled, v -> ConfigManager.positionSharingEnabled = v);
+        toggleRow("Show Shared Positions", "Show names and distances shared by non-party players.",
+            () -> ConfigManager.positionSharingReceive, v -> ConfigManager.positionSharingReceive = v);
+        compactColumns = 0;
+        dropdown("Audience", List.of("selected", "public"), List.of("Selected Players", "Public · Same World"),
+            () -> ConfigManager.positionSharingMode, v -> ConfigManager.positionSharingMode = v);
+        fullButton("Selected Players: " + ConfigManager.positionSharingTargets.size(), () -> open(Page.POSITION_RECIPIENTS), false);
+
         section("Location visuals", "");
-        toggleRow("Location ESP","Highlight players whose shared positions you receive.",()->ConfigManager.locationEspEnabled,v->ConfigManager.locationEspEnabled=v);
-        toggleRow("Chams","See loaded shared players through walls with their original skin, armor, cape and equipment.",()->ConfigManager.locationChamsEnabled,v->ConfigManager.locationChamsEnabled=v);
+        toggleRow("Location ESP", "Highlight players whose shared positions you receive.",
+            () -> ConfigManager.locationEspEnabled, v -> ConfigManager.locationEspEnabled = v);
+        toggleRow("Chams", "See loaded shared players through walls with their original skin, armor, cape and equipment.",
+            () -> ConfigManager.locationChamsEnabled, v -> ConfigManager.locationChamsEnabled = v);
+        toggleRow("Location Tracers", "Draw lines to players whose shared positions you receive.",
+            () -> ConfigManager.locationTracersEnabled, v -> ConfigManager.locationTracersEnabled = v);
+        toggleRow("Show Names", "Show names and distances for received positions.",
+            () -> ConfigManager.locationShowNames, v -> ConfigManager.locationShowNames = v);
+        toggleRow("Distant Markers", "Show distant players whose positions you receive.",
+            () -> ConfigManager.locationFarMarkers, v -> ConfigManager.locationFarMarkers = v);
+
         section("Markers & names", "Colors, distance limits and labels.");
+        dropdown("ESP Style", List.of("outline", "fill", "both", "none"), List.of("Outline", "Fill", "Fill + Outline", "None"),
+            () -> ConfigManager.locationEspStyle, v -> ConfigManager.locationEspStyle = v);
+        dropdown("Nametag Style", List.of("simple", "vanilla"), List.of("Simple", "Vanilla"),
+            () -> ConfigManager.locationNametagStyle, v -> ConfigManager.locationNametagStyle = v)
+            .setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(
+                "Simple or Vanilla: Vanilla preserves the original name, level, colors and icons. Local data only; unavailable names fall back to the account ID.")));
+        dropdown("Nametag Scaling", List.of("distance", "fixed"), List.of("Distance", "Fixed Screen Size"),
+            () -> ConfigManager.locationNametagMode, v -> ConfigManager.locationNametagMode = v);
+        compactColumns = 0;
         var distanceField=fieldRow("Max Display Distance (blocks)","Max Display Distance",String.format(Locale.ROOT,"%.0f",ConfigManager.locationMaxDisplayDistance),8,"0 = unlimited",100,value->{});
         distanceField.setResponder(value->{
             activity();boolean valid=value.matches("[0-9]{1,8}")&&Double.parseDouble(value)<=com.customcosmetics.features.party.PartyDisplayRange.MAX;distanceField.invalid(!valid);
             if(valid){ConfigManager.locationMaxDisplayDistance=Double.parseDouble(value);changed();}
         });
-        dropdown("ESP Style",List.of("outline","fill","both","none"),List.of("Outline","Fill","Fill + Outline","None"),()->ConfigManager.locationEspStyle,v->ConfigManager.locationEspStyle=v);
-        var field=fieldRow("ESP Color","ESP Color",hex(ConfigManager.locationEspColor),7,"",110,value->{});
-        field.setResponder(value->{activity();boolean valid=value.matches("#?[0-9a-fA-F]{6}");field.invalid(!valid);if(valid){ConfigManager.locationEspColor=Integer.parseInt(value.replace("#",""),16);changed();}});
-        sliderGrid(List.of(
-            new NumericSetting("Fill Opacity",()->ConfigManager.locationEspOpacity,.05,.75,.05,.2,v->ConfigManager.locationEspOpacity=v),
-            new NumericSetting("Outline Width",()->ConfigManager.locationEspLineWidth,.5,4,.25,1.5,v->ConfigManager.locationEspLineWidth=v)));
-        toggleRow("Location Tracers","Draw lines to players whose shared positions you receive.",()->ConfigManager.locationTracersEnabled,v->ConfigManager.locationTracersEnabled=v);
-        var tracerField=fieldRow("Location Tracer Color","Location Tracer Color",hex(ConfigManager.locationTracerColor),7,"",110,value->{});
-        tracerField.setResponder(value->{activity();boolean valid=value.matches("#?[0-9a-fA-F]{6}");tracerField.invalid(!valid);if(valid){ConfigManager.locationTracerColor=Integer.parseInt(value.replace("#",""),16);changed();}});
-        toggleRow("Show Names","Show names and distances for received positions.",()->ConfigManager.locationShowNames,v->ConfigManager.locationShowNames=v);
-        fullButton("Nametag Style: "+capitalize(ConfigManager.locationNametagStyle),()->{
-            ConfigManager.locationNametagStyle="vanilla".equals(ConfigManager.locationNametagStyle)?"simple":"vanilla";changed();rebuildWidgets();
-        },false,"Simple or Vanilla: Vanilla preserves the original name, level, colors and icons. Local data only; unavailable names fall back to the account ID.");
         var namesDistance=fieldRow("Hide Names Within (blocks)","Hide Names Within",String.format(Locale.ROOT,"%.0f",ConfigManager.locationNametagHideDistance),8,"0 = disabled",100,value->{});
         namesDistance.setResponder(value->{
             activity();boolean valid=value.matches("[0-9]{1,8}")&&Double.parseDouble(value)<=com.customcosmetics.features.party.PartyDisplayRange.MAX;namesDistance.invalid(!valid);
             if(valid){ConfigManager.locationNametagHideDistance=Double.parseDouble(value);changed();}
         });
-        fullButton("Nametag Scaling: "+("distance".equals(ConfigManager.locationNametagMode)?"Distance":"Fixed Screen Size"),()->{
-            ConfigManager.locationNametagMode="distance".equals(ConfigManager.locationNametagMode)?"fixed":"distance";changed();rebuildWidgets();
-        },false);
-        sliderRow("Nametag Size","",()->ConfigManager.locationNametagSize,.5,3,.1,1,v->ConfigManager.locationNametagSize=v);
-        toggleRow("Distant Markers","Show distant players whose positions you receive.",()->ConfigManager.locationFarMarkers,v->ConfigManager.locationFarMarkers=v);
+        compactColumns = 0;
+        var field=fieldRow("ESP Color","ESP Color",hex(ConfigManager.locationEspColor),7,"",110,value->{});
+        field.setResponder(value->{activity();boolean valid=value.matches("#?[0-9a-fA-F]{6}");field.invalid(!valid);if(valid){ConfigManager.locationEspColor=Integer.parseInt(value.replace("#",""),16);changed();}});
+        var tracerField=fieldRow("Location Tracer Color","Location Tracer Color",hex(ConfigManager.locationTracerColor),7,"",110,value->{});
+        tracerField.setResponder(value->{activity();boolean valid=value.matches("#?[0-9a-fA-F]{6}");tracerField.invalid(!valid);if(valid){ConfigManager.locationTracerColor=Integer.parseInt(value.replace("#",""),16);changed();}});
+        sliderGrid(List.of(
+            new NumericSetting("Fill Opacity", () -> ConfigManager.locationEspOpacity, .05, .75, .05, .2, v -> ConfigManager.locationEspOpacity = v),
+            new NumericSetting("Outline Width", () -> ConfigManager.locationEspLineWidth, .5, 4, .25, 1.5, v -> ConfigManager.locationEspLineWidth = v),
+            new NumericSetting("Nametag Size", () -> ConfigManager.locationNametagSize, .5, 3, .1, 1, v -> ConfigManager.locationNametagSize = v)));
     }
 
     private void positionRecipients(){
@@ -1437,27 +1609,53 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Enabled", "Custom item names and models. Only visible on your client.",
             () -> com.customcosmetics.features.items.ItemCosmetics.store().enabled(),
             value -> com.customcosmetics.features.items.ItemCosmetics.store().enabled(value));
-        fullButton("Customize Items", () -> com.customcosmetics.compatibility.ClientUiAccess.setScreen(minecraft,
-            new ItemAppearanceScreen(this)), false);
+        compactColumns = 0;
+        textAction("Customize Items", "", () -> ClientUiAccess.setScreen(minecraft, new ItemAppearanceScreen(this)));
     }
 
     private void animations() {
         section("Sword blocking", "Choose a pose and decide when to use it.");
-        toggleRow("Sword Blocking", "Hold the Use key (right mouse button by default) with a sword to show the classic blocking animation.",
-            () -> ConfigManager.swordBlockingEnabled, v -> ConfigManager.swordBlockingEnabled = v);
-        fullButton("Adjust Blocking", () -> com.customcosmetics.compatibility.ClientUiAccess.setScreen(minecraft,
-            new BlockingAdjustmentScreen(this)), false);
-        indexOption("Blocking Style","Vanilla Smooth",rowY);
-        blockingStyle = add(new BlockingStyleDropdown(contentX,rowY,(contentWidth-10)/2));
-        indexOption("Blocking List Mode","Off Blacklist Whitelist",rowY);
-        blockingMode = add(new BlockingModeDropdown(contentX+(contentWidth+10)/2,rowY,(contentWidth-10)/2));
-        rowY += 32;
-        fullButton("Edit Blocking Lists", () -> com.customcosmetics.compatibility.ClientUiAccess.setScreen(minecraft,
-            new BlockingItemsScreen(this)), false);
-        toggleRow("Apply Lists to Other Players", "Filter their blocking with your blacklist or whitelist.",
-            () -> ConfigManager.swordBlockingListsApplyToOthers, v -> ConfigManager.swordBlockingListsApplyToOthers = v);
-        toggleRow("Share Blocking", "Show other players and share your pose. Requires Automatic Sync ENABLED.",
-            () -> ConfigManager.swordBlockingSyncEnabled, v -> ConfigManager.swordBlockingSyncEnabled = v);
+        int left = contentX;
+        int columnWidth = formWidth(2);
+        int right = left + columnWidth + FORM_GAP;
+        int end = left + contentWidth;
+        int editWidth = actionWidth("Edit Blocking Lists");
+        int adjustWidth = actionWidth("Adjust Blocking");
+        int buttonGap = 8;
+        int buttonWidth = editWidth + buttonGap + adjustWidth;
+        boolean buttonsBesideToggle = columnWidth >= buttonWidth;
+        int y = rowY;
+        toggleCell("Sword Blocking", "Hold the Use key (right mouse button by default) with a sword to show the classic blocking animation.",
+            () -> ConfigManager.swordBlockingEnabled, v -> ConfigManager.swordBlockingEnabled = v, true,
+            left, y + 4, buttonsBesideToggle ? columnWidth : contentWidth);
+        if (!buttonsBesideToggle) y += FORM_ROW_HEIGHT;
+        boolean stackButtons = contentWidth < buttonWidth;
+        actionButton("Edit Blocking Lists", () -> com.customcosmetics.compatibility.ClientUiAccess.setScreen(minecraft,
+            new BlockingItemsScreen(this)), false, "", stackButtons ? left : end - buttonWidth, y, Math.min(contentWidth, editWidth));
+        if (stackButtons) y += FORM_ROW_HEIGHT;
+        int fittedAdjustWidth = Math.min(contentWidth, adjustWidth);
+        actionButton("Adjust Blocking", () -> com.customcosmetics.compatibility.ClientUiAccess.setScreen(minecraft,
+            new BlockingAdjustmentScreen(this)), false, "", end - fittedAdjustWidth, y, fittedAdjustWidth);
+
+        y += FORM_ROW_HEIGHT;
+        boolean twoDropdowns = columnWidth >= 145;
+        indexOption("Blocking Style", "Vanilla Smooth", y);
+        blockingStyle = add(new BlockingStyleDropdown(left, y, twoDropdowns ? columnWidth : contentWidth));
+        if (!twoDropdowns) y += 32;
+        indexOption("Blocking List Mode", "Off Blacklist Whitelist", y);
+        blockingMode = add(new BlockingModeDropdown(twoDropdowns ? right : left, y, twoDropdowns ? columnWidth : contentWidth));
+
+        y += 32;
+        String apply = "Apply Lists to Other Players";
+        boolean twoToggles = columnWidth >= font.width(UiText.tr(apply)) + 55;
+        toggleCell("Share Blocking", "Show other players and share your pose. Requires Automatic Sync ENABLED.",
+            () -> ConfigManager.swordBlockingSyncEnabled, v -> ConfigManager.swordBlockingSyncEnabled = v, true,
+            left, y + 4, twoToggles ? columnWidth : contentWidth);
+        if (!twoToggles) y += FORM_ROW_HEIGHT;
+        toggleCell(apply, "Filter their blocking with your blacklist or whitelist.",
+            () -> ConfigManager.swordBlockingListsApplyToOthers, v -> ConfigManager.swordBlockingListsApplyToOthers = v, true,
+            twoToggles ? right : left, y + 4, twoToggles ? columnWidth : contentWidth);
+        rowY = y + FORM_ROW_HEIGHT;
         section("View model", "Position, scale and rotation of your held item.");
         toggleRow("View Model", "", () -> ConfigManager.animationsEnabled, v -> ConfigManager.animationsEnabled = v);
         toggleRow("1.8 Held Skull", "Use the 1.8 size, position and rotation for first-person player heads.",
@@ -1503,29 +1701,45 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void rank() {
-        if (panelHeight >= 300) previewCard();
-        toggleRow("Custom Rank", "", () -> ConfigManager.nickTweaksRankEnabled, value -> ConfigManager.nickTweaksRankEnabled=value).setTooltip(null);
-        paragraph("Only works on Hypixel.", MUTED);
-        fullButton("Rank Type: "+new com.customcosmetics.features.nickname.RankSettings(true,ConfigManager.nickTweaksRankPlusColor,ConfigManager.nickTweaksRankType,ConfigManager.nickTweaksRankTagColor).label(),()->{
-            ConfigManager.nickTweaksRankType=ConfigManager.nickTweaksRankType.equals("mvp_plus_plus")?"mvp_plus":"mvp_plus_plus";changed();rebuildWidgets();
-        },false);
-        if(ConfigManager.nickTweaksRankType.equals("mvp_plus_plus"))fullButton("MVP++ Style: "+(ConfigManager.nickTweaksRankTagColor.equals("aqua")?"Aqua":"Gold"),()->{
-            ConfigManager.nickTweaksRankTagColor=ConfigManager.nickTweaksRankTagColor.equals("aqua")?"gold":"aqua";changed();rebuildWidgets();
-        },false);
-        label("Plus Color",contentX,rowY+5,PINK,contentWidth);rowY+=25;
-        var colors=com.customcosmetics.features.nickname.RankSettings.PlusColor.values();
-        int columns=contentWidth<300?2:3,w=(contentWidth-(columns-1)*6)/columns;
-        for(int i=0;i<colors.length;i++){
-            var color=colors[i];
-            add(new PinkUi.Action(contentX+(i%columns)*(w+6),rowY+(i/columns)*29,w,25,color.label,false,()->{
-                ConfigManager.nickTweaksRankPlusColor=color.id();changed();rebuildWidgets();
-            }).selected(()->color.id().equals(ConfigManager.nickTweaksRankPlusColor)));
+        rankPreview();
+        int toggleY = row(32);
+        toggleCell("Custom Rank", "Only works on Hypixel.", () -> ConfigManager.nickTweaksRankEnabled,
+            value -> ConfigManager.nickTweaksRankEnabled = value, true, contentX, toggleY + 4, contentWidth);
+
+        dropdown("Rank Type", List.of("mvp_plus", "mvp_plus_plus"), List.of("[MVP+]", "[MVP++]"),
+            () -> ConfigManager.nickTweaksRankType, value -> ConfigManager.nickTweaksRankType = value);
+        if ("mvp_plus_plus".equals(ConfigManager.nickTweaksRankType)) {
+            dropdown("MVP++ Style", List.of("aqua", "gold"), List.of("Aqua", "Gold"),
+                () -> ConfigManager.nickTweaksRankTagColor, value -> ConfigManager.nickTweaksRankTagColor = value);
         }
-        rowY+=((colors.length+columns-1)/columns)*29+8;
-        var prefix=new com.customcosmetics.features.nickname.RankSettings(true,ConfigManager.nickTweaksRankPlusColor,ConfigManager.nickTweaksRankType,ConfigManager.nickTweaksRankTagColor).prefix();
-        String sample=prefix+" "+(minecraft.player==null?"Player":minecraft.getUser().getName());
-        int sampleY=rowY+5;
-        art.add(bounded(sampleY,sampleY+11,g->PinkUi.text(g,previewFont(),sample,contentX,sampleY,TEXT,contentWidth)));rowY+=28;
+        var choices = java.util.Arrays.stream(com.customcosmetics.features.nickname.RankSettings.PlusColor.values())
+            .map(color -> new OptionDropdown.Option(color.id(), color.label,
+                0xFF000000 | net.minecraft.network.chat.TextColor.fromLegacyFormat(net.minecraft.ChatFormatting.getByCode(color.code)).getValue()))
+            .toList();
+        dropdown("Plus Color", choices, () -> ConfigManager.nickTweaksRankPlusColor,
+            value -> ConfigManager.nickTweaksRankPlusColor = value, null);
+    }
+
+    private void rankPreview() {
+        int x = contentX, w = contentWidth, y = row(49);
+        var rank = new com.customcosmetics.features.nickname.RankSettings(true, ConfigManager.nickTweaksRankPlusColor,
+            ConfigManager.nickTweaksRankType, ConfigManager.nickTweaksRankTagColor);
+        var prefix = com.customcosmetics.features.nickname.RankText.component(
+            com.customcosmetics.features.nickname.RankText.sequence(Component.literal(rank.prefix() + " ")));
+        art.add(bounded(y, y + 49, g -> {
+            rounded(g, x, y, w, 49, 7, ClickGuiChrome.previewTint());
+            var gameFont = previewFont();
+            String playerName = minecraft.player == null ? "Player" : minecraft.getUser().getName();
+            Component sample = Component.empty().append(prefix).append(NickRenderUtils.previewNickname(playerName));
+            float scale = Math.min(1.35f, (w - 24) / (float) Math.max(1, gameFont.width(sample)));
+            if (scale <= 0) return;
+            g.pose().pushMatrix();
+            g.pose().translate(x + 12, y + 24);
+            g.pose().scale(scale, scale);
+            g.text(gameFont, sample, 0, 0, TEXT, false);
+            g.pose().popMatrix();
+        }));
+        label("Preview", x + 12, y + 9, MUTED, w - 24);
     }
 
     private void nickname() {
@@ -1815,8 +2029,8 @@ public final class CosmeticsScreen extends ThemedScreen {
         sliderGrid(List.of(
             new NumericSetting("Horizontal Speed", () -> ConfigManager.freecamSpeed, 1, 40, .5, 12, v -> ConfigManager.freecamSpeed = v, ""),
             new NumericSetting("Vertical Speed", () -> ConfigManager.freecamVerticalSpeed, 1, 40, .5, 12, v -> ConfigManager.freecamVerticalSpeed = v, "")));
-        fullButton("Freecam Keybind…", () -> ClientUiAccess.setScreen(minecraft,
-            new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)), false);
+        textAction("Freecam Keybind…", "", () -> openKeybinds("Freecam Keybind…",
+            "key.customcosmetics.freecam_general", "key.customcosmetics.freecam"));
         label("/csb freecam", contentX + 6, row(20) + 4, DIM, contentWidth - 12);
     }
 
@@ -1943,39 +2157,18 @@ public final class CosmeticsScreen extends ThemedScreen {
             paragraph("The installed Seymour Analyzer mod handles armor dyes.", MUTED);
             return;
         }
+        section("Armor Dyes", "");
         toggleRow("Seymour Analyzer", "Show the closest dye and color difference on dyed armor tooltips.",
             () -> ConfigManager.seymourEnabled, value -> ConfigManager.seymourEnabled = value);
         toggleRow("Match Fade Dyes", "", () -> ConfigManager.seymourFadeDyes, value -> ConfigManager.seymourFadeDyes = value);
     }
 
     private void itemCooldown() {
-        toggleRow("Item Cooldown", "Show ability countdowns on SkyBlock items in your hotbar and inventory.",
-            () -> ConfigManager.itemCooldownEnabled, value -> ConfigManager.itemCooldownEnabled = value);
-        dropdown("Display Mode", List.of("text", "both", "background"), List.of("Text Only", "Text + Background", "Background Only"),
-            () -> ConfigManager.itemCooldownDisplay, value -> ConfigManager.itemCooldownDisplay = value);
-        dropdown("Decimals", List.of("off", "final", "always"), List.of("Off", "Below 1.6 seconds", "Always"),
-            () -> ConfigManager.itemCooldownDecimals, value -> ConfigManager.itemCooldownDecimals = value);
-        toggleRow("Ready Indicator", "Show R on ready abilities in the hotbar.",
-            () -> ConfigManager.itemCooldownReady, value -> ConfigManager.itemCooldownReady = value);
-        sliderGrid(List.of(
-            new NumericSetting("Left Click X", () -> ConfigManager.itemCooldownLeftX, -24, 24, 1, 0, value -> ConfigManager.itemCooldownLeftX = (int) value),
-            new NumericSetting("Left Click Y", () -> ConfigManager.itemCooldownLeftY, -24, 24, 1, 0, value -> ConfigManager.itemCooldownLeftY = (int) value)));
-        sliderGrid(List.of(
-            new NumericSetting("Right Click X", () -> ConfigManager.itemCooldownX, -24, 24, 1, 0, value -> ConfigManager.itemCooldownX = (int) value),
-            new NumericSetting("Right Click Y", () -> ConfigManager.itemCooldownY, -24, 24, 1, 0, value -> ConfigManager.itemCooldownY = (int) value)));
-        int y = row(76);
-        label("Text Color", contentX + 6, y + 1, TEXT, contentWidth - 12);
-        add(new PinkUi.ColorPicker(contentX + 6, y + 15, Math.min(290, contentWidth - 12), 55, ConfigManager.itemCooldownColor,
-            color -> { ConfigManager.itemCooldownColor = color; changed(); }));
-        int backgroundColor = row(76);
-        label("Background Color", contentX + 6, backgroundColor + 1, TEXT, contentWidth - 12);
-        add(new PinkUi.ColorPicker(contentX + 6, backgroundColor + 15, Math.min(290, contentWidth - 12), 55,
-            ConfigManager.itemCooldownBackgroundColor, color -> { ConfigManager.itemCooldownBackgroundColor = color; changed(); }));
-        int preview = row(96), column = contentWidth / 2, top = preview + 45;
-        label("Left Click Preview", contentX + 6, preview + 3, TEXT, column - 12);
-        label("Right Click Preview", contentX + column + 6, preview + 3, TEXT, column - 12);
+        int preview = previewPanel(58), column = contentWidth / 2, top = preview + 24;
+        label("Left Click Preview", contentX + 6, preview + 8, TEXT, column - 12);
+        label("Right Click Preview", contentX + column + 6, preview + 8, TEXT, column - 12);
         var previewItem = new ItemStack(Items.BLAZE_ROD);
-        art.add(bounded(preview, preview + 96, graphics -> {
+        art.add(bounded(preview, preview + 58, graphics -> {
             for (int i = 0; i < 2; i++) {
                 int x = contentX + i * column + column / 2 - 8;
                 outline(graphics, x - 1, top - 1, 18, 18, 2, BORDER, CARD);
@@ -1988,9 +2181,36 @@ public final class CosmeticsScreen extends ThemedScreen {
                         ConfigManager.itemCooldownColor, x, top, i == 0);
             }
         }));
+        section("Display", "");
+        toggleRow("Item Cooldown", "Show ability countdowns on SkyBlock items in your hotbar and inventory.",
+            () -> ConfigManager.itemCooldownEnabled, value -> ConfigManager.itemCooldownEnabled = value);
+        toggleRow("Ready Indicator", "Show R on ready abilities in the hotbar.",
+            () -> ConfigManager.itemCooldownReady, value -> ConfigManager.itemCooldownReady = value);
+        compactColumns = 0;
+        dropdown("Display Mode", List.of("text", "both", "background"), List.of("Text Only", "Text + Background", "Background Only"),
+            () -> ConfigManager.itemCooldownDisplay, value -> ConfigManager.itemCooldownDisplay = value);
+        dropdown("Decimals", List.of("off", "final", "always"), List.of("Off", "Below 1.6 seconds", "Always"),
+            () -> ConfigManager.itemCooldownDecimals, value -> ConfigManager.itemCooldownDecimals = value);
+        section("Click offsets", "");
+        sliderGrid(List.of(
+            new NumericSetting("Left Click X", () -> ConfigManager.itemCooldownLeftX, -24, 24, 1, 0, value -> ConfigManager.itemCooldownLeftX = (int) value),
+            new NumericSetting("Left Click Y", () -> ConfigManager.itemCooldownLeftY, -24, 24, 1, 0, value -> ConfigManager.itemCooldownLeftY = (int) value)));
+        sliderGrid(List.of(
+            new NumericSetting("Right Click X", () -> ConfigManager.itemCooldownX, -24, 24, 1, 0, value -> ConfigManager.itemCooldownX = (int) value),
+            new NumericSetting("Right Click Y", () -> ConfigManager.itemCooldownY, -24, 24, 1, 0, value -> ConfigManager.itemCooldownY = (int) value)));
+        section("Colors", "");
+        int y = row(76);
+        label("Text Color", contentX + 6, y + 1, TEXT, contentWidth - 12);
+        add(new PinkUi.ColorPicker(contentX + 6, y + 15, Math.min(290, contentWidth - 12), 55, ConfigManager.itemCooldownColor,
+            color -> { ConfigManager.itemCooldownColor = color; changed(); }));
+        int backgroundColor = row(76);
+        label("Background Color", contentX + 6, backgroundColor + 1, TEXT, contentWidth - 12);
+        add(new PinkUi.ColorPicker(contentX + 6, backgroundColor + 15, Math.min(290, contentWidth - 12), 55,
+            ConfigManager.itemCooldownBackgroundColor, color -> { ConfigManager.itemCooldownBackgroundColor = color; changed(); }));
     }
 
     private void tooltipTweaks() {
+        section("Item Lore", "");
         toggleRow("Remove Gear Score", "", () -> ConfigManager.tooltipHideGearScore, v -> ConfigManager.tooltipHideGearScore = v);
         toggleRow("Remove Vanilla Enchant Lines", "Also hide Aqua Affinity and Depth Strider when absent from SkyBlock lore.",
             () -> ConfigManager.tooltipHideVanillaEnchants, v -> ConfigManager.tooltipHideVanillaEnchants = v);
@@ -1999,16 +2219,20 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Require Shift", "Hold Shift on a SkyBlock item to show missing enchantments.",
             () -> ConfigManager.missingEnchantsRequireShift, v -> ConfigManager.missingEnchantsRequireShift = v);
         toggleRow("Show Item Age", "", () -> ConfigManager.tooltipShowAge, v -> ConfigManager.tooltipShowAge = v);
-        toggleRow("Show Dye Hex", "Set the dye hex key in Minecraft Controls. Leave it unassigned to always show the color.",
-            () -> ConfigManager.tooltipShowHex, v -> ConfigManager.tooltipShowHex = v);
+        compactColumns = 0;
         fieldRow("Item Age Format", "Item Age Format", ConfigManager.tooltipAgeStyle, 160, "#age · #time", 220,
             value -> { ConfigManager.tooltipAgeStyle = value; changed(); });
-        fieldRow("Dye Hex Format", "Dye Hex Format", ConfigManager.tooltipHexStyle, 160, "#hex", 220,
-            value -> { ConfigManager.tooltipHexStyle = value; changed(); });
+        section("Dye Color", "");
+        toggleRow("Show Dye Hex", "Use the dye hex keybind. Leave it unassigned to always show the color.",
+            () -> ConfigManager.tooltipShowHex, v -> ConfigManager.tooltipShowHex = v);
         toggleRow("Color the Hex", "", () -> ConfigManager.tooltipColorHex, v -> ConfigManager.tooltipColorHex = v);
         toggleRow("Display Color Box", "", () -> ConfigManager.tooltipColorBox, v -> ConfigManager.tooltipColorBox = v);
-        fullButton("Dye Hex Keybind", () -> ClientUiAccess.setScreen(minecraft,
-            new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)), false);
+        compactColumns = 0;
+        fieldRow("Dye Hex Format", "Dye Hex Format", ConfigManager.tooltipHexStyle, 160, "#hex", 220,
+            value -> { ConfigManager.tooltipHexStyle = value; changed(); });
+        compactColumns = 0;
+        textAction("Dye Hex Keybind", "", () -> openKeybinds("Dye Hex Keybind", "key.customcosmetics.tooltip_hex"));
+        section("Item Overlays", "");
         toggleRow("Cake Year Overlay", "", () -> ConfigManager.tooltipCakeYears, v -> ConfigManager.tooltipCakeYears = v);
         toggleRow("Item Stars Overlay", "", () -> ConfigManager.tooltipItemStars, v -> ConfigManager.tooltipItemStars = v);
         int y = row(76);
@@ -2022,6 +2246,8 @@ public final class CosmeticsScreen extends ThemedScreen {
             paragraph("The installed Zoomify mod handles zoom.", MUTED);
             return;
         }
+        textAction("Keybind", "", () -> openKeybinds("Zoom", "key.customcosmetics.zoom"));
+        compactColumns = 0;
         toggleRow("Zoom", "Set the zoom key in Minecraft Controls.", () -> ConfigManager.zoomEnabled, v -> ConfigManager.zoomEnabled = v);
         toggleRow("Toggle Zoom", "", () -> ConfigManager.zoomToggle, v -> ConfigManager.zoomToggle = v);
         toggleRow("Scroll to Zoom", "", () -> ConfigManager.zoomScroll, v -> ConfigManager.zoomScroll = v);
@@ -2047,6 +2273,8 @@ public final class CosmeticsScreen extends ThemedScreen {
     private boolean scanningFonts;
     private UiFonts.Profile fontProfile = UiFonts.Profile.DEFAULT;
     private final java.util.EnumMap<UiFonts.Profile, UiFonts.Style> fontDrafts = new java.util.EnumMap<>(UiFonts.Profile.class);
+    private final java.util.EnumMap<UiFonts.Profile, FontLoad> fontLoads = new java.util.EnumMap<>(UiFonts.Profile.class);
+    private record FontLoad(java.nio.file.Path path, Boolean bold) {}
     private float pendingFontSize = ConfigManager.uiFontSize;
     private float pendingFontSpacing = ConfigManager.uiFontSpacing;
     private int pendingFontOversample = ConfigManager.uiFontOversample;
@@ -2071,26 +2299,54 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void fonts() {
+        var profile = fontProfile;
+        boolean fallback = profile == UiFonts.Profile.DEFAULT;
+        int columnWidth = formWidth(2);
+        boolean paired = fallback && contentWidth >= 360;
+        FormCell profileCell = paired ? new FormCell(contentX, rowY, columnWidth) : null;
+        FormCell coverageCell = paired ? new FormCell(contentX + columnWidth + FORM_GAP, rowY, columnWidth) : null;
+        if (paired) rowY += FORM_ROW_HEIGHT;
         dropdown("Font Profile", List.of("DEFAULT", "ENGLISH", "CHINESE", "SETTINGS"),
             List.of("Default", "English Font", "Chinese Font", "Mod Settings Font"), () -> fontProfile.name(), value -> {
-                fontDrafts.put(fontProfile, pendingFontStyle());
+                flushFontStyle();
                 fontProfile = UiFonts.Profile.valueOf(value);
                 setPendingFontStyle(fontDrafts.getOrDefault(fontProfile, ConfigManager.fontPreference(fontProfile).style()));
-            });
-        var profile = fontProfile;
+            }, profileCell);
         var preference = ConfigManager.fontPreference(profile);
         var selected = preference.path();
-        boolean fallback = profile == UiFonts.Profile.DEFAULT;
+        if (fallback) {
+            dropdown("Character Scope", List.of("all", "chinese", "latin", "custom"),
+                List.of("All Characters", "Chinese Only", "Latin Only", "Custom Characters"),
+                () -> ConfigManager.uiFontCoverage, value -> {
+                    ConfigManager.uiFontCoverage = value;
+                    gameFontCoverageEdited = true;
+                }, coverageCell);
+            if ("custom".equals(ConfigManager.uiFontCoverage)) {
+                fieldRow("Custom Characters", "Custom Characters", ConfigManager.uiFontCharacters,
+                    FontCoverage.MAX_CUSTOM_LENGTH, "Paste the characters to render with the selected font.", 260,
+                    value -> {
+                        ConfigManager.uiFontCharacters = value;
+                        gameFontCoverageEdited = true;
+                        changed();
+                    });
+            }
+        }
         String inheritedLabel = fallback ? "Game Font" : "Default Font";
-        var name = selected.isBlank() ? UiText.tr(inheritedLabel) : java.nio.file.Path.of(selected).getFileName().toString();
+        boolean usingPreset = UiFonts.BUILTIN_FONT.equals(selected);
+        boolean usingFallback = selected.isBlank() || UiFonts.GAME_FONT.equals(selected);
+        String name = usingPreset ? "Work Sans ShuSong" : usingFallback ? UiText.tr(inheritedLabel)
+            : java.nio.file.Path.of(selected).getFileName().toString();
         label(name, contentX + 6, row(20) + 4, TEXT, contentWidth - 12);
         fullButton(fallback ? "Use Game Font" : "Use Default Font", () -> {
+            fontStyleDue = 0;
+            fontLoads.remove(profile);
             UiFonts.clear(profile);
-            ConfigManager.setFontPreference(profile, new UiFonts.Preference("", null, preference.style()));
+            ConfigManager.setFontPreference(profile, new UiFonts.Preference(fallback ? UiFonts.GAME_FONT : "", null, pendingFontStyle()));
             if (profile != UiFonts.Profile.SETTINGS) gameFontCoverageEdited = true;
             changed();
             rebuildWidgets();
-        }, selected.isBlank());
+        }, usingFallback);
+        fullButton("Use Built-in Font", () -> applyFont(UiFonts.BUILTIN_PRESET), usingPreset);
         fullButton("Choose Font File", () -> {
             var client = minecraft;
             boolean sdl = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft")
@@ -2112,27 +2368,11 @@ public final class CosmeticsScreen extends ThemedScreen {
         } else {
             label("No system fonts found", contentX + 6, row(20) + 4, DIM, contentWidth - 12);
         }
-        if (fallback) {
-            dropdown("Character Scope", List.of("all", "chinese", "latin", "custom"),
-                List.of("All Characters", "Chinese Only", "Latin Only", "Custom Characters"),
-                () -> ConfigManager.uiFontCoverage, value -> {
-                    ConfigManager.uiFontCoverage = value;
-                    gameFontCoverageEdited = true;
-                });
-            if ("custom".equals(ConfigManager.uiFontCoverage)) {
-                fieldRow("Custom Characters", "Custom Characters", ConfigManager.uiFontCharacters,
-                    FontCoverage.MAX_CUSTOM_LENGTH, "Paste the characters to render with the selected font.", 260,
-                    value -> {
-                        ConfigManager.uiFontCharacters = value;
-                        gameFontCoverageEdited = true;
-                        changed();
-                    });
-            }
-        }
         if (profile != UiFonts.Profile.SETTINGS) {
             toggleRow("Use Font Throughout the Game", "Also applies to chat, HUD, tooltips and world text.",
                 () -> ConfigManager.useFontInGame, value -> {
                     ConfigManager.useFontInGame = value;
+                    ClientUiAccess.chat(minecraft).rescaleChat();
                     rebuildWidgets();
                 });
             if (net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft").orElseThrow()
@@ -2141,31 +2381,74 @@ public final class CosmeticsScreen extends ThemedScreen {
                     () -> ConfigManager.uiFontCleanNametags, value -> ConfigManager.uiFontCleanNametags = value);
             }
         }
-        toggleRow("Bold Font", UiFonts.boldAvailable(profile) ? "" : "No matching bold and regular faces.",
-            () -> UiFonts.boldActive(profile), value -> applyFont(java.nio.file.Path.of(selected), value,
-                pendingFontStyle()), false).active = UiFonts.boldAvailable(profile);
-        toggleRow("Smooth Font Sampling", "Blend glyph pixels for softer edges. Apply font settings to update the preview.",
-            () -> pendingFontLinear, value -> pendingFontLinear = value);
+        toggleRow("Smooth Font Sampling", "Blend glyph pixels for softer edges.",
+            () -> pendingFontLinear, value -> { pendingFontLinear = value; scheduleFontStyle(); });
         toggleRow("Fractional Font Metrics", "Use fractional glyph positions with less grid fitting.",
-            () -> pendingFontFractional, value -> pendingFontFractional = value);
+            () -> pendingFontFractional, value -> { pendingFontFractional = value; scheduleFontStyle(); });
         var defaults = UiFonts.Style.DEFAULT;
+        int fontColumns = contentWidth >= 350 ? 2 : 1;
         sliderGrid(List.of(
-            new NumericSetting("Font Size", () -> pendingFontSize, 7, 12, .25, defaults.size(), v -> pendingFontSize = (float) v, ""),
-            new NumericSetting("Letter Spacing", () -> pendingFontSpacing, -1, 2, .1, defaults.spacing(), v -> pendingFontSpacing = (float) v, ""),
-            new NumericSetting("Font Sampling", () -> pendingFontOversample, 1, UiFonts.MAX_SAMPLING, 1, defaults.oversample(), v -> pendingFontOversample = (int) v,
+            new NumericSetting("Font Size", () -> pendingFontSize, 7, 12, .25, defaults.size(), v -> { pendingFontSize = (float) v; scheduleFontStyle(); }, ""),
+            new NumericSetting("Letter Spacing", () -> pendingFontSpacing, -1, 2, .1, defaults.spacing(), v -> { pendingFontSpacing = (float) v; scheduleFontStyle(); }, ""),
+            new NumericSetting("Font Sampling", () -> pendingFontOversample, 1, UiFonts.MAX_SAMPLING, 1, defaults.oversample(), v -> { pendingFontOversample = (int) v; scheduleFontStyle(); },
                 "Higher sampling smooths small text and uses more texture memory."),
-            new NumericSetting("Baseline Offset", () -> pendingFontBaseline, -2, 2, .25, defaults.baseline(), v -> pendingFontBaseline = (float) v, ""),
-            new NumericSetting("Text Shadow Offset", () -> pendingFontShadow, 0, 2, .1, defaults.shadow(), v -> pendingFontShadow = (float) v,
-                "Set to zero to disable the custom font's shadow.")), contentWidth >= 350 ? 2 : 1, true, false);
-        fullButton("Apply Font Settings", () -> {
-            if (!selected.isBlank()) applyFont(java.nio.file.Path.of(selected));
-        }, false).active = !selected.isBlank();
-        fullButton("Reset Font Style", () -> {
-            setPendingFontStyle(UiFonts.Style.DEFAULT);
-            if (selected.isBlank()) rebuildWidgets();
-            else applyFont(java.nio.file.Path.of(selected));
-        }, false);
+            new NumericSetting("Baseline Offset", () -> pendingFontBaseline, -2, 2, .25, defaults.baseline(), v -> { pendingFontBaseline = (float) v; scheduleFontStyle(); }, "")),
+            fontColumns, true, false);
+        var shadow = new NumericSetting("Text Shadow Offset", () -> pendingFontShadow, 0, 2, .1, defaults.shadow(),
+            value -> { pendingFontShadow = (float) value; scheduleFontStyle(); }, "Set to zero to disable the custom font's shadow.");
+        boolean boldAvailable = UiFonts.boldAvailable(profile);
+        String boldDescription = boldAvailable ? "" : "No matching bold and regular faces.";
+        BooleanSupplier bold = () -> UiFonts.boldActive(profile);
+        Consumer<Boolean> setBold = value -> applyFont(java.nio.file.Path.of(selected), value, pendingFontStyle());
+        if (fontColumns == 2) {
+            int width = (contentWidth - 10) / 2;
+            label(shadow.title(), contentX, rowY, TEXT, width);
+            sliderCell(shadow, contentX, rowY + 13, width, true, false);
+            toggleCell("Bold Font", boldDescription, bold, setBold, false, contentX + width + 10, rowY + 7, width).active = boldAvailable;
+            rowY += 43;
+        } else {
+            sliderGrid(List.of(shadow), 1, true, false);
+            toggleRow("Bold Font", boldDescription, bold, setBold, false).active = boldAvailable;
+        }
         label("Aa Bb Cc · 0123456789 · 中文预览", contentX + 6, row(23) + 6, TEXT, contentWidth - 12);
+    }
+
+    private void scheduleFontStyle() {
+        fontDrafts.put(fontProfile, pendingFontStyle());
+        fontStyleDue = System.nanoTime() + 120_000_000L;
+    }
+
+    private void flushFontStyle() {
+        if (fontStyleDue == 0) return;
+        fontStyleDue = 0;
+        var style = pendingFontStyle();
+        var loading = fontLoads.get(fontProfile);
+        if (loading != null) {
+            applyFont(loading.path(), loading.bold(), style);
+            return;
+        }
+        var preference = ConfigManager.fontPreference(fontProfile);
+        if (preference.path().isBlank() || UiFonts.GAME_FONT.equals(preference.path())) {
+            ConfigManager.setFontPreference(fontProfile, new UiFonts.Preference(preference.path(), preference.bold(), style));
+            ConfigManager.requestSave();
+        } else {
+            applyFont(java.nio.file.Path.of(preference.path()), preference.bold(), style);
+        }
+    }
+
+    private void refreshFontLayout() {
+        fontLayoutDirty = false;
+        var input = getFocused() instanceof PinkUi.Field field ? field : null;
+        rebuildWidgets();
+        if (input == null) return;
+        for (var child : children()) {
+            if (child instanceof PinkUi.Field field && field.getMessage().equals(input.getMessage())) {
+                if (!field.getValue().equals(input.getValue())) field.setValue(input.getValue());
+                setFocused(field);
+                field.moveCursorTo(input.getCursorPosition(), false);
+                break;
+            }
+        }
     }
 
     private void findSystemFonts() {
@@ -2188,18 +2471,21 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void applyFont(java.nio.file.Path path, Boolean preferBold, UiFonts.Style style) {
+        fontStyleDue = 0;
         var client = minecraft;
         var profile = fontProfile;
+        fontLoads.put(profile, new FontLoad(path, preferBold));
         UiFonts.load(client, profile, path, style, preferBold, applied -> {
+            fontLoads.remove(profile);
             if (applied) {
                 Boolean bold = UiFonts.boldAvailable(profile) ? UiFonts.boldActive(profile) : null;
                 ConfigManager.setFontPreference(profile, new UiFonts.Preference(path.toString(), bold, style));
                 ConfigManager.saveConfig();
                 if (profile != UiFonts.Profile.SETTINGS && ConfigManager.useFontInGame) ClientUiAccess.chat(client).rescaleChat();
             }
-            if (ClientUiAccess.screen(client) == this && page == Page.FONTS) {
-                if (applied) rebuildWidgets();
-                else toast("Could not load this font");
+            if (ClientUiAccess.screen(client) == this) {
+                if (applied) fontLayoutDirty = true;
+                else if (page == Page.FONTS) toast("Could not load this font");
             }
         });
     }
@@ -2213,7 +2499,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         fullButton("Snaplook View: "+switch(com.customcosmetics.features.camera.Snaplook.normalize(ConfigManager.snaplookPerspective)){case "first"->"First Person";case "back"->"Third Person Back";default->"Third Person Front (Rear View)";},()->{
             ConfigManager.snaplookPerspective=switch(com.customcosmetics.features.camera.Snaplook.normalize(ConfigManager.snaplookPerspective)){case "front"->"back";case "back"->"first";default->"front";};changed();rebuildWidgets();
         },false);
-        fullButton("Snaplook Keybind…",()->ClientUiAccess.setScreen(minecraft,new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this,minecraft.options)),false,"Assign Snaplook under CustomSkyBlock: Camera. Unbound by default.");
+        textAction("Snaplook Keybind…", "", () -> openKeybinds("Snaplook Keybind…", "key.customcosmetics.snaplook"));
     }
 
     private void motionBlur() {
@@ -2231,6 +2517,8 @@ public final class CosmeticsScreen extends ThemedScreen {
             return;
         }
         var blur = MotionBlurPort.getConfig();
+        textAction("Keybind", "", () -> openKeybinds("Motion Blur", "Toggle Motion Blur"));
+        compactColumns = 0;
         toggleRow("Motion Blur", "", () -> blur.enabled, value -> MotionBlurPort.updateSettings(settings -> settings.enabled = value), false);
         toggleRow("Refresh Rate Scaling", "", () -> blur.refreshRateScaling, value -> MotionBlurPort.updateSettings(settings -> settings.refreshRateScaling = value), false);
         var algorithms = BlurSettings.BlurAlgorithm.values();
@@ -2260,10 +2548,9 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void sync() {
+        section("General", "Preferences and feature availability.");
         fullButton("Language: "+UiText.name(ConfigManager.uiLanguage),()->{UiLocale.cycle();rebuildWidgets();},false,"Language preference applies only to this mod.");
         fullButton("Interface",()->open(Page.THEME),false,"Theme colors and animations");
-        section("General", "Preferences and feature availability.");
-        label("Installed Mod Version: " + INSTALLED_VERSION, contentX + 6, row(20) + 4, TEXT, contentWidth - 12);
         fullButton("Module Manager",()->open(Page.MODULES),false,"Enable or disable whole features without losing their settings.");
         toggleRow("Check for Updates","Check GitHub for new releases and show a chat notification. Enabled by default.",()->ConfigManager.updateCheckEnabled,v->ConfigManager.updateCheckEnabled=v);
         section("Connections", "Choose how your cosmetics and teammates stay in sync.");
@@ -2271,6 +2558,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             com.customcosmetics.config.CosmeticsMode.setOffline(!ConfigManager.offlineMode);activity();rebuildWidgets();
         },false).setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent("Offline: local cosmetics only. No remote connections.")));
         toggleRow("Automatic Sync", "", () -> ConfigManager.syncEnabled, v -> ConfigManager.syncEnabled = v);
+        toggleRow("Notifications", "Show sync results in chat.", () -> ConfigManager.syncNotifications, v -> ConfigManager.syncNotifications = v);
         refreshIntervalField = fieldRow("Refresh Interval (seconds)","Refresh Interval",
             Integer.toString(ConfigManager.getSyncRefreshIntervalSeconds()),8,"30–7200 seconds (2 hours)",100,value -> {
                 try {
@@ -2280,7 +2568,6 @@ public final class CosmeticsScreen extends ThemedScreen {
                     if (valid) { ConfigManager.syncRefreshIntervalSeconds = seconds; ConfigManager.requestSave(); }
                 } catch (NumberFormatException e) { refreshIntervalField.invalid(true); }
             });
-        toggleRow("Notifications", "Show sync results in chat.", () -> ConfigManager.syncNotifications, v -> ConfigManager.syncNotifications = v);
         syncNowButton = fullButton("Sync Now", () -> {
             if (minecraft.player == null) { toast("No active world"); return; }
             if (PresenceSync.syncOnce()) toast("Sync requested");
@@ -2318,8 +2605,10 @@ public final class CosmeticsScreen extends ThemedScreen {
 
     private PinkUi.Action fullButton(String title,Runnable action){return fullButton(title,action,false);}
     private void purseDisplay() {
+        section("Display", "");
         toggleRow("Override Purse Display", "Adjust the displayed purse as your actual balance changes.",
             () -> ConfigManager.purseDisplayEnabled, value -> ConfigManager.purseDisplayEnabled = value);
+        compactColumns = 0;
         var field = fieldRow("Coin Offset", "Coin Offset", ConfigManager.purseDisplayOffset,
             PurseDisplay.MAX_OFFSET_LENGTH, "Enter a signed amount, such as +100,000 or -250.50.", 180, value -> {});
         field.setResponder(value -> {
@@ -2335,9 +2624,9 @@ public final class CosmeticsScreen extends ThemedScreen {
     private void skyBlockLevel() {
         int width = (contentWidth - 4) / 2;
         add(new PinkUi.Action(contentX, rowY, width, 25, "Settings", false,
-            () -> openLevelColorTab(false)).selected(() -> !showLevelColorPresets));
+            () -> openLevelColorTab(false)).leftAligned().selected(() -> !showLevelColorPresets));
         add(new PinkUi.Action(contentX + width + 4, rowY, contentWidth - width - 4, 25, "Presets", false,
-            () -> openLevelColorTab(true)).selected(() -> showLevelColorPresets));
+            () -> openLevelColorTab(true)).leftAligned().selected(() -> showLevelColorPresets));
         rowY += 34;
         if (showLevelColorPresets) {
             levelColorPresets();
@@ -2345,6 +2634,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         }
         toggleRow("Override SkyBlock Level", "Online mode shares the display with other CustomSkyBlock players.",
             () -> ConfigManager.skyBlockLevelEnabled, value -> ConfigManager.skyBlockLevelEnabled = value);
+        compactColumns = 0;
         var field = fieldRow("Displayed Level", "Displayed Level", Integer.toString(ConfigManager.skyBlockLevelValue),
             SkyBlockLevel.MAX_DIGITS, "0–99999", 110, value -> {});
         field.setResponder(value -> {
@@ -2355,6 +2645,7 @@ public final class CosmeticsScreen extends ThemedScreen {
                 changed();
             }
         });
+        compactColumns = 0;
         var modes = new ArrayList<>(List.of("auto", "custom", "digits"));
         var labels = new ArrayList<>(List.of("Automatic Level Color", "Custom Color", "Per-Digit Colors"));
         for (int i = 0; i < SkyBlockLevel.TIERS.size(); i++) {
@@ -2524,51 +2815,89 @@ public final class CosmeticsScreen extends ThemedScreen {
         otherSkinControls();
     }
 
-    private void skins(){
-        paragraph("Inspired by CustomSkinLoader. Shared skins are visible to peers only after a successful P2P connection. You are responsible for any consequences of using this feature; the mod developers accept no liability.",MUTED);
+    private void skins() {
+        paragraph("Inspired by CustomSkinLoader. Shared skins are visible to peers only after a successful P2P connection. You are responsible for any consequences of using this feature; the mod developers accept no liability.", MUTED);
         section("My Skin", "");
-        fullButton("Import Local Skin",()->com.customcosmetics.compatibility.ClientUiAccess.setScreen(minecraft,new SkinImportScreen(this)),false,"PNG up to 10 MiB.");
-        if(minecraft.player!=null&&com.customcosmetics.features.skins.LocalSkins.hasLocal()){int height=panelHeight<300?76:142;int y=card(height),half=contentWidth/2;art.add(g->{CapePreview.drawAccessories(g,contentX,y+4,half,height-8,true,WardrobeCamera.DEFAULT);CapePreview.drawAccessories(g,contentX+half,y+4,half,height-8,false,WardrobeCamera.DEFAULT);});}
-        toggleRow("Show My Local Skin","Your local import works without a server connection.",()->ConfigManager.localSkinEnabled,v->ConfigManager.localSkinEnabled=v);
-        fullButton("Remove Local Skin",()->{try{com.customcosmetics.features.skins.LocalSkins.clear();}catch(java.io.IOException error){com.customcosmetics.features.cape.CapeCosmetics.notice(error.getMessage());}});
-        fullButton("Skin Model: "+(ConfigManager.localSkinSlim?"Slim (Alex)":"Wide (Steve)"),()->{com.customcosmetics.features.skins.LocalSkins.slim(!ConfigManager.localSkinSlim);rebuildWidgets();});
-        toggleRow("Share Skin via P2P","Skin sharing only supports P2P. Turning this option off stops sharing.",()->ConfigManager.skinP2pSharing,v->ConfigManager.skinP2pSharing=v);
-        toggleRow("Receive P2P Skins","Restore the original skin when the direct connection ends.",()->ConfigManager.skinP2pReceiving,v->ConfigManager.skinP2pReceiving=v);
-        label("Established P2P peers: "+com.customcosmetics.features.skins.LocalSkins.directCount(),contentX,rowY+5,MUTED,contentWidth);rowY+=24;
-        fullButton("Blocked Skins",()->open(Page.BLOCKED_SKINS),false);
+        boolean hasLocal = com.customcosmetics.features.skins.LocalSkins.hasLocal();
+        if (minecraft.player != null && hasLocal) {
+            int height = panelHeight < 300 ? 76 : 142;
+            int y = card(height), half = contentWidth / 2;
+            art.add(g -> {
+                CapePreview.drawAccessories(g, contentX, y + 4, half, height - 8, true, WardrobeCamera.DEFAULT);
+                CapePreview.drawAccessories(g, contentX + half, y + 4, half, height - 8, false, WardrobeCamera.DEFAULT);
+            });
+        }
+        toggleRow("Show My Local Skin", "Your local import works without a server connection.",
+            () -> ConfigManager.localSkinEnabled, v -> ConfigManager.localSkinEnabled = v);
+        toggleRow("Share Skin via P2P", "Skin sharing only supports P2P. Turning this option off stops sharing.",
+            () -> ConfigManager.skinP2pSharing, v -> ConfigManager.skinP2pSharing = v);
+        toggleRow("Receive P2P Skins", "Restore the original skin when the direct connection ends.",
+            () -> ConfigManager.skinP2pReceiving, v -> ConfigManager.skinP2pReceiving = v);
+        compactColumns = 0;
+        dropdown("Skin Model", List.of("wide", "slim"), List.of("Wide (Steve)", "Slim (Alex)"),
+            () -> ConfigManager.localSkinSlim ? "slim" : "wide", value -> com.customcosmetics.features.skins.LocalSkins.slim("slim".equals(value)));
+        compactColumns = 0;
+        textAction("Import Local Skin", "PNG up to 10 MiB.", () -> ClientUiAccess.setScreen(minecraft, new SkinImportScreen(this)));
+        if (hasLocal) {
+            textAction("Remove Local Skin", "", () -> {
+                try {
+                    com.customcosmetics.features.skins.LocalSkins.clear();
+                    rebuildWidgets();
+                } catch (java.io.IOException error) {
+                    com.customcosmetics.features.cape.CapeCosmetics.notice(error.getMessage());
+                }
+            });
+        }
+        textAction("Blocked Skins", "", () -> open(Page.BLOCKED_SKINS));
+        label("Established P2P peers: " + com.customcosmetics.features.skins.LocalSkins.directCount(),
+            contentX + 6, row(15), MUTED, contentWidth - 12);
         section("Other Players", "");
         otherSkinControls();
     }
 
     private void otherSkinControls() {
-        dropdown("Other Players",List.of("original","steve","alex","custom"),()->ConfigManager.otherPlayerSkinMode,com.customcosmetics.features.skins.LocalSkins::otherMode)
+        dropdown("Other Players", List.of("original", "steve", "alex", "custom"),
+            () -> ConfigManager.otherPlayerSkinMode, com.customcosmetics.features.skins.LocalSkins::otherMode)
             .setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent("Global replacements are local-only.")));
-        fullButton("Import Global Skin",()->ClientUiAccess.setScreen(minecraft,new SkinImportScreen(this,SkinImportScreen.Target.GLOBAL)),false);
-        if("custom".equals(ConfigManager.otherPlayerSkinMode))toggleRow("Slim Global Skin","",()->ConfigManager.otherPlayerSkinSlim,v->ConfigManager.otherPlayerSkinSlim=v);
-        var otherNotice=com.customcosmetics.features.skins.LocalSkins.otherNotice();if(!otherNotice.isEmpty()){label(otherNotice,contentX,rowY,MUTED,contentWidth);rowY+=18;}
+        if ("custom".equals(ConfigManager.otherPlayerSkinMode)) {
+            compactColumns = 0;
+            toggleRow("Slim Global Skin", "", () -> ConfigManager.otherPlayerSkinSlim, v -> ConfigManager.otherPlayerSkinSlim = v);
+        }
+        compactColumns = 0;
+        textAction("Import Global Skin", "", () -> ClientUiAccess.setScreen(minecraft, new SkinImportScreen(this, SkinImportScreen.Target.GLOBAL)));
+        var otherNotice = com.customcosmetics.features.skins.LocalSkins.otherNotice();
+        if (!otherNotice.isEmpty()) {
+            label(otherNotice, contentX, rowY, MUTED, contentWidth);
+            rowY += 18;
+        }
     }
+
     private void mapEditor(){
-        toggleRow("Freecam","WASD / Jump / Sneak: fly. Sprint: faster. Bind a key in Controls.",com.customcosmetics.features.map.Freecam::active,v->com.customcosmetics.features.map.MapCommands.run(()->com.customcosmetics.features.map.Freecam.setEnabled(v)));
-        sliderGrid(List.of(new NumericSetting("Freecam Speed (blocks/s)",()->com.customcosmetics.features.map.Freecam.speed,1,40,1,12,v->{com.customcosmetics.features.map.Freecam.speed=v;com.customcosmetics.features.map.MapEditor.save();})));
+        section("Editing", "");
+        toggleRow("Freecam","WASD / Jump / Sneak: fly. Sprint: faster. Bind a key in Map Editor.",com.customcosmetics.features.map.Freecam::active,v->com.customcosmetics.features.map.MapCommands.run(()->com.customcosmetics.features.map.Freecam.setEnabled(v)));
         toggleRow("Map Editor","Local edits. Other players keep the original map.",()->com.customcosmetics.features.map.MapEditor.enabled,v->{com.customcosmetics.features.map.MapEditor.enabled=v;com.customcosmetics.features.map.MapEditor.refresh();});
-        String explanation="Visual only: keeps real collision and mining. Air additions have no collision.";
-        paragraph(explanation,MUTED);
         toggleRow("Dungeon Only","Edit only inside the Catacombs, Kuudra or local single-player worlds.",()->com.customcosmetics.features.map.MapEditor.dungeonOnly,v->{com.customcosmetics.features.map.MapEditor.dungeonOnly=v;com.customcosmetics.features.map.MapEditor.refresh();});
         toggleRow("Force Dungeon","Assume you are in a dungeon. Singleplayer without a floor uses the shared F7/M7 Boss layout; multiplayer still detects rooms from blocks.",()->com.customcosmetics.features.map.MapEditor.forceDungeon,com.customcosmetics.features.map.MapEditor::forceDungeon);
         toggleRow("Force Kuudra","Edit a local Kuudra map or override detection. Uses a separate Kuudra layout at the original world coordinates.",()->com.customcosmetics.features.map.MapEditor.forceKuudra,com.customcosmetics.features.map.MapEditor::forceKuudra);
         toggleRow("Edit Mode","Right: place. Left: hide/delete. Middle: pick. Changes save by room automatically.",()->com.customcosmetics.features.map.MapEditor.editing,v->{com.customcosmetics.features.map.MapEditor.editing=v;if(v)com.customcosmetics.features.map.MapEditor.enabled=true;com.customcosmetics.features.map.MapEditor.refresh();});
-        fullButton("Import FME Config",()->com.customcosmetics.compatibility.ClientUiAccess.setScreen(minecraft,new FmeImportScreen(this)));
-        fullButton("Choose Block / Favorites",com.customcosmetics.features.map.MapEditorUi::open);
-        fullButton("Replace Materials",()->com.customcosmetics.compatibility.ClientUiAccess.setScreen(minecraft,new MapReplaceScreen(this)));
         toggleRow("Editor HUD","Room, selected block and controls while editing.",()->com.customcosmetics.features.map.MapEditor.showHud,v->{com.customcosmetics.features.map.MapEditor.showHud=v;com.customcosmetics.features.map.MapEditor.save();});
+        toggleRow("Automatically Restore Rooms","Automatically applies saved rooms and aligns them from blocks.",()->com.customcosmetics.features.map.MapEditor.autoRooms,v->{com.customcosmetics.features.map.MapEditor.autoRooms=v;com.customcosmetics.features.map.MapEditor.save();});
+        section("Controls", "");
+        sliderGrid(List.of(new NumericSetting("Freecam Speed (blocks/s)",()->com.customcosmetics.features.map.Freecam.speed,1,40,1,12,v->{com.customcosmetics.features.map.Freecam.speed=v;com.customcosmetics.features.map.MapEditor.save();})));
+        fieldRow("Block Material","Block Material",com.customcosmetics.features.map.MapEditor.material,128,"Example: minecraft:gold_block. Air hides a real block visually in Legit mode.",220,v->{if(com.customcosmetics.features.map.MapEditor.state(v)!=null)com.customcosmetics.features.map.MapEditor.material=v;});
+        compactColumns = 0;
+        textAction("Keybind", "", () -> openKeybinds("Map Editor",
+            "key.customcosmetics.freecam", "key.customcosmetics.map_edit", "key.customcosmetics.map_blocks"));
+        textAction("Import FME Config", "", () -> ClientUiAccess.setScreen(minecraft, new FmeImportScreen(this)));
+        textAction("Choose Block / Favorites", "", com.customcosmetics.features.map.MapEditorUi::open);
+        textAction("Replace Materials", "", () -> ClientUiAccess.setScreen(minecraft, new MapReplaceScreen(this)));
+        section("Room layout", "");
         label(UiText.tr("Room: ")+UiText.tr(com.customcosmetics.features.map.MapEditor.roomLabel()),contentX,rowY+5,MUTED,contentWidth);rowY+=24;
         label("Room library: "+com.customcosmetics.features.map.MapEditor.ROOMS.count()+" saved layouts",contentX,rowY+5,MUTED,contentWidth);rowY+=24;
         fullButton("Reset This Room",()->com.customcosmetics.features.map.MapCommands.run(com.customcosmetics.features.map.MapEditor::clearRoomInteractive));
-        fieldRow("Block Material","Block Material",com.customcosmetics.features.map.MapEditor.material,128,"Example: minecraft:gold_block. Air hides a real block visually in Legit mode.",220,v->{if(com.customcosmetics.features.map.MapEditor.state(v)!=null)com.customcosmetics.features.map.MapEditor.material=v;});
         fullButton("Undo",()->com.customcosmetics.features.map.MapEditor.undoInteractive());
         fullButton("Clear Current Edits",()->com.customcosmetics.features.map.MapEditor.clearInteractive());
-        toggleRow("Automatically Restore Rooms","Automatically applies saved rooms and aligns them from blocks.",()->com.customcosmetics.features.map.MapEditor.autoRooms,v->{com.customcosmetics.features.map.MapEditor.autoRooms=v;com.customcosmetics.features.map.MapEditor.save();});
-        fullButton("Preset Manager",()->com.customcosmetics.compatibility.ClientUiAccess.setScreen(minecraft,new MapPresetScreen(this)));
+        textAction("Preset Manager", "", () -> ClientUiAccess.setScreen(minecraft, new MapPresetScreen(this)));
         label("Region: /csb map pos1, pos2, fill",contentX,rowY+5,MUTED,contentWidth);rowY+=24;
     }
 
@@ -2612,7 +2941,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             int x = contentX + (i % columns) * (cellWidth + 10);
             if (stackedLabel) label(setting.title(), x, rowY, TEXT, cellWidth);
             sliderCell(setting, x, rowY + (stackedLabel ? 13 : 0), cellWidth, stackedLabel, persist);
-            if(i%columns==columns-1||i==settings.size()-1)rowY+=stackedLabel ? 47 : 40;
+            if(i%columns==columns-1||i==settings.size()-1)rowY+=stackedLabel ? 43 : 35;
         }
     }
     private void sliderCell(NumericSetting setting,int x,int y,int width) {
@@ -2644,15 +2973,12 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void previewCard() {
-        var rankPreview=page==Page.RANK?com.customcosmetics.features.nickname.RankText.component(
-            com.customcosmetics.features.nickname.RankText.sequence(Component.literal(new com.customcosmetics.features.nickname.RankSettings(true,ConfigManager.nickTweaksRankPlusColor,ConfigManager.nickTweaksRankType,ConfigManager.nickTweaksRankTagColor).prefix()+" "))):null;
         int y = card(58);
         label("Preview", contentX + 12, y + 12, PINK, contentWidth - 24);
         art.add(g -> {
             var gameFont=previewFont();
             String playerName = minecraft.player == null ? "YourName" : minecraft.player.getName().getString();
             Component name = NickRenderUtils.previewNickname(playerName);
-            if(rankPreview!=null)name=rankPreview.copy().append(name);
             float scale = Math.min(1.55f, (contentWidth - 32) / (float) Math.max(1, gameFont.width(name)));
             g.pose().pushMatrix();
             g.pose().translate(contentX + 16, y + 35);
@@ -2662,6 +2988,12 @@ public final class CosmeticsScreen extends ThemedScreen {
         });
     }
 
+    private int previewPanel(int height) {
+        int y = row(height);
+        art.add(bounded(y, y + height, g -> rounded(g, contentX, y, contentWidth, height, 7, ClickGuiChrome.previewTint())));
+        return y;
+    }
+
     private int card(int height) {
         int y = rowY;
         art.add(bounded(y,y+height,g -> outline(g, contentX, y, contentWidth, height, 4, BORDER, CARD)));
@@ -2669,7 +3001,11 @@ public final class CosmeticsScreen extends ThemedScreen {
         return y;
     }
     private Consumer<GuiGraphicsExtractor> bounded(int top,int bottom,Consumer<GuiGraphicsExtractor> draw){return g->{if(drawingPinned||bottom>viewTop+scroll&&top<viewBottom+scroll)draw.accept(g);};}
-    private int row(int height){int y=rowY;art.add(bounded(y,y+height,g->g.fill(contentX,y+height-1,contentX+contentWidth,y+height,BORDER)));rowY+=height+3;return y;}
+    private int row(int height) {
+        int y = rowY;
+        rowY += height + 4;
+        return y;
+    }
     private void label(String label,int x,int y,int color,int width){rawLabel(UiText.tr(label),x,y,color,width);}
     private void rawLabel(String label, int x, int y, int color, int width) {
         if (width <= 0) return;
@@ -2682,13 +3018,15 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private PinkUi.Toggle toggleRow(String title,String description,BooleanSupplier getter,Consumer<Boolean> setter,boolean persist){
-        boolean paired=contentWidth>=420,join=paired&&pendingToggleRight&&rowY==pendingToggleBottom;
-        int w=paired?(contentWidth-12)/2:contentWidth,x=contentX+(join?w+12:0),y=join?pendingToggleY:rowY;
-        indexOption(title,description,y);label(title,x+6,y+9,TEXT,w-50);
-        art.add(bounded(y,y+30,g->g.fill(x,y+29,x+w,y+30,BORDER)));
-        var toggle=add(new PinkUi.Toggle(x+2,y+6,title,getter,()->{setter.accept(!getter.getAsBoolean());if(persist)changed();else activity();}).rowWidth(w-6));
+        var cell = formCell(title, 55);
+        return toggleCell(title, description, getter, setter, persist, cell.x(), cell.y() + 4, cell.width());
+    }
+
+    private PinkUi.Toggle toggleCell(String title,String description,BooleanSupplier getter,Consumer<Boolean> setter,
+                                     boolean persist,int x,int y,int w) {
+        indexOption(title,description,y);label(title,x+6,y+8,TEXT,w-54);
+        var toggle=add(new PinkUi.Toggle(x+6,y+4,title,getter,()->{setter.accept(!getter.getAsBoolean());if(persist)changed();else activity();}).rowWidth(w-12));
         toggle.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(description.isEmpty()?title:description)));
-        if(join)pendingToggleRight=false;else{rowY+=32;pendingToggleY=y;pendingToggleBottom=rowY;pendingToggleRight=paired;}
         return toggle;
     }
 
@@ -2696,35 +3034,139 @@ public final class CosmeticsScreen extends ThemedScreen {
         sliderGrid(List.of(new NumericSetting(title,getter,min,max,step,defaultValue,setter,description)));
     }
 
-    private PinkUi.Field fieldRow(String title,String name,String value,int maximum,String hint,int preferredWidth,Consumer<String> setter){
-        indexOption(title,name+" "+hint,rowY);boolean inline=contentWidth>=300;
-        int fieldWidth=inline?Math.min(preferredWidth,contentWidth/2):contentWidth-12,y=row(inline?30:51);
-        label(title,contentX+6,y+8,TEXT,inline?contentWidth-fieldWidth-24:contentWidth-12);
-        var field=input(inline?contentX+contentWidth-fieldWidth-6:contentX+6,y+(inline?4:25),fieldWidth,name,value,maximum,setter);
-        if(!hint.isEmpty())field.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(hint)));return field;
+    private PinkUi.Field fieldRow(String title, String name, String value, int maximum, String hint,
+                                  int preferredWidth, Consumer<String> setter) {
+        int fieldWidth = Math.min(preferredWidth, Math.max(72, contentWidth / 3));
+        int required = font.width(UiText.tr(title)) + fieldWidth + 26;
+        boolean inline = required <= contentWidth;
+        PinkUi.Field field;
+        if (inline) {
+            var cell = formCell(title, fieldWidth + 26);
+            indexOption(title, name + " " + hint, cell.y());
+            label(title, cell.x() + 6, cell.y() + 12, TEXT, cell.width() - fieldWidth - 24);
+            field = input(cell.right() - fieldWidth - 6, cell.y() + 5, fieldWidth, name, value, maximum, setter, 26);
+        } else {
+            int y = row(48);
+            indexOption(title, name + " " + hint, y);
+            label(title, contentX + 6, y + 3, TEXT, contentWidth - 12);
+            field = input(contentX + 6, y + 19, contentWidth - 12, name, value, maximum, setter, 26);
+        }
+        if (!hint.isEmpty()) field.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(hint)));
+        return field;
     }
     private PinkUi.Field input(int x, int y, int width, String name, String value, int maximum, Consumer<String> setter) {
-        PinkUi.Field field = new PinkUi.Field(font, x, y, width, name,22);
+        return input(x, y, width, name, value, maximum, setter, 22);
+    }
+
+    private PinkUi.Field input(int x, int y, int width, String name, String value, int maximum,
+                               Consumer<String> setter, int height) {
+        PinkUi.Field field = new PinkUi.Field(font, x, y, width, name, height);
         field.setMaxLength(maximum); field.setValue(value); field.setResponder(text -> { activity(); setter.accept(text); });
         return add(field);
     }
     private OptionDropdown dropdown(String title,List<String> values,java.util.function.Supplier<String> value,Consumer<String> setter){return dropdown(title,values,values.stream().map(CosmeticsScreen::capitalize).toList(),value,setter);}
     private OptionDropdown dropdown(String title,List<String> values,List<String> labels,java.util.function.Supplier<String> value,Consumer<String> setter){
-        indexOption(title,"",rowY);var options=new ArrayList<OptionDropdown.Option>();for(int i=0;i<values.size();i++)options.add(new OptionDropdown.Option(values.get(i),labels.get(i)));
-        var widget=add(new OptionDropdown(contentX,rowY,contentWidth,title,options,value,v->{setter.accept(v);changed();rebuildWidgets();}));choiceMenus.add(widget);rowY+=30;return widget;
+        return dropdown(title, values, labels, value, setter, null);
+    }
+    private OptionDropdown dropdown(String title, List<String> values, List<String> labels, java.util.function.Supplier<String> value,
+                                    Consumer<String> setter, FormCell position) {
+        var options = new ArrayList<OptionDropdown.Option>(values.size());
+        for (int i = 0; i < values.size(); i++) {
+            options.add(new OptionDropdown.Option(values.get(i), labels.get(i)));
+        }
+        return dropdown(title, options, value, setter, position);
+    }
+
+    private OptionDropdown dropdown(String title, List<OptionDropdown.Option> options, java.util.function.Supplier<String> value,
+                                    Consumer<String> setter, FormCell position) {
+        int optionWidth = 0;
+        for (var option : options) {
+            optionWidth = Math.max(optionWidth, font.width(UiText.tr(option.label())));
+        }
+        var cell = position == null ? formCell(title, optionWidth + 42) : position;
+        indexOption(title, "", cell.y());
+        int width = Math.min(cell.width(), Math.max(126, font.width(UiText.tr(title)) + optionWidth + 42));
+        var widget = add(new OptionDropdown(cell.x(), cell.y() + 2, width, BUTTON_HEIGHT, title, options, value,
+            selected -> { setter.accept(selected); changed(); rebuildWidgets(); }));
+        widget.leftAligned().filled();
+        choiceMenus.add(widget);
+        return widget;
     }
     private PinkUi.Action fullButton(String text, Runnable callback, boolean primary) {
         return fullButton(text,callback,primary,"");
     }
     private PinkUi.Action fullButton(String text,Runnable callback,boolean primary,String description){
-        indexOption(text,description,rowY);
-        PinkUi.Action button = add(new PinkUi.Action(contentX, rowY, contentWidth, 24, text, primary, callback).leftAligned());
+        var cell = formCell(text, 34);
+        return actionButton(text, callback, primary, description, cell.x(), cell.y(), Math.min(cell.width(), actionWidth(text)));
+    }
+
+    private void openKeybinds(String title, String... names) {
+        ClientUiAccess.setScreen(minecraft, new CsbKeybindScreen(this, title, names));
+    }
+
+    private void textAction(String title, String description, Runnable callback) {
+        var cell = formCell(title, 22);
+        indexOption(title, description, cell.y());
+        int width = Math.min(cell.width(), font.width(UiText.tr(title)) + 22);
+        var action = add(new PinkUi.Action(cell.x(), cell.y() + 4, width, 24, title, false, callback).leftAligned().textLink());
+        if (!description.isEmpty()) action.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(description)));
+    }
+
+    private int actionWidth(String text) {
+        return Math.max(102, font.width(UiText.tr(text)) + 34);
+    }
+
+    private PinkUi.Action actionButton(String text, Runnable callback, boolean primary, String description, int x, int y, int width) {
+        indexOption(text, description, y);
+        PinkUi.Action button = add(new PinkUi.Action(x, y + 2, width, BUTTON_HEIGHT, text, primary, callback)
+            .leftAligned().filled());
         button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(description.isEmpty() ? text : description)));
-        rowY += 30;
         return button;
     }
+
+    private FormCell formCell(String title, int padding) {
+        int required = font.width(UiText.tr(title)) + padding;
+        boolean canJoin = rowY == compactRowBottom && compactColumn < compactColumns
+            && formWidth(compactColumns) >= required;
+        if (!canJoin) {
+            compactColumns = contentWidth >= 608 && formWidth(3) >= required ? 3
+                : contentWidth >= 340 && formWidth(2) >= required ? 2 : 1;
+            compactColumn = 0;
+            rowY += FORM_ROW_HEIGHT;
+            compactRowBottom = rowY;
+        }
+        int width = formWidth(compactColumns);
+        int x = contentX + compactColumn++ * (width + FORM_GAP);
+        return new FormCell(x, compactRowBottom - FORM_ROW_HEIGHT, width);
+    }
+
+    private int formWidth(int columns) {
+        return (contentWidth - (columns - 1) * FORM_GAP) / columns;
+    }
+
     private <T extends AbstractWidget> T add(T widget) { controls.add(new Placement(widget, widget.getY())); return addWidget(widget); }
-    private void open(Page page) {editingPins=false; pinCatalog=List.of(); rememberPage(page);if(page==Page.ACCESSORIES){activity();ClientUiAccess.setScreen(minecraft,new WardrobeScreen(this));return;} this.page = page; if (sectionFor(page) != null) selectSection(sectionFor(page), ConfigManager.uiAnimationsEnabled); pageFade.snap(0); searchQuery="";scroll = 0; activity(); setFocused(null); rebuildWidgets(); }
+    private void open(Page page) {
+        editingPins = false;
+        pinCatalog = List.of();
+        rememberPage(page);
+        if (page == Page.ACCESSORIES) {
+            activity();
+            ClientUiAccess.setScreen(minecraft, new WardrobeScreen(this));
+            return;
+        }
+        flushFontStyle();
+        this.page = page;
+        var section = sectionFor(page);
+        if (splitNavigation() || section != null || page == Page.MAIN) {
+            selectSection(section, ConfigManager.uiAnimationsEnabled);
+        }
+        pageFade.snap(0);
+        searchQuery = "";
+        scroll = 0;
+        activity();
+        setFocused(null);
+        rebuildWidgets();
+    }
     private void selectEndpoint(int index) { selectedEndpoint = index; rebuildWidgets(); }
     private int color(int endpoint) {
         if (editingShimmerColors) return endpoint == 0 ? ConfigManager.nickTweaksShimmerColor : ConfigManager.nickTweaksShimmerHighlightColor;
@@ -2758,6 +3200,14 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     @Override public void tick() {
+        if (!isDragging()) {
+            if (fontStyleDue != 0 && System.nanoTime() - fontStyleDue >= 0) flushFontStyle();
+            if (fontLayoutDirty) refreshFontLayout();
+            if (gameFontCoverageEdited) {
+                if (ConfigManager.useFontInGame) ClientUiAccess.chat(minecraft).rescaleChat();
+                gameFontCoverageEdited = false;
+            }
+        }
         if (quoteButton != null) {
             if (!java.util.Objects.equals(displayedQuote, HomeQuote.current())) rebuildWidgets();
             else updateQuoteButton();
@@ -2769,12 +3219,13 @@ public final class CosmeticsScreen extends ThemedScreen {
     @Override public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
         mx=UiEntrance.pointer(mx,panelX+panelWidth/2d,entranceScale);
         my=UiEntrance.pointer(my,panelY+panelHeight/2d,entranceScale);
+        if (contentInTransition(mx, my)) return true;
         activity();
         if(insidePlayerPreview(mx,my)){playerCamera=playerCamera.zoom(vertical);return true;}
         for(var dropdown:choiceMenus)if(dropdown.menuScroll(mx,my,vertical))return true;
         if (blockingMode != null) blockingMode.closeMenu();
         if (blockingStyle != null) blockingStyle.closeMenu();
-        if (StudioLayout.contains(mx, my, panelX + 1, navTop, panelX + sideWidth, navBottom)) {
+        if (StudioLayout.contains(mx, my, navigationScrollLeft(), navTop, navigationRight(), navBottom)) {
             navScroll = Math.clamp((int) Math.round(navScroll - vertical * 36), 0, maxNavScroll());
             // Separate disjoint UI regions from the full-panel background. Native GUI
             // overlap ordering otherwise searches the accumulated background subtree per quad.
@@ -2788,17 +3239,18 @@ public final class CosmeticsScreen extends ThemedScreen {
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         event=entranceEvent(event);
+        if (contentInTransition(event.x(), event.y())) return true;
         if(event.button()==ClientInput.MOUSE_LEFT&&insidePlayerPreview(event.x(),event.y())){activity();turningPlayer=true;if(doubleClick)playerCamera=WardrobeCamera.DEFAULT;return true;}
         for(var dropdown:choiceMenus)if(dropdown.menuClick(event)){activity();return true;}
         if (blockingStyle != null && blockingStyle.menuClick(event)) { activity(); return true; }
         if (blockingMode != null && blockingMode.menuClick(event)) { activity(); return true; }
-        boolean closing = event.button() == ClientInput.MOUSE_LEFT && event.x() >= panelX + panelWidth - 32
-            && event.x() < panelX + panelWidth - 12 && event.y() >= panelY + 15 && event.y() < panelY + 35;
+        boolean closing = event.button() == ClientInput.MOUSE_LEFT && StudioLayout.contains(event.x(), event.y(),
+            panelX + panelWidth - 36, panelY + 11, panelX + panelWidth - 12, panelY + 35);
         if (!closing) activity();
         positionControls();
         positionNavigation();
         if (event.button() == ClientInput.MOUSE_LEFT && maxNavScroll() > 0
-            && StudioLayout.contains(event.x(), event.y(), panelX + sideWidth - 8, navTop, panelX + sideWidth, navBottom)) {
+            && StudioLayout.contains(event.x(), event.y(), navigationRight() - 8, navTop, navigationRight(), navBottom)) {
             var bar = navigationScrollbar();
             int thumb = bar.thumbStart(navScroll);
             scrollGrabOffset = event.y() >= thumb && event.y() < thumb + bar.thumbLength()
@@ -2874,6 +3326,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         if (getFocused() instanceof AbstractWidget focused) {
             for (NavEntry placement : sidebarControls) {
                 if (placement.widget() != focused) continue;
+                if (splitNavigation() && placement.parent()==null) break;
                 if (focused.getY() < navTop) navScroll -= navTop - focused.getY();
                 else if (focused.getBottom() > navBottom) navScroll += focused.getBottom() - navBottom;
                 navScroll = Math.clamp(navScroll, 0, maxNavScroll()); positionNavigation(); break;
@@ -2903,19 +3356,24 @@ public final class CosmeticsScreen extends ThemedScreen {
             my=(int)Math.round(UiEntrance.pointer(my,panelY+panelHeight/2d,entranceScale));
             ClickGuiChrome.pushEntrance(g, panelX, panelY, panelWidth, panelHeight, entranceScale, entrance.travel());
         }
-        mouseX = mx; mouseY = my;
+        updateModuleWidth();
+        int contentOffset = contentOffset();
+        mouseX = contentOffset == 0 ? mx : Integer.MIN_VALUE;
+        mouseY = contentOffset == 0 ? my : Integer.MIN_VALUE;
         NickRenderUtils.beginClickGuiRenderScope();
         try {
-            ClickGuiChrome.draw(g, panelX, panelY, panelWidth, panelHeight, sideWidth, true);
-            if (!ConfigManager.uiGlassTheme)
-                g.fill(panelX + sideWidth, panelY + 1, panelX + sideWidth + 1, panelY + panelHeight - 1, BORDER);
-            g.blit(MOD_LOGO,panelX+10,panelY+16,panelX+38,panelY+44,0f,1f,0f,1f);
+            ClickGuiChrome.drawPanel(g, panelX, panelY, panelWidth, panelHeight, 9);
+            int railY = panelY + 49, railHeight = panelHeight - 58;
+            ClickGuiChrome.drawRail(g, panelX + 6, railY, sideWidth - 12, railHeight);
+            ClickGuiChrome.drawRail(g, panelX + sideWidth + 4, railY, visibleModuleWidth - 8, railHeight);
+            int brandY=panelY+(splitNavigation() ? 11 : 16);
+            g.blit(MOD_LOGO,panelX+10,brandY,panelX+38,brandY+28,0f,1f,0f,1f);
             String brand = getTitle().getString();
-            g.pose().pushMatrix();g.pose().translate(panelX+44,panelY+18);float brandScale=Math.min(1,(sideWidth-50)/(float)Math.max(1,font.width(brand)));g.pose().scale(brandScale,brandScale);g.text(font,brand,0,0,TEXT,false);g.pose().popMatrix();
-            text(g,font,DISPLAY_VERSION,panelX+44,panelY+34,DIM,sideWidth-50);
-            UiFonts.drawTitle(g,UiText.tr(pageTitle(page)),contentX,panelY+21,TEXT,
-                Math.max(1,contentWidth-28-(resetAvailable?SettingsResetButton.WIDTH+7:0)));
-            g.fill(contentX, panelY + 83, contentX + contentWidth, panelY + 84, BORDER);
+            int brandWidth=(splitNavigation() ? sideWidth+moduleWidth : sideWidth)-50;
+            g.pose().pushMatrix();g.pose().translate(panelX+44,brandY+2);float brandScale=Math.min(1,brandWidth/(float)Math.max(1,font.width(brand)));g.pose().scale(brandScale,brandScale);g.text(font,brand,0,0,TEXT,false);g.pose().popMatrix();
+            text(g,font,DISPLAY_VERSION,panelX+44,brandY+18,DIM,brandWidth);
+            UiFonts.drawTitle(g,UiText.tr(pageTitle(page)),contentX+contentOffset,panelY+(splitNavigation() ? 58 : 21),TEXT,
+                Math.max(1,contentWidth-28-(resetAvailable?SettingsResetButton.WIDTH+7:0)), 1.53f);
             // Separate disjoint UI regions from the full-panel background. Native GUI
             // overlap ordering otherwise searches the accumulated background subtree per quad.
             g.nextStratum();
@@ -2924,67 +3382,87 @@ public final class CosmeticsScreen extends ThemedScreen {
                 var entry = sidebarControls.get(i);
                 if (!entry.widget().visible) continue;
                 int bottom = navClipBottom[i];
-                g.enableScissor(panelX + 1, navTop, panelX + sideWidth - 6, bottom);
+                boolean module=splitNavigation() && entry.parent()!=null;
+                g.enableScissor(module ? panelX+sideWidth+1 : panelX+1,navTop,
+                    (module ? navigationRight() : panelX+sideWidth)-6,bottom);
                 g.nextStratum();
                 var widget = entry.widget();
                 UiMotionTrail.edge(g,widget.getX()+2,widget.getY()+1,widget.getWidth()-4,widget.getHeight()-2,4,
                     TEXT,0,navTravel[i]);
                 entry.widget().extractRenderState(g, mx, my >= navTop && my < bottom ? my : Integer.MIN_VALUE, dt);
                 if (entry.header() != null) {
-                    g.text(font, expanded == entry.header() ? "▾" : "›", panelX + sideWidth - 21, entry.widget().getY() + 8, DIM, false);
+                    g.text(font, !splitNavigation() && expanded == entry.header() ? "▾" : "›", panelX + sideWidth - 21, entry.widget().getY() + 8, DIM, false);
                 }
                 g.disableScissor();
             }
-            if (maxNavScroll() > 0) {
+            if (maxNavScroll() > 0 && contentOffset == 0) {
                 var bar = navigationScrollbar();
-                rounded(g, panelX + sideWidth - 5, navTop, 2, navBottom - navTop, 1, BORDER);
-                rounded(g, panelX + sideWidth - 5, bar.thumbStart(navScroll), 2, bar.thumbLength(), 1, PINK);
+                rounded(g, navigationRight() - 5, navTop, 2, navBottom - navTop, 1, BORDER);
+                rounded(g, navigationRight() - 5, bar.thumbStart(navScroll), 2, bar.thumbLength(), 1, PINK);
             }
-            g.fill(panelX + 12, panelY + panelHeight - 50, panelX + sideWidth - 12, panelY + panelHeight - 49, BORDER);
-            drawingPinned=true;
-            try{for(Consumer<GuiGraphicsExtractor> draw:pinnedArt)draw.accept(g);}finally{drawingPinned=false;}
             for (AbstractWidget widget : navigation) widget.extractRenderState(g, mx, my, dt);
-
-            g.nextStratum();
-            positionControls();
-            g.enableScissor(contentX - 1, viewTop, contentX + contentWidth + 1, viewBottom);
-            g.pose().pushMatrix();
-            g.pose().translate(0, -(float) Math.round(scroll));
-            for (Consumer<GuiGraphicsExtractor> draw : art) draw.accept(g);
-            g.pose().popMatrix();
-            g.nextStratum();
-            for (Placement p : controls) if (p.widget().visible) {
-                // Widget ordering is explicit: avoid searching every preceding control
-                // for intersections with each of this control's nine-slice pieces.
-                g.nextStratum();
-                p.widget().extractRenderState(g, mx, my >= viewTop && my < viewBottom ? my : Integer.MIN_VALUE, dt);
+            if (contentOffset != 0) {
+                g.enableScissor(panelX + sideWidth, panelY + 48, panelX + panelWidth - 7, panelY + panelHeight - 8);
+                g.pose().pushMatrix();
+                g.pose().translate(contentOffset, 0);
+                mx = Integer.MIN_VALUE;
             }
-            g.disableScissor();
-            if (maxScroll() > 0) {
-                var bar = contentScrollbar();
-                rounded(g, contentX + contentWidth + 6, viewTop, 3, viewBottom - viewTop, 1, BORDER);
-                rounded(g, contentX + contentWidth + 6, bar.thumbStart((int) Math.round(scroll)), 3, bar.thumbLength(), 1, PINK);
+            try {
+                drawingPinned = true;
+                try { for (Consumer<GuiGraphicsExtractor> draw : pinnedArt) draw.accept(g); }
+                finally { drawingPinned = false; }
+                for (AbstractWidget widget : pinnedControls) widget.extractRenderState(g, mx, my, dt);
+                drawContent(g, mx, my, dt);
+            } finally {
+                if (contentOffset != 0) {
+                    g.pose().popMatrix();
+                    g.disableScissor();
+                }
             }
-            float reveal=pageFade.value(1,ConfigManager.uiAnimationsEnabled);
-            if(reveal<1){
-                g.nextStratum();
-                g.fill(contentX-1,panelY+86,contentX+contentWidth+1,viewBottom,alpha(PANEL,Math.round((1-reveal)*72)));
-            }
-            if (System.currentTimeMillis() < noticeUntil) {
-                int tw = Math.min(contentWidth, font.width(notice) + 24);
-                int x = contentX + (contentWidth - tw) / 2;
-                outline(g,x,viewBottom-34,tw,28,4,PINK_DARK,CARD);
-                uiText(g, font, notice, x + 12, viewBottom - 24, PINK, tw - 24);
-            }
-            for(var dropdown:choiceMenus)dropdown.drawMenu(g,mx,my,viewTop,viewBottom);
-            if (blockingMode != null) blockingMode.drawMenu(g, mx, my, viewTop, viewBottom);
-            if (blockingStyle != null) blockingStyle.drawMenu(g, mx, my, viewTop, viewBottom);
         } finally { NickRenderUtils.endClickGuiRenderScope();if(opening)g.pose().popMatrix(); }
+    }
+
+    private void drawContent(GuiGraphicsExtractor g, int mx, int my, float dt) {
+        g.nextStratum();
+        positionControls();
+        g.enableScissor(contentX - 1, viewTop, contentX + contentWidth + 1, viewBottom);
+        g.pose().pushMatrix();
+        g.pose().translate(0, -(float) Math.round(scroll));
+        for (Consumer<GuiGraphicsExtractor> draw : art) draw.accept(g);
+        g.pose().popMatrix();
+        g.nextStratum();
+        for (Placement p : controls) if (p.widget().visible) {
+            // Widget ordering is explicit: avoid searching every preceding control
+            // for intersections with each of this control's nine-slice pieces.
+            g.nextStratum();
+            p.widget().extractRenderState(g, mx, my >= viewTop && my < viewBottom ? my : Integer.MIN_VALUE, dt);
+        }
+        g.disableScissor();
+        if (maxScroll() > 0) {
+            var bar = contentScrollbar();
+            rounded(g, contentX + contentWidth + 6, viewTop, 3, viewBottom - viewTop, 1, BORDER);
+            rounded(g, contentX + contentWidth + 6, bar.thumbStart((int) Math.round(scroll)), 3, bar.thumbLength(), 1, PINK);
+        }
+        float reveal=pageFade.value(1,ConfigManager.uiAnimationsEnabled);
+        if(reveal<1){
+            g.nextStratum();
+            g.fill(contentX-1,panelY+86,contentX+contentWidth+1,viewBottom,alpha(PANEL,Math.round((1-reveal)*72)));
+        }
+        if (System.currentTimeMillis() < noticeUntil) {
+            int tw = Math.min(contentWidth, font.width(notice) + 24);
+            int x = contentX + (contentWidth - tw) / 2;
+            outline(g,x,viewBottom-34,tw,28,4,PINK_DARK,CARD);
+            uiText(g, font, notice, x + 12, viewBottom - 24, PINK, tw - 24);
+        }
+        for(var dropdown:choiceMenus)dropdown.drawMenu(g,mx,my,viewTop,viewBottom);
+        if (blockingMode != null) blockingMode.drawMenu(g, mx, my, viewTop, viewBottom);
+        if (blockingStyle != null) blockingStyle.drawMenu(g, mx, my, viewTop, viewBottom);
     }
 
     @Override public boolean keepsHudVisible() { return true; }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void removed() {
+        flushFontStyle();
         SESSION.remember(page.name(), scroll);
         MotionBlurPort.flushPendingSave();
         ConfigManager.saveConfig();

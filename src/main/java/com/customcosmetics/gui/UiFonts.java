@@ -41,6 +41,10 @@ import java.util.stream.Stream;
 public final class UiFonts {
     private static final String ATLAS_PATH = "local_font/";
     private static final Identifier FILE = Identifier.fromNamespaceAndPath("customcosmetics", "local.ttf");
+    public static final String BUILTIN_FONT = "csb-regular.ttf";
+    static final String GAME_FONT = "csb-game-font";
+    static final Path BUILTIN_PRESET = Path.of(BUILTIN_FONT);
+    private static final String BUILTIN_RESOURCE = "/assets/customcosmetics/font/regular.ttf";
     public static final int MAX_SAMPLING = 6;
     public static final int DEFAULT_SAMPLING = 4;
     public static final float DEFAULT_SHADOW = 0.5f;
@@ -81,6 +85,7 @@ public final class UiFonts {
             } catch (java.nio.file.InvalidPathException invalid) {
                 path = "";
             }
+            if ("csb-work-sans-latin.ttf".equals(path)) path = BUILTIN_FONT;
             if (style == null) style = Style.DEFAULT;
         }
     }
@@ -169,7 +174,7 @@ public final class UiFonts {
     public static void restore(Minecraft client) {
         for (var profile : PROFILES) {
             var preference = ConfigManager.fontPreference(profile);
-            if (!preference.path().isBlank()) {
+            if (!preference.path().isBlank() && !preference.path().equals(GAME_FONT)) {
                 load(client, profile, Path.of(preference.path()), preference.style(), preference.bold(), ignored -> {});
             }
         }
@@ -180,7 +185,10 @@ public final class UiFonts {
         var settings = LOADED.get(Profile.SETTINGS);
         if (settings == null) return gameUi(original);
         useBase(original);
-        if (settingsView == null) settingsView = createView(original, settings::source);
+        if (settingsView == null) settingsView = createView(original, vanilla -> {
+            var current = LOADED.get(Profile.SETTINGS);
+            return current == null ? source(vanilla) : current.source(vanilla);
+        });
         return settingsView;
     }
 
@@ -224,6 +232,9 @@ public final class UiFonts {
     public static boolean inGameActive() {
         return ConfigManager.useFontInGame && hasGameProfiles();
     }
+
+    private static long fontRevision;
+    public static long gameLayoutRevision() { return fontRevision << 1 | (ConfigManager.useFontInGame ? 1 : 0); }
 
     /** Row height that also accommodates a selected font larger than Minecraft's default. */
     public static int lineHeight(Font font) {
@@ -273,6 +284,7 @@ public final class UiFonts {
 
     private static void swap(Profile profile, Loaded next) {
         var old = next == null ? LOADED.remove(profile) : LOADED.put(profile, next);
+        if (old!=next && profile!=Profile.SETTINGS) fontRevision++;
         base = view = settingsView = null;
         for (var active : LOADED.values()) active.sources.clear();
         if (old != null) {
@@ -296,7 +308,7 @@ public final class UiFonts {
     }
 
     public static void load(Minecraft client, Profile profile, Path path, Style style, Boolean preferBold, Consumer<Boolean> done) {
-        var normalized = path.toAbsolutePath().normalize();
+        var normalized = path.equals(BUILTIN_PRESET) ? path : path.toAbsolutePath().normalize();
         var active = LOADED.get(profile);
         var known = active != null && active.family.path().equals(normalized) ? active.family : null;
         long id = ++request;
@@ -316,12 +328,18 @@ public final class UiFonts {
 
     private static Prepared read(Path path, LocalFontFaces.Family known, Style style, Boolean preferBold) {
         try {
+            var definition = new TrueTypeGlyphProviderDefinition(FILE, style.size(), style.oversample(),
+                new TrueTypeGlyphProviderDefinition.Shift(0, style.baseline()), "");
+            if (path.equals(BUILTIN_PRESET)) {
+                var face = new LocalFontFaces.Face(path, 0, "Work Sans ShuSong", false, false);
+                var family = new LocalFontFaces.Family(path, face, face, null);
+                var provider = definition.unpack().left().orElseThrow().load(new FontFile(path, 0));
+                return new Prepared(provider, null, family, false);
+            }
             var family = known == null ? LocalFontFaces.resolve(path) : known;
             if (family == null) return null;
             var face = family.choose(preferBold);
             if (!LocalFontFaces.readable(face.path())) return null;
-            var definition = new TrueTypeGlyphProviderDefinition(FILE, style.size(), style.oversample(),
-                new TrueTypeGlyphProviderDefinition.Shift(0, style.baseline()), "");
             var provider = definition.unpack().left().orElseThrow().load(new FontFile(face.path(), face.index()));
             var inlineBold = face.bold() ? null : loadInlineBold(definition, family.bold());
             return new Prepared(provider, inlineBold, family, face.bold());
@@ -371,10 +389,14 @@ public final class UiFonts {
     }
 
     public static void drawTitle(GuiGraphicsExtractor g, String text, int x, int y, int color, int maxWidth) {
+        drawTitle(g, text, x, y, color, maxWidth, 1.4f);
+    }
+
+    static void drawTitle(GuiGraphicsExtractor g, String text, int x, int y, int color, int maxWidth, float scale) {
         g.pose().pushMatrix();
         g.pose().translate(x, y - 2);
-        g.pose().scale(1.4f, 1.4f);
-        PinkUi.text(g, get(Minecraft.getInstance().font), text, 0, 0, color, (int) (maxWidth / 1.4f));
+        g.pose().scale(scale, scale);
+        PinkUi.text(g, get(Minecraft.getInstance().font), text, 0, 0, color, (int) (maxWidth / scale));
         g.pose().popMatrix();
     }
 
@@ -507,9 +529,16 @@ public final class UiFonts {
     }
 
     private record FontFile(Path path, int index) implements ResourceManager {
+        private java.io.InputStream open() throws IOException {
+            if (!path.equals(BUILTIN_PRESET)) return Files.newInputStream(path);
+            var stream = UiFonts.class.getResourceAsStream(BUILTIN_RESOURCE);
+            if (stream == null) throw new IOException("Bundled regular.ttf is missing");
+            return stream;
+        }
+
         @Override public Optional<Resource> getResource(Identifier id) {
             return id.equals(FILE.withPrefix("font/"))
-                ? Optional.of(new Resource(null, () -> Files.newInputStream(path))) : Optional.empty();
+                ? Optional.of(new Resource(null, this::open)) : Optional.empty();
         }
         @Override public Set<String> getNamespaces() { return Set.of(FILE.getNamespace()); }
         @Override public List<Resource> getResourceStack(Identifier id) { return getResource(id).stream().toList(); }

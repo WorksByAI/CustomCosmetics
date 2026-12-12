@@ -6,15 +6,6 @@ import net.minecraft.resources.Identifier
 import com.customcosmetics.dungeon.DungeonClient.mc
 
 object GameAccess {
-    //? if <26.2 {
-    /*fun screen() = mc.screen
-    fun setScreen(screen: Screen?) = mc.setScreen(screen)
-    fun hud() = mc.gui
-    fun toastManager() = mc.toastManager
-    fun camera() = mc.gameRenderer.mainCamera
-    fun fov() = camera().fov
-    fun hudHidden() = mc.options.hideGui
-    *///?} else {
     fun screen() = mc.gui.screen()
     fun setScreen(screen: Screen?) = mc.gui.setScreen(screen)
     fun hud() = mc.gui.hud
@@ -22,7 +13,6 @@ object GameAccess {
     fun camera() = mc.gameRenderer.mainCamera()
     fun fov() = camera().fov
     fun hudHidden() = hud().isHidden
-    //?}
 
     private val legacyColors = mutableMapOf<String, net.minecraft.world.level.block.Block>()
 

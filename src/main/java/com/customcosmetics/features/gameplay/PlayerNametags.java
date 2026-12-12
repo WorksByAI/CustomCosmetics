@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.gameplay;
 
+import com.customcosmetics.client.ModErrors;
+
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.config.CosmeticsConfigDir;
 import com.customcosmetics.features.party.PartyDisplayRange;
@@ -99,7 +101,7 @@ public final class PlayerNametags {
     }
 
     public static boolean replaces(ClientLevel world, int entityId) {
-        return world==level && ids.contains(entityId)
+        return ModErrors.active(ModErrors.Key.NAMETAG) && world==level && ids.contains(entityId)
             && GameplayModule.PLAYER_NAMETAG.enabled();
     }
 
@@ -176,11 +178,14 @@ public final class PlayerNametags {
             // GUI text composites shadow and foreground in order, independent of world translucent sorting.
             var pose = graphics.pose();
             pose.pushMatrix();
-            pose.translate(x - width * scale * .5f, y);
-            pose.scale(scale);
-            if ((background >>> 24) != 0) graphics.fill(-1, -1, width + 1, lineHeight, background);
-            graphics.text(font, visualText, 0, 0, 0xFFFFFFFF, shadow);
-            pose.popMatrix();
+            try {
+                pose.translate(x - width * scale * .5f, y);
+                pose.scale(scale);
+                if ((background >>> 24) != 0) graphics.fill(-1, -1, width + 1, lineHeight, background);
+                graphics.text(font, visualText, 0, 0, 0xFFFFFFFF, shadow);
+            } finally {
+                pose.popMatrix();
+            }
         }
     }
 

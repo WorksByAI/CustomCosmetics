@@ -29,17 +29,14 @@ public final class CosmeticsMixinPlugin implements IMixinConfigPlugin {
             if (loader.isModLoaded("athen")) return false;
             String game = loader.getModContainer("minecraft").orElseThrow().getMetadata().getVersion().getFriendlyString();
             if (mixin.endsWith("$Arm")) return target.endsWith(game.startsWith("26.3") ? ".FirstPersonHandsAndItemsRenderer" : ".ItemInHandRenderer");
-            if (mixin.endsWith("$Hud")) return target.endsWith(game.startsWith("26.1") ? ".Gui" : ".Hud");
         }
         if (mixin.contains(".HitColor")) {
             var loader = FabricLoader.getInstance();
             if (loader.isModLoaded("contts-hitcolorx")) return false;
             String game = loader.getModContainer("minecraft").orElseThrow().getMetadata().getVersion().getFriendlyString();
             if (mixin.endsWith("FirstPersonLegacy")) return !game.startsWith("26.3");
-            if (mixin.endsWith("HitColorRenderTypesMixin")) return game.startsWith("26.1");
             if (mixin.endsWith("FirstPersonModern") || mixin.endsWith("HitColorPipelines263Mixin"))
                 return game.startsWith("26.3");
-            if (mixin.endsWith("HitColorPipelines261Mixin")) return game.startsWith("26.1");
             if (mixin.endsWith("HitColorPipelines262Mixin")) return game.startsWith("26.2");
         }
         if(mixin.contains(".Sky")){
@@ -58,18 +55,12 @@ public final class CosmeticsMixinPlugin implements IMixinConfigPlugin {
             return !FabricLoader.getInstance().isModLoaded("packdisabler");
         if (mixin.contains(".DevonianReloadMixin$")) {
             var loader = FabricLoader.getInstance();
-            return loader.isModLoaded("devonian") && !loader.getModContainer("minecraft").orElseThrow()
-                .getMetadata().getVersion().getFriendlyString().startsWith("26.1");
+            return loader.isModLoaded("devonian");
         }
         if(mixin.contains(".InventoryBlurMixin"))return !FabricLoader.getInstance().isModLoaded("eg_inventory_blur");
         if(mixin.contains(".LongSignTextMixin$"))return !FabricLoader.getInstance().isModLoaded("unlimitedsigntext");
-        if(mixin.endsWith("HudLayoutMixin$Hud")) {
-            var version = FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getMetadata().getVersion().getFriendlyString();
-            return target.endsWith(version.startsWith("26.1") ? ".Gui" : ".Hud");
-        }
-        if(mixin.contains("HudLayoutMixin$")&&(mixin.endsWith("Modern")||mixin.endsWith("Legacy")||mixin.endsWith("Blit261"))) {
+        if(mixin.contains("HudLayoutMixin$")&&(mixin.endsWith("Modern")||mixin.endsWith("Legacy"))) {
             var version=FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getMetadata().getVersion().getFriendlyString();
-            if(mixin.endsWith("Blit261"))return version.startsWith("26.1");
             if(mixin.endsWith("$BlitLegacy"))return version.startsWith("26.2");
             return mixin.endsWith("Modern")==version.startsWith("26.3");
         }

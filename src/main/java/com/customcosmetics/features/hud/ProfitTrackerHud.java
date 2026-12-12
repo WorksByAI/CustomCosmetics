@@ -4,8 +4,10 @@ package com.customcosmetics.features.hud;
 import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.features.text.TextReplacements;
 import com.customcosmetics.gui.ProfitTrackerScreen;
 import com.customcosmetics.gui.ScrollBarLayout;
+import com.customcosmetics.gui.UiFonts;
 import com.customcosmetics.gui.UiText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -55,7 +57,10 @@ public final class ProfitTrackerHud {
         boolean hidden() { return itemId!=null && hiddenItems.contains(itemId); }
         int valueWidth(Font font) { return font.width(value)+font.width(status); }
     }
-    private record Display(Component title, List<Line> lines, int width, int step, boolean aligned) {
+    private record PositionedLine(Line line, String label, String quantity, String name,
+                                  int labelWidth,int nameX,int valueX,int statusX) {}
+    private record Display(Component title, List<PositionedLine> lines, int width, int step, boolean aligned, Font font,
+                           long fontRevision,long textRevision) {
         HudEditTarget.Bounds bounds() { return new HudEditTarget.Bounds(X,Y,width,step*(lines.size()+1)); }
     }
     private record Preview(Font font, int language, boolean fullItems, boolean fullTotals,
@@ -90,7 +95,7 @@ public final class ProfitTrackerHud {
             rate=idle && Double.isFinite(pausedRate) ? pausedRate : total*3_600_000/elapsed;
             if (idle) pausedRate=rate;
         }
-        inventoryRows=List.copyOf(items);
+        if (!inventoryRows.equals(items)) inventoryRows=List.copyOf(items);
         inventorySummary=summary(total,rate,elapsed,idle,npcPrices && !items.isEmpty(),purse);
         inventory=layout(items.isEmpty() ? inventorySummary : itemLines(items,0));
         if (hiddenItems.isEmpty()) live=inventory;
@@ -143,7 +148,23 @@ public final class ProfitTrackerHud {
         var title = UiText.component("Profit Tracker").withStyle(ChatFormatting.BOLD);
         int width = font.width(title);
         for (var line : lines) width = Math.max(width,font.width(line.label()) + GAP + line.valueWidth(font));
-        return new Display(title,List.copyOf(lines),Math.min(MAX_WIDTH,width),font.lineHeight+2,aligned);
+        int displayWidth=Math.min(MAX_WIDTH,width);
+        var positioned=new ArrayList<PositionedLine>(lines.size());
+        for (var line : lines) positioned.add(position(line,font,displayWidth,aligned));
+        return new Display(title,List.copyOf(positioned),displayWidth,font.lineHeight+2,aligned,font,
+            UiFonts.gameLayoutRevision(),TextReplacements.layoutRevision());
+    }
+
+    private static PositionedLine position(Line line,Font font,int width,boolean aligned) {
+        int statusWidth=font.width(line.status());
+        int valueWidth=font.width(line.value())+statusWidth;
+        String label=font.plainSubstrByWidth(line.label(),Math.max(0,width-GAP-valueWidth));
+        int labelWidth=font.width(label);
+        int valueX=X+(aligned ? width-valueWidth : labelWidth+GAP);
+        int end=Math.min(line.quantityLength(),label.length());
+        String quantity=label.substring(0,end);
+        return new PositionedLine(line,label,quantity,label.substring(end),labelWidth,
+            X+font.width(quantity),valueX,valueX+valueWidth-statusWidth);
     }
 
     private static Display preview() {
@@ -154,7 +175,9 @@ public final class ProfitTrackerHud {
         boolean compactQuantities=ConfigManager.profitTrackerCompactQuantities, compactRows=ConfigManager.miningProfitCompactRows;
         if (preview == null || preview.font() != font || preview.language() != language
                 || preview.fullItems()!=fullItems || preview.fullTotals()!=fullTotals
-                || preview.compactQuantities()!=compactQuantities || preview.compactRows()!=compactRows) {
+                || preview.compactQuantities()!=compactQuantities || preview.compactRows()!=compactRows
+                || preview.display().fontRevision()!=UiFonts.gameLayoutRevision()
+                || preview.display().textRevision()!=TextReplacements.layoutRevision()) {
             var lines=new ArrayList<Line>();
             lines.add(new Line(ProfitTracker.displayQuantity(1_248)+"x Mithril",ProfitTracker.displayItemValue(98_000),GRAY,GOLD));
             lines.add(new Line("48x Titanium",ProfitTracker.displayItemValue(36_000),GRAY,GOLD));
@@ -197,12 +220,14 @@ public final class ProfitTrackerHud {
             g.text(font,display.title(),X,Y,HudLayout.tint(YELLOW),shadow);
             int y = Y+display.step();
             long now=System.currentTimeMillis();
+            boolean layoutChanged=font!=display.font() || display.fontRevision()!=UiFonts.gameLayoutRevision()
+                || display.textRevision()!=TextReplacements.layoutRevision();
             for (int i=0; i<display.lines().size(); i++) {
-                var line=display.lines().get(i);
-                int valueWidth = line.valueWidth(font);
-                String label = font.plainSubstrByWidth(line.label(),Math.max(0,display.width() - GAP - valueWidth));
-                int valueX = X + (display.aligned() ? display.width()-valueWidth : font.width(label)+GAP);
-                int statusX = valueX + valueWidth - font.width(line.status());
+                var positioned=display.lines().get(i);
+                var line=positioned.line();
+                if (layoutChanged) positioned=position(line,font,display.width(),display.aligned());
+                String label=positioned.label();
+                int valueX=positioned.valueX(), statusX=positioned.statusX();
                 if (rowBackground) g.fill(X-3,y-1,X+display.width()+3,y+display.step()-1,backgroundColor);
                 if (i==hovered) g.fill(X-2,y-1,X+display.width()+2,y+display.step()-1,HudLayout.tint(0x46FFFFFF));
                 if (strong) {
@@ -217,14 +242,12 @@ public final class ProfitTrackerHud {
                 int labelColor=hidden ? 0xFF808080 : line.labelColor();
                 int valueColor=hidden ? 0xFF808080 : recent && line.valueColor()==GOLD ? GREEN : line.valueColor();
                 if (item && !hidden) {
-                    int end=Math.min(line.quantityLength(),label.length());
-                    String quantity=label.substring(0,end);
-                    g.text(font,quantity,X,y,HudLayout.tint(recent ? GREEN : labelColor),shadow);
-                    g.text(font,label.substring(end),X+font.width(quantity),y,HudLayout.tint(line.nameColor()),shadow);
+                    g.text(font,positioned.quantity(),X,y,HudLayout.tint(recent ? GREEN : labelColor),shadow);
+                    g.text(font,positioned.name(),positioned.nameX(),y,HudLayout.tint(line.nameColor()),shadow);
                 } else g.text(font,label,X,y,HudLayout.tint(labelColor),shadow);
                 g.text(font,line.value(),valueX,y,HudLayout.tint(valueColor),shadow);
                 if (!line.status().isEmpty()) g.text(font,line.status(),statusX,y,HudLayout.tint(RED),shadow);
-                if (hidden && !label.isEmpty()) g.fill(X,y+font.lineHeight/2,X+font.width(label),y+font.lineHeight/2+1,HudLayout.tint(labelColor));
+                if (hidden && !label.isEmpty()) g.fill(X,y+font.lineHeight/2,X+positioned.labelWidth(),y+font.lineHeight/2+1,HudLayout.tint(labelColor));
                 y += display.step();
             }
         } finally { HudLayout.pop(g,old); }
@@ -259,7 +282,7 @@ public final class ProfitTrackerHud {
 
         String value() {
             return UiText.tr(switch (this) {
-                case PRICE -> ConfigManager.miningProfitNpcPrices ? "NPC" : "Bazaar / AH";
+                case PRICE -> ConfigManager.miningProfitNpcPrices ? "NPC" : ProfitTracker.bazaarPriceLabel();
                 case SORT -> ConfigManager.miningProfitAscending ? "Ascending" : "Descending";
                 case DISPLAY -> ConfigManager.miningProfitCompactRows ? "Compact" : "Aligned";
                 case ITEMS -> "Open";
@@ -295,11 +318,13 @@ public final class ProfitTrackerHud {
         private final Button clearSearch;
         private List<ProfitTracker.Row> source, results = List.of();
         private Display currentDisplay;
+        private Display observedInventory;
         private int offset;
         private HudEditTarget.Bounds panel;
         private Display drawnDisplay;
         private HudLayout.Options drawnOptions;
         private boolean leftPressed, rightPressed, confirmReset;
+        private HudEditTarget.Bounds pauseButton;
         private HudEditTarget.Bounds scrollTrack;
         private boolean draggingScrollbar;
         private int scrollbarGrabOffset;
@@ -325,6 +350,7 @@ public final class ProfitTrackerHud {
             var hud = ProfitTracker.visible() ? visibleBounds(display) : null;
             drawnDisplay=hud==null ? null : display;
             scrollTrack=null;
+            pauseButton=null;
             if (hud == null) { panel=null; draggingScrollbar=false; confirmReset=false; unfocusSearch(); return; }
             drawnOptions=options();
             if (results.size()>ITEMS_SHOWN) {
@@ -345,11 +371,14 @@ public final class ProfitTrackerHud {
             int width = parent.width, height = parent.height;
             var font = client.font;
             int step = font.lineHeight+4, panelHeight = SEARCH_AREA+OPTIONS.length*step+3;
+            int pauseWidth = Math.max(font.width(UiText.tr("Pause")),font.width(UiText.tr("Resume")))+12;
             int panelWidth = 0;
             for (var option : OPTIONS) {
                 String choice=option.value();
                 String label=option.label(confirmReset);
-                panelWidth=Math.max(panelWidth,font.width(choice.isEmpty() ? label : label+" ["+choice+"]"));
+                int optionWidth=font.width(choice.isEmpty() ? label : label+" ["+choice+"]");
+                if (option==Option.RESET) optionWidth+=pauseWidth+8;
+                panelWidth=Math.max(panelWidth,optionWidth);
             }
             panelWidth = Math.min(width,Math.max(160,Math.max(panelWidth+10,panel == null ? 0 : panel.width())));
             int left = Math.clamp(hud.x(),0,width-panelWidth);
@@ -376,10 +405,22 @@ public final class ProfitTrackerHud {
                 var option = OPTIONS[i];
                 int rowY = top+SEARCH_AREA+i*step;
                 String choice = option.value();
+                int rowRight=left+panelWidth-1;
+                if (option==Option.RESET) {
+                    int buttonWidth=Math.min(pauseWidth,panelWidth/2);
+                    int buttonLeft=rowRight-buttonWidth-3;
+                    pauseButton=new HudEditTarget.Bounds(buttonLeft,rowY,buttonWidth,step);
+                    boolean hot=pauseButton.hit(x,y);
+                    String text=UiText.tr(ProfitTracker.manuallyPaused() ? "Resume" : "Pause");
+                    text=font.plainSubstrByWidth(text,Math.max(0,buttonWidth-4));
+                    g.fill(buttonLeft,rowY,buttonLeft+buttonWidth,rowY+step,hot ? 0x36FFFFFF : 0x1FFFFFFF);
+                    g.text(font,text,buttonLeft+(buttonWidth-font.width(text))/2,rowY+2,hot ? 0xFFFFFFFF : GRAY,true);
+                    rowRight=buttonLeft-3;
+                }
                 String label = font.plainSubstrByWidth(option.label(confirmReset),
-                    Math.max(0,panelWidth-13-(choice.isEmpty() ? 0 : font.width("["+choice+"]"))));
-                boolean hot = x >= left && x < left+panelWidth && y >= rowY && y < rowY+step;
-                if (hot) g.fill(left+1,rowY,left+panelWidth-1,rowY+step,0x36FFFFFF);
+                    Math.max(0,rowRight-left-12-(choice.isEmpty() ? 0 : font.width("["+choice+"]"))));
+                boolean hot = x >= left && x < rowRight && y >= rowY && y < rowY+step;
+                if (hot) g.fill(left+1,rowY,rowRight,rowY+step,0x36FFFFFF);
                 g.text(font,label,left+5,rowY+2,hot ? 0xFFFFFFFF : GRAY,true);
                 if (choice.isEmpty()) continue;
                 int at = left+8+font.width(label);
@@ -390,7 +431,7 @@ public final class ProfitTrackerHud {
             }
             drawScrollbar(g,overScrollbar || draggingScrollbar);
             if (hovered>=0) {
-                var line=display.lines().get(hovered);
+                var line=display.lines().get(hovered).line();
                 boolean purse=PURSE_ROW.equals(line.itemId());
                 g.setTooltipForNextFrame(font,List.of(
                     UiText.component(purse
@@ -429,9 +470,12 @@ public final class ProfitTrackerHud {
                 if (left && clearSearch.isMouseOver(x,y)) {
                     confirmReset=false;
                     clearSearch.mouseClicked(event,false);
+                } else if (left && pauseButton!=null && pauseButton.hit(x,y)) {
+                    confirmReset=false;
+                    ProfitTracker.togglePause();
                 } else if (left && y>=panel.y()+SEARCH_AREA) {
                     int row=((int)y-panel.y()-SEARCH_AREA)/(client.font.lineHeight+4);
-                    if (row<OPTIONS.length) {
+                    if (row<OPTIONS.length && (OPTIONS[row]!=Option.RESET || pauseButton==null || x<pauseButton.x()-3)) {
                         var option=OPTIONS[row];
                         if (option==Option.RESET && !confirmReset) confirmReset=true;
                         else {
@@ -444,7 +488,7 @@ public final class ProfitTrackerHud {
                 confirmReset=false;
                 int index=itemIndex(display,drawnOptions,x,y);
                 if (index<0) return false;
-                String id=display.lines().get(index).itemId();
+                String id=display.lines().get(index).line().itemId();
                 if (right || event.hasControlDown()) {
                     if (PURSE_ROW.equals(id)) ProfitTracker.removePurse();
                     else ProfitTracker.remove(id);
@@ -491,13 +535,15 @@ public final class ProfitTrackerHud {
         }
 
         private void refreshResults() {
-            if (source==inventoryRows) return;
-            source=inventoryRows;
-            String query=search.getValue().strip().toLowerCase(Locale.ROOT);
-            results=query.isEmpty() ? source : source.stream().filter(row ->
-                row.item().name().toLowerCase(Locale.ROOT).contains(query)
-                    || row.item().id().toLowerCase(Locale.ROOT).contains(query)).toList();
-            offset=Math.clamp(offset,0,Math.max(0,results.size()-ITEMS_SHOWN));
+            if (source!=inventoryRows) {
+                source=inventoryRows;
+                String query=search.getValue().strip().toLowerCase(Locale.ROOT);
+                results=query.isEmpty() ? source : source.stream().filter(row ->
+                    row.item().name().toLowerCase(Locale.ROOT).contains(query)
+                        || row.item().id().toLowerCase(Locale.ROOT).contains(query)).toList();
+                offset=Math.clamp(offset,0,Math.max(0,results.size()-ITEMS_SHOWN));
+            } else if (observedInventory==inventory) return;
+            observedInventory=inventory;
             layoutResults();
         }
 
@@ -519,7 +565,9 @@ public final class ProfitTrackerHud {
         }
 
         private void setOffset(int next) {
-            offset=Math.clamp(next,0,Math.max(0,results.size()-ITEMS_SHOWN));
+            next=Math.clamp(next,0,Math.max(0,results.size()-ITEMS_SHOWN));
+            if (offset==next) return;
+            offset=next;
             layoutResults();
         }
 
@@ -549,6 +597,6 @@ public final class ProfitTrackerHud {
         double localY=(y-options.y())/options.scale()-Y;
         if (localX<0 || localX>=display.width() || localY<display.step()) return -1;
         int index=(int)(localY/display.step())-1;
-        return index<display.lines().size() && display.lines().get(index).itemId()!=null ? index : -1;
+        return index<display.lines().size() && display.lines().get(index).line().itemId()!=null ? index : -1;
     }
 }

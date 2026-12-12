@@ -36,7 +36,6 @@ import kotlin.random.Random
 
 /*
  * TODO:
- *  - integrate into custom triggers
  *  - redo idk
  */
 

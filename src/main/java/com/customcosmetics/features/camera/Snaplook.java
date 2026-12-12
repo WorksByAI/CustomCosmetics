@@ -5,7 +5,7 @@ import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.map.Freecam;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import com.customcosmetics.features.shortcuts.CsbKeybinds;
 import net.minecraft.client.*;
 import net.minecraft.client.player.LocalPlayer;
 
@@ -17,7 +17,7 @@ public final class Snaplook {
     private static Object level;
     private static boolean blocked;
     private Snaplook(){}
-    public static void init(){key=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.customcosmetics.snaplook",InputConstants.UNKNOWN.getValue(),CameraKeys.CATEGORY));}
+    public static void init(){key=CsbKeybinds.register("key.customcosmetics.snaplook",InputConstants.UNKNOWN.getValue(),CameraKeys.CATEGORY);}
     public static KeyMapping binding(){return key;}
     public static boolean active(){return previous!=null;}
     public static String normalize(String mode){return mode!=null&&java.util.Set.of("first","back","front").contains(mode)?mode:"back";}

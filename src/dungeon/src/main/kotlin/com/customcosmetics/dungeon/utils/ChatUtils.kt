@@ -117,11 +117,7 @@ object ChatUtils {
 
     private fun executeClientCommand(command: String): Boolean {
         val source = mc.connection?.suggestionsProvider as? FabricClientCommandSource ?: return false
-        //? if <26.2 {
-        /*return ClientCommandInternals.executeCommand(command)
-        *///?} else {
         return ClientCommandInternals.executeCommand(command, source, null)
-        //?}
     }
 
     fun say(message: String) = connection.sendChat(message)

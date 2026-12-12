@@ -2,7 +2,6 @@
 package com.customskyblock.addons.mining.gameplay;
 
 import com.customcosmetics.compatibility.ClientUiAccess;
-import com.customcosmetics.compatibility.SwingAccess;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -25,6 +24,8 @@ public final class SoftBlockNuker {
    private static int cacheIdx = 0;
    private static final MiningAim AIM = new MiningAim();
    private static BlockPos aimTarget;
+   private static BlockPos aimAnchor;
+   private static long nextAimRefill;
 
    public static void onTick(Minecraft mc) {
       MiningTargetOutline.Source.SOFT.beginTick(mc.level);
@@ -43,8 +44,10 @@ public final class SoftBlockNuker {
          tickAimed(mc, player, cfg);
          return;
       }
+      MiningAttack.BLOCK.release(mc);
       AIM.reset();
       aimTarget = null;
+      aimAnchor = null;
       if (!cfg.softNuker) {
          if (ClientUiAccess.screen(mc) != null || !mc.isWindowActive()) return;
          double reach = AddonConfig.miningDistance(cfg.softNukerRadius);
@@ -62,28 +65,43 @@ public final class SoftBlockNuker {
    }
 
    private static void tickAimed(Minecraft client, LocalPlayer player, AddonConfig cfg) {
-      if (ClientUiAccess.screen(client) != null || !client.isWindowActive()) {
+      if (!MiningAttack.available(client)) {
          AIM.reset();
          return;
       }
       if (aimTarget == null || !stillValid(client, player, aimTarget)) {
-         aimTarget = null;
-         List<Cand> candidates = acquireBatch(client, player, 1);
-         if (candidates.isEmpty()) return;
-         aimTarget = candidates.getFirst().pos();
+         if (aimTarget != null) aimAnchor = aimTarget;
+         if (cfg.maximumHeadRotationAngle() != 0) {
+            aimTarget = nextAimedTarget(client, player);
+            if (aimTarget == null) return;
+         } else {
+            aimTarget = null;
+            List<Cand> candidates = acquireBatch(client, player, 1);
+            if (candidates.isEmpty()) return;
+            aimTarget = candidates.getFirst().pos();
+         }
       }
       double reach = AddonConfig.miningDistance(cfg.softNukerRadius);
-      Vec3 point = aimPoint(client, player, aimTarget, cfg, reach);
-      if (!MiningAim.allowsTarget(client, player, aimTarget, point, reach, cfg.softMineThroughWalls)) {
+      boolean nativeMode = cfg.maximumHeadRotationAngle() != 0;
+      Vec3 point = nativeMode ? AIM.point(client, player, aimTarget, reach, pos -> stillValid(client, player, pos))
+         : aimPoint(client, player, aimTarget, cfg, reach);
+      if (point == null || !nativeMode && !MiningAim.allowsTarget(client, player, aimTarget, point, reach, cfg.softMineThroughWalls)) {
          aimTarget = null;
          AIM.reset();
          return;
       }
       MiningTargetOutline.Source.SOFT.select(aimTarget);
-      var hit = AIM.turnAndHit(client, player, aimTarget, point, reach, cfg.softMineThroughWalls);
-      if (hit != null) {
-         sendStart(player, aimTarget, hit.getDirection());
-         aimTarget = null;
+      var hit = AIM.turnAndHit(client, player, aimTarget, point,
+         reach, !nativeMode && cfg.softMineThroughWalls);
+      if (nativeMode) {
+         MiningAttempt.BLOCK.cancel(client);
+         MiningAttack.BLOCK.request(hit != null, reach);
+      } else {
+         MiningAttack.BLOCK.release(client);
+         if (hit != null) {
+            sendStart(player, aimTarget, hit.getDirection());
+            aimTarget = null;
+         }
       }
    }
 
@@ -95,7 +113,7 @@ public final class SoftBlockNuker {
    private static void sendStart(LocalPlayer player, BlockPos pos, Direction face) {
       MiningAttempt.BLOCK.start(player, pos, face);
       MiningTargetOutline.Source.SOFT.attempted(pos);
-      SwingAccess.swingMainHand(player);
+      AddonSwing.mining(player);
    }
 
    private static Direction pickPlayerFacingFace(LocalPlayer p, BlockPos pos) {
@@ -146,6 +164,21 @@ public final class SoftBlockNuker {
       }
    }
 
+   private static BlockPos nextAimedTarget(Minecraft client, LocalPlayer player) {
+      var order = new MiningOrder(client.level, player, aimAnchor);
+      java.util.function.Predicate<BlockPos> eligible = pos -> stillValid(client, player, pos)
+         && MiningAim.nativeAimPoint(client, player, pos, AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius)) != null;
+      order.considerNeighbors(eligible);
+      for (Cand candidate : cache) order.consider(candidate.pos(), eligible);
+      long now = System.currentTimeMillis();
+      if (now >= nextAimRefill) {
+         nextAimRefill = now + 100L;
+         refill(client, player);
+         for (Cand candidate : cache) order.consider(candidate.pos(), eligible);
+      }
+      return order.target();
+   }
+
    private static List<SoftBlockNuker.Cand> acquireBatch(Minecraft mc, LocalPlayer p, int maxN) {
       List<SoftBlockNuker.Cand> out = new ArrayList<>();
       if (maxN <= 0) {
@@ -180,9 +213,13 @@ public final class SoftBlockNuker {
    }
 
    static void reset() {
-      MiningAttempt.BLOCK.cancel(Minecraft.getInstance());
+      Minecraft client = Minecraft.getInstance();
+      MiningAttack.BLOCK.release(client);
+      MiningAttempt.BLOCK.cancel(client);
       AIM.reset();
       aimTarget = null;
+      aimAnchor = null;
+      nextAimRefill = 0;
       cache.clear();
       cacheIdx = 0;
    }
@@ -237,13 +274,11 @@ public final class SoftBlockNuker {
 
    private static boolean isTargetBlock(BlockState s) {
       AddonConfig cfg = AddonConfig.INSTANCE;
-      if (cfg.nukeSand && s.is(Blocks.SAND)) {
-         return true;
-      } else if (cfg.nukeRedSand && s.is(Blocks.RED_SAND)) {
-         return true;
-      } else {
-         return cfg.nukeGravel && s.is(Blocks.GRAVEL) ? true : cfg.nukeMycelium && s.is(Blocks.MYCELIUM);
-      }
+      return (cfg.nukeSand && s.is(Blocks.SAND))
+         || (cfg.nukeRedSand && s.is(Blocks.RED_SAND))
+         || (cfg.nukeGravel && s.is(Blocks.GRAVEL))
+         || (cfg.nukeMycelium && s.is(Blocks.MYCELIUM))
+         || (cfg.nukeNetherrack && s.is(Blocks.NETHERRACK));
    }
 
    private record Cand(BlockPos pos) {

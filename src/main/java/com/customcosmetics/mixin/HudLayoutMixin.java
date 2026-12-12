@@ -28,7 +28,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 public final class HudLayoutMixin {
     @Pseudo
-    @Mixin(targets={"net.minecraft.client.gui.Hud","net.minecraft.client.gui.Gui"})
+    @Mixin(targets="net.minecraft.client.gui.Hud")
     public abstract static class Hud {
         @Inject(method="extractRenderState", at=@At("TAIL"))
         private void gameplayHud(GuiGraphicsExtractor graphics, DeltaTracker tick, CallbackInfo callback) {
@@ -189,11 +189,6 @@ public final class HudLayoutMixin {
     @Mixin(BlitRenderState.class)
     public abstract static class BlitLegacy {
         @ModifyVariable(method="<init>(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/gui/render/TextureSetup;Lorg/joml/Matrix3x2fc;IIIIFFFFILnet/minecraft/client/gui/navigation/ScreenRectangle;Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V",at=@At("CTOR_HEAD"),ordinal=4,argsOnly=true)
-        private static int ccos$tint4(int color){return HudLayout.tint(color);}
-    }
-    @Mixin(BlitRenderState.class)
-    public abstract static class Blit261 {
-        @ModifyVariable(method="<init>(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/gui/render/TextureSetup;Lorg/joml/Matrix3x2f;IIIIFFFFILnet/minecraft/client/gui/navigation/ScreenRectangle;Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V",at=@At("CTOR_HEAD"),ordinal=4,argsOnly=true)
         private static int ccos$tint4(int color){return HudLayout.tint(color);}
     }
     @Mixin(ColoredRectangleRenderState.class)

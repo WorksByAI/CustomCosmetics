@@ -29,12 +29,14 @@ class DungeonLicensePackagingTest {
                 assertFalse(jar.stream().anyMatch(e -> e.getName().startsWith("com/customcosmetics/dungeon/")));
                 return;
             }
-            assertEquals(4, nested.size());
+            assertEquals(3, nested.size());
             var common = read(jar, "common");
-            for (var version : List.of("26.1.2", "26.2", "26.3")) {
+            for (var version : List.of("26.2", "26.3")) {
                 var variant = read(jar, version);
                 var available = new HashSet<>(common.paths);
                 available.addAll(variant.paths);
+                assertFalse(available.stream().anyMatch(path ->
+                    path.contains("/api/customtriggers/") || path.contains("/impl/misc/CustomTriggers")));
                 for (var handlers : variant.metadata.getAsJsonObject("entrypoints").entrySet()) {
                     for (var handler : handlers.getValue().getAsJsonArray()) {
                         String name = handler.getAsJsonObject().get("value").getAsString();

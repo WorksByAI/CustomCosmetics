@@ -29,7 +29,7 @@ public abstract class DroppedItem2DMixin {
         pose.pushPose();
         try{
             pose.translate(0,(float)(Math.sin(state.ageInTicks/10f+state.bobOffset)*.1+.1-bounds.minY+.0625),0);
-            // Matrix overload is shared by 26.1-26.3; the quaternion overload was renamed in 26.3.
+            // Matrix overload is shared by 26.2-26.3; the quaternion overload was renamed in 26.3.
             pose.mulPose(customcosmetics$dropRotation.rotationY((float)Math.toRadians(180-camera.yRot)).rotateX((float)Math.toRadians(-camera.xRot)));
             pose.scale(1,1,.01f);
             ItemEntityRenderer.submitMultipleFromCount(pose,collector,state.lightCoords,state,random,bounds);

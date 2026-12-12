@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
-import com.customcosmetics.compatibility.SwingAccess;
 import com.customskyblock.addons.mining.MiningRotation;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
@@ -22,8 +21,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.ClipContext.Fluid;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -135,21 +132,23 @@ public final class CrystalMiner {
    );
    private static BlockPos target = null;
    private static boolean sent = false;
+   private static boolean nativeTarget;
    private static int outputTicks = 0;
    private static int targetTicks = 4;
    private static int targetGen = 0;
    private static CrystalMiner.Profile targetProf = NONE;
    private static final MiningRotation ROTATION = new MiningRotation();
+   private static final MiningAim NATIVE_AIM = new MiningAim();
    private static BlockPos anchor = null;
    private static CrystalMiner.Group anchorGroup = CrystalMiner.Group.NONE;
    private static BlockPos pending = null;
    private static final Long2LongOpenHashMap recent = new Long2LongOpenHashMap();
    private static long nextRescanMs = 0L;
    private static final Long2ObjectOpenHashMap<CrystalMiner.Confirm> confirm = new Long2ObjectOpenHashMap();
-   private static final int AIM_TOLERANCE_DEGREES = 20;
    private static final int TICK_MARGIN = 1;
    private static final int SOFTCAP_EXTRA_MARGIN = 1;
    private static final int NEARBY_SEARCH_RADIUS = 3;
+   private static final int MIN_NATIVE_TARGET_TIMEOUT_TICKS = 40;
    private static final long CONFIRM_MS = 600L;
    private static int pendingLead = 1;
    private static boolean pendingAim = false;
@@ -300,14 +299,16 @@ public final class CrystalMiner {
       LocalPlayer p = mc.player;
       if (p != null && mc.level != null) {
          AddonConfig cfg = AddonConfig.INSTANCE;
-         if (active() && ClientUiAccess.screen(mc) == null) {
+         if (active() && MiningAttack.available(mc) && holdingTool(p, cfg)) {
             BlockPos aim = pendingAim && pending != null ? pending : target;
             var group = aim == null ? Group.NONE : profileOf(mc.level.getBlockState(aim)).group();
             Vec3 point = null;
             if (aim != null && needTurn(cfg, group) && cfg.maximumHeadRotationAngle() != 0) {
-               point = cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION
-                  ? MiningAim.collisionAimPoint(mc, p, aim, taskRadius(cfg, taskOf(group)), throughWalls(cfg, group))
-                  : Vec3.atCenterOf(aim);
+               point = NATIVE_AIM.point(mc, p, aim, taskRadius(cfg, taskOf(group)), pos -> {
+                  var state = mc.level.getBlockState(pos);
+                  var profile = profileOf(state);
+                  return allowed(cfg, state, profile) && needTurn(cfg, profile.group()) && withinTaskDistance(p, pos, cfg, profile);
+               });
             }
             if (point != null) {
                if (visActive) {
@@ -375,7 +376,8 @@ public final class CrystalMiner {
                BlockPos cur = target;
                boolean gone = !allowed(cfg, st, prof);
                boolean tooFar = !gone && !withinTaskDistance(p, cur, cfg, prof);
-               boolean expired = !gone && !tooFar && sent && outputTicks >= targetTicks;
+               int timeout = nativeTarget ? Math.max(MIN_NATIVE_TARGET_TIMEOUT_TICKS, targetTicks) : targetTicks;
+               boolean expired = !gone && !tooFar && sent && outputTicks >= timeout;
                if (gone) {
                   if (sent) {
                      onHit(targetProf.group());
@@ -434,32 +436,54 @@ public final class CrystalMiner {
                outputTicks = 0;
             }
 
+            boolean turning = needTurn(cfg, targetProf.group()) && cfg.maximumHeadRotationAngle() != 0;
+            if (sent && nativeTarget != turning) {
+               sent = false;
+               outputTicks = 0;
+            }
+            if (turning) {
+               if (!MiningAttack.available(mc)) return;
+               MiningAttempt.MINER.cancel(mc);
+               double reach = taskRadius(cfg, taskOf(targetProf.group()));
+               if (!sent) {
+                  var passed = MiningAttack.MINER.crosshair();
+                  if (resumeCrosshair(mc, p, cfg, passed)) {
+                     target = passed.immutable();
+                     targetProf = profileOf(mc.level.getBlockState(target));
+                     targetTicks = tickBudget(cfg, targetProf);
+                     targetGen = budgetGen.getInt(targetProf.group());
+                     reach = taskRadius(cfg, taskOf(targetProf.group()));
+                  }
+               }
+               MiningTargetOutline.Source.CRYSTAL.select(target);
+               if (!hits(MiningAim.hit(mc, p, target, false, reach, p.getYRot(), p.getXRot()), target)) {
+                  if (MiningAim.nativeAimPoint(mc, p, target, reach) == null) abortTarget();
+                  else {
+                     sent = false;
+                     MiningAttack.MINER.request(false, reach);
+                  }
+                  return;
+               }
+               sent = true;
+               nativeTarget = true;
+               if (target.equals(MiningAttack.MINER.crosshair())) outputTicks++;
+               MiningAttack.MINER.request(true, reach);
+               return;
+            }
+
+            MiningAttack.MINER.release(mc);
             MiningTargetOutline.Source.CRYSTAL.select(target);
             if (!sent) {
-               boolean turning = needTurn(cfg, targetProf.group()) && cfg.maximumHeadRotationAngle() != 0;
                boolean throughWalls = throughWalls(cfg, targetProf.group());
-               boolean collision = cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION;
                double reach = taskRadius(cfg, taskOf(targetProf.group()));
-               if (turning && !ROTATION.ready(target)
-                     && !canAim(mc, p, cfg, target, reach, throughWalls)) {
-                  abortTarget();
-                  return;
-               }
-               if (turning && (!ROTATION.ready(target) || !collision && angleTo(p,target) > AIM_TOLERANCE_DEGREES)) {
-                  return;
-               }
-
                var hit = nuker(cfg, targetProf.group()) ? MiningAim.targetHit(mc, p, target, reach, throughWalls)
                   : MiningAim.hit(mc, p, target, throughWalls, reach, p.getYRot(), p.getXRot());
                if (!hits(hit, target)) {
-                  if (!turning || !canAim(mc, p, cfg, target, reach, throughWalls)) abortTarget();
-                  return;
-               }
-               if (turning && viewSmoothingActive()
-                     && !hits(MiningAim.hit(mc, p, target, throughWalls, reach, visFromYaw, visFromPitch), target)) {
+                  abortTarget();
                   return;
                }
                sendStart(p, hit);
+               nativeTarget = false;
                sent = true;
                outputTicks = 0;
             }
@@ -477,7 +501,7 @@ public final class CrystalMiner {
             }
 
             pendingAim = pending != null && targetTicks - outputTicks <= pendingLead;
-            SwingAccess.swingMainHand(p);
+            AddonSwing.mining(p);
          }
       }
    }
@@ -512,7 +536,8 @@ public final class CrystalMiner {
    }
 
    private static BlockPos pickNext(Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos exclude) {
-      BlockPos pp = p.blockPosition();
+      Vec3 eye = p.getEyePosition();
+      BlockPos pp = BlockPos.containing(eye);
       double rFull = 0;
 
       for (CrystalMiner.Task t : CrystalMiner.Task.values()) {
@@ -525,21 +550,26 @@ public final class CrystalMiner {
          return null;
       }
 
-      Vec3 eye = p.getEyePosition();
       float yaw = p.getYRot();
       float pitch = p.getXRot();
       Vec3 anchorCenter = anchor == null ? null : Vec3.atCenterOf(anchor);
+      if (cfg.maximumHeadRotationAngle() > 0 && (cfg.dwarvenMiner && needTurn(cfg, Group.MITHRIL)
+               || cfg.gemMiner && needTurn(cfg, Group.GEM) || cfg.oreMiner && needTurn(cfg, Group.PURE_ORE)
+               || cfg.metalMiner && needTurn(cfg, Group.GLACITE))) {
+         return pickWithin(mc, p, cfg, exclude, pp, rFull, eye, yaw, pitch, anchorCenter,
+            new MiningOrder(mc.level, p, exclude == null ? anchor : exclude));
+      }
       double rNear = Math.min(NEARBY_SEARCH_RADIUS, rFull);
-      BlockPos best = pickWithin(mc, p, cfg, exclude, pp, rNear, eye, yaw, pitch, anchorCenter);
+      BlockPos best = pickWithin(mc, p, cfg, exclude, pp, rNear, eye, yaw, pitch, anchorCenter, null);
       if (best == null && rNear < rFull) {
-         best = pickWithin(mc, p, cfg, exclude, pp, rFull, eye, yaw, pitch, anchorCenter);
+         best = pickWithin(mc, p, cfg, exclude, pp, rFull, eye, yaw, pitch, anchorCenter, null);
       }
 
       return best;
    }
 
    private static BlockPos pickWithin(
-      Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos exclude, BlockPos pp, double radius, Vec3 eye, float yaw, float pitch, Vec3 anchorCenter
+      Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos exclude, BlockPos pp, double radius, Vec3 eye, float yaw, float pitch, Vec3 anchorCenter, MiningOrder order
    ) {
       BlockPos best = null;
       double bestScore = Double.MAX_VALUE;
@@ -556,22 +586,25 @@ public final class CrystalMiner {
 
          if (exclude == null || !pos.equals(exclude)) {
             double d2 = distSq(p, pos);
-            if (d2 <= radiusSq && !confirm.containsKey(pos.asLong()) && recent.getOrDefault(pos.asLong(), 0L) <= now) {
+            if ((order == null ? d2 : distanceToBlockSquared(eye, pos)) <= radiusSq && !confirm.containsKey(pos.asLong()) && recent.getOrDefault(pos.asLong(), 0L) <= now) {
                BlockState st = mc.level.getBlockState(pos);
                CrystalMiner.Profile prof = profileOf(st);
                if (allowed(cfg, st, prof)) {
                   double pr = taskRadius(cfg, taskOf(prof.group()));
-                  if (d2 <= pr * pr) {
-                     double dx = pos.getX() + 0.5 - eye.x;
-                     double dy = pos.getY() + 0.5 - eye.y;
-                     double dz = pos.getZ() + 0.5 - eye.z;
-                     float angle = angleOf(dx, dy, dz, yaw, pitch);
+                  boolean turning = needTurn(cfg, prof.group()) && cfg.maximumHeadRotationAngle() != 0;
+                  if ((turning ? distanceToBlockSquared(eye, pos) : d2) <= pr * pr) {
                      boolean throughWalls = throughWalls(cfg, prof.group());
-                     boolean turning = needTurn(cfg, prof.group()) && cfg.maximumHeadRotationAngle() != 0;
+                     if (turning && order != null) {
+                        if (order.prefers(pos) && MiningAim.nativeAimPoint(mc, p, pos, pr) != null) order.select(pos);
+                        continue;
+                     }
                      boolean reachable = nuker(cfg, prof.group()) ? MiningAim.targetHit(mc, p, pos, pr, throughWalls) != null
-                        : turning ? canAim(mc, p, cfg, pos, pr, throughWalls)
-                           : hits(throughWalls ? MiningAim.hit(mc, p, pos, true, pr, yaw, pitch) : aimed, pos);
+                        : hits(throughWalls ? MiningAim.hit(mc, p, pos, true, pr, yaw, pitch) : aimed, pos);
                      if (reachable) {
+                        double dx = pos.getX() + 0.5 - eye.x;
+                        double dy = pos.getY() + 0.5 - eye.y;
+                        double dz = pos.getZ() + 0.5 - eye.z;
+                        float angle = angleOf(dx, dy, dz, yaw, pitch);
                         boolean shortBudget = tickBudget(cfg, prof) <= 5;
                         double angleWeight = shortBudget ? 0.3 : 0.12;
                         double score = Math.sqrt(d2) + angle * angleWeight;
@@ -595,19 +628,15 @@ public final class CrystalMiner {
          }
       }
 
-      return best;
+      return order != null && order.target() != null ? order.target() : best;
    }
 
-   private static boolean canAim(Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos pos, double reach, boolean throughWalls) {
-      if (cfg.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION) {
-         return MiningAim.allowsTarget(mc, p, pos, MiningAim.collisionAimPoint(mc, p, pos, reach, throughWalls),
-            reach, throughWalls);
-      }
-      if (!MiningAim.allowsTarget(mc, p, pos, Vec3.atCenterOf(pos), reach, throughWalls)) return false;
-      if (throughWalls) return true;
-      BlockHitResult hit = mc.level
-         .clip(new ClipContext(p.getEyePosition(), Vec3.atCenterOf(pos), net.minecraft.world.level.ClipContext.Block.OUTLINE, Fluid.NONE, p));
-      return hits(hit, pos);
+   private static boolean resumeCrosshair(Minecraft client, LocalPlayer player, AddonConfig cfg, BlockPos pos) {
+      if (pos == null || pos.equals(target) || MiningProgress.priority(client.level, pos) == 0) return false;
+      var state = client.level.getBlockState(pos);
+      var profile = profileOf(state);
+      return allowed(cfg, state, profile) && needTurn(cfg, profile.group()) && withinTaskDistance(player, pos, cfg, profile)
+         && MiningAim.nativeAimPoint(client, player, pos, taskRadius(cfg, taskOf(profile.group()))) != null;
    }
 
    private static boolean hits(BlockHitResult hit, BlockPos target) {
@@ -648,13 +677,9 @@ public final class CrystalMiner {
    }
 
    private static void stopViewSmoothing() {
+      NATIVE_AIM.reset();
       visActive = false;
       ROTATION.reset();
-   }
-
-   private static float angleTo(LocalPlayer p, BlockPos pos) {
-      Vec3 eye = p.getEyePosition();
-      return angleOf(pos.getX() + 0.5 - eye.x, pos.getY() + 0.5 - eye.y, pos.getZ() + 0.5 - eye.z, p.getYRot(), p.getXRot());
    }
 
    private static float angleOf(double dx, double dy, double dz, float yaw, float pitch) {
@@ -670,6 +695,13 @@ public final class CrystalMiner {
       double lookZ = Math.cos(yawRad) * Math.cos(pitchRad);
       double dot = (dx * lookX + dy * lookY + dz * lookZ) / len;
       return (float)Math.toDegrees(Math.acos(Mth.clamp(dot, -1.0, 1.0)));
+   }
+
+   private static double distanceToBlockSquared(Vec3 eye, BlockPos pos) {
+      double dx = Math.max(0.0, Math.abs(eye.x - pos.getX() - 0.5) - 0.5);
+      double dy = Math.max(0.0, Math.abs(eye.y - pos.getY() - 0.5) - 0.5);
+      double dz = Math.max(0.0, Math.abs(eye.z - pos.getZ() - 0.5) - 0.5);
+      return dx * dx + dy * dy + dz * dz;
    }
 
    private static double distSq(LocalPlayer p, BlockPos pos) {
@@ -700,7 +732,9 @@ public final class CrystalMiner {
 
    private static boolean withinTaskDistance(LocalPlayer player, BlockPos pos, AddonConfig config, Profile profile) {
       double range = taskRadius(config, taskOf(profile.group()));
-      return distSq(player, pos) <= range * range;
+      double distance = needTurn(config, profile.group()) && config.maximumHeadRotationAngle() != 0
+         ? distanceToBlockSquared(player.getEyePosition(), pos) : distSq(player, pos);
+      return distance <= range * range;
    }
 
    public static double taskRadius(AddonConfig cfg, CrystalMiner.Task t) {
@@ -730,7 +764,7 @@ public final class CrystalMiner {
             default -> true;
             case GLACITE -> cfg.metalGlacite;
             case UMBER -> cfg.metalUmber;
-            case TUNGSTEN -> cfg.metalTungsten && (cfg.metalTungstenCobble || !TUNGSTEN_COBBLE.contains(st.getBlock()));
+            case TUNGSTEN -> TUNGSTEN_COBBLE.contains(st.getBlock()) ? cfg.metalTungstenCobble : cfg.metalTungsten;
             case OBSIDIAN -> cfg.crystalObsidian;
          };
       } else {
@@ -883,7 +917,9 @@ public final class CrystalMiner {
    }
 
    static void reset() {
-      MiningAttempt.MINER.cancel(Minecraft.getInstance());
+      Minecraft client = Minecraft.getInstance();
+      MiningAttack.MINER.release(client);
+      MiningAttempt.MINER.cancel(client);
       target = null;
       sent = false;
       outputTicks = 0;

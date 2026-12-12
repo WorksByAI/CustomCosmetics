@@ -88,6 +88,7 @@ public final class ConfigManager {
         profitTrackerHudVisible = true, profitTrackerTrackPurse = true;
     public static boolean profitTrackerNaturalDrops = true, profitTrackerCraftedItems;
     public static boolean profitTrackerCompactQuantities, profitTrackerFullTotals;
+    public static String profitTrackerBazaarPrice = "instant_sell";
     public static int profitTrackerIdleSeconds = 60;
     public static Set<com.customcosmetics.features.hud.ProfitCatalog.Category> profitTrackerCategories = Set.of();
     public static boolean hudLayoutGrid;
@@ -219,6 +220,7 @@ public final class ConfigManager {
     public static Set<String> enabledModulesHidden = Set.of();
     public static Set<String> gameplayModules = Set.of();
     public static boolean gameplayDeviceEnabled;
+    public static java.util.Map<String, String> csbKeybinds = java.util.Map.of();
     public static java.util.Map<String, com.customcosmetics.features.gameplay.GameplayModule> gameplayKeybinds = java.util.Map.of();
     public static boolean hideAllPlayers, hidePlayersDungeonOnly, hidePlayersBossOnly, hidePlayersAtDevices, hidePlayersClickThrough;
     public static boolean autoClickerBreakBlocks = true, autoClickerBlockDungeonBreaker = true, autoClickerWhitelistOnly;
@@ -480,7 +482,7 @@ public final class ConfigManager {
             case CHINESE -> uiFontChinese;
             case ENGLISH -> uiFontEnglish;
             case SETTINGS -> uiFontSettings;
-            case DEFAULT -> new UiFonts.Preference(uiFontPath, uiFontBold,
+            case DEFAULT -> new UiFonts.Preference(uiFontPath.isBlank() ? UiFonts.BUILTIN_FONT : uiFontPath, uiFontBold,
                 new UiFonts.Style(uiFontSize, uiFontSpacing, uiFontOversample,
                     uiFontBaseline, uiFontShadow, uiFontLinearSampling, uiFontFractionalMetrics));
         };
@@ -538,6 +540,7 @@ public final class ConfigManager {
             profitTrackerCategories=profitTrackerCategories.stream().filter(java.util.Objects::nonNull)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
             profitTrackerIdleSeconds=Math.clamp(profitTrackerIdleSeconds,15,120);
+            profitTrackerBazaarPrice="instant_buy".equals(profitTrackerBazaarPrice) ? "instant_buy" : "instant_sell";
             if (!settings.has("profitTrackerFullTotals") || settings.get("profitTrackerFullTotals").isJsonNull())
                 profitTrackerFullTotals=miningProfitFullValues;
             if(accessories==null)accessories=com.customcosmetics.features.accessories.AccessoriesSettings.NONE;

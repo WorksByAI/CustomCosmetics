@@ -10,11 +10,8 @@ import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.resources.Identifier
 //? if >=26.4
 //import net.minecraft.client.renderer.BindGroupLayouts
-//? if >=26.2 {
 //$ primitive_type_import
 import com.mojang.blaze3d.PrimitiveTopology
-//?} else
-//import com.mojang.blaze3d.vertex.VertexFormat
 
 /**
  * from OdinFabric (BSD 3-Clause)
@@ -40,12 +37,8 @@ object CustomRenderPipelines {
             .withShaderDefine("ALPHA_CUTOUT", 0.1f)
             .withColorTargetState(ColorTargetState.DEFAULT)
             .withCull(false)
-            //? if <26.2 {
-            /*.withVertexFormat(DefaultVertexFormat.ENTITY, VertexFormat.Mode.QUADS)
-            *///?} else {
             .withVertexBinding(0, DefaultVertexFormat.ENTITY)
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
-            //?}
             .withDepthStencilState(DepthStencilState.DEFAULT)
             .build()
         //? if <26.4 {
@@ -73,12 +66,8 @@ object CustomRenderPipelines {
         RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
             .withLocation("csb_dungeon/pipeline/debug_filled_box")
             .withCull(false)
-            //? if <26.2 {
-            /*.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
-            *///?} else {
             .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
-            //?}
             .withDepthStencilState(testedDepth)
             .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
             .build()
@@ -91,12 +80,8 @@ object CustomRenderPipelines {
         RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
             .withLocation("csb_dungeon/pipeline/debug_filled_box_esp")
             .withCull(false)
-            //? if <26.2 {
-            /*.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)
-            *///?} else {
             .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
-            //?}
             .withDepthStencilState(DepthStencilState(CompareOp.ALWAYS_PASS, false))
             .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
             .build()
