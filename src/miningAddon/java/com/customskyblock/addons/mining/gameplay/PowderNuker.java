@@ -257,7 +257,7 @@ public final class PowderNuker {
          reach, !nativeMode && cfg.powderMineThroughWalls);
       if (nativeMode) {
          MiningAttempt.POWDER.cancel(client);
-         MiningAttack.POWDER.request(hit != null, reach);
+         MiningAttack.POWDER.request(hit != null, reach, cfg.powderSwingHand);
       } else {
          MiningAttack.POWDER.release(client);
          if (hit != null) sendStart(player, cfg, heldPos, hit.getDirection());
@@ -331,7 +331,7 @@ public final class PowderNuker {
       miningPacketTimes.addLast(System.nanoTime());
       inFlight.put(pos.asLong(), System.currentTimeMillis() + 1000L);
       recordAttempt(p, cfg, pos);
-      AddonSwing.mining(p);
+      if (cfg.powderSwingHand) AddonSwing.mining(p);
    }
 
    static void observeNativeHit(Minecraft client, BlockPos pos) {

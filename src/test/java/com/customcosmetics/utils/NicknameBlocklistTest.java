@@ -111,4 +111,28 @@ class NicknameBlocklistTest {
         assertEquals(List.of(new PlayerBlocklist.Entry(null,"Alice"),new PlayerBlocklist.Entry(ALICE,"Alice")),normalized);
         assertEquals(List.of(),PlayerBlocklist.normalize(null));
     }
+
+    @Test void remoteAffixesKeepRankAndClickActionWithoutDuplicating() {
+        var profile = new PresenceSync.ChromaProfile(false, new int[0], 0, 1, .2, .8, 0, 0,
+            false, false, false, "", "character", 1, 0, 0, .16, 2, List.of(),
+            new com.customcosmetics.features.nickname.NicknameAffixes(" ☘ ", "✦", 0x33EE99, 0xFF66AA));
+        var targets = NickRenderUtils.buildTargets(SELF, "Self", false,
+            List.of(new PresenceSync.RemoteNickname(ALICE, "Alice", profile)));
+        var action = new ClickEvent.SuggestCommand("/msg Alice ");
+        var text = Component.literal("[404] ").append(Component.literal("Alice").withStyle(Style.EMPTY.withClickEvent(action)));
+        var result = NickRenderUtils.renderFormattedText(text, targets);
+        assertEquals("[404] ☘ Alice ✦", result.getString());
+        assertEquals(result.getString(), NickRenderUtils.renderFormattedText(result, targets).getString());
+        result.visit((style, value) -> {
+            if (value.contains("☘")) {
+                assertEquals(action, style.getClickEvent());
+                assertEquals(0x33EE99, style.getColor().getValue());
+            }
+            if (value.contains("✦")) {
+                assertEquals(action, style.getClickEvent());
+                assertEquals(0xFF66AA, style.getColor().getValue());
+            }
+            return Optional.empty();
+        }, Style.EMPTY);
+    }
 }

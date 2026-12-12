@@ -1,5 +1,7 @@
 package com.customcosmetics.gui;
 
+import com.customcosmetics.client.ClientEdition;
+
 import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.compatibility.NativeFileDialogs;
@@ -45,7 +47,7 @@ import static com.customcosmetics.gui.PinkUi.*;
 /** Compact settings workspace with local themes and finite, screen-owned motion. */
 public final class CosmeticsScreen extends ThemedScreen {
     public enum Page {
-        MAIN, SIZE, NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS, ANIMATIONS, DAMAGE, ITEMS, ACCESSORIES, MAP, PARTY, LOCATION_SHARING, SKINS, SYNC, THEME, MODULES, SEARCH, EXPERIMENTAL,
+        MAIN, CHEATING, SIZE, NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS, ANIMATIONS, DAMAGE, ITEMS, ACCESSORIES, MAP, PARTY, LOCATION_SHARING, SKINS, SYNC, THEME, MODULES, SEARCH, EXPERIMENTAL,
         HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX, PREVENT_CLOSING_SCREENS, MINING_PROFIT, MINESHAFT_ANNOUNCE;
 
         boolean qolOption() { return switch (this) {
@@ -64,6 +66,11 @@ public final class CosmeticsScreen extends ThemedScreen {
     private static final ScreenSession SESSION = new ScreenSession();
     private final Screen parent;
     private Page page;
+    private Screen cheatingPane;
+    private boolean paneFocused;
+    private String requestedCheatingModule;
+    private PinkUi.Action acceptCheating;
+    private long consentDeadline;
     private boolean editingPins;
     private List<String> pinCatalog = List.of();
     private String displayedQuote;
@@ -191,14 +198,14 @@ public final class CosmeticsScreen extends ThemedScreen {
         updateModuleWidth();
         contentX = layout.contentX(hasModuleColumn()); contentWidth = layout.contentWidth(hasModuleColumn());
         viewTop = layout.contentTop(); viewBottom = layout.contentBottom();
-        boolean cheating = com.customcosmetics.client.ClientEdition.hasCheating();
+        boolean cheating = ClientEdition.hasCheating();
         int hudY = layout.navigationBottom() - CHEATING_BUTTON_HEIGHT;
         int cheatingY = hudY - CHEATING_BUTTON_HEIGHT - 4;
         navTop = layout.navigationTop(); navBottom = (cheating ? cheatingY : hudY) - 7;
         rowY = viewTop;
         buildNavigation();
         if (cheating) navigation.add(addWidget(new PinkUi.Action(panelX + 8, cheatingY, sideWidth - 18, CHEATING_BUTTON_HEIGHT,
-            "Cheating", false, () -> CheatingScreen.open(this)).leftAligned().rawLabel()));
+            "Cheating", false, () -> openCheating(null)).leftAligned().selected(() -> page == Page.CHEATING).rawLabel()));
         navigation.add(addWidget(new PinkUi.Action(panelX + 8, hudY, sideWidth - 18, CHEATING_BUTTON_HEIGHT,
             "HUD Manager", false, this::openHudEditor).leftAligned()));
         navigation.add(addWidget(new RepositoryButton(panelX + 12, panelY + panelHeight - 42)));
@@ -224,6 +231,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             rebuildWidgets();setFocused(searchField);searchField.moveCursorToEnd(false);
         });
         navigation.add(addWidget(searchField));
+        acceptCheating = null;
         pinnedNickname = panelHeight >= 390 && (page == Page.NICK || page == Page.COLOR || page == Page.CHROMA || page == Page.NICK_HIDER || page == Page.PRESETS);
         if (pinnedNickname) {
             previewCard(); tabs();
@@ -238,6 +246,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             compactColumns = 0;
         }
         switch (page) {
+            case CHEATING -> buildCheatingPage();
             case MAIN -> { if (editingPins) pinEditor(); else home(); }
             case SIZE -> playerSize();
             case NICK -> nickname();
@@ -305,7 +314,7 @@ public final class CosmeticsScreen extends ThemedScreen {
 
     private boolean canResetPage() {
         return switch (page) {
-            case MAIN, SEARCH, EXPERIMENTAL, ACCESSORIES, VANILLA_FIX -> false;
+            case CHEATING, MAIN, SEARCH, EXPERIMENTAL, ACCESSORIES, VANILLA_FIX -> false;
             case FREECAM -> com.customcosmetics.features.map.Freecam.available();
             case MOTION_BLUR -> MotionBlurPort.integrated();
             case PACK_DISABLER -> HypixelPackDisabler.available();
@@ -317,7 +326,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         switch (page) {
             case SIZE -> ConfigManager.resetSettings("playerSize*", "smol*", "creatureModel");
             case NICK, COLOR, CHROMA, PRESETS, BLOCKED_NICKS -> ConfigManager.resetSettings("nickTweaksEnabled",
-                "nickTweaksNickChanger", "nickTweaksBlockedPlayers", "nickTweaksChroma*", "nickTweaksCustomNickColorEnabled",
+                "nickTweaksNickChanger", "nickTweaksPrefix*", "nickTweaksSuffix*", "nickTweaksBlockedPlayers", "nickTweaksChroma*", "nickTweaksCustomNickColorEnabled",
                 "nickTweaksBoldSelf", "nickTweaksItalicSelf", "nickTweaksLegacyNametagOrder", "nickTweaksNametagAntialiasing",
                 "nickTweaksGradient*", "nickTweaksShimmer*");
             case RANK -> ConfigManager.resetSettings("nickTweaksRank*");
@@ -446,6 +455,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     private static String pageTitle(Page page) {
         return switch (page) {
             case MAIN -> "Home";
+            case CHEATING -> "Cheating";
             case THEME -> "Interface";
             case SIZE -> "Player Size";
             case NICK, COLOR, CHROMA, PRESETS, BLOCKED_NICKS -> "Nick Changer";
@@ -707,6 +717,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void vanillaFix() {
+        textAction("Keyboard & Mouse", "", () -> ClientUiAccess.setScreen(minecraft, new KeyboardOverviewScreen(this)));
         for (Page option : VANILLA_FIX_OPTIONS) textAction(pageTitle(option), "", () -> open(option));
     }
 
@@ -1162,7 +1173,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         keys.add("CAPE");
         for (Page candidate : Page.values()) {
             switch (candidate) {
-                case MAIN, SEARCH, EXPERIMENTAL, COLOR, CHROMA, PRESETS, BLOCKED_NICKS, BLOCKED_ACCESSORIES,
+                case CHEATING, MAIN, SEARCH, EXPERIMENTAL, COLOR, CHROMA, PRESETS, BLOCKED_NICKS, BLOCKED_ACCESSORIES,
                     BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS -> { }
                 default -> keys.add(candidate.name());
             }
@@ -1204,7 +1215,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         if ("CAPE".equals(key)) openCape();
         else if (key.startsWith(RecentModules.GAME)) {
             if (com.customcosmetics.client.ClientEdition.hasCheating())
-                CheatingScreen.openRecent(this, key.substring(RecentModules.GAME.length()));
+                openCheating(key.substring(RecentModules.GAME.length()));
         } else open(Page.valueOf(key));
     }
     private void shortcut(int index, int count, String key, boolean primary, Runnable action) {
@@ -1754,6 +1765,12 @@ public final class CosmeticsScreen extends ThemedScreen {
             if (!value.equals(limited)) { nickname.setValue(limited); return; }
             activity(); ConfigManager.nickTweaksNickChanger = limited; changed();
         });
+        nicknameAffix("Nickname Prefix", "Prefix Color", ConfigManager.nickTweaksPrefix,
+            ConfigManager.nickTweaksPrefixColor, value -> ConfigManager.nickTweaksPrefix = value,
+            value -> ConfigManager.nickTweaksPrefixColor = value);
+        nicknameAffix("Nickname Suffix", "Suffix Color", ConfigManager.nickTweaksSuffix,
+            ConfigManager.nickTweaksSuffixColor, value -> ConfigManager.nickTweaksSuffix = value,
+            value -> ConfigManager.nickTweaksSuffixColor = value);
         toggleRow("Bold Self Nick", "", () -> ConfigManager.nickTweaksBoldSelf, v -> ConfigManager.nickTweaksBoldSelf = v);
         toggleRow("Italic Self Nick", "", () -> ConfigManager.nickTweaksItalicSelf, v -> ConfigManager.nickTweaksItalicSelf = v);
         if (net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft").orElseThrow()
@@ -1764,6 +1781,37 @@ public final class CosmeticsScreen extends ThemedScreen {
                 () -> ConfigManager.nickTweaksNametagAntialiasing, value -> ConfigManager.nickTweaksNametagAntialiasing = value);
         }
         fullButton("Blocked Nicknames",()->open(Page.BLOCKED_NICKS),false);
+    }
+
+    private void nicknameAffix(String title, String colorTitle, String value, String color,
+                               Consumer<String> setValue, Consumer<String> setColor) {
+        int columnWidth = formWidth(2);
+        boolean paired = font.width(UiText.tr(title)) + 108 <= columnWidth
+            && font.width(UiText.tr(colorTitle)) + 102 <= columnWidth;
+        int y = rowY;
+        if (paired) row(FORM_ROW_HEIGHT);
+        FormCell textCell = paired ? new FormCell(contentX, y, columnWidth) : null;
+        FormCell colorCell = paired ? new FormCell(contentX + columnWidth + FORM_GAP, y, columnWidth) : null;
+        var text = fieldRow(title, title, value, com.customcosmetics.config.NicknameLimit.MAX_AFFIX_INPUT_LENGTH, "",
+            paired ? 82 : 150, draft -> {
+            setValue.accept(com.customcosmetics.config.NicknameLimit.limitPrefix(draft));
+            changed();
+        }, textCell);
+        text.setHint(UiText.component("Optional"));
+        text.addFormatter((valueText, offset) ->
+            com.customcosmetics.features.nickname.NicknameEmoji.formatField(valueText));
+        var colorInput = fieldRow(colorTitle, colorTitle, color, 7, "Leave empty to use the nickname colors.",
+            paired ? 76 : 108, draft -> {}, colorCell);
+        colorInput.setHint(Component.literal("#RRGGBB"));
+        colorInput.setResponder(draft -> {
+            String normalized = com.customcosmetics.features.nickname.NicknameAffixes.normalizeColor(draft);
+            boolean valid = draft.isEmpty() || !normalized.isEmpty();
+            colorInput.invalid(!valid);
+            if (valid) {
+                setColor.accept(normalized);
+                changed();
+            }
+        });
     }
 
     private com.customcosmetics.sync.PlayerBlocks.Kind blockKind(){return switch(page){case BLOCKED_ACCESSORIES->com.customcosmetics.sync.PlayerBlocks.Kind.ACCESSORIES;case BLOCKED_CAPES->com.customcosmetics.sync.PlayerBlocks.Kind.CAPE;case BLOCKED_SKINS->com.customcosmetics.sync.PlayerBlocks.Kind.SKIN;default->com.customcosmetics.sync.PlayerBlocks.Kind.NICK;};}
@@ -1852,15 +1900,9 @@ public final class CosmeticsScreen extends ThemedScreen {
     private void colors() {
         if (!pinnedNickname) { previewCard(); tabs(); }
         toggleRow("Custom Nick Color", "Chroma takes priority.", () -> ConfigManager.nickTweaksCustomNickColorEnabled, v -> ConfigManager.nickTweaksCustomNickColorEnabled = v);
-        String mode = switch (com.customcosmetics.features.nickname.NicknameGradient.normalizeStyle(ConfigManager.nickTweaksGradientStyle)) {
-            case "smooth" -> "Smooth"; case "shimmer" -> "Shimmer"; case "segmented" -> "Segmented"; default -> "Per Character";
-        };
-        fullButton("Gradient Style: " + mode, () -> {
-            ConfigManager.nickTweaksGradientStyle = switch (ConfigManager.nickTweaksGradientStyle) {
-                case "character" -> "smooth"; case "smooth" -> "shimmer"; case "shimmer" -> "segmented"; default -> "character";
-            };
-            changed(); rebuildWidgets();
-        }, false);
+        dropdown("Gradient Style", NICKNAME_GRADIENT_STYLES,
+            NICKNAME_GRADIENT_STYLES.stream().map(CosmeticsScreen::nicknameGradientLabel).toList(),
+            () -> ConfigManager.nickTweaksGradientStyle, style -> ConfigManager.nickTweaksGradientStyle = style);
         if(ConfigManager.nickTweaksGradientStyle.equals("segmented"))
             fullButton("Edit Gradient Segments",()->com.customcosmetics.compatibility.ClientUiAccess.setScreen(minecraft,new NicknameSegmentsScreen(this)),false);
         fullButton("Shimmer Preset", () -> {
@@ -1880,6 +1922,10 @@ public final class CosmeticsScreen extends ThemedScreen {
                 new NumericSetting("Shimmer Size", () -> ConfigManager.nickTweaksShimmerSize, 0.02, 1, 0.01, 0.16, v -> ConfigManager.nickTweaksShimmerSize = v),
                 new NumericSetting("Shimmer Interval", () -> ConfigManager.nickTweaksShimmerInterval, 0, 30, 0.1, 2, v -> ConfigManager.nickTweaksShimmerInterval = v,"Seconds between sweeps."),
                 new NumericSetting("Shimmer Speed", () -> ConfigManager.nickTweaksShimmerSpeed, 0, 4, 0.1, 1, v -> ConfigManager.nickTweaksShimmerSpeed = v)));
+        }
+        if (ConfigManager.nickTweaksGradientStyle.equals("sparkle")) {
+            sliderRow("Sparkle Speed", "Speed of the highlights. 0 keeps the gradient still.",
+                () -> ConfigManager.nickTweaksShimmerSpeed, 0, 4, 0.1, 1, v -> ConfigManager.nickTweaksShimmerSpeed = v);
         }
         if (!ConfigManager.nickTweaksGradientStyle.equals("shimmer")) editingShimmerColors = false;
         if (ConfigManager.nickTweaksGradientStyle.equals("shimmer"))
@@ -1937,6 +1983,12 @@ public final class CosmeticsScreen extends ThemedScreen {
         rowY += 38;
     }
 
+    private static final List<String> NICKNAME_GRADIENT_STYLES = List.of("character", "smooth", "shimmer", "sparkle", "segmented");
+
+    private static String nicknameGradientLabel(String style) {
+        return style.equals("character") ? "Per Character" : capitalize(style);
+    }
+
     private void presets() {
         if (!pinnedNickname) { previewCard(); tabs(); }
         fieldRow("Save Current Colors","Preset Name",presetName,40,"",220,value -> presetName = value);
@@ -1953,9 +2005,8 @@ public final class CosmeticsScreen extends ThemedScreen {
             int top = card(92), w = (contentWidth - 30) / 2;
             rawLabel(entry.getKey(), contentX + 12, top + 11, TEXT, contentWidth - 24);
             var colors = entry.getValue();
-            label(colors.chromaEnabled() ? "Chroma" : switch (colors.style()) {
-                case "shimmer" -> "Shimmer"; case "smooth" -> "Smooth"; case "segmented" -> "Segmented"; default -> "Per Character";
-            }, contentX + 12, top + 27, MUTED, contentWidth - 24);
+            label(colors.chromaEnabled() ? "Chroma" : nicknameGradientLabel(colors.style()),
+                contentX + 12, top + 27, MUTED, contentWidth - 24);
             art.add(g -> gradient(g, contentX + 12, top + 43, contentWidth - 24, 5, colors.start(), colors.end()));
             add(new PinkUi.Action(contentX + 12, top + 57, w, 25, "Apply: " + entry.getKey(), false, () -> {
                 colors.apply(); presetName = entry.getKey(); changed(); toast("Preset applied."); rebuildWidgets();
@@ -2635,13 +2686,16 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Override SkyBlock Level", "Online mode shares the display with other CustomSkyBlock players.",
             () -> ConfigManager.skyBlockLevelEnabled, value -> ConfigManager.skyBlockLevelEnabled = value);
         compactColumns = 0;
-        var field = fieldRow("Displayed Level", "Displayed Level", Integer.toString(ConfigManager.skyBlockLevelValue),
-            SkyBlockLevel.MAX_DIGITS, "0–99999", 110, value -> {});
+        int configuredLevel = ConfigManager.skyBlockLevelValue;
+        var field = fieldRow("Displayed Level", "Displayed Level",
+            configuredLevel == SkyBlockLevel.KEEP_LEVEL ? "" : Integer.toString(configuredLevel),
+            SkyBlockLevel.MAX_DIGITS, "Leave blank to keep the original level.", 110, value -> {});
+        field.setHint(UiText.component("Original level"));
         field.setResponder(value -> {
-            boolean valid = value.matches("[0-9]{1,5}");
+            boolean valid = value.matches("[0-9]{0,5}");
             field.invalid(!valid);
             if (valid) {
-                ConfigManager.skyBlockLevelValue = Integer.parseInt(value);
+                ConfigManager.skyBlockLevelValue = value.isEmpty() ? SkyBlockLevel.KEEP_LEVEL : Integer.parseInt(value);
                 changed();
             }
         });
@@ -2677,7 +2731,7 @@ public final class CosmeticsScreen extends ThemedScreen {
                 value -> editingLevelDigit = Integer.parseInt(value) - 1);
             var colors = ConfigManager.skyBlockLevelDigitColors;
             int color = editingLevelDigit < colors.size() ? colors.get(editingLevelDigit) : -1;
-            levelColorPicker(color < 0 ? SkyBlockLevel.tierColor(ConfigManager.skyBlockLevelValue) : color, this::setLevelDigitColor);
+            levelColorPicker(color < 0 ? SkyBlockLevel.tierColor(SkyBlockLevel.configured().previewValue()) : color, this::setLevelDigitColor);
             fullButton("Reset Digit to Automatic", () -> { setLevelDigitColor(-1); changed(); rebuildWidgets(); }, false);
         }
     }
@@ -2716,7 +2770,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         for (var entry : presets.entrySet()) {
             String name = entry.getKey();
             var colors = entry.getValue();
-            var preview = SkyBlockLevelAppearance.preview(colors.preview(ConfigManager.skyBlockLevelValue));
+            var preview = SkyBlockLevelAppearance.preview(colors.preview(SkyBlockLevel.configured().previewValue()));
             int top = card(68), width = (contentWidth - 30) / 2;
             int previewWidth = font.width(preview) + 12;
             int previewX = contentX + contentWidth - previewWidth - 12;
@@ -3036,12 +3090,17 @@ public final class CosmeticsScreen extends ThemedScreen {
 
     private PinkUi.Field fieldRow(String title, String name, String value, int maximum, String hint,
                                   int preferredWidth, Consumer<String> setter) {
+        return fieldRow(title, name, value, maximum, hint, preferredWidth, setter, null);
+    }
+
+    private PinkUi.Field fieldRow(String title, String name, String value, int maximum, String hint,
+                                  int preferredWidth, Consumer<String> setter, FormCell position) {
         int fieldWidth = Math.min(preferredWidth, Math.max(72, contentWidth / 3));
         int required = font.width(UiText.tr(title)) + fieldWidth + 26;
         boolean inline = required <= contentWidth;
         PinkUi.Field field;
         if (inline) {
-            var cell = formCell(title, fieldWidth + 26);
+            var cell = position == null ? formCell(title, fieldWidth + 26) : position;
             indexOption(title, name + " " + hint, cell.y());
             label(title, cell.x() + 6, cell.y() + 12, TEXT, cell.width() - fieldWidth - 24);
             field = input(cell.right() - fieldWidth - 6, cell.y() + 5, fieldWidth, name, value, maximum, setter, 26);
@@ -3145,7 +3204,55 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private <T extends AbstractWidget> T add(T widget) { controls.add(new Placement(widget, widget.getY())); return addWidget(widget); }
+    void openCheating(String module) {
+        requestedCheatingModule = module;
+        consentDeadline = 0;
+        open(Page.CHEATING);
+    }
+
+    private void releaseCheatingPane() {
+        if (cheatingPane != null) cheatingPane.removed();
+        cheatingPane = null;
+        paneFocused = false;
+    }
+
+    private void buildCheatingPage() {
+        if (!ClientEdition.hasCheating()) return;
+        if (ConfigManager.gameplayPanelConfirmed) {
+            searchField.visible = false;
+            if (cheatingPane == null) {
+                cheatingPane = CheatingScreen.embedded(this, requestedCheatingModule);
+                requestedCheatingModule = null;
+                cheatingPane.added();
+            }
+            cheatingPane.init(width, height);
+            return;
+        }
+        releaseCheatingPane();
+        section("Before you enable Cheating", "");
+        paragraph("Using these features may get your account banned. The mod developers accept no responsibility for the consequences.", TEXT);
+        if (consentDeadline == 0) consentDeadline = System.nanoTime() + 3_000_000_000L;
+        acceptCheating = fullButton("I understand", () -> {
+            if (System.nanoTime() - consentDeadline < 0) return;
+            ConfigManager.gameplayPanelConfirmed = true;
+            ConfigManager.saveConfig();
+            rebuildWidgets();
+        }, true);
+        acceptCheating.active = false;
+        updateConsentButton();
+        textAction("Cancel", "", () -> open(Page.MAIN));
+    }
+
+    private void updateConsentButton() {
+        if (acceptCheating == null || acceptCheating.active) return;
+        long seconds = Math.max(0, (consentDeadline - System.nanoTime() + 999_999_999L) / 1_000_000_000L);
+        acceptCheating.active = seconds == 0;
+        String label = seconds == 0 ? "I understand" : "I understand (" + seconds + ")";
+        if (!acceptCheating.getMessage().getString().equals(label)) acceptCheating.setMessage(Component.literal(label));
+    }
+
     private void open(Page page) {
+        releaseCheatingPane();
         editingPins = false;
         pinCatalog = List.of();
         rememberPage(page);
@@ -3200,6 +3307,10 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     @Override public void tick() {
+        if (page == Page.CHEATING) {
+            if (cheatingPane != null) cheatingPane.tick();
+            else updateConsentButton();
+        }
         if (!isDragging()) {
             if (fontStyleDue != 0 && System.nanoTime() - fontStyleDue >= 0) flushFontStyle();
             if (fontLayoutDirty) refreshFontLayout();
@@ -3219,6 +3330,8 @@ public final class CosmeticsScreen extends ThemedScreen {
     @Override public boolean mouseScrolled(double mx, double my, double horizontal, double vertical) {
         mx=UiEntrance.pointer(mx,panelX+panelWidth/2d,entranceScale);
         my=UiEntrance.pointer(my,panelY+panelHeight/2d,entranceScale);
+        if (cheatingPane != null && mx >= panelX + sideWidth)
+            return cheatingPane.mouseScrolled(mx, my, horizontal, vertical);
         if (contentInTransition(mx, my)) return true;
         activity();
         if(insidePlayerPreview(mx,my)){playerCamera=playerCamera.zoom(vertical);return true;}
@@ -3239,6 +3352,10 @@ public final class CosmeticsScreen extends ThemedScreen {
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         event=entranceEvent(event);
+        if (cheatingPane != null) {
+            paneFocused = event.x() >= panelX + sideWidth && cheatingPane.mouseClicked(event, doubleClick);
+            if (paneFocused) { setFocused(null); return true; }
+        }
         if (contentInTransition(event.x(), event.y())) return true;
         if(event.button()==ClientInput.MOUSE_LEFT&&insidePlayerPreview(event.x(),event.y())){activity();turningPlayer=true;if(doubleClick)playerCamera=WardrobeCamera.DEFAULT;return true;}
         for(var dropdown:choiceMenus)if(dropdown.menuClick(event)){activity();return true;}
@@ -3298,6 +3415,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         event=entranceEvent(event);dx/=entranceScale;dy/=entranceScale;
         activity();
+        if (cheatingPane != null && paneFocused) return cheatingPane.mouseDragged(event, dx, dy);
         if(turningPlayer){playerCamera=playerCamera.drag(dx,dy);return true;}
         if (draggingNavigation) {
             navScroll = navigationScrollbar().offsetAtPointer(event.y(), scrollGrabOffset); positionNavigation(); return true;
@@ -3308,6 +3426,7 @@ public final class CosmeticsScreen extends ThemedScreen {
 
     @Override public boolean mouseReleased(MouseButtonEvent event) {
         event=entranceEvent(event);
+        if (cheatingPane != null && paneFocused) return cheatingPane.mouseReleased(event);
         if(turningPlayer){turningPlayer=false;return true;}
         if (draggingScroll || draggingNavigation) { draggingScroll = false; draggingNavigation = false; return true; }
         return super.mouseReleased(event);
@@ -3317,7 +3436,12 @@ public final class CosmeticsScreen extends ThemedScreen {
         return page==Page.SIZE&&playerPanel!=null&&y>=viewTop&&y<viewBottom&&x>=playerPanel.previewX()&&x<playerPanel.previewX()+playerPanel.previewWidth()&&y>=playerPanel.previewY()-scroll&&y<playerPanel.previewY()-scroll+playerPanel.previewHeight();
     }
 
+    @Override public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+        return cheatingPane != null && paneFocused ? cheatingPane.charTyped(event) : super.charTyped(event);
+    }
+
     @Override public boolean keyPressed(KeyEvent event) {
+        if (cheatingPane != null && (paneFocused || event.key() == ClientInput.ESCAPE) && cheatingPane.keyPressed(event)) return true;
         for(var dropdown:choiceMenus)if(dropdown.menuKey(event)){activity();return true;}
         if (blockingStyle != null && blockingStyle.menuKey(event)) { activity(); return true; }
         if (blockingMode != null && blockingMode.menuKey(event)) { activity(); return true; }
@@ -3372,7 +3496,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             int brandWidth=(splitNavigation() ? sideWidth+moduleWidth : sideWidth)-50;
             g.pose().pushMatrix();g.pose().translate(panelX+44,brandY+2);float brandScale=Math.min(1,brandWidth/(float)Math.max(1,font.width(brand)));g.pose().scale(brandScale,brandScale);g.text(font,brand,0,0,TEXT,false);g.pose().popMatrix();
             text(g,font,DISPLAY_VERSION,panelX+44,brandY+18,DIM,brandWidth);
-            UiFonts.drawTitle(g,UiText.tr(pageTitle(page)),contentX+contentOffset,panelY+(splitNavigation() ? 58 : 21),TEXT,
+            if (cheatingPane == null) UiFonts.drawTitle(g,UiText.tr(pageTitle(page)),contentX+contentOffset,panelY+(splitNavigation() ? 58 : 21),TEXT,
                 Math.max(1,contentWidth-28-(resetAvailable?SettingsResetButton.WIDTH+7:0)), 1.53f);
             // Separate disjoint UI regions from the full-panel background. Native GUI
             // overlap ordering otherwise searches the accumulated background subtree per quad.
@@ -3401,6 +3525,10 @@ public final class CosmeticsScreen extends ThemedScreen {
                 rounded(g, navigationRight() - 5, bar.thumbStart(navScroll), 2, bar.thumbLength(), 1, PINK);
             }
             for (AbstractWidget widget : navigation) widget.extractRenderState(g, mx, my, dt);
+            if (cheatingPane != null) {
+                cheatingPane.extractRenderState(g, mx, my, dt);
+                return;
+            }
             if (contentOffset != 0) {
                 g.enableScissor(panelX + sideWidth, panelY + 48, panelX + panelWidth - 7, panelY + panelHeight - 8);
                 g.pose().pushMatrix();
@@ -3462,6 +3590,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     @Override public boolean keepsHudVisible() { return true; }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void removed() {
+        if (cheatingPane != null) cheatingPane.removed();
         flushFontStyle();
         SESSION.remember(page.name(), scroll);
         MotionBlurPort.flushPendingSave();

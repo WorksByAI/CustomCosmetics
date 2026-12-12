@@ -44,18 +44,18 @@ public class NickTweaksMixin {
             argsOnly = true
         )
         private String customcosmetics$chromaPrepareString(String text) {
-            return NickRenderUtils.hasSmoothGradient() || TextReplacements.usesStyledAlias(text) ? text : NickRenderUtils.handleString(TextReplacements.apply(text));
+            return NickRenderUtils.requiresStyledNickname() || TextReplacements.usesStyledAlias(text) ? text : NickRenderUtils.handleString(TextReplacements.apply(text));
         }
 
         @Inject(method="prepareText(Ljava/lang/String;FFIZI)Lnet/minecraft/client/gui/Font$PreparedText;",at=@At("HEAD"),cancellable=true)
-        private void customcosmetics$prepareSmoothString(String text,float x,float y,int color,boolean shadow,int background,CallbackInfoReturnable<Font.PreparedText> result) {
+        private void customcosmetics$prepareStyledString(String text,float x,float y,int color,boolean shadow,int background,CallbackInfoReturnable<Font.PreparedText> result) {
             Font font=(Font)(Object)this;
             if (TextReplacements.usesStyledAlias(text)) {
                 var sequence = TextReplacements.visualOrder(Language.getInstance(), FormattedText.of(text));
                 result.setReturnValue(font.prepareText(sequence, x, y, color, shadow, false, background));
                 return;
             }
-            if (!NickRenderUtils.hasSmoothGradient()) return;
+            if (!NickRenderUtils.requiresStyledNickname()) return;
             String replacement=TextReplacements.apply(text);
             String shaped=font.isBidirectional()?font.bidirectionalShaping(replacement):replacement;
             FormattedCharSequence sequence=sink -> StringDecomposer.iterateFormatted(shaped,Style.EMPTY,sink);
@@ -74,7 +74,7 @@ public class NickTweaksMixin {
 
         @ModifyVariable(method = "width(Ljava/lang/String;)I", at = @At("HEAD"), argsOnly = true)
         private String customcosmetics$chromaWidthString(String text) {
-            return TextReplacements.usesStyledAlias(text) || com.customcosmetics.compatibility.ModernUiNicknameText.active((Font)(Object)this)
+            return NickRenderUtils.requiresStyledNickname() || TextReplacements.usesStyledAlias(text) || com.customcosmetics.compatibility.ModernUiNicknameText.active((Font)(Object)this)
                 ? text : NickRenderUtils.handleString(TextReplacements.apply(text));
         }
 
@@ -83,6 +83,11 @@ public class NickTweaksMixin {
             if (TextReplacements.usesStyledAlias(text)) {
                 var sequence = TextReplacements.visualOrder(Language.getInstance(), FormattedText.of(text));
                 result.setReturnValue(((Font) (Object) this).width(sequence));
+            } else if (NickRenderUtils.requiresStyledNickname()
+                    && !com.customcosmetics.compatibility.ModernUiNicknameText.active((Font) (Object) this)) {
+                String replacement = TextReplacements.apply(text);
+                FormattedCharSequence sequence = sink -> StringDecomposer.iterateFormatted(replacement, Style.EMPTY, sink);
+                result.setReturnValue(((Font) (Object) this).width(replacement == text ? sequence : TextReplacements.resolved(sequence)));
             }
         }
 

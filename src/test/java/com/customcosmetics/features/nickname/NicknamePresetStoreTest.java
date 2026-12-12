@@ -12,6 +12,17 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NicknamePresetStoreTest {
+    @Test void sparklePresetsKeepTheirStyleAfterSaveReloadAndApply() throws Exception {
+        var path = directory.resolve("sparkle.json");
+        ConfigManager.nickTweaksChromaEnabled = false;
+        ConfigManager.nickTweaksGradientStyle = "sparkle";
+        new NicknamePresetStore(path).put("Blue", NicknameColors.capture());
+        var reopened = new NicknamePresetStore(path);
+        reopened.load();
+        ConfigManager.nickTweaksGradientStyle = "character";
+        reopened.entries().get("Blue").apply();
+        assertEquals("sparkle", ConfigManager.nickTweaksGradientStyle);
+    }
     @Test void segmentedPresetsSaveReloadAndApplyLocallyWithoutChangingTheNickname() throws Exception {
         var path=directory.resolve("segments.json");
         ConfigManager.nickTweaksGradientStyle="segmented";ConfigManager.nickTweaksChromaEnabled=false;

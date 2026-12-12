@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.mixin;
 import com.customcosmetics.compatibility.UiFontAccess;
+import com.customcosmetics.features.nickname.NicknameEmoji;
+import com.customcosmetics.features.nickname.NicknameEmojiGlyphs;
 import com.customcosmetics.gui.UiFonts;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -17,6 +19,7 @@ public abstract class UiFontAccessor implements UiFontAccess {
 
     @ModifyReturnValue(method = "getGlyphSource", at = @At("RETURN"))
     private GlyphSource ccos$localGameFont(GlyphSource original, FontDescription description) {
+        if (NicknameEmoji.bitmapStyle().getFont().equals(description)) return NicknameEmojiGlyphs.INSTANCE;
         return UiFonts.isInterfaceProvider(provider) ? original : UiFonts.gameSource(description, original);
     }
 

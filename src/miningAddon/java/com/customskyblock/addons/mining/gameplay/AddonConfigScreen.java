@@ -41,6 +41,7 @@ final class AddonConfigScreen {
          .setDefaultValue(false).setSaveConsumer(value -> cfg.powderTurnCamera = value));
       powder.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.powderMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.powderMineThroughWalls = value));
+      powder.add(swingHand(eb, cfg.powderSwingHand, value -> cfg.powderSwingHand = value));
 
       powder.add(eb.startBooleanToggle(Component.literal("PathFinder"), cfg.powderAutoWalk)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.powderAutoWalk = value));
@@ -92,6 +93,7 @@ final class AddonConfigScreen {
       soft.add(nuker(eb, cfg.softNuker, value -> cfg.softNuker = value));
       soft.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.softMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.softMineThroughWalls = value));
+      soft.add(swingHand(eb, cfg.softSwingHand, value -> cfg.softSwingHand = value));
       soft.add(miningRange(eb, cfg.softNukerRadius,
          value -> cfg.softNukerRadius = value));
       soft.add(eb.startBooleanToggle(Component.literal("Sand"), cfg.nukeSand)
@@ -117,6 +119,7 @@ final class AddonConfigScreen {
       mithril.add(nuker(eb, cfg.dwarvenNuker, value -> cfg.dwarvenNuker = value));
       mithril.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.dwarvenMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.dwarvenMineThroughWalls = value));
+      mithril.add(swingHand(eb, cfg.dwarvenSwingHand, value -> cfg.dwarvenSwingHand = value));
       mithril.add(miningRange(eb, cfg.dwarvenMinerRadius,
          value -> cfg.dwarvenMinerRadius = value));
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.MITHRIL_MINER), mithril));
@@ -130,6 +133,7 @@ final class AddonConfigScreen {
       gems.add(nuker(eb, cfg.gemNuker, value -> cfg.gemNuker = value));
       gems.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.gemMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.gemMineThroughWalls = value));
+      gems.add(swingHand(eb, cfg.gemSwingHand, value -> cfg.gemSwingHand = value));
       gems.add(miningRange(eb, cfg.gemMinerRadius,
          value -> cfg.gemMinerRadius = value));
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.GEMSTONE_MINER), gems));
@@ -143,6 +147,7 @@ final class AddonConfigScreen {
       ores.add(nuker(eb, cfg.oreNuker, value -> cfg.oreNuker = value));
       ores.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.oreMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.oreMineThroughWalls = value));
+      ores.add(swingHand(eb, cfg.oreSwingHand, value -> cfg.oreSwingHand = value));
       ores.add(miningRange(eb, cfg.oreMinerRadius,
          value -> cfg.oreMinerRadius = value));
       ores.add(eb.startEnumSelector(Component.literal("Ore type"), AddonConfig.PureOre.class, cfg.crystalPureOre)
@@ -175,6 +180,7 @@ final class AddonConfigScreen {
       metal.add(nuker(eb, cfg.metalNuker, value -> cfg.metalNuker = value));
       metal.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.metalMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.metalMineThroughWalls = value));
+      metal.add(swingHand(eb, cfg.metalSwingHand, value -> cfg.metalSwingHand = value));
       metal.add(miningRange(eb, cfg.metalMinerRadius,
          value -> cfg.metalMinerRadius = value));
       metal.add(eb.startBooleanToggle(Component.literal("Umber"), cfg.metalUmber)
@@ -555,6 +561,11 @@ final class AddonConfigScreen {
    private static Entry<Double> miningRange(AddonSettings settings, double current, java.util.function.DoubleConsumer save) {
       if (!Double.isFinite(current)) current = AddonConfig.DEFAULT_MINING_RANGE;
       return miningDistance(settings, "Range", current, AddonConfig.DEFAULT_MINING_RANGE, save);
+   }
+
+   private static Entry<Boolean> swingHand(AddonSettings settings, boolean enabled, java.util.function.Consumer<Boolean> save) {
+      return settings.startBooleanToggle(Component.literal("Swing Hand"), enabled)
+         .setDefaultValue(true).setSaveConsumer(save);
    }
 
    private static Entry<Boolean> nuker(AddonSettings settings, boolean enabled, java.util.function.Consumer<Boolean> save) {

@@ -41,6 +41,22 @@ class SkyBlockLevelTest {
         }
     }
 
+    @Test void blankLevelPreservesOriginalDigitsAndResolvesColorsForThatLevel() {
+        var display = SkyBlockLevel.resolve(SkyBlockLevel.KEEP_LEVEL, "digits", 0, List.of(0xFF0000));
+        var features = new com.google.gson.JsonObject();
+        SkyBlockLevel.encode(features, display);
+        var shared = SkyBlockLevel.decode(features.get("skyBlockLevel"));
+        assertEquals(display, shared);
+        var text = SkyBlockLevelAppearance.replaceDigits(Component.literal("[0404] Alice"), 1, 5, shared);
+        assertEquals("[0404] Alice", text.getString());
+        var digitColors = new ArrayList<Integer>();
+        RankText.sequence(text).accept((index, style, cp) -> {
+            if (Character.isDigit(cp)) digitColors.add(style.getColor().getValue());
+            return true;
+        });
+        assertEquals(List.of(0xFF0000, 0xFFAA00, 0xFFAA00, 0xFFAA00), digitColors);
+    }
+
     @Test void onlyLevelPrefixesForKnownPlayersAreRewritten() throws ReflectiveOperationException {
         var field = SkyBlockLevelAppearance.class.getDeclaredField("known");
         field.setAccessible(true);

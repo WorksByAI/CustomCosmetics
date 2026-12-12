@@ -184,12 +184,20 @@ def prepareDungeon = tasks.register('prepareDungeon') {
     }
 }
 
+def kotlinRuntime = 'net.fabricmc:fabric-language-kotlin:1.14.2+kotlin.2.4.21'
 dependencies {
-    implementation 'net.fabricmc:fabric-language-kotlin:1.14.2+kotlin.2.4.21'
+    implementation kotlinRuntime
 }
 
 jar {
-    from(prepareDungeon) { into 'META-INF/dungeon' }
+    dependsOn prepareDungeon
+    from({ zipTree(dungeonDir.get().file('dungeon-common.jar')) }) {
+        exclude 'fabric.mod.json'
+    }
+    from(dungeonDir) {
+        include 'dungeon-26.2.jar', 'dungeon-26.3.jar'
+        into 'META-INF/dungeon'
+    }
 }
 
 tasks.named('runClientGameTest') {

@@ -357,6 +357,12 @@ Optional Experimental Features: gameplay classes and assets adapted from the sup
 Work Sans ShuSong font preset
 -----------------------------
 Copyright 2019 The Work Sans Project Authors (https://github.com/weiweihuanghuang/Work-Sans).
-The bundled regular.ttf is the user-provided Work Sans ShuSong, unchanged.
+The downloadable regular.ttf is the user-provided Work Sans ShuSong, unchanged.
 The font metadata includes the Work Sans copyright above and lists SIL OFL 1.1.
 See LICENSES/WorkSans-OFL-1.1.txt.
+
+Twemoji graphics © Twitter, Inc. and other contributors, continued by the
+jdecked/twemoji project. CustomSkyBlock resizes the v17.0.3 graphics and
+loads individual bitmap glyphs as needed.
+Source: https://github.com/jdecked/twemoji/tree/v17.0.3
+License: Creative Commons Attribution 4.0 International (LICENSES/Twemoji-CC-BY-4.0.txt).

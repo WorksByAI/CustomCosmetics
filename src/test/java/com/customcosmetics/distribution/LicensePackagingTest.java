@@ -154,7 +154,7 @@ class LicensePackagingTest {
                     metadata.getAsJsonObject("contact").get("sources").getAsString());
             }
             assertTrue(jar.stream().noneMatch(item -> item.getName().startsWith("net/minecraft/")
-                || item.getName().startsWith("net/fabricmc/") || (item.getName().endsWith(".jar") && !item.getName().matches("META-INF/dungeon/dungeon-(?:common|26[.]2|26[.]3)[.]jar"))),
+                || item.getName().startsWith("net/fabricmc/") || (item.getName().endsWith(".jar") && !item.getName().matches("META-INF/dungeon/dungeon-(?:26[.]2|26[.]3)[.]jar"))),
                 "The mod must not redistribute game binaries or dependencies");
             assertTrue(jar.stream().noneMatch(item -> item.getName().startsWith("com/customcosmetics/gametest/")),
                 "Game input automation belongs only in the isolated test mod");

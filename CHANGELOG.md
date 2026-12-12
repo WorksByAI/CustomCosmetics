@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.5.1
+
+- new feat: Add an animated Sparkle nickname gradient and a shared nickname prefix.
+- new feat: Inspect binding conflicts and reassign keyboard and mouse controls in Vanilla Fixes.
+- new feat: Customize and sync nickname suffixes and independent prefix and suffix colors.
+- new feat: Customize SkyBlock level colors while preserving the displayed level.
+- new feat: Download nickname emoji on demand and reuse cached images.
+- new feat: Download and cache the default Work Sans ShuSong font.
+- new feat: Browse Cheating categories and modules inside the main settings window.
+- bug fix: Open the keyboard overview on SDL and distinguish debug shortcuts from key conflicts.
+- bug fix: Show a wider action dropdown with more visible choices in the keyboard overview.
+- bug fix: Render color emoji and joined flags in nickname prefixes and suffixes.
+- bug fix: Show the Sparkle label for saved nickname color presets.
+- bug fix: Use one HUD Manager for all modules.
+- bug fix: Load Cheating on the first launch with the Cheating edition.
+
 ## 3.5.0
 
 - new feat: Bind Auto Fish and set reel and cast delays in seconds with millisecond precision.

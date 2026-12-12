@@ -18,6 +18,7 @@ import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.config.FeatureModules;
 import com.customcosmetics.config.RemoteServerConfig;
 import com.customcosmetics.features.animations.PresenceWorld;
+import com.customcosmetics.features.nickname.NicknameAffixes;
 import com.customcosmetics.features.nickname.NicknameSegments;
 import com.customcosmetics.features.nickname.RankSettings;
 import com.customcosmetics.features.nickname.SkyBlockLevel;
@@ -396,7 +397,7 @@ public final class PresenceSync {
                     nowIsoToEpochMs(nowIso),
                     false,
                     local.gradientStyle(),
-                    local.shimmerSpeed(), local.shimmerColor(), local.shimmerHighlightColor(), local.shimmerSize(),local.shimmerInterval(),local.segments(),local.playerSize(),local.accessories(),local.creatureModel(),local.skyBlockLevel(),local.itemAppearances(), SharedEquipment.EMPTY
+                    local.shimmerSpeed(), local.shimmerColor(), local.shimmerHighlightColor(), local.shimmerSize(),local.shimmerInterval(),local.segments(),local.affixes(),local.playerSize(),local.accessories(),local.creatureModel(),local.skyBlockLevel(),local.itemAppearances(), SharedEquipment.EMPTY
             ));
 
             JsonObject root = new JsonObject();
@@ -443,6 +444,7 @@ public final class PresenceSync {
         nickTweaks.addProperty("boldEnabled", state.boldEnabled());
         nickTweaks.addProperty("italicEnabled", state.italicEnabled());
         nickTweaks.addProperty("nickChanger", state.nickChanger());
+        if (state.nickTweaksEnabled()) state.affixes().encode(nickTweaks);
         nickTweaks.add("rank", ranks.getOrDefault(state.uuid(),RankSettings.OFF).json());
 
         if (state.nickTweaksEnabled()) {
@@ -844,7 +846,7 @@ public final class PresenceSync {
             Double.isFinite(ConfigManager.nickTweaksShimmerSpeed) ? clamp(ConfigManager.nickTweaksShimmerSpeed, 0, 4) : 1,
             ConfigManager.nickTweaksShimmerColor & 0xFFFFFF, ConfigManager.nickTweaksShimmerHighlightColor & 0xFFFFFF, ConfigManager.nickTweaksShimmerSize,ConfigManager.nickTweaksShimmerInterval,
             nickTweaksEnabled && customNickColorEnabled && !chromaEnabled && ConfigManager.nickTweaksGradientStyle.equals("segmented")
-                ? NicknameSegments.normalize(ConfigManager.nickTweaksGradientSegments) : List.of(),PlayerSizeSettings.local().active(),com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.EQUIPMENT)?ConfigManager.accessories.active():AccessoriesSettings.NONE,
+                ? NicknameSegments.normalize(ConfigManager.nickTweaksGradientSegments) : List.of(),nickTweaksEnabled ? NicknameAffixes.local() : NicknameAffixes.EMPTY,PlayerSizeSettings.local().active(),com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.EQUIPMENT)?ConfigManager.accessories.active():AccessoriesSettings.NONE,
             com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.CREATURE_MODEL)
                 ? com.customcosmetics.features.creature.CreatureModels.parse(ConfigManager.creatureModel).id : "player", RankAppearance.local(),
             SkyBlockLevel.local(), sharedItems, SharedEquipment.capture(client, sharedItems)
@@ -868,6 +870,7 @@ public final class PresenceSync {
         nickTweaks.addProperty("boldEnabled", state.boldSelf());
         nickTweaks.addProperty("italicEnabled", state.italicSelf());
         nickTweaks.addProperty("nickChanger", state.nickChanger());
+        if (state.nickTweaksEnabled()) state.affixes().encode(nickTweaks);
         nickTweaks.add("rank",state.rank().json());
         if (state.nickTweaksEnabled()) {
             nickTweaks.addProperty("chromaEnabled", state.chromaEnabled());
@@ -1108,6 +1111,7 @@ public final class PresenceSync {
             int[] palette = new int[0];
             List<NicknameSegments.Segment> segments = List.of();
 
+            NicknameAffixes affixes = nickTweaksEnabled ? NicknameAffixes.decode(nickTweaksObj) : NicknameAffixes.EMPTY;
             if (nickTweaksEnabled) {
                 boldSelf = getAsBoolean(nickTweaksObj, "boldEnabled", false);
                 italicSelf = getAsBoolean(nickTweaksObj, "italicEnabled", false);
@@ -1175,7 +1179,7 @@ public final class PresenceSync {
                 lastSeenEpochMs,
                 stale,
                 gradientStyle,
-                shimmerSpeed, shimmerColor, shimmerHighlightColor, shimmerSize, shimmerInterval,segments,PlayerSizeSettings.parse(features==null?null:features.get("playerSize")),AccessoriesSettings.parse(features==null?null:features.get("accessories")),
+                shimmerSpeed, shimmerColor, shimmerHighlightColor, shimmerSize, shimmerInterval,segments,affixes,PlayerSizeSettings.parse(features==null?null:features.get("playerSize")),AccessoriesSettings.parse(features==null?null:features.get("accessories")),
                 com.customcosmetics.features.creature.CreatureModels.parse(getAsString(features,"creatureModel","player")).id,
                 SkyBlockLevel.decode(nickTweaksObj == null ? null : nickTweaksObj.get("skyBlockLevel")),
                 sharedItems, SharedEquipment.decode(nickTweaksObj == null ? null : nickTweaksObj.get("itemEquipment"), sharedItems)
@@ -1189,7 +1193,7 @@ public final class PresenceSync {
                 newChromaByName.put(
                     nameLower,
                     new ChromaProfile(chromaEnabled, palette, speed, chromaSize, chromaAmount, chromaLightness, gradientStart, gradientEnd,
-                        boldSelf, italicSelf, customNickColorEnabled, nickChanger, gradientStyle, shimmerSpeed, shimmerColor, shimmerHighlightColor, shimmerSize, shimmerInterval, segments)
+                        boldSelf, italicSelf, customNickColorEnabled, nickChanger, gradientStyle, shimmerSpeed, shimmerColor, shimmerHighlightColor, shimmerSize, shimmerInterval, segments, affixes)
                 );
                 newNicknames.add(new RemoteNickname(uuid, name, newChromaByName.get(nameLower)));
             }
@@ -1310,7 +1314,7 @@ public final class PresenceSync {
             + "|" + (r.gradientStart() & 0xFFFFFF) + "|" + (r.gradientEnd() & 0xFFFFFF)
             + "|" + r.boldEnabled() + "|" + r.italicEnabled() + "|" + r.customNickColorEnabled() + "|" + (r.nickChanger() == null ? "" : r.nickChanger())
             + "|" + r.gradientStyle() + "|" + r.shimmerSpeed() + "|" + r.shimmerColor() + "|" + r.shimmerHighlightColor() + "|" + r.shimmerSize() + "|" + r.shimmerInterval()
-            + "|" + r.segments() + "|" + r.playerSize() + "|" + r.accessories() + "|" + r.creatureModel() + "|" + r.skyBlockLevel() + "|" + r.itemAppearances() + "|" + remoteSnapshot.ranks().getOrDefault(r.uuid(),RankSettings.OFF) + "|" + java.util.Arrays.toString(r.chromaPalette() == null ? new int[0] : r.chromaPalette()));
+            + "|" + r.segments() + "|" + r.affixes() + "|" + r.playerSize() + "|" + r.accessories() + "|" + r.creatureModel() + "|" + r.skyBlockLevel() + "|" + r.itemAppearances() + "|" + remoteSnapshot.ranks().getOrDefault(r.uuid(),RankSettings.OFF) + "|" + java.util.Arrays.toString(r.chromaPalette() == null ? new int[0] : r.chromaPalette()));
     }
 
 
@@ -1458,7 +1462,8 @@ public final class PresenceSync {
             int shimmerHighlightColor,
             double shimmerSize,
             double shimmerInterval,
-            List<NicknameSegments.Segment> segments
+            List<NicknameSegments.Segment> segments,
+            NicknameAffixes affixes
     ) {
         public ChromaProfile(boolean chromaEnabled,int[] palette,double speed,double chromaSize,double chromaAmount,double chromaLightness,int gradientStart,int gradientEnd,boolean boldSelf,boolean customNickColorEnabled,String nickChanger,String gradientStyle,double shimmerSpeed,int shimmerColor,int shimmerHighlightColor,double shimmerSize,double shimmerInterval){
             this(chromaEnabled,palette,speed,chromaSize,chromaAmount,chromaLightness,gradientStart,gradientEnd,boldSelf,false,customNickColorEnabled,nickChanger,gradientStyle,shimmerSpeed,shimmerColor,shimmerHighlightColor,shimmerSize,shimmerInterval,List.of());
@@ -1466,7 +1471,18 @@ public final class PresenceSync {
         public ChromaProfile(boolean chromaEnabled, int[] palette, double speed, double chromaSize, double chromaAmount, double chromaLightness, int gradientStart, int gradientEnd, boolean boldSelf, boolean customNickColorEnabled, String nickChanger, String gradientStyle, double shimmerSpeed) {
             this(chromaEnabled, palette, speed, chromaSize, chromaAmount, chromaLightness, gradientStart, gradientEnd, boldSelf, customNickColorEnabled, nickChanger, gradientStyle, shimmerSpeed, 0xFFCF64, 0xFFF0BB, 0.16, 2);
         }
+        public ChromaProfile(boolean chromaEnabled, int[] palette, double speed, double chromaSize, double chromaAmount,
+                             double chromaLightness, int gradientStart, int gradientEnd, boolean boldSelf, boolean italicSelf,
+                             boolean customNickColorEnabled, String nickChanger, String gradientStyle, double shimmerSpeed,
+                             int shimmerColor, int shimmerHighlightColor, double shimmerSize, double shimmerInterval,
+                             List<NicknameSegments.Segment> segments) {
+            this(chromaEnabled, palette, speed, chromaSize, chromaAmount, chromaLightness, gradientStart, gradientEnd,
+                boldSelf, italicSelf, customNickColorEnabled, nickChanger, gradientStyle, shimmerSpeed,
+                shimmerColor, shimmerHighlightColor, shimmerSize, shimmerInterval, segments, NicknameAffixes.EMPTY);
+        }
+
         public ChromaProfile {
+            if (affixes == null) affixes = NicknameAffixes.EMPTY;
             segments = NicknameSegments.normalize(segments);
             shimmerInterval = com.customcosmetics.features.nickname.NicknameGradient.normalizeInterval(shimmerInterval);
             shimmerSize = com.customcosmetics.features.nickname.NicknameGradient.normalizeSize(shimmerSize);
@@ -1478,6 +1494,8 @@ public final class PresenceSync {
             gradientStyle = com.customcosmetics.features.nickname.NicknameGradient.normalizeStyle(gradientStyle);
             shimmerSpeed = Double.isFinite(shimmerSpeed) ? clamp(shimmerSpeed, 0, 4) : 1;
         }
+
+        public String prefix() { return affixes.prefix(); }
 
         public int[] paletteView() {
             return palette.length == 0 ? new int[0] : palette.clone();
@@ -1511,6 +1529,7 @@ public final class PresenceSync {
             double shimmerSize,
             double shimmerInterval,
             List<NicknameSegments.Segment> segments,
+            NicknameAffixes affixes,
             PlayerSizeSettings playerSize,
             AccessoriesSettings accessories,
             String creatureModel,
@@ -1546,6 +1565,7 @@ public final class PresenceSync {
             double shimmerSize,
             double shimmerInterval,
             List<NicknameSegments.Segment> segments,
+            NicknameAffixes affixes,
             PlayerSizeSettings playerSize,
             AccessoriesSettings accessories,
             String creatureModel,
@@ -1560,7 +1580,7 @@ public final class PresenceSync {
                     + "|" + chromaSize + "|" + chromaAmount + "|" + chromaLightness
                     + "|" + gradientStart + "|" + gradientEnd + "|" + boldSelf + "|" + italicSelf + "|" + customNickColorEnabled + "|" + nickChanger
                     + "|" + gradientStyle + "|" + shimmerSpeed + "|" + shimmerColor + "|" + shimmerHighlightColor + "|" + shimmerSize + "|" + shimmerInterval
-                    + "|" + segments + "|" + playerSize + "|" + accessories + "|" + creatureModel + "|" + rank + "|" + skyBlockLevel + "|" + itemAppearances + "|" + equipment + "|" + java.util.Arrays.toString(chromaPalette);
+                    + "|" + segments + "|" + affixes + "|" + playerSize + "|" + accessories + "|" + creatureModel + "|" + rank + "|" + skyBlockLevel + "|" + itemAppearances + "|" + equipment + "|" + java.util.Arrays.toString(chromaPalette);
         }
     }
 }

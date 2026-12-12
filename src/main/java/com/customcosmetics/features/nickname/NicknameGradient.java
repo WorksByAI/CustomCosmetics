@@ -76,7 +76,20 @@ public record NicknameGradient(String style, int start, int end, double speed, i
     public long periodMillis() { return motionMillis()+Math.round(shimmerInterval*1000); }
     public static double normalizeSize(double size) { return Double.isFinite(size) ? Math.clamp(size, 0.02, 1) : DEFAULT_SIZE; }
     public static String normalizeStyle(String style) {
-        return "smooth".equals(style) || "shimmer".equals(style) || "segmented".equals(style) ? style : "character";
+        return "smooth".equals(style) || "shimmer".equals(style) || "segmented".equals(style) || "sparkle".equals(style)
+            ? style : "character";
+    }
+
+    public boolean sparkle() { return style.equals("sparkle"); }
+
+    /** Brief independent highlights on individual characters over the base gradient. */
+    public int sparkleColor(double position, int glyph, long timeMs) {
+        int base = color(position, 0.5, timeMs);
+        if (speed == 0) return base;
+        long slot = (long) Math.floor(timeMs * speed / 150.0);
+        long hash = slot * 0x9E3779B97F4A7C15L + (glyph + 1L) * 0xD1342543DE82EF95L;
+        hash = (hash ^ (hash >>> 30)) * 0xBF58476D1CE4E5B9L;
+        return Math.floorMod(hash ^ (hash >>> 27), 7) == 0 ? rgbBlend(base, 0xFFFFFF, 0.75) : base;
     }
 
     public boolean smooth() { return !style.equals("character"); }

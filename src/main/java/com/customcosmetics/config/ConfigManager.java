@@ -151,6 +151,10 @@ public final class ConfigManager {
     public static String creatureModel="player";
     public static boolean nickTweaksEnabled = false;
     public static String nickTweaksNickChanger = "";
+    public static String nickTweaksPrefix = "";
+    public static String nickTweaksPrefixColor = "";
+    public static String nickTweaksSuffix = "";
+    public static String nickTweaksSuffixColor = "";
     public static boolean nickTweaksRankEnabled = false;
     public static String nickTweaksRankPlusColor = "red";
     public static String nickTweaksRankType = "mvp_plus";
@@ -578,6 +582,10 @@ public final class ConfigManager {
             damageSplashDuration=com.customcosmetics.features.damage.DamageAnimation.bounded(damageSplashDuration,1.2,.3,3);
             damageSplashStartColor&=0xFFFFFF;damageSplashEndColor&=0xFFFFFF;
             nickTweaksNickChanger = NicknameLimit.limit(nickTweaksNickChanger);
+            nickTweaksPrefix = NicknameLimit.limitPrefix(nickTweaksPrefix);
+            nickTweaksSuffix = NicknameLimit.limitPrefix(nickTweaksSuffix);
+            nickTweaksPrefixColor = com.customcosmetics.features.nickname.NicknameAffixes.normalizeColor(nickTweaksPrefixColor);
+            nickTweaksSuffixColor = com.customcosmetics.features.nickname.NicknameAffixes.normalizeColor(nickTweaksSuffixColor);
             nickTweaksRankType = com.customcosmetics.features.nickname.RankSettings.normalizeType(nickTweaksRankType);
             nickTweaksRankTagColor = com.customcosmetics.features.nickname.RankSettings.normalizeTagColor(nickTweaksRankTagColor);
             nickTweaksRankPlusColor = com.customcosmetics.features.nickname.RankSettings.PlusColor.parse(nickTweaksRankPlusColor).id();
@@ -818,6 +826,10 @@ public final class ConfigManager {
     private static JsonObject snapshot() {
         try {
             nickTweaksNickChanger = NicknameLimit.limit(nickTweaksNickChanger);
+            nickTweaksPrefix = NicknameLimit.limitPrefix(nickTweaksPrefix);
+            nickTweaksSuffix = NicknameLimit.limitPrefix(nickTweaksSuffix);
+            nickTweaksPrefixColor = com.customcosmetics.features.nickname.NicknameAffixes.normalizeColor(nickTweaksPrefixColor);
+            nickTweaksSuffixColor = com.customcosmetics.features.nickname.NicknameAffixes.normalizeColor(nickTweaksSuffixColor);
             JsonObject settings = new JsonObject();
             for (Field field : ConfigManager.class.getFields()) {
                 if (Modifier.isStatic(field.getModifiers()) && !Modifier.isTransient(field.getModifiers())&&!SwordBlockingLists.separate(field.getName())) {

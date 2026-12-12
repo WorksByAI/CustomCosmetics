@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: CC0-1.0
 package com.customskyblock.addons.mining.gameplay;
 
-import com.customcosmetics.compatibility.ClientUiAccess;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -49,18 +48,18 @@ public final class SoftBlockNuker {
       aimTarget = null;
       aimAnchor = null;
       if (!cfg.softNuker) {
-         if (ClientUiAccess.screen(mc) != null || !mc.isWindowActive()) return;
+         if (!MiningAttack.available(mc)) return;
          double reach = AddonConfig.miningDistance(cfg.softNukerRadius);
          var hit = MiningAim.hit(mc, player, null, false, reach, player.getYRot(), player.getXRot());
          if (hit != null && hit.getType() == Type.BLOCK && isTargetBlock(mc.level.getBlockState(hit.getBlockPos()))) {
-            sendStart(player, hit.getBlockPos(), hit.getDirection());
+            sendStart(player, hit.getBlockPos(), hit.getDirection(), cfg.softSwingHand);
          }
          return;
       }
       for (Cand candidate : acquireBatch(mc, player, cfg.nukesPerTick)) {
          BlockPos pos = candidate.pos();
          Direction face = cfg.playerFacingFace ? pickPlayerFacingFace(player, pos) : pickNearestFace(player, pos);
-         sendStart(player, pos, face);
+         sendStart(player, pos, face, cfg.softSwingHand);
       }
    }
 
@@ -95,11 +94,11 @@ public final class SoftBlockNuker {
          reach, !nativeMode && cfg.softMineThroughWalls);
       if (nativeMode) {
          MiningAttempt.BLOCK.cancel(client);
-         MiningAttack.BLOCK.request(hit != null, reach);
+         MiningAttack.BLOCK.request(hit != null, reach, cfg.softSwingHand);
       } else {
          MiningAttack.BLOCK.release(client);
          if (hit != null) {
-            sendStart(player, aimTarget, hit.getDirection());
+            sendStart(player, aimTarget, hit.getDirection(), cfg.softSwingHand);
             aimTarget = null;
          }
       }
@@ -110,10 +109,10 @@ public final class SoftBlockNuker {
          ? MiningAim.collisionAimPoint(client, player, pos, reach, cfg.softMineThroughWalls) : Vec3.atCenterOf(pos);
    }
 
-   private static void sendStart(LocalPlayer player, BlockPos pos, Direction face) {
+   private static void sendStart(LocalPlayer player, BlockPos pos, Direction face, boolean swing) {
       MiningAttempt.BLOCK.start(player, pos, face);
       MiningTargetOutline.Source.SOFT.attempted(pos);
-      AddonSwing.mining(player);
+      if (swing) AddonSwing.mining(player);
    }
 
    private static Direction pickPlayerFacingFace(LocalPlayer p, BlockPos pos) {

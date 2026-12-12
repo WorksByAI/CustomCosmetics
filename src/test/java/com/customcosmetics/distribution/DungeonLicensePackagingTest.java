@@ -29,11 +29,20 @@ class DungeonLicensePackagingTest {
                 assertFalse(jar.stream().anyMatch(e -> e.getName().startsWith("com/customcosmetics/dungeon/")));
                 return;
             }
-            assertEquals(3, nested.size());
-            var common = read(jar, "common");
+            assertEquals(2, nested.size());
+            var common = new HashSet<String>();
+            for (var item : jar.stream().toList()) {
+                var path = item.getName();
+                common.add(path);
+                if (path.startsWith("com/customcosmetics/dungeon/") && path.endsWith(".class")) {
+                    try (var input = jar.getInputStream(item)) {
+                        assertRelocated(path, input.readAllBytes());
+                    }
+                }
+            }
             for (var version : List.of("26.2", "26.3")) {
                 var variant = read(jar, version);
-                var available = new HashSet<>(common.paths);
+                var available = new HashSet<>(common);
                 available.addAll(variant.paths);
                 assertFalse(available.stream().anyMatch(path ->
                     path.contains("/api/customtriggers/") || path.contains("/impl/misc/CustomTriggers")));
@@ -71,21 +80,23 @@ class DungeonLicensePackagingTest {
                 assertFalse(path.startsWith("quoi/") || path.startsWith("assets/quoi/"), path);
                 if (path.equals("fabric.mod.json")) metadata = json(nested.readAllBytes());
                 else if (path.equals("csb-dungeon.mixins.json")) mixins = json(nested.readAllBytes());
-                else if (path.endsWith(".class")) {
-                    for (var constant : ClassFile.of().parse(nested.readAllBytes()).constantPool()) {
-                        if (!(constant instanceof Utf8Entry utf8)) continue;
-                        String value = utf8.stringValue();
-                        assertFalse(value.startsWith("quoi.") || value.startsWith("quoi/") || value.startsWith("quoi$")
-                            || value.contains("Lquoi/") || value.contains("assets/quoi/") || value.contains("config/quoi!"),
-                            () -> path + " references " + value);
-                    }
-                }
+                else if (path.endsWith(".class")) assertRelocated(path, nested.readAllBytes());
             }
         }
         assertNotNull(metadata);
         assertTrue(paths.contains(metadata.get("icon").getAsString()));
-        if (!variant.equals("common")) assertNotNull(mixins);
+        assertNotNull(mixins);
         return new Archive(paths, metadata, mixins);
+    }
+
+    private static void assertRelocated(String path, byte[] bytes) {
+        for (var constant : ClassFile.of().parse(bytes).constantPool()) {
+            if (!(constant instanceof Utf8Entry utf8)) continue;
+            String value = utf8.stringValue();
+            assertFalse(value.startsWith("quoi.") || value.startsWith("quoi/") || value.startsWith("quoi$")
+                || value.contains("Lquoi/") || value.contains("assets/quoi/") || value.contains("config/quoi!"),
+                () -> path + " references " + value);
+        }
     }
 
     private static JsonObject json(byte[] bytes) {

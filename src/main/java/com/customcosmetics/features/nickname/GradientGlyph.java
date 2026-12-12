@@ -193,7 +193,7 @@ public record GradientGlyph(TextRenderable.Styled original, NicknameGlyphEffect 
             float originX=sample==null?x:sample.x(),originY=sample==null?y:sample.y(),width=sample==null?advance:sample.advance();
             double fraction=(vertex.paintX-originX)/Math.max(.01f,width);
             double position=paint.from()+(paint.to()-paint.from())*fraction;
-            int rgb=paint.gradient().color(position,(vertex.paintY-originY)/8.0,time);
+            int rgb=paint.color(position,(vertex.paintY-originY)/8.0,time);
             if(sample!=null&&sample.shadow())rgb=(rgb&0xFCFCFC)>>>2;
             return (vertex.color&0xFF000000)|rgb;
         }

@@ -32,6 +32,10 @@ public final class CsbKeybinds {
         return Arrays.stream(names).map(BINDINGS::get).filter(Objects::nonNull).toList();
     }
 
+    public static List<KeyMapping> allMappings() {
+        return List.copyOf(BINDINGS.values());
+    }
+
     public static void captureLegacy() {
         var options = new LinkedHashMap<String, String>();
         Path path = FabricLoader.getInstance().getGameDir().resolve("options.txt");

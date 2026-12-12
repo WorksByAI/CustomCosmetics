@@ -14,4 +14,8 @@ class NicknameLimitTest {
         assertEquals("x".repeat(29), NicknameLimit.limit("x".repeat(29) + "😀"));
         assertEquals("x".repeat(28) + "😀", NicknameLimit.limit("x".repeat(28) + "😀more"));
     }
+    @Test void affixLimitCountsJoinedFlagsAsOneCharacter() {
+        String flag = "🏳️‍⚧️";
+        assertEquals("🍥" + flag.repeat(7), NicknameLimit.limitPrefix("🍥" + flag.repeat(8)));
+    }
 }

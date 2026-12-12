@@ -22,9 +22,9 @@ public final class SettingsCatalog {
                 java.util.Arrays.stream(com.customcosmetics.features.creature.CreatureModels.Choice.values())
                     .map(choice -> choice.label).collect(java.util.stream.Collectors.joining("|")));
         add(entries, "Nick Changer", "NICK", "Nickname name color codes",
-            "Enabled|Custom Nickname|Bold Self Nick|Italic Self Nick|Blocked Nicknames");
+            "Enabled|Custom Nickname|Nickname Prefix|Prefix Color|Nickname Suffix|Suffix Color|Bold Self Nick|Italic Self Nick|Blocked Nicknames");
         add(entries, "Nick Changer", "COLOR", "Nickname gradient start end color picker HEX",
-            "Custom Nick Color|Gradient Style|Shimmer Preset|Editing|Gradient Colors");
+            "Custom Nick Color|Gradient Style|Shimmer Preset|Sparkle Speed|Editing|Gradient Colors");
         add(entries, "Nick Changer", "COLOR", "Requires Segmented: select the Segmented gradient style first.",
             "Edit Gradient Segments");
         add(entries, "Nick Changer", "COLOR", "Requires Shimmer: select the Shimmer gradient style first.",
@@ -70,6 +70,7 @@ public final class SettingsCatalog {
         add(entries, "Settings", "SYNC", "General preferences",
             "Language|Interface|Module Manager|Check for Updates");
         add(entries, "QOL", "VANILLA_FIX", "", "Vanilla Fixes");
+        add(entries, "Vanilla Fixes", "VANILLA_FIX", "Keybinds keyboard mouse controls conflicts", "Keyboard & Mouse");
         add(entries, "Inventory Blur", "INVENTORY_BLUR", "Inventory and container background blur", "Inventory Blur");
         add(entries, "Zoom", "ZOOM", "Camera zoom", "Zoom|Toggle Zoom|Scroll to Zoom|Scroll Below Initial Zoom|Zoom Factor|Zoom Animation|Zoom In|Zoom Out");
         add(entries, "Seymour Analyzer", "SEYMOUR", "SkyBlock armor dye colors", "Seymour Analyzer|Match Fade Dyes");

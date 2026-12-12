@@ -37,7 +37,7 @@
     "fabric-api": ">=0.145.1",
     "minecraft": "${minecraft_dependency}",
     "fabric-language-kotlin": ">=${fabric_kotlin_version}",
-    "customskyblock-dungeon-common": "=${mod_version}"
+    "customcosmetics": "=${mod_version}"
   },
   "breaks": {
     "quoi": "*"

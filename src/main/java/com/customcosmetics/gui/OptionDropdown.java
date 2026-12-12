@@ -15,6 +15,7 @@ final class OptionDropdown extends PinkUi.Action {
     }
     private final String title;private List<Option> options;private final Supplier<String> value;private final Consumer<String> choose;
     private String displayed;private boolean open;private int highlighted,first,menuTop,visibleRows;
+    private boolean preferSpace;
     OptionDropdown(int x,int y,int w,String title,List<Option> options,Supplier<String> value,Consumer<String> choose){
         this(x,y,w,24,title,options,value,choose);
     }
@@ -32,6 +33,7 @@ final class OptionDropdown extends PinkUi.Action {
         active=!options.isEmpty();
         closeMenu();
     }
+    void preferAvailableSpace() { preferSpace = true; }
     private void refresh(){if(value==null)return;String current=value.get();if(!Objects.equals(current,displayed)){displayed=current;var option=options.stream().filter(o->o.value.equals(current)).findFirst().orElse(options.getFirst());setMessage(Component.literal(title+": "+option.label+"  ▾"));}}
     @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g,int mx,int my,float dt){refresh();super.extractWidgetRenderState(g,mx,my,dt);}
     @Override public void onClick(MouseButtonEvent e,boolean twice){
@@ -44,14 +46,16 @@ final class OptionDropdown extends PinkUi.Action {
     void drawMenu(GuiGraphicsExtractor g,int mx,int my,int top,int bottom){
         if(!open||!visible)return;
         int limit=(bottom-top-8)/22;
+        boolean growUp=false;
         if(value==null){
             int below=(bottom-getBottom()-11)/22,above=(getY()-top-11)/22;
-            limit=Math.min(6,below>0?below:above);
+            growUp=below<=0||preferSpace&&below<Math.min(8,options.size())&&above>below;
+            limit=Math.min(preferSpace?8:6,growUp?above:below);
         }
         visibleRows=Math.max(1,Math.min(options.size(),limit));
         first=Math.clamp(first,0,options.size()-visibleRows);
         int height=visibleRows*22+8;
-        int anchor=value==null&&getBottom()+3+height>bottom?getY()-height-3:getBottom()+3;
+        int anchor=value==null&&(growUp||getBottom()+3+height>bottom)?getY()-height-3:getBottom()+3;
         menuTop=Math.clamp(anchor,top,Math.max(top,bottom-height));
         g.nextStratum();outline(g,getX(),menuTop,width,height,4,PINK,PANEL);
         String current=value==null?null:value.get();

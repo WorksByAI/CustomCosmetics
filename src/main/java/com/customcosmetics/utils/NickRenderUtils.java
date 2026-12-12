@@ -12,6 +12,8 @@ import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.gui.module.Module;
 import com.customcosmetics.gui.module.ModuleManager;
 import com.customcosmetics.sync.PresenceSync;
+import com.customcosmetics.features.nickname.NicknameAffixes;
+import com.customcosmetics.features.nickname.NicknameEmoji;
 import com.customcosmetics.features.nickname.NicknameGradient;
 import com.customcosmetics.features.nickname.NicknameGlyphEffect;
 import net.minecraft.client.gui.Font;
@@ -52,7 +54,7 @@ public final class NickRenderUtils {
     private static volatile UUID cachePlayerUuid;
     private static volatile List<Target> cachedTargets = List.of();
     private static volatile Map<String, String> cachedAliases = Map.of();
-    private static volatile boolean cachedSmooth;
+    private static volatile boolean cachedStyled;
     private static final ThreadLocal<Boolean> PREVIEW_OVERRIDE = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final ThreadLocal<Boolean> CLICK_GUI_RENDER_SCOPE = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final ThreadLocal<Boolean> MOD_MENU_TEXT_RENDER_SCOPE = ThreadLocal.withInitial(() -> Boolean.FALSE);
@@ -81,18 +83,18 @@ public final class NickRenderUtils {
 
     private static final int REPLACEMENT_CACHE_MAX = 512;
     private static final Object REPLACEMENT_CACHE_LOCK = new Object();
-    private static final LinkedHashMap<String, List<ReplacementCodepoint>> REPLACEMENT_CACHE = new LinkedHashMap<>(16, 0.75f, true) {
+    private static final LinkedHashMap<ReplacementText, List<ReplacementCodepoint>> REPLACEMENT_CACHE = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, List<ReplacementCodepoint>> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<ReplacementText, List<ReplacementCodepoint>> eldest) {
             return size() > REPLACEMENT_CACHE_MAX;
         }
     };
 
     private static final int REPLACEMENT_AFFIX_CACHE_MAX = 512;
     private static final Object REPLACEMENT_AFFIX_CACHE_LOCK = new Object();
-    private static final LinkedHashMap<String, List<ReplacementAffix>> REPLACEMENT_AFFIX_CACHE = new LinkedHashMap<>(16, 0.75f, true) {
+    private static final LinkedHashMap<ReplacementMatch, List<ReplacementAffix>> REPLACEMENT_AFFIX_CACHE = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, List<ReplacementAffix>> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<ReplacementMatch, List<ReplacementAffix>> eldest) {
             return size() > REPLACEMENT_AFFIX_CACHE_MAX;
         }
     };
@@ -122,7 +124,7 @@ public final class NickRenderUtils {
         cachePlayerUuid = null;
         cachedTargets = List.of();
         cachedAliases = Map.of();
-        cachedSmooth=false;
+        cachedStyled=false;
         TARGET_VERSION.incrementAndGet();
         synchronized (MATCH_CACHE_LOCK) { MATCH_CACHE.clear(); }
         TEXT_CACHES.get().clear();
@@ -482,9 +484,9 @@ public final class NickRenderUtils {
         return new com.customcosmetics.features.nickname.ProcessedNicknameText(result);
     }
 
-    public static boolean hasSmoothGradient() {
+    public static boolean requiresStyledNickname() {
         if (shouldSkipNickTweakSubstitution()) return false;
-        return !collectTargets().isEmpty()&&cachedSmooth;
+        return !collectTargets().isEmpty()&&cachedStyled;
     }
     public static boolean hasActiveTargets(){return !shouldSkipNickTweakSubstitution()&&(!collectTargets().isEmpty()||com.customcosmetics.features.nickname.RankAppearance.active());}
 
@@ -503,7 +505,7 @@ public final class NickRenderUtils {
         boolean changed = false;
         for (int i = 0; i < glyphs.size();) {
             NicknameGlyphEffect first = NicknameGlyphEffect.from(glyphs.get(i).style());
-            if (first == null) { i++; continue; }
+            if (first == null || first.gradient().sparkle()) { i++; continue; }
             int end = i + 1;
             NicknameGlyphEffect last = first;
             while (end < glyphs.size()) {
@@ -577,24 +579,41 @@ public final class NickRenderUtils {
             if (target.bold()) base = base.withBold(true);
             if (target.italic()) base = base.withItalic(true);
             NicknameGradient gradient = target.gradient();
+            int prefixLength = target.prefixLength();
             int len = replacement.size();
+            int nameEnd = len - target.suffixLength();
             var segmentPaints = gradient != null && gradient.style().equals("segmented")
-                ? com.customcosmetics.features.nickname.NicknameSegments.paints(len,gradient.start(),gradient.end(),target.segments()) : null;
+                ? com.customcosmetics.features.nickname.NicknameSegments.paints(nameEnd - prefixLength,gradient.start(),gradient.end(),target.segments()) : null;
             for (int idx = 0; idx < len; idx++) {
                 ReplacementCodepoint cp = replacement.get(idx);
+                if (cp.decorations() == NicknameEmoji.bitmapStyle()) {
+                    out.add(new Glyph(cp.codepoint(), NicknameEmoji.bitmapStyle()));
+                    continue;
+                }
                 Style style = cp.decorations().applyTo(base);
                 if (cp.explicitColor() != null) {
                     style = style.withColor(cp.explicitColor());
                 } else {
-                    int rgb = segmentPaints == null ? target.colorAt(len == 1 ? 0.0 : (double) idx / (len - 1), nowMs, gradient) : segmentPaints.get(idx).color(nowMs);
+                    int rgb;
+                    if (segmentPaints != null) {
+                        rgb = idx < prefixLength ? gradient.start() : idx >= nameEnd ? gradient.end()
+                            : segmentPaints.get(idx - prefixLength).color(nowMs);
+                    } else if (gradient != null && gradient.sparkle()) {
+                        rgb = gradient.sparkleColor((idx + 0.5) / len, idx, nowMs);
+                    } else {
+                        rgb = target.colorAt(len == 1 ? 0.0 : (double) idx / (len - 1), nowMs, gradient);
+                    }
                     if (rgb >= 0) {
                         style = style.withColor(rgb);
                     }
                 }
                 if (gradient != null && cp.explicitColor() == null) {
-                    var paint=segmentPaints==null?null:segmentPaints.get(idx);
-                    style = NicknameGlyphEffect.attach(style, paint==null?new NicknameGlyphEffect(gradient, idx / (double)len, (idx + 1) / (double)len)
-                        :new NicknameGlyphEffect(paint.gradient(),paint.from(),paint.to()));
+                    var paint = segmentPaints == null || idx < prefixLength || idx >= nameEnd ? null : segmentPaints.get(idx - prefixLength);
+                    var effect = paint != null ? new NicknameGlyphEffect(paint.gradient(), paint.from(), paint.to())
+                        : segmentPaints != null ? new NicknameGlyphEffect(gradient, idx < prefixLength ? 0 : 1, idx < prefixLength ? 0 : 1)
+                        : new NicknameGlyphEffect(gradient, idx / (double) len, (idx + 1) / (double) len,
+                            gradient.sparkle() ? idx : -1);
+                    style = NicknameGlyphEffect.attach(style, effect);
                 }
                 out.add(new Glyph(cp.codepoint(), style));
             }
@@ -728,7 +747,7 @@ public final class NickRenderUtils {
         cachedAliases = aliases;
         targets.sort(Comparator.comparingInt((Target t) -> t.codePoints().length).reversed());
         cachedTargets = List.copyOf(targets);
-        cachedSmooth=false;for(var target:targets)if(target.gradient()!=null){cachedSmooth=true;break;}
+        cachedStyled=false;for(var target:targets)if (target.gradient() != null || target.hasBitmapAffix()) { cachedStyled = true; break; }
         cachePlayerName = selfName;
         cachePlayerUuid = selfUuid;
         targetsCacheAt = now;
@@ -783,6 +802,9 @@ public final class NickRenderUtils {
     private record TargetMatch(Target target, int start, int length) {
     }
 
+    private record ReplacementText(String raw, NicknameAffixes affixes) {}
+    private record ReplacementMatch(String account, ReplacementText text) {}
+
     record Target(
             String name,
             String nameLower,
@@ -802,7 +824,8 @@ public final class NickRenderUtils {
             String gradientStyle,
             double shimmerSpeed,
             int shimmerColor, int shimmerHighlightColor, double shimmerSize, double shimmerInterval,
-            java.util.List<com.customcosmetics.features.nickname.NicknameSegments.Segment> segments
+            java.util.List<com.customcosmetics.features.nickname.NicknameSegments.Segment> segments,
+            NicknameAffixes affixes
     ) {
         static Target local(String name) {
             int[] cps = name.codePoints().toArray();
@@ -827,7 +850,8 @@ public final class NickRenderUtils {
                     ConfigManager.nickTweaksGradientStyle,
                     ConfigManager.nickTweaksShimmerSpeed,
                     ConfigManager.nickTweaksShimmerColor, ConfigManager.nickTweaksShimmerHighlightColor, ConfigManager.nickTweaksShimmerSize,ConfigManager.nickTweaksShimmerInterval,
-                    com.customcosmetics.features.nickname.NicknameSegments.normalize(ConfigManager.nickTweaksGradientSegments)
+                    com.customcosmetics.features.nickname.NicknameSegments.normalize(ConfigManager.nickTweaksGradientSegments),
+                    NicknameAffixes.local()
             );
         }
 
@@ -852,7 +876,7 @@ public final class NickRenderUtils {
                     profile.gradientStart(),
                     profile.gradientEnd(),
                     profile.gradientStyle(),
-                    profile.shimmerSpeed(), profile.shimmerColor(), profile.shimmerHighlightColor(), profile.shimmerSize(),profile.shimmerInterval(),profile.segments()
+                    profile.shimmerSpeed(), profile.shimmerColor(), profile.shimmerHighlightColor(), profile.shimmerSize(),profile.shimmerInterval(),profile.segments(),profile.affixes()
             );
         }
 
@@ -928,23 +952,49 @@ public final class NickRenderUtils {
             return displayName == null || displayName.isBlank() ? name : displayName;
         }
 
+        int prefixLength() { return affixLength(affixes.prefix()); }
+        int suffixLength() { return affixLength(affixes.suffix()); }
+
+        boolean hasBitmapAffix() {
+            return NicknameEmoji.shape(affixes.prefix()).codePoints().anyMatch(NicknameEmoji::isBitmap)
+                || NicknameEmoji.shape(affixes.suffix()).codePoints().anyMatch(NicknameEmoji::isBitmap);
+        }
+
+        private static int affixLength(String value) {
+            String shaped = NicknameEmoji.shape(value);
+            return value.isEmpty() ? 0 : shaped.codePointCount(0, shaped.length()) + 1;
+        }
+
+        private static void appendAffix(List<ReplacementCodepoint> destination, String text, Integer color) {
+            NicknameEmoji.shape(text).codePoints().forEach(cp -> destination.add(new ReplacementCodepoint(cp, color,
+                NicknameEmoji.isBitmap(cp) ? NicknameEmoji.bitmapStyle() : Style.EMPTY)));
+        }
+
         List<ReplacementCodepoint> replacementCodepoints() {
             String raw = replacementRaw();
+            var key = new ReplacementText(raw, affixes);
 
             List<ReplacementCodepoint> cached;
             synchronized (REPLACEMENT_CACHE_LOCK) {
-                cached = REPLACEMENT_CACHE.get(raw);
+                cached = REPLACEMENT_CACHE.get(key);
             }
             if (cached != null) return cached;
             List<ReplacementCodepoint> parsed = parseCustomNick(raw);
+            if (!affixes.prefix().isEmpty() || !affixes.suffix().isEmpty()) {
+                List<ReplacementCodepoint> combined = new ArrayList<>(prefixLength() + parsed.size() + suffixLength());
+                if (!affixes.prefix().isEmpty()) appendAffix(combined, affixes.prefix() + " ", affixes.prefixColor());
+                combined.addAll(parsed);
+                if (!affixes.suffix().isEmpty()) appendAffix(combined, " " + affixes.suffix(), affixes.suffixColor());
+                parsed = List.copyOf(combined);
+            }
             synchronized (REPLACEMENT_CACHE_LOCK) {
-                REPLACEMENT_CACHE.put(raw, parsed);
+                REPLACEMENT_CACHE.put(key, parsed);
             }
             return parsed;
         }
 
         List<ReplacementAffix> replacementAffixes() {
-            String key = name + "\u0000" + replacementRaw();
+            var key = new ReplacementMatch(name, new ReplacementText(replacementRaw(), affixes));
             synchronized (REPLACEMENT_AFFIX_CACHE_LOCK) {
                 List<ReplacementAffix> cached = REPLACEMENT_AFFIX_CACHE.get(key);
                 if (cached != null) return cached;

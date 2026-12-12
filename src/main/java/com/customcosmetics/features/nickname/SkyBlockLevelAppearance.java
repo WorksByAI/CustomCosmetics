@@ -149,10 +149,13 @@ public final class SkyBlockLevelAppearance {
         from = plain.codePointCount(0, from);
         to = plain.codePointCount(0, to);
         if (to > glyphs.size()) return text;
-        String digits = Integer.toString(display.value());
+        String digits = display.value() == SkyBlockLevel.KEEP_LEVEL
+            ? plain.substring(plain.offsetByCodePoints(0, from), plain.offsetByCodePoints(0, to))
+            : Integer.toString(display.value());
+        int originalLevel = Integer.parseInt(digits);
         var output = new ArrayList<>(glyphs.subList(0, from));
         for (int index = 0; index < digits.length(); index++) {
-            var style = glyphs.get(Math.min(from + index, to - 1)).style().withColor(display.colors().get(index));
+            var style = glyphs.get(Math.min(from + index, to - 1)).style().withColor(display.colorForDigit(index, originalLevel));
             output.add(new Glyph(digits.charAt(index), style));
         }
         output.addAll(glyphs.subList(to, glyphs.size()));
@@ -172,9 +175,10 @@ public final class SkyBlockLevelAppearance {
 
     public static Component preview(SkyBlockLevel display) {
         var text = Component.literal("[").withColor(0x555555);
-        String digits = Integer.toString(display.value());
+        int sample = display.previewValue();
+        String digits = Integer.toString(sample);
         for (int i = 0; i < digits.length(); i++) {
-            text.append(Component.literal(digits.substring(i, i + 1)).withColor(display.colors().get(i)));
+            text.append(Component.literal(digits.substring(i, i + 1)).withColor(display.colorForDigit(i, sample)));
         }
         return text.append("]");
     }

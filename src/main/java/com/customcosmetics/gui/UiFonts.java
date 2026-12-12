@@ -44,7 +44,6 @@ public final class UiFonts {
     public static final String BUILTIN_FONT = "csb-regular.ttf";
     static final String GAME_FONT = "csb-game-font";
     static final Path BUILTIN_PRESET = Path.of(BUILTIN_FONT);
-    private static final String BUILTIN_RESOURCE = "/assets/customcosmetics/font/regular.ttf";
     public static final int MAX_SAMPLING = 6;
     public static final int DEFAULT_SAMPLING = 4;
     public static final float DEFAULT_SHADOW = 0.5f;
@@ -168,7 +167,10 @@ public final class UiFonts {
         net.fabricmc.loader.api.FabricLoader.getInstance().getObjectShare().put("customcosmetics:interface_font",
             (Supplier<Font>) () -> get(Minecraft.getInstance().font));
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(UiFonts::restore);
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client -> clear());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            clear();
+            com.customcosmetics.features.nickname.NicknameEmojiGlyphs.INSTANCE.close();
+        });
     }
 
     public static void restore(Minecraft client) {
@@ -530,10 +532,7 @@ public final class UiFonts {
 
     private record FontFile(Path path, int index) implements ResourceManager {
         private java.io.InputStream open() throws IOException {
-            if (!path.equals(BUILTIN_PRESET)) return Files.newInputStream(path);
-            var stream = UiFonts.class.getResourceAsStream(BUILTIN_RESOURCE);
-            if (stream == null) throw new IOException("Bundled regular.ttf is missing");
-            return stream;
+            return path.equals(BUILTIN_PRESET) ? WorkSansPreset.open() : Files.newInputStream(path);
         }
 
         @Override public Optional<Resource> getResource(Identifier id) {

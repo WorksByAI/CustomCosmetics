@@ -4,9 +4,9 @@
 
 This is a private mod. Quality and stability are not guaranteed.
 
-CustomSkyBlock 提供 **Legit** 和 **Cheating** 两种安装包。Legit 提供外观与 QOL，Cheating 另含作弊模块。任选一个，用 `/customskyblock` 或 `/csb` 打开。更新器沿用已装的版本类型。从旧命名的安装包升级时，请手动选一次。
+选择 **Legit** 或 **Cheating** 安装包，用 `/csb` 打开。更新器沿用已安装的类型。试用过统一包的玩家，切换时需移除统一包和 `CustomSkyBlock-optional-module.jar`。
 
-v3.5.0。支持 Minecraft 26.2～26.3 的 Fabric 模组，部分外观可在玩家间同步。支持中英文、系统字体和本地字体。
+v3.5.1。支持 Minecraft 26.2～26.3 的 Fabric 模组，部分外观可在玩家间同步。支持中英文、系统字体和本地字体。
 
 目前模组所有功能（[√] 表示其他安装本模组的玩家可见）：
 
@@ -26,17 +26,17 @@ v3.5.0。支持 Minecraft 26.2～26.3 的 Fabric 模组，部分外观可在玩�
 - **Offline Mode**：断开所有远程同步连接，不使用共享功能，也无法看见别人的装饰品。
 - 模块：Settings → Module Manager。
 
-需要 Java 25、Fabric Loader 0.19.5+ 和 Fabric API。内置地牢需 Fabric Language Kotlin 1.14.2+。共享需 [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api)。
+需要 Java 25、Fabric Loader 0.19.5+ 和 Fabric API。地牢模块需 Fabric Language Kotlin 1.14.2+。共享需 [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api)。
 
 Cheating 模块和可选的 Experimental Features 插件仅提供英文。插件设置入口为 Cheating → Addons。
 
 ## English
 
-Cheating modules and Experimental Features use English. Install the addon with the matching Cheating JAR and open Cheating → Addons. Settings live in `config/customcosmetics/addon.json`.
+The Experimental Features addon appears under Cheating → Addons.
 
-**Legit** includes visuals and QOL. **Cheating** adds the Cheating panel. Open either edition with `/csb`. Updates keep your edition. When upgrading from older filenames, choose an edition once.
+Choose **Legit** or **Cheating** and open `/csb`. Updates keep your edition. When switching from the unified preview, remove its client JAR and `CustomSkyBlock-optional-module.jar`.
 
-v3.5.0. Fabric cosmetics for Minecraft 26.2–26.3 with optional sync, English and Simplified Chinese, and system or local font support.
+v3.5.1. Fabric cosmetics for Minecraft 26.2–26.3 with optional sync, English and Simplified Chinese, and system or local font support.
 
 Features ([√] visible to other mod users):
 
@@ -56,7 +56,7 @@ Features ([√] visible to other mod users):
 - **Offline Mode**: Disconnect all remote synchronization connections. Sharing is disabled, and other players' cosmetics are not shown.
 - Modules: Settings → Module Manager.
 
-Requires Java 25, Fabric Loader 0.19.5+ and Fabric API. Bundled dungeons need Fabric Language Kotlin 1.14.2+. Sharing needs [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api).
+Requires Java 25, Fabric Loader 0.19.5+ and Fabric API. Dungeons need Fabric Language Kotlin 1.14.2+. Sharing needs [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api).
 
 采用 / Licensed under **AGPL-3.0-or-later**。部分代码移植自 / Portions ported from [Baity](https://github.com/raueyhs/Baity), originally authored by raueyhs. See [LICENSE](https://github.com/WorksByAI/CustomCosmetics/blob/main/LICENSE) and [NOTICE](https://github.com/WorksByAI/CustomCosmetics/blob/main/NOTICE).
 

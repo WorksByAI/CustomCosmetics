@@ -4,6 +4,23 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NicknameGradientTest {
+    @Test void sparkleChangesIndividualGlyphsAndCanBePaused() {
+        var sparkle = new NicknameGradient("sparkle", 0x250098, 0x05FFFF, 1);
+        var paused = new NicknameGradient("sparkle", sparkle.start(), sparkle.end(), 0);
+        int highlightedSlots = 0;
+        for (long time = 0; time < 3000; time += 150) {
+            int distinct = 0;
+            for (int glyph = 0; glyph < 8; glyph++) {
+                double position = (glyph + 0.5) / 8;
+                int base = sparkle.color(position, 0.5, time);
+                assertEquals(base, paused.sparkleColor(position, glyph, time));
+                if (base != sparkle.sparkleColor(position, glyph, time)) distinct++;
+            }
+            if (distinct > 0 && distinct < 8) highlightedSlots++;
+        }
+        assertTrue(highlightedSlots > 1);
+    }
+
     @Test void sizeControlsCoveredAreaAndIntervalDoesNotChangeTheMovingStroke() {
         var narrow = new NicknameGradient("shimmer",0,0,1,0xFFFFFF,0xFFFFFF,.08,2);
         var wide = new NicknameGradient("shimmer",0,0,1,0xFFFFFF,0xFFFFFF,.32,2);

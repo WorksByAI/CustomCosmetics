@@ -106,6 +106,7 @@ public class AddonConfig {
    }
    public boolean playerFacingFace = true;
    public boolean powderMineThroughWalls = false;
+   public boolean powderSwingHand = true;
 
    public int configVersion = 0;
    public boolean nukeRequireTool = true;
@@ -131,6 +132,7 @@ public class AddonConfig {
    public boolean softTurnCamera = true;
    public boolean softNuker;
    public boolean softMineThroughWalls = false;
+   public boolean softSwingHand = true;
    public boolean nukeSand = true;
    public boolean nukeRedSand = true;
    public boolean nukeGravel = true;
@@ -141,21 +143,25 @@ public class AddonConfig {
    public boolean dwarvenTurnCamera = true;
    public boolean dwarvenNuker;
    public boolean dwarvenMineThroughWalls = false;
+   public boolean dwarvenSwingHand = true;
    public double dwarvenMinerRadius = DEFAULT_MINING_RANGE;
    public boolean gemMiner = false;
    public boolean gemTurnCamera = true;
    public boolean gemNuker;
    public boolean gemMineThroughWalls = false;
+   public boolean gemSwingHand = true;
    public double gemMinerRadius = DEFAULT_MINING_RANGE;
    public boolean oreMiner = false;
    public boolean oreTurnCamera = true;
    public boolean oreNuker;
    public boolean oreMineThroughWalls = false;
+   public boolean oreSwingHand = true;
    public double oreMinerRadius = DEFAULT_MINING_RANGE;
    public boolean metalMiner = false;
    public boolean metalTurnCamera = true;
    public boolean metalNuker;
    public boolean metalMineThroughWalls = false;
+   public boolean metalSwingHand = true;
    public double metalMinerRadius = DEFAULT_MINING_RANGE;
    public boolean metalUmber = true;
    public boolean metalTungsten = true;

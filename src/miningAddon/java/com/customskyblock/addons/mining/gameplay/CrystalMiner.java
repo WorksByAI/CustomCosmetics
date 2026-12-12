@@ -460,14 +460,14 @@ public final class CrystalMiner {
                   if (MiningAim.nativeAimPoint(mc, p, target, reach) == null) abortTarget();
                   else {
                      sent = false;
-                     MiningAttack.MINER.request(false, reach);
+                     MiningAttack.MINER.request(false, reach, swingHand(cfg, targetProf.group()));
                   }
                   return;
                }
                sent = true;
                nativeTarget = true;
                if (target.equals(MiningAttack.MINER.crosshair())) outputTicks++;
-               MiningAttack.MINER.request(true, reach);
+               MiningAttack.MINER.request(true, reach, swingHand(cfg, targetProf.group()));
                return;
             }
 
@@ -501,7 +501,7 @@ public final class CrystalMiner {
             }
 
             pendingAim = pending != null && targetTicks - outputTicks <= pendingLead;
-            AddonSwing.mining(p);
+            if (swingHand(cfg, targetProf.group())) AddonSwing.mining(p);
          }
       }
    }
@@ -727,6 +727,15 @@ public final class CrystalMiner {
          case GEM -> cfg.gemMiner;
          case ORE -> cfg.oreMiner;
          case METAL -> cfg.metalMiner;
+      };
+   }
+
+   private static boolean swingHand(AddonConfig cfg, Group group) {
+      return switch (taskOf(group)) {
+         case DWARVEN -> cfg.dwarvenSwingHand;
+         case GEM -> cfg.gemSwingHand;
+         case ORE -> cfg.oreSwingHand;
+         case METAL -> cfg.metalSwingHand;
       };
    }
 

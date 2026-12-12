@@ -4,14 +4,22 @@ package com.customcosmetics.features.nickname;
 import net.minecraft.network.chat.Style;
 
 /** Render-only metadata is attached to privately copied styles, never serialized to Minecraft. */
-public record NicknameGlyphEffect(NicknameGradient gradient, double from, double to) {
+public record NicknameGlyphEffect(NicknameGradient gradient, double from, double to, int sparkleIndex) {
+    public NicknameGlyphEffect(NicknameGradient gradient, double from, double to) {
+        this(gradient, from, to, -1);
+    }
+
+    public int color(double position, double height, long time) {
+        return gradient.sparkle() ? gradient.sparkleColor((from + to) / 2, sparkleIndex, time)
+            : gradient.color(position, height, time);
+    }
     // Separate name occurrences must retain separate spans in the native text-run cache.
     @Override public boolean equals(Object other) {
         return other instanceof NicknameGlyphEffect effect && gradient == effect.gradient
-            && Double.compare(from, effect.from) == 0 && Double.compare(to, effect.to) == 0;
+            && sparkleIndex == effect.sparkleIndex && Double.compare(from, effect.from) == 0 && Double.compare(to, effect.to) == 0;
     }
     @Override public int hashCode() {
-        return 31 * (31 * System.identityHashCode(gradient) + Double.hashCode(from)) + Double.hashCode(to);
+        return 31 * (31 * (31 * System.identityHashCode(gradient) + Double.hashCode(from)) + Double.hashCode(to)) + sparkleIndex;
     }
     public interface Carrier {
         NicknameGlyphEffect customcosmetics$gradient();

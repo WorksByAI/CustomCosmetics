@@ -20,7 +20,6 @@
   "environment": "client",
   "custom": {"customcosmetics:edition": "cheating"},
   "jars": [
-    {"file": "META-INF/dungeon/dungeon-common.jar"},
     {"file": "META-INF/dungeon/dungeon-26.2.jar"},
     {"file": "META-INF/dungeon/dungeon-26.3.jar"}
   ],
@@ -40,5 +39,8 @@
   },
   "suggests": {
     "hypixel-mod-api": ">=1.0"
+  },
+  "breaks": {
+    "csb_module_bundle": "*"
   }
 }

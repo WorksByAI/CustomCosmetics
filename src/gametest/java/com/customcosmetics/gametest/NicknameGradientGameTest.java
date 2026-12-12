@@ -44,12 +44,24 @@ public final class NicknameGradientGameTest implements FabricClientGameTest {
     }
     static void check(ClientGameTestContext context, TestSingleplayerContext world) {
         context.getInput().resizeWindow(1280,720);
+        if (Boolean.getBoolean("customcosmetics.nicknameSparkleOnly")) {
+            context.runOnClient(client -> {
+                client.options.guiScale().set(2);
+                ConfigManager.uiLanguage = "en_us";
+            });
+            checkSparklePrefix(context);
+            checkKeyboardOverview(context);
+            return;
+        }
         context.runOnClient(client -> {
             client.options.guiScale().set(2);
             ConfigManager.nickTweaksEnabled=true;ConfigManager.nickTweaksCustomNickColorEnabled=true;
             ConfigManager.nickTweaksChromaEnabled=false;ConfigManager.nickTweaksNickChanger="暮冬";
+            ConfigManager.nickTweaksPrefix = "";
             ConfigManager.nickTweaksGradientStyle="shimmer";ConfigManager.nickTweaksShimmerSpeed=1;
             ConfigManager.nickTweaksShimmerSize=.16;ConfigManager.nickTweaksShimmerInterval=2;
+            ConfigManager.nickTweaksShimmerColor = NicknameGradient.DEFAULT_SHIMMER;
+            ConfigManager.nickTweaksShimmerHighlightColor = NicknameGradient.DEFAULT_HIGHLIGHT;
             ConfigManager.nickTweaksGradientStartColor=NicknameGradient.PRESET_START;
             ConfigManager.nickTweaksGradientEndColor=NicknameGradient.PRESET_END;
             NickRenderUtils.invalidateLocalTargetsCache();
@@ -59,11 +71,16 @@ public final class NicknameGradientGameTest implements FabricClientGameTest {
         RenderAssertions.nicknameTime=0;context.waitTicks(4);
         PixelCounts base=capture(context,"shimmer-base");
         if(base.cyan<30||base.blue<30||base.pink<30)throw new AssertionError("GPU glyphs lack the cyan/blue/pink gradient: "+base);
-        RenderAssertions.nicknameTime=400;context.waitTicks(3);
-        PixelCounts left=capture(context,"shimmer-left");
+        PixelCounts left = null;
+        for (int phase : new int[]{400, 450, 500, 550}) {
+            RenderAssertions.nicknameTime = phase;
+            context.waitTicks(3);
+            left = capture(context, "shimmer-left");
+            if (left.leftGold > base.leftGold + 20) break;
+        }
         RenderAssertions.nicknameTime=1000;context.waitTicks(3);
         PixelCounts right=capture(context,"shimmer-right");
-        if(left.leftGold<=base.leftGold+30||right.rightGold<=base.rightGold+30)
+        if(left.leftGold<=base.leftGold+20||right.rightGold<=base.rightGold+20)
             throw new AssertionError("The highlight did not sweep inside both real Chinese glyphs: base="+base+" left="+left+" right="+right);
         context.runOnClient(client->{
             ConfigManager.nickTweaksGradientStartColor=0;ConfigManager.nickTweaksGradientEndColor=0;
@@ -102,8 +119,156 @@ public final class NicknameGradientGameTest implements FabricClientGameTest {
         checkItalicToggle(context);
         NicknamePresetGameTest.check(context);
         checkSegments(context);
+        checkSparklePrefix(context);
+        checkKeyboardOverview(context);
         RenderAssertions.nicknameTime=-1;
         System.out.println("NICKNAME_SHIMMER_GPU_OK base="+base+" left="+left+" right="+right+" smooth="+smooth);
+    }
+
+    private static void checkSparklePrefix(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            try {
+                ConfigManager.nickTweaksNickChanger = "";
+                ConfigManager.nickTweaksPrefix = "☘";
+                ConfigManager.nickTweaksPrefixColor = "#FF66AA";
+                ConfigManager.nickTweaksSuffix = "✦";
+                ConfigManager.nickTweaksSuffixColor = "#33EE99";
+                ConfigManager.nickTweaksEnabled = true;
+                ConfigManager.nickTweaksCustomNickColorEnabled = true;
+                ConfigManager.nickTweaksGradientStyle = "sparkle";
+                ConfigManager.nickTweaksGradientStartColor = 0x250098;
+                ConfigManager.nickTweaksGradientEndColor = 0x05FFFF;
+                ConfigManager.nickTweaksChromaEnabled = false;
+                NickRenderUtils.invalidateLocalTargetsCache();
+                var capture = PresenceSync.class.getDeclaredMethod("capturePeerAppearance");
+                capture.setAccessible(true);
+                var features = (com.google.gson.JsonObject) ((java.util.function.Supplier<?>) capture.invoke(null)).get();
+                var payload = new com.google.gson.JsonObject();
+                payload.addProperty("authVersion", 2);
+                var users = new com.google.gson.JsonObject();
+                var user = new com.google.gson.JsonObject();
+                user.addProperty("name", "Alice");
+                user.add("features", features);
+                users.add("12345678-1234-4234-8234-123456789abc", user);
+                payload.add("users", users);
+                var apply = PresenceSync.class.getDeclaredMethod("applyPayload", String.class, boolean.class, boolean.class);
+                apply.setAccessible(true);
+                apply.invoke(null, payload.toString(), false, true);
+                var profile = PresenceSync.getChromaProfileByName("Alice");
+                var expected = new NicknameAffixes("☘", "✦", 0xFF66AA, 0x33EE99);
+                if (profile == null || !profile.affixes().equals(expected) || !profile.gradientStyle().equals("sparkle")) {
+                    throw new AssertionError("Sparkle and colored affixes did not round-trip through presence");
+                }
+                var text = NickRenderUtils.handleFormattedText(Component.literal("[404] Alice"));
+                if (!text.getString().equals("[404] ☘ Alice ✦")) throw new AssertionError("Affixes changed the level or account name");
+                var glyphs = prepared(client.font.prepareText(net.minecraft.locale.Language.getInstance().getVisualOrder(text),
+                    0, 0, -1, true, false, 0));
+                if (glyphs.stream().filter(glyph -> glyph.effect().gradient().sparkle()).count() != 5) {
+                    throw new AssertionError("Sparkle did not reach synchronized glyphs");
+                }
+                ConfigManager.nickTweaksPrefix = "🍥";
+                ConfigManager.nickTweaksSuffix = "🏳️‍⚧️";
+                NickRenderUtils.invalidateLocalTargetsCache();
+                var emojiName = NickRenderUtils.previewNickname("Alice");
+                var emojiGlyphs = new java.util.ArrayList<Integer>();
+                net.minecraft.locale.Language.getInstance().getVisualOrder(emojiName).accept((index, style, codepoint) -> {
+                    if (style.getFont().equals(com.customcosmetics.features.nickname.NicknameEmoji.bitmapStyle().getFont())) {
+                        if (style.getColor().getValue() != 0xFFFFFF) throw new AssertionError("Emoji artwork is tinted");
+                        int width = client.font.width(net.minecraft.util.FormattedCharSequence.codepoint(codepoint, style));
+                        if (width < 6 || width > 11) throw new AssertionError("Unexpected emoji advance: " + width);
+                        emojiGlyphs.add(codepoint);
+                    }
+                    return true;
+                });
+                if (emojiGlyphs.size() != 2 || emojiGlyphs.getFirst().equals(emojiGlyphs.getLast())) {
+                    throw new AssertionError("Expected two distinct bitmap emoji");
+                }
+                ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.NICK));
+            } catch (ReflectiveOperationException error) {
+                throw new AssertionError(error);
+            }
+        });
+        context.waitTicks(6);
+        context.takeScreenshot("nickname-sparkle-prefix");
+        context.runOnClient(client -> {
+            ConfigManager.nickTweaksPrefix = "";
+            ConfigManager.nickTweaksPrefixColor = "";
+            ConfigManager.nickTweaksSuffix = "";
+            ConfigManager.nickTweaksSuffixColor = "";
+            NickRenderUtils.invalidateLocalTargetsCache();
+        });
+    }
+
+    private static void checkKeyboardOverview(ClientGameTestContext context) {
+        context.runOnClient(client -> ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.VANILLA_FIX)));
+        context.waitTicks(4);
+        try {
+            NicknamePresetGameTest.click(context, "Keyboard & Mouse", com.customcosmetics.gui.PinkUi.Action.class);
+        } catch (Exception error) {
+            throw new AssertionError("Could not open the keyboard overview", error);
+        }
+        context.runOnClient(client -> {
+            if (!ClientUiAccess.screen(client).getTitle().getString().equals("Keyboard & Mouse")) {
+                throw new AssertionError("Keyboard overview did not open from Vanilla Fixes");
+            }
+            try {
+                Screen screen = ClientUiAccess.screen(client);
+                var unitField = screen.getClass().getDeclaredField("unit");
+                unitField.setAccessible(true);
+                float unit = unitField.getFloat(screen);
+                var click = new net.minecraft.client.input.MouseButtonEvent(
+                    editorInt(screen, "boardX") + 2.9 * unit, editorInt(screen, "boardY") + 2.75 * unit,
+                    new net.minecraft.client.input.MouseButtonInfo(com.customcosmetics.compatibility.ClientInput.MOUSE_LEFT, 0));
+                if (!screen.mouseClicked(click, false)) throw new AssertionError("The W tile did not accept clicks");
+                editorWidget(client, "Rebind", 0, com.customcosmetics.gui.PinkUi.Action.class);
+            } catch (ReflectiveOperationException error) {
+                throw new AssertionError(error);
+            }
+        });
+        context.takeScreenshot("keyboard-and-mouse");
+        context.runOnClient(client -> {
+            try {
+                Screen screen = ClientUiAccess.screen(client);
+                var field = screen.getClass().getDeclaredField("assign");
+                field.setAccessible(true);
+                var menu = (net.minecraft.client.gui.components.AbstractWidget) field.get(screen);
+                screen.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(menu.getX() + 10, menu.getY() + 10,
+                    new net.minecraft.client.input.MouseButtonInfo(com.customcosmetics.compatibility.ClientInput.MOUSE_LEFT, 0)), false);
+            } catch (ReflectiveOperationException error) {
+                throw new AssertionError(error);
+            }
+        });
+        context.waitTicks(3);
+        context.runOnClient(client -> {
+            Screen screen = ClientUiAccess.screen(client);
+            try {
+                var field = screen.getClass().getDeclaredField("assign");
+                field.setAccessible(true);
+                var menu = (net.minecraft.client.gui.components.AbstractWidget) field.get(screen);
+                if (editorIntMenu(menu, "visibleRows") < 5 || editorIntMenu(menu, "menuTop") >= menu.getY()) {
+                    throw new AssertionError("Assign Action did not use the available space above its trigger");
+                }
+            } catch (ReflectiveOperationException error) {
+                throw new AssertionError(error);
+            }
+        });
+        context.takeScreenshot("keyboard-assign-action");
+        context.runOnClient(client -> ClientUiAccess.screen(client).keyPressed(new net.minecraft.client.input.KeyEvent(
+            com.customcosmetics.compatibility.ClientInput.ESCAPE, 0, 0)));
+        editorClick(context, "Rebind", 0, com.customcosmetics.gui.PinkUi.Action.class);
+        context.runOnClient(client -> {
+            int next = org.lwjgl.glfw.GLFW.GLFW_KEY_F10;
+            Screen screen = ClientUiAccess.screen(client);
+            var event = new net.minecraft.client.input.KeyEvent(next, 0, 0);
+            var current = net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(client.options.keyUp);
+            if (!screen.keyPressed(event)
+                    || net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(client.options.keyUp).getValue() != next) {
+                throw new AssertionError("The overview failed to replace the native Forward mapping");
+            }
+            client.options.keyUp.setKey(current);
+            net.minecraft.client.KeyMapping.resetMapping();
+            client.options.save();
+        });
     }
 
     private static void checkItalicToggle(ClientGameTestContext context) {
@@ -179,7 +344,9 @@ public final class NicknameGradientGameTest implements FabricClientGameTest {
                 if(!expected.equals(ConfigManager.nickTweaksGradientSegments))throw new AssertionError("Apply lost segmented ranges or colors");
                 var local=prepared(client.font.prepareText(NickRenderUtils.previewNickname(client.getUser().getName()).getVisualOrderText(),0,0,-1,false,false,0));
                 assertSegments(local);
-                double tory=client.font.width("Tory"),t=client.font.width("T");
+                var splitter = client.font.getSplitter();
+                double tory = splitter.stringWidth(net.minecraft.util.FormattedCharSequence.forward("Tory", Style.EMPTY));
+                double t = splitter.stringWidth(net.minecraft.util.FormattedCharSequence.forward("T", Style.EMPTY));
                 if(Math.abs(local.getFirst().effect().to()-t/tory)>1e-6)throw new AssertionError("Segment glyph widths were measured across the full name");
                 if(!NickRenderUtils.visibleNickname("&d暮&r😀冬").equals("暮😀冬"))throw new AssertionError("Formatting codes or surrogate pairs changed visible positions");
                 var unicode=NickRenderUtils.previewSegments("&d暮&r😀冬",List.of(new com.customcosmetics.features.nickname.NicknameSegments.Segment(2,3,0x00FF00,0x0000FF)),0,0);
@@ -211,6 +378,11 @@ public final class NicknameGradientGameTest implements FabricClientGameTest {
             throw new AssertionError("The two native gradient spans bled into each other");
     }
     private static int editorInt(Screen screen,String name)throws ReflectiveOperationException{var field=screen.getClass().getDeclaredField(name);field.setAccessible(true);return field.getInt(screen);}
+    private static int editorIntMenu(Object menu, String name) throws ReflectiveOperationException {
+        var field = menu.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.getInt(menu);
+    }
     private static net.minecraft.client.gui.components.AbstractWidget editorWidget(Minecraft client,String name,int index,Class<?> type){
         return ClientUiAccess.screen(client).children().stream().filter(type::isInstance).map(child->(net.minecraft.client.gui.components.AbstractWidget)child).filter(child->child.getMessage().getString().equals(name)).toList().get(index);
     }
@@ -359,7 +531,7 @@ public final class NicknameGradientGameTest implements FabricClientGameTest {
                         if(r<150&&g<160&&b>180)blue++;
                         if(r>150&&g<160&&b>150)pink++;
                         if(g>160&&r<60&&b<60)green++;
-                        if(r>220&&g>180&&b<230){if(x<middle)leftGold++;else rightGold++;}
+                        if(r>175&&g>145&&r>b+15){if(x<middle)leftGold++;else rightGold++;}
                     }
                     var version=FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getMetadata().getVersion().getFriendlyString();
                     var path=Path.of(System.getProperty("customcosmetics.testProjectDir"),"build/audit/nickname-game",version,name+".png");

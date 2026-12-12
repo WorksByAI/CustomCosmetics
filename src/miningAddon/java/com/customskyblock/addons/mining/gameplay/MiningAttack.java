@@ -16,6 +16,8 @@ public enum MiningAttack {
 
     private static int requested;
     private static int held;
+    private static int requestedSwings;
+    private static int heldSwings;
     private static LocalPlayer player;
     private static ClientLevel level;
     private static BlockPos crosshair;
@@ -26,34 +28,43 @@ public enum MiningAttack {
     static boolean available(Minecraft client) {
         return client.player != null && client.player.isAlive() && !client.player.isSpectator()
             && client.level != null && client.gameMode != null && client.getCameraEntity() == client.player
-            && client.isWindowActive() && !client.isPaused()
+            && !client.isPaused()
             && ClientUiAccess.screen(client) == null && !ClientUiAccess.hasOverlay(client);
     }
 
     static void beginTick(Minecraft client) {
         requested = 0;
+        requestedSwings = 0;
         MiningProgress.updateLevel(client.level);
         if (player != client.player || level != client.level) update(client, 0);
     }
 
     static void finishTick(Minecraft client) {
         for (var source : SOURCES) source.activeReach = source.requestedReach;
+        heldSwings = requestedSwings;
         update(client, available(client) ? requested : 0);
     }
 
-    void request(boolean aimedAtFirstTarget, double reach) {
+    void request(boolean aimedAtFirstTarget, double reach, boolean swing) {
         if (!aimedAtFirstTarget && (held & bit()) == 0) return;
         requestedReach = reach;
         requested |= bit();
+        if (swing) requestedSwings |= bit();
+        else requestedSwings &= ~bit();
     }
 
     void release(Minecraft client) {
         requested &= ~bit();
+        requestedSwings &= ~bit();
         if ((held & bit()) != 0) update(client, held & ~bit());
     }
 
     public static boolean held(Minecraft client) {
         return held != 0 && player == client.player && level == client.level && available(client);
+    }
+
+    public static boolean swingEnabled() {
+        return (held & heldSwings) != 0;
     }
 
     public static HitResult miningHit(Minecraft client, HitResult vanillaHit) {

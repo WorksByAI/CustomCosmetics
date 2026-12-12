@@ -181,7 +181,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
      throw new AssertionError("Could not execute /csb cheating", error);
     }
    });
-   context.waitFor(client -> ClientUiAccess.screen(client) instanceof CheatingScreen, 60);
+   context.waitFor(client -> ClientUiAccess.screen(client) instanceof CosmeticsScreen, 60);
    context.takeScreenshot("cheating-command-opening");
    context.waitTicks(8);
    context.takeScreenshot("cheating-command-settled");
@@ -225,9 +225,10 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    context.waitTicks(12);
    context.takeScreenshot("clickgui-glass-shared-pane");
    context.runOnClient(client -> {
-    var constructor = CheatingScreen.class.getDeclaredConstructor(Screen.class, String.class);
-    constructor.setAccessible(true);
-    ClientUiAccess.setScreen(client, constructor.newInstance(ClientUiAccess.screen(client), null));
+    var host = ClientUiAccess.screen(client);
+    click(widget(host, "Cheating"));
+    if (ClientUiAccess.screen(client) != host) throw new AssertionError("Cheating left the main settings window");
+    widget(host, "HUD Manager");
    });
    context.waitTicks(12);
    context.takeScreenshot("cheating-glass-shared-pane");
@@ -298,7 +299,12 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
     if (!entry(menu.modules(), "Simon Says", DungeonMenu.Category.DUNGEON).enabled().getAsBoolean()) {
      throw new AssertionError("Reloading the consolidated file lost Simon Says");
     }
-    var screen = ClientUiAccess.screen(client);
+    var host = ClientUiAccess.screen(client);
+    var embedded = CosmeticsScreen.class.getDeclaredField("cheatingPane");
+    embedded.setAccessible(true);
+    var screen = (CheatingScreen) embedded.get(host);
+    if (screen.children().stream().anyMatch(child -> child instanceof AbstractWidget button
+         && button.getMessage().getString().equals("HUD Manager"))) throw new AssertionError("Duplicate HUD Manager");
     click(widget(screen, "Dungeon"));
     ((PinkUi.Field) widget(screen, "Search modules")).setValue("Arrow Align");
     var simon = entry(menu.modules(), "Simon Says", DungeonMenu.Category.DUNGEON);

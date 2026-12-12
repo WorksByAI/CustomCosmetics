@@ -32,6 +32,17 @@ public record StudioLayout(int x, int y, int width, int height, int sidebarWidth
             y + 59, y + height - 55);
     }
 
+    static StudioLayout cheatingPane(int screenWidth, int screenHeight, boolean glass) {
+        var host = clickGui(screenWidth, screenHeight, glass);
+        int x = host.x + host.sidebarWidth;
+        int width = host.width - host.sidebarWidth;
+        int categories = host.moduleWidth > 0 ? host.moduleWidth : Math.clamp(width / 3, 52, 105);
+        int content = x + categories + 8;
+        return new StudioLayout(x, host.y, width, host.height, categories, 0, content,
+            Math.max(1, x + width - 12 - content), host.contentTop, host.contentBottom,
+            host.navigationTop, host.navigationBottom);
+    }
+
     public int contentX(boolean showModules) {
         return showModules ? contentX : contentX - moduleWidth;
     }

@@ -102,80 +102,8 @@ public final class CheatingScreen extends ThemedScreen.English {
     private record Detail(net.minecraft.client.gui.components.AbstractWidget widget, int y) {}
     private record DetailLabel(String title, int y) {}
 
-    static void open(Screen parent) {
-        ClientUiAccess.setScreen(Minecraft.getInstance(), create(parent));
-    }
-
-    static void openRecent(Screen parent, String module) {
-        ClientUiAccess.setScreen(Minecraft.getInstance(), create(parent, module));
-    }
-
     public static void requestOpen() {
-        com.customcosmetics.client.CustomCosmeticsClient.requestScreen(() -> create(null));
-    }
-
-    private static Screen create(Screen parent) {
-        return create(parent, null);
-    }
-    private static Screen create(Screen parent, String module) {
-        return ConfigManager.gameplayPanelConfirmed ? new CheatingScreen(parent, module)
-            : new Confirmation(parent, System.nanoTime() + 3_000_000_000L, module);
-    }
-
-    private static final class Confirmation extends ThemedScreen.English {
-        private final Screen parent;
-        private final long deadline;
-        private PinkUi.Action accept;
-        private int x, y, w;
-
-        private final String module;
-        Confirmation(Screen parent, long deadline, String module) {
-            super(Component.literal("Cheating"));
-            this.parent = parent;
-            this.deadline = deadline;
-            this.module = module;
-        }
-
-        @Override protected void init() {
-            w = Math.min(360, width - 16);
-            x = (width - w) / 2;
-            y = height / 2 - 52;
-            int half = (w - 30) / 2;
-            addRenderableWidget(new PinkUi.Action(x + 12, y + 70, half, 24, "Cancel", false, this::onClose));
-            accept = addRenderableWidget(new PinkUi.Action(x + 18 + half, y + 70, half, 24, "I understand", true, () -> {
-                if (System.nanoTime() - deadline < 0) return;
-                ConfigManager.gameplayPanelConfirmed = true;
-                ConfigManager.saveConfig();
-                ClientUiAccess.setScreen(minecraft, new CheatingScreen(parent, module));
-            }));
-            updateAccept();
-        }
-
-        private void updateAccept() {
-            long remaining = deadline - System.nanoTime();
-            int seconds = remaining <= 0 ? 0 : (int) Math.ceil(remaining / 1_000_000_000.0);
-            accept.active = seconds == 0;
-            String label = "I understand" + (seconds == 0 ? "" : " (" + seconds + ")");
-            if (!accept.getMessage().getString().equals(label)) accept.setMessage(Component.literal(label));
-        }
-
-        @Override public void tick() { if (!accept.active) updateAccept(); }
-
-        @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-            outline(graphics, x, y, w, 106, 5, BORDER, PANEL);
-            UiFonts.drawTitle(graphics, "Cheating", x + 14, y + 13, TEXT, w - 28);
-            String message = "Using these features may get your account banned. The mod developers accept no responsibility for the consequences.";
-            int lineY = y + 32;
-            for (var line : font.split(Component.literal(message), w - 28)) {
-                graphics.text(font, line, x + 14, lineY, MUTED, false);
-                lineY += 10;
-            }
-            graphics.nextStratum();
-            super.extractRenderState(graphics, mouseX, mouseY, delta);
-        }
-
-        @Override public boolean isPauseScreen() { return false; }
-        @Override public void onClose() { ClientUiAccess.setScreen(minecraft, parent); }
+        com.customcosmetics.client.CustomCosmeticsClient.requestScreen(() -> new CosmeticsScreen(null, CosmeticsScreen.Page.CHEATING));
     }
 
     private static final class AddonsScreen extends ThemedScreen.English {
@@ -233,6 +161,10 @@ public final class CheatingScreen extends ThemedScreen.English {
         @Override public void onClose() { ClientUiAccess.setScreen(minecraft,parent); }
     }
 
+    static Screen embedded(CosmeticsScreen studio, String module) { return new CheatingScreen(studio, module); }
+
+    private Screen navigationParent() { return parent instanceof CosmeticsScreen ? parent : this; }
+
     private CheatingScreen(Screen parent, String module) {
         super(Component.literal("Cheating"));
         this.parent = parent;
@@ -257,17 +189,18 @@ public final class CheatingScreen extends ThemedScreen.English {
     }
 
     @Override protected void init() {
-        layout = StudioLayout.of(width, height, ConfigManager.uiGlassTheme);
+        layout = parent instanceof CosmeticsScreen ? StudioLayout.cheatingPane(width, height, ConfigManager.uiGlassTheme)
+            : StudioLayout.of(width, height, ConfigManager.uiGlassTheme);
         cards.clear();
         details.clear();
         detailLabels.clear();
         pendingOptionBottom = -1;
-        addRenderableWidget(new PinkUi.Action(layout.x() + layout.width() - 32, layout.y() + 12,
+        if (!(parent instanceof CosmeticsScreen)) addRenderableWidget(new PinkUi.Action(layout.x() + layout.width() - 32, layout.y() + 12,
             20, 20, "×", false, this::onClose));
         int row = layout.y() + 56;
         var addons = CheatingAddons.loaded();
         int categoryCount = GameplayModule.Category.values().length + (addons.isEmpty() ? 0 : 1);
-        int categoryStep = Math.clamp((layout.height() - 130) / categoryCount, 13, 28);
+        int categoryStep = Math.clamp((layout.height() - 123) / categoryCount, 13, 28);
         for (var option : GameplayModule.Category.values()) {
             addRenderableWidget(new PinkUi.Action(layout.x() + 9, row, layout.sidebarWidth() - 18, categoryStep - 2,
                 option.label, false, () -> {
@@ -285,15 +218,14 @@ public final class CheatingScreen extends ThemedScreen.English {
         }
         if (!addons.isEmpty()) {
             addRenderableWidget(new PinkUi.Action(layout.x() + 9, row, layout.sidebarWidth() - 18, categoryStep - 2,
-                "Addons", false, () -> ClientUiAccess.setScreen(minecraft, new AddonsScreen(this, addons, null))).leftAligned());
+                "Addons", false, () -> ClientUiAccess.setScreen(minecraft, new AddonsScreen(navigationParent(), addons, null))).leftAligned());
         }
-        addRenderableWidget(new PinkUi.Action(layout.x() + 9, layout.y() + layout.height() - 68, layout.sidebarWidth() - 18, 26, "Config Manager", false, () -> ClientUiAccess.setScreen(minecraft, new CheatingConfigScreen(this))));
-        addRenderableWidget(hudButton(layout.x() + 9, layout.y() + layout.height() - 37, layout.sidebarWidth() - 18, 26));
+        addRenderableWidget(new PinkUi.Action(layout.x() + 9, layout.y() + layout.height() - 37, layout.sidebarWidth() - 18, 24, "Config Manager", false, () -> ClientUiAccess.setScreen(minecraft, new CheatingConfigScreen(navigationParent()))));
         if (requestedModule != null) { query = requestedModule; enabledOnly = false; scroll = 0; }
         int right = layout.contentX() + layout.contentWidth();
         int enabledWidth = Math.min(110, layout.contentWidth() / 2);
         int searchRight = layout.x() + layout.width() - 42;
-        int searchWidth = Math.min(174, searchRight - layout.contentX());
+        int searchWidth = Math.clamp(searchRight - layout.contentX(), 30, 174);
         search = new PinkUi.Field(font, searchRight - searchWidth, layout.y() + 10, searchWidth, "Search modules…", 28);
         search.setMaxLength(64);
         search.setHint(Component.literal("Search modules…"));
@@ -864,18 +796,11 @@ public final class CheatingScreen extends ThemedScreen.English {
         textSetting("Alert Message", ConfigManager.trevorAlertMessage, v -> ConfigManager.trevorAlertMessage = v);
         textSetting("Alert Sound ID", ConfigManager.trevorAlertSound, v -> ConfigManager.trevorAlertSound = v);
         option("Cooldown Timer", () -> ConfigManager.trevorCooldownTimer, v -> ConfigManager.trevorCooldownTimer = v);
-        addDetail(hudButton(layout.contentX() + 7, detailsY, detailWidth(), 23));
         for (var rarity : TrevorHelper.Rarity.values()) color(rarity.label, rarity.color(), value -> {
             var colors = new java.util.HashMap<>(ConfigManager.trevorColors);
             colors.put(rarity.name(), value);
             ConfigManager.trevorColors = java.util.Map.copyOf(colors);
         });
-    }
-
-    private PinkUi.Action hudButton(int x, int y, int width, int height) {
-        var button = new PinkUi.Action(x, y, width, height, "HUD Manager", false, () -> ClientUiAccess.setScreen(minecraft, new HudLayoutEditor(this,true)));
-        button.active = true;
-        return button;
     }
 
     private void secretAuraSettings() {
@@ -1408,7 +1333,7 @@ public final class CheatingScreen extends ThemedScreen.English {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float delta) {
-        entranceScale = UiEntrance.scale(entrance.value(1, ConfigManager.uiAnimationsEnabled));
+        entranceScale = parent instanceof CosmeticsScreen ? 1 : UiEntrance.scale(entrance.value(1, ConfigManager.uiAnimationsEnabled));
         if (entranceScale == 1) {
             drawPanel(graphics, x, y, delta);
             return;
@@ -1419,7 +1344,7 @@ public final class CheatingScreen extends ThemedScreen.English {
     }
 
     private void drawPanel(GuiGraphicsExtractor graphics, int x, int y, float delta) {
-        ClickGuiChrome.drawPanel(graphics, layout.x(), layout.y(), layout.width(), layout.height(), 9);
+        if (!(parent instanceof CosmeticsScreen)) ClickGuiChrome.drawPanel(graphics, layout.x(), layout.y(), layout.width(), layout.height(), 9);
         ClickGuiChrome.drawRail(graphics, layout.x() + 6, layout.y() + 47, layout.sidebarWidth() - 12, layout.height() - 57);
         String heading = enabledOnly ? "Enabled Modules" : query.isBlank() ? category.label : "Search Results";
         int filterWidth = Math.min(110, layout.contentWidth() / 2);
@@ -1481,5 +1406,8 @@ public final class CheatingScreen extends ThemedScreen.English {
         dungeonDirty = false;
         super.removed();
     }
-    @Override public void onClose() { ClientUiAccess.setScreen(minecraft, parent); }
+    @Override public void onClose() {
+        if (parent instanceof CosmeticsScreen studio) studio.onClose();
+        else ClientUiAccess.setScreen(minecraft, parent);
+    }
 }
