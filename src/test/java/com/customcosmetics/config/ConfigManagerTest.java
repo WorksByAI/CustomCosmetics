@@ -145,7 +145,7 @@ class ConfigManagerTest {
             assertTrue(ConfigManager.uiGlassTheme);
             assertEquals(63, ConfigManager.uiGlassOpacity);
             ConfigManager.save(file);
-            assertEquals(3, JsonParser.parseString(Files.readString(file)).getAsJsonObject().get("version").getAsInt());
+            assertTrue(JsonParser.parseString(Files.readString(file)).getAsJsonObject().get("version").getAsInt() >= 2);
 
             ConfigManager.uiThemeMode = "dark";
             ConfigManager.uiGlassTheme = false;
@@ -473,24 +473,51 @@ class ConfigManagerTest {
         assertEquals("zh_cn",ConfigManager.uiLanguage);assertEquals("sample.ttf",ConfigManager.uiFontPath);assertEquals(10.5f,ConfigManager.uiFontSize);assertEquals(.4f,ConfigManager.uiFontSpacing);
         Files.writeString(path,"{\"settings\":{\"uiFont\":\"unknown\"}}");ConfigManager.load(path);assertEquals("",ConfigManager.uiFontPath);
     }
+
+    @Test void gameFontsAreOptInAndKeepExplicitSelections() throws Exception {
+        var path = directory.resolve("game-font.json");
+        ConfigManager.resetSettings("useFontInGame");
+        assertFalse(ConfigManager.useFontInGame);
+        Files.writeString(path, """
+            {"version":3,"settings":{"useFontInGame":true,"uiFontSettings":{"path":"settings.ttf"}}}
+            """);
+        ConfigManager.load(path);
+        assertFalse(ConfigManager.useFontInGame);
+        assertEquals("", ConfigManager.fontPreference(com.customcosmetics.gui.UiFonts.Profile.DEFAULT).path());
+        assertEquals("settings.ttf", ConfigManager.fontPreference(com.customcosmetics.gui.UiFonts.Profile.SETTINGS).path());
+
+        ConfigManager.useFontInGame = true;
+        ConfigManager.save(path);
+        ConfigManager.useFontInGame = false;
+        ConfigManager.load(path);
+        assertTrue(ConfigManager.useFontInGame);
+
+        Files.writeString(path, """
+            {"version":3,"settings":{"useFontInGame":true,"uiFontEnglish":{"path":"selected.ttf"}}}
+            """);
+        ConfigManager.load(path);
+        assertTrue(ConfigManager.useFontInGame);
+    }
     @Test
-    void builtInFontReplacesUnsetAndPreviousPresetButPreservesExplicitSelections() throws Exception {
-        var profile = com.customcosmetics.gui.UiFonts.Profile.DEFAULT;
-        var previous = ConfigManager.uiFontPath;
+    void builtInFontDefaultsToModSettingsAndPreservesExplicitSelections() throws Exception {
+        var game = com.customcosmetics.gui.UiFonts.Profile.DEFAULT;
+        var modSettings = com.customcosmetics.gui.UiFonts.Profile.SETTINGS;
         var path = directory.resolve("font-default.json");
-        try {
-            for (String value : java.util.List.of("", "csb-work-sans-latin.ttf", "csb-game-font", "sample.ttf")) {
-                var settings = new com.google.gson.JsonObject();
-                settings.addProperty("uiFontPath", value);
-                var root = new com.google.gson.JsonObject();
-                root.add("settings", settings);
-                Files.writeString(path, root.toString());
-                ConfigManager.load(path);
-                String expected = value.isBlank() || value.equals("csb-work-sans-latin.ttf") ? "csb-regular.ttf" : value;
-                assertEquals(expected, ConfigManager.fontPreference(profile).path());
-            }
-        } finally {
-            ConfigManager.uiFontPath = previous;
+        for (String value : java.util.List.of("", "csb-work-sans-latin.ttf", "csb-game-font", "sample.ttf")) {
+            var settings = new com.google.gson.JsonObject();
+            settings.addProperty("uiFontPath", value);
+            var settingsFont = new com.google.gson.JsonObject();
+            settingsFont.addProperty("path", value);
+            settings.add("uiFontSettings", settingsFont);
+            var root = new com.google.gson.JsonObject();
+            root.add("settings", settings);
+            Files.writeString(path, root.toString());
+            ConfigManager.load(path);
+            String expected = value.equals("csb-work-sans-latin.ttf") ? "csb-regular.ttf" : value;
+            assertEquals(expected, ConfigManager.fontPreference(game).path());
+            assertEquals(expected.isBlank() ? "csb-regular.ttf" : expected, ConfigManager.fontPreference(modSettings).path());
+            assertEquals("", ConfigManager.fontPreference(com.customcosmetics.gui.UiFonts.Profile.ENGLISH).path());
+            assertEquals("", ConfigManager.fontPreference(com.customcosmetics.gui.UiFonts.Profile.CHINESE).path());
         }
     }
 

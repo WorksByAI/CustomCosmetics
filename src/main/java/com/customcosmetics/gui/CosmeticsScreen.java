@@ -2382,17 +2382,18 @@ public final class CosmeticsScreen extends ThemedScreen {
                     });
             }
         }
-        String inheritedLabel = fallback ? "Game Font" : "Default Font";
+        boolean useGameFont = fallback || profile == UiFonts.Profile.SETTINGS;
+        String inheritedLabel = useGameFont ? "Game Font" : "Default Font";
         boolean usingPreset = UiFonts.BUILTIN_FONT.equals(selected);
         boolean usingFallback = selected.isBlank() || UiFonts.GAME_FONT.equals(selected);
         String name = usingPreset ? "Work Sans ShuSong" : usingFallback ? UiText.tr(inheritedLabel)
             : java.nio.file.Path.of(selected).getFileName().toString();
         label(name, contentX + 6, row(20) + 4, TEXT, contentWidth - 12);
-        fullButton(fallback ? "Use Game Font" : "Use Default Font", () -> {
+        fullButton(useGameFont ? "Use Game Font" : "Use Default Font", () -> {
             fontStyleDue = 0;
             fontLoads.remove(profile);
             UiFonts.clear(profile);
-            ConfigManager.setFontPreference(profile, new UiFonts.Preference(fallback ? UiFonts.GAME_FONT : "", null, pendingFontStyle()));
+            ConfigManager.setFontPreference(profile, new UiFonts.Preference(useGameFont ? UiFonts.GAME_FONT : "", null, pendingFontStyle()));
             if (profile != UiFonts.Profile.SETTINGS) gameFontCoverageEdited = true;
             changed();
             rebuildWidgets();

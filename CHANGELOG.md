@@ -15,6 +15,8 @@
 - bug fix: Show the Sparkle label for saved nickname color presets.
 - bug fix: Use one HUD Manager for all modules.
 - bug fix: Load Cheating on the first launch with the Cheating edition.
+- bug fix: Move the HUD Manager toolbar away from the boss bar and make it draggable.
+- bug fix: Use the built-in font by default only in mod settings.
 
 ## 3.5.0
 

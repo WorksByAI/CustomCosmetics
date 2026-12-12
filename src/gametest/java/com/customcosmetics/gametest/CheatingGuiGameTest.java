@@ -514,8 +514,25 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    var constructor = Class.forName("com.customcosmetics.gui.HudLayoutEditor").getDeclaredConstructor(Screen.class,boolean.class);
    constructor.setAccessible(true);
    ClientUiAccess.setScreen(client, (Screen) constructor.newInstance(null,true));
-   click(widget(ClientUiAccess.screen(client), "5 px Grid"));
+   var editor = ClientUiAccess.screen(client);
    var window = client.getWindow();
+   var tools = widget(editor, "HUD Tools");
+   int originalX = tools.getX(), originalY = tools.getY();
+   if (originalY <= 45) throw new AssertionError("HUD toolbar overlaps the top HUDs");
+   var grip = mouseAt(originalX - 8, originalY + tools.getHeight() / 2);
+   var target = mouseAt(window.getGuiScaledWidth() - 150, window.getGuiScaledHeight() - 5);
+   if (!editor.mouseClicked(grip, false) || !editor.mouseDragged(target, target.x() - grip.x(), target.y() - grip.y())
+       || !editor.mouseReleased(target) || tools.getX() <= originalX || tools.getY() <= originalY
+       || tools.getBottom() > window.getGuiScaledHeight()) {
+    throw new AssertionError("HUD toolbar did not dock inside the window");
+   }
+   click(tools);
+   var grid = widget(editor, "5 px Grid");
+   var reset = widget(editor, "Reset HUD");
+   if (!grid.visible || grid.getY() < 0 || reset.getBottom() >= tools.getY()) {
+    throw new AssertionError("HUD Tools did not open above the bottom dock");
+   }
+   click(grid);
    ConfigManager.enabledModulesX = 50f / window.getGuiScaledWidth();
    ConfigManager.enabledModulesY = 100f / window.getGuiScaledHeight();
    ConfigManager.trevorHudX = 30f / window.getGuiScaledWidth();
@@ -542,7 +559,8 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    ConfigManager.enabledModulesX = .85f;
    ConfigManager.trevorHudX = .02f;
    ConfigManager.trevorHudY = .32f;
-   click(widget(ClientUiAccess.screen(client), "Module List Style"));
+   click(widget(editor, "HUD Tools"));
+   click(widget(editor, "Module List Style"));
   });
   context.waitTicks(3);
   context.runOnClient(client -> {

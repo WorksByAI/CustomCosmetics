@@ -35,7 +35,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 public final class ConfigManager {
     private static final Logger LOGGER = LoggerFactory.getLogger("CustomSkyBlock/Config");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final int CONFIG_VERSION = 3;
+    private static final int CONFIG_VERSION = 4;
     private static volatile long pendingSaveAt;
 
     public static boolean smolpeopleMode = false;
@@ -132,7 +132,7 @@ public final class ConfigManager {
     public static java.util.Map<String, String> hypixelPackReplacements = java.util.Map.of();
     public static java.util.Map<String, Boolean> hypixelPackGlints = java.util.Map.of();
     public static java.util.Map<String, Integer> hypixelPackArmorColors = java.util.Map.of();
-    public static boolean useFontInGame = true;
+    public static boolean useFontInGame;
     public static int uiFontOversample = com.customcosmetics.gui.UiFonts.DEFAULT_SAMPLING;
     public static float uiFontBaseline = 0;
     public static float uiFontShadow = com.customcosmetics.gui.UiFonts.DEFAULT_SHADOW;
@@ -485,8 +485,10 @@ public final class ConfigManager {
         return switch (profile) {
             case CHINESE -> uiFontChinese;
             case ENGLISH -> uiFontEnglish;
-            case SETTINGS -> uiFontSettings;
-            case DEFAULT -> new UiFonts.Preference(uiFontPath.isBlank() ? UiFonts.BUILTIN_FONT : uiFontPath, uiFontBold,
+            case SETTINGS -> uiFontSettings.path().isBlank()
+                ? new UiFonts.Preference(UiFonts.BUILTIN_FONT, uiFontSettings.bold(), uiFontSettings.style())
+                : uiFontSettings;
+            case DEFAULT -> new UiFonts.Preference(uiFontPath, uiFontBold,
                 new UiFonts.Style(uiFontSize, uiFontSpacing, uiFontOversample,
                     uiFontBaseline, uiFontShadow, uiFontLinearSampling, uiFontFractionalMetrics));
         };
@@ -529,6 +531,7 @@ public final class ConfigManager {
             for (var profile : UiFonts.Profile.values()) {
                 setFontPreference(profile, UiFonts.Preference.EMPTY);
             }
+            useFontInGame = false;
             for (Field field : ConfigManager.class.getFields()) {
                 if (!Modifier.isStatic(field.getModifiers()) || Modifier.isTransient(field.getModifiers()) || !settings.has(field.getName())
                         || settings.get(field.getName()).isJsonNull()) continue;
@@ -554,6 +557,12 @@ public final class ConfigManager {
             try { if (uiFontPath == null || uiFontPath.length() > 4096 || !uiFontPath.isEmpty()
                     && java.nio.file.Path.of(uiFontPath).getFileName() == null) uiFontPath = ""; }
             catch (java.nio.file.InvalidPathException invalid) { uiFontPath = ""; }
+            if (useFontInGame && readNumber(root, "version", 1) < 4 && uiFontPath.isBlank()
+                    && uiFontEnglish.path().isBlank() && uiFontChinese.path().isBlank()) {
+                // Old defaults enabled the switch even before a game font was selected.
+                useFontInGame = false;
+                requestSave();
+            }
             uiFontCoverage = FontCoverage.normalizeMode(uiFontCoverage);
             uiFontCharacters = FontCoverage.normalizeCharacters(uiFontCharacters);
             fullscreenStyle = "borderless".equals(fullscreenStyle) ? "borderless" : "vanilla";

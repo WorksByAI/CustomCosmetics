@@ -24,12 +24,20 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
     public static void installModuleSupport(Supplier<List<HudEditTarget>> targets,Function<Screen,Screen> styleEditor) {
         moduleSupport = new ModuleSupport(targets,styleEditor);
     }
-    private static final int TOOL_HEIGHT = 29;
+    private static final int TOOL_HEIGHT = 23;
+    private static final int TOOL_WIDTH = 138;
     private static final int TOOL_MARGIN = 10;
     private static final int TOOL_GAP = 5;
+    private static final int HANDLE_WIDTH = 16;
+    private static final int MENU_GAP = 12;
+    private static final int MENU_ROW = 24;
+    private record ToolbarPosition(double x, double y) {}
+    private static ToolbarPosition lastToolbarPosition = new ToolbarPosition(0, .65);
     private final List<PinkUi.Action> toolItems = new ArrayList<>();
+    private PinkUi.Action toolsButton, doneButton;
     private boolean toolsOpen;
-    private int toolbarX, toolbarWidth, menuWidth;
+    private int toolbarX, toolbarY, toolbarWidth;
+    private ToolbarPosition toolbarGrab;
     private final Screen parent;
     private boolean modules;
     private List<HudEditTarget> general = List.of(), moduleTargets = List.of();
@@ -50,6 +58,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
 
     @Override protected void init() {
         selected.clear(); origins.clear(); anchor = namedSelection = null; selecting = false; overlappingPress = null;
+        toolbarGrab = null;
         var mining = new LayoutTarget(Element.MINING_PROFIT);
         var common = new ArrayList<HudEditTarget>();
         if (HudLayout.available()) for (var element:Element.values()) {
@@ -65,13 +74,11 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
 
         toolItems.clear();
         toolsOpen = false;
-        toolbarWidth = Math.min(180, width - 20);
-        toolbarX = (width - toolbarWidth) / 2;
-        menuWidth = Math.min(154, toolbarWidth);
-        int doneWidth = 62;
-        addRenderableWidget(new PinkUi.Action(toolbarX, TOOL_MARGIN, toolbarWidth - doneWidth - TOOL_GAP, TOOL_HEIGHT,
+        toolbarWidth = Math.min(TOOL_WIDTH, width - TOOL_MARGIN * 2);
+        int doneWidth = 45;
+        toolsButton = addRenderableWidget(new PinkUi.Action(0, 0, toolbarWidth - doneWidth - HANDLE_WIDTH - TOOL_GAP, TOOL_HEIGHT,
             "HUD Tools", false, () -> setToolsOpen(!toolsOpen)).filled().selected(() -> toolsOpen));
-        addRenderableWidget(new PinkUi.Action(toolbarX + toolbarWidth - doneWidth, TOOL_MARGIN, doneWidth, TOOL_HEIGHT,
+        doneButton = addRenderableWidget(new PinkUi.Action(0, 0, doneWidth, TOOL_HEIGHT,
             "Done", true, this::onClose).filled());
         addTool("5 px Grid", () -> {
             ConfigManager.hudLayoutGrid = !ConfigManager.hudLayoutGrid;
@@ -94,17 +101,52 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
             for (var target : selected) { target.reset(); target.save(); }
             ConfigManager.requestSave();
         });
+        positionToolbar(TOOL_MARGIN + (int)Math.round(lastToolbarPosition.x() * toolbarTravelX()),
+            TOOL_MARGIN + (int)Math.round(lastToolbarPosition.y() * toolbarTravelY()));
         setToolsOpen(false);
     }
 
     private PinkUi.Action addTool(String title, Runnable callback) {
-        int y = TOOL_MARGIN + TOOL_HEIGHT + 11 + toolItems.size() * (TOOL_HEIGHT - 3);
-        var item = addRenderableWidget(new PinkUi.Action(toolbarX, y, menuWidth, TOOL_HEIGHT - 4, title, false, () -> {
+        var item = addRenderableWidget(new PinkUi.Action(0, 0, toolbarWidth, MENU_ROW - 2, title, false, () -> {
             setToolsOpen(false);
             callback.run();
         }).leftAligned().filled());
         toolItems.add(item);
         return item;
+    }
+
+    private int toolbarTravelX() { return Math.max(0, width - toolbarWidth - 2 * TOOL_MARGIN); }
+    private int toolbarTravelY() { return Math.max(0, height - TOOL_HEIGHT - 2 * TOOL_MARGIN); }
+
+    private void positionToolbar(int x, int y) {
+        toolbarX = Math.clamp(x, TOOL_MARGIN, TOOL_MARGIN + toolbarTravelX());
+        toolbarY = Math.clamp(y, TOOL_MARGIN, TOOL_MARGIN + toolbarTravelY());
+        toolsButton.setX(toolbarX + HANDLE_WIDTH);
+        toolsButton.setY(toolbarY);
+        doneButton.setX(toolbarX + toolbarWidth - doneButton.getWidth());
+        doneButton.setY(toolbarY);
+
+        int above = toolbarY - TOOL_MARGIN - MENU_GAP;
+        int below = height - toolbarY - TOOL_HEIGHT - TOOL_MARGIN - MENU_GAP;
+        boolean opensAbove = below < MENU_ROW * toolItems.size() && above > below;
+        int row = Math.clamp((opensAbove ? above : below) / toolItems.size(), 3, MENU_ROW);
+        int firstY = opensAbove ? toolbarY - MENU_GAP - row * toolItems.size() : toolbarY + TOOL_HEIGHT + MENU_GAP;
+        for (int i = 0; i < toolItems.size(); i++) {
+            var item = toolItems.get(i);
+            item.setX(toolbarX);
+            item.setY(firstY + i * row);
+            item.setHeight(row - 2);
+        }
+    }
+
+    private boolean toolbarHandleAt(double x, double y) {
+        return x >= toolbarX && x < toolbarX + HANDLE_WIDTH && y >= toolbarY && y < toolbarY + TOOL_HEIGHT;
+    }
+
+    private void moveToolbar(double x, double y) {
+        positionToolbar((int)Math.round(x - toolbarGrab.x()), (int)Math.round(y - toolbarGrab.y()));
+        lastToolbarPosition = new ToolbarPosition((double)(toolbarX - TOOL_MARGIN) / Math.max(1, toolbarTravelX()),
+            (double)(toolbarY - TOOL_MARGIN) / Math.max(1, toolbarTravelY()));
     }
 
     private void setToolsOpen(boolean open) {
@@ -129,16 +171,24 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float d) {
         drawPreview(g,x,y);
+        if (anchor != null || selecting) return;
         g.nextStratum();
-        PinkUi.outline(g, toolbarX - 4, TOOL_MARGIN - 4, toolbarWidth + 8, TOOL_HEIGHT + 8, 8, PinkUi.BORDER, PinkUi.PANEL);
+        PinkUi.outline(g, toolbarX - 4, toolbarY - 4, toolbarWidth + 8, TOOL_HEIGHT + 8, 8, PinkUi.BORDER, PinkUi.PANEL);
+        boolean handleHovered = toolbarHandleAt(x, y);
+        int gripColor = handleHovered || toolbarGrab != null ? PinkUi.TEXT : PinkUi.MUTED;
+        for (int row = 0; row < 3; row++) {
+            int top = toolbarY + (TOOL_HEIGHT - 10) / 2 + row * 4;
+            g.fill(toolbarX + 4, top, toolbarX + 6, top + 2, gripColor);
+            g.fill(toolbarX + 9, top, toolbarX + 11, top + 2, gripColor);
+        }
         if (toolsOpen) {
             var last = toolItems.getLast();
             int menuTop = toolItems.getFirst().getY() - 5;
-            PinkUi.outline(g, toolbarX - 4, menuTop, menuWidth + 8, last.getBottom() + 5 - menuTop, 8, PinkUi.BORDER, PinkUi.PANEL);
+            PinkUi.outline(g, toolbarX - 4, menuTop, toolbarWidth + 8, last.getBottom() + 5 - menuTop, 8, PinkUi.BORDER, PinkUi.PANEL);
         }
         g.nextStratum();
         super.extractRenderState(g,x,y,d);
-        if (anchor==null && overlappingPress==null && !selecting && getChildAt(x, y).isEmpty()) {
+        if (toolbarGrab == null && !handleHovered && overlappingPress==null && getChildAt(x, y).isEmpty()) {
             var hovered=hit(x,y);
             if (hovered!=null) showHudTooltip(g,hovered,x,y);
         }
@@ -190,6 +240,11 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         return null;
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) {
+        if (e.button() == ClientInput.MOUSE_LEFT && toolbarHandleAt(e.x(), e.y())) {
+            setToolsOpen(false);
+            toolbarGrab = new ToolbarPosition(e.x() - toolbarX, e.y() - toolbarY);
+            return true;
+        }
         if (toolsOpen && getChildAt(e.x(), e.y()).isEmpty()) setToolsOpen(false);
         if (e.button()==ClientInput.MOUSE_LEFT && getChildAt(e.x(),e.y()).isPresent() && hit(e.x(),e.y())!=null) {
             overlappingPress=e;
@@ -218,10 +273,18 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         return true;
     }
     @Override public boolean mouseDragged(MouseButtonEvent e,double dx,double dy) {
+        if (e.button() == ClientInput.MOUSE_LEFT && toolbarGrab != null) {
+            moveToolbar(e.x(), e.y());
+            return true;
+        }
         return (e.button()==ClientInput.MOUSE_LEFT && continueGesture(e.x(),e.y())) || super.mouseDragged(e,dx,dy);
     }
 
     @Override public void mouseMoved(double x,double y) {
+        if (toolbarGrab != null) {
+            moveToolbar(x, y);
+            return;
+        }
         if (!continueGesture(x,y)) super.mouseMoved(x,y);
     }
 
@@ -268,6 +331,11 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         return true;
     }
     @Override public boolean mouseReleased(MouseButtonEvent e) {
+        if (e.button() == ClientInput.MOUSE_LEFT && toolbarGrab != null) {
+            moveToolbar(e.x(), e.y());
+            toolbarGrab = null;
+            return true;
+        }
         if (overlappingPress!=null && e.button()==ClientInput.MOUSE_LEFT) {
             var press=overlappingPress;
             overlappingPress=null;
