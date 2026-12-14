@@ -2,6 +2,7 @@
 package com.customskyblock.addons.mining.gameplay;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,8 +22,10 @@ enum MiningAttempt {
         player.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK, position, face, MiningSequence.next()));
         this.player = player;
         this.level = player.level();
+        if (level instanceof ClientLevel clientLevel) MiningProgress.touch(clientLevel, position);
         this.position = position.immutable();
         this.face = face;
+        MiningStats.useIfReady(player, position);
     }
 
     void cancel(Minecraft client) {

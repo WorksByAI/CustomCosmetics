@@ -11,6 +11,7 @@
   "key.csb_nearby_mining.metal_miner": "Toggle Metal Miner",
   "key.csb_nearby_mining.xray": "Toggle Xray",
   "key.csb_nearby_mining.auto_fish": "Toggle Auto Fish",
+  "key.csb_nearby_mining.toggle_ungrab_mouse": "Toggle Ungrab Mouse",
   "key.categories.csb_nearby_mining": "CustomSkyBlock Addon",
   "key.categories.csb_nearby_mining.category": "CustomSkyBlock Addon",
   "key.csb_nearby_mining.meow_pool": "Edit Meow Message Pool"

@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.5.2
+
+- new feat: Add optional, translucent Cheating toggle notifications with quick animations.
+- new feat: Add a general Ungrab Mouse toggle and keybind to the Gameplay Addon.
+- new feat: Add separate nametag background opacity and text shadow settings for Party and Location Sharing.
+- new feat: Add optional sea creature combat to Auto Fish with configurable attacks and automatic melee selection.
+- new feat: Batch sea creature combat in Auto Fish with a configurable catch threshold.
+- new feat: Read Mining Speed and pickaxe abilities in the Gameplay Addon, with optional automatic ability use.
+- new feat: Add optional container clicking to Auto Clicker.
+- new feat: Hide the resource reload overlay and optionally show a progress bar in Vanilla Fixes.
+- bug fix: Preserve Shift quick-move actions when Auto Clicker repeats container clicks.
+- bug fix: Restore the addon’s packet-based rotating mining with synchronized swings.
+- bug fix: Keep shared nametags at standing height when a player crouches.
+- bug fix: Include Ungrab Mouse in the Module List HUD.
+- bug fix: Detect sea creatures after manual reels and recognize formatted catches and separate mob nameplates.
+- bug fix: Smooth Auto Fish camera turns and wait for aim before attacking.
+- bug fix: Explain unusable Auto Fish hotbar slots in chat and match overlapping Double Hook catches.
+- bug fix: Recognize Flaming Flay as an Auto Fish weapon and cast Hyperion once at the player's feet.
+- bug fix: Resume Auto Cast promptly after a reel without a sea creature.
+- bug fix: Use vanilla combat clicks and match sea creatures along the fishing line as they are reeled in.
+- bug fix: Vary Hyperion turns while keeping the cast aimed near the player's feet.
+- bug fix: Stop Auto Fish if the fishing bobber disappears before a reel.
+- bug fix: Recognize Corrupted and Runic sea creatures and keep the camera steady on the first Flaming Flay attack.
+- bug fix: Favor connected deposits in Metal Miner.
+
 ## 3.5.1
 
 - new feat: Add an animated Sparkle nickname gradient and a shared nickname prefix.

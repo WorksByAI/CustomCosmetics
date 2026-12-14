@@ -25,6 +25,9 @@ final class AddonConfigScreen {
       var cfg = AddonConfig.INSTANCE;
       var eb = new AddonSettings();
       Category general = eb.category(Component.literal("General"));
+      general.addEntry(eb.startBooleanToggle(Component.literal("Ungrab Mouse"), cfg.ungrabMouse)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.ungrabMouse = value));
+      general.addEntry(keybind(eb, SkyBlockAddon.ungrabMouseKey));
       general.addEntry(keybind(eb, SkyBlockAddon.openConfigKey));
       general.addEntry(eb.action(Component.literal("Edit addon HUD positions"),() -> {
          var client = Minecraft.getInstance();
@@ -193,6 +196,9 @@ final class AddonConfigScreen {
          .setSaveConsumer(value -> cfg.metalTungstenCobble = value));
       metal.add(eb.startBooleanToggle(Component.literal("Glacite"), cfg.metalGlacite)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.metalGlacite = value));
+      metal.add(eb.startIntSlider(Component.literal("Minimum Vein Size"), Math.clamp(cfg.metalMinVeinBlocks, 1, 12), 1, 12)
+         .setDefaultValue(4).setSaveConsumer(value -> cfg.metalMinVeinBlocks = value)
+         .setTooltip(Component.literal("Count nearby connected blocks of the same metal, including the target.")));
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.METAL_MINER), metal));
 
       List<Entry<?>> sharedMining = new ArrayList<>();
@@ -232,7 +238,13 @@ final class AddonConfigScreen {
          .setSaveConsumer(value -> cfg.maxHeadRotationAngle = value));
       sharedMining.add(eb.startBooleanToggle(Component.literal("Tools only"), cfg.crystalRequireTool)
          .setDefaultValue(defaults.crystalRequireTool).setSaveConsumer(value -> cfg.crystalRequireTool = value));
-      sharedMining.add(eb.startIntField(Component.literal("Mining Speed"), cfg.crystalMiningSpeed)
+      sharedMining.add(eb.startBooleanToggle(Component.literal("Auto-Detect Mining Speed"), cfg.autoMiningSpeed)
+         .setDefaultValue(defaults.autoMiningSpeed).setSaveConsumer(value -> cfg.autoMiningSpeed = value)
+         .setTooltip(Component.literal("Read Mining Speed from Tab or open Heart of the Mountain and Your Equipment to estimate it.")));
+      sharedMining.add(eb.startBooleanToggle(Component.literal("Auto Pickaxe Ability"), cfg.autoMiningAbility)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.autoMiningAbility = value)
+         .setTooltip(Component.literal("Use the selected pickaxe ability when it is ready and a miner is breaking blocks.")));
+      sharedMining.add(eb.startIntField(Component.literal("Fallback Mining Speed"), cfg.crystalMiningSpeed)
          .setMin(100).setMax(60000).setDefaultValue(defaults.crystalMiningSpeed).setSaveConsumer(value -> cfg.crystalMiningSpeed = value));
       sharedMining.add(eb.startIntSlider(Component.literal("Max lead"), cfg.crystalLeadTicks, 0, 15)
          .setDefaultValue(defaults.crystalLeadTicks).setTextGetter(value -> Component.literal(value + " ticks"))
@@ -263,6 +275,30 @@ final class AddonConfigScreen {
          AddonConfig.MAX_FISH_CAST_DELAY_MS, value -> cfg.autoFishCastDelayMinMs = value));
       fish.add(fishDelay(eb, "Max Cast Delay", cfg.autoFishCastDelayMaxMs, defaults.autoFishCastDelayMaxMs,
          AddonConfig.MAX_FISH_CAST_DELAY_MS, value -> cfg.autoFishCastDelayMaxMs = value));
+      var autoKill = eb.startBooleanToggle(Component.literal("Auto Kill"), cfg.autoFishAutoKill)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.autoFishAutoKill = value);
+      fish.add(autoKill);
+      try {
+         autoKill.setFullWidth();
+      } catch (NoSuchMethodError olderHost) {
+         fish.add(eb.startTextDescription(Component.empty()));
+      }
+      fish.add(eb.startIntSlider(Component.literal("Weapon Slot"), Math.clamp(cfg.autoFishWeaponSlot, 1, 9), 1, 9)
+         .setDefaultValue(defaults.autoFishWeaponSlot).setSaveConsumer(value -> cfg.autoFishWeaponSlot = value)
+         .setTooltip(Component.literal("Hotbar slot containing Hyperion, Flaming Flay, or Soul Whip.")));
+      fish.add(eb.startEnumSelector(Component.literal("Attack"), AutoFishCombat.Attack.class, AutoFishCombat.attack(cfg))
+         .setDefaultValue(defaults.autoFishAttack).setEnumNameProvider(attack -> Component.literal(attack.label))
+         .setSaveConsumer(value -> cfg.autoFishAttack = value));
+      fish.add(eb.startBooleanToggle(Component.literal("Batch Kill"), cfg.autoFishBatchKill)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.autoFishBatchKill = value));
+      fish.add(eb.startIntSlider(Component.literal("Sea Creatures per Batch"), AutoFishCombat.batchSize(cfg), 2, 10)
+         .setDefaultValue(defaults.autoFishBatchSize).setSaveConsumer(value -> cfg.autoFishBatchSize = value));
+      fish.add(eb.startBooleanToggle(Component.literal("Auto-select Melee"), cfg.autoFishSelectMelee)
+         .setDefaultValue(defaults.autoFishSelectMelee).setSaveConsumer(value -> cfg.autoFishSelectMelee = value)
+         .setTooltip(Component.literal("Use the melee slot for Shielded sea creatures and when Hyperion meets high magic resistance.")));
+      fish.add(eb.startIntSlider(Component.literal("Melee Slot"), Math.clamp(cfg.autoFishMeleeSlot, 0, 9), 0, 9)
+         .setDefaultValue(defaults.autoFishMeleeSlot).setSaveConsumer(value -> cfg.autoFishMeleeSlot = value)
+         .setTooltip(Component.literal("0 uses Weapon Slot. Select an empty slot to punch.")));
       fishing.addEntry(eb.startSubCategory(Component.literal("Auto Fish"), fish));
       Category visual = eb.category(Component.literal("Visual"));
       List<Entry<?>> radar = new ArrayList<>();

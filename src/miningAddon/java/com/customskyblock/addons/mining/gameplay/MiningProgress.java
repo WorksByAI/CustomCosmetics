@@ -8,7 +8,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Tracks crack stages reported for blocks the native mining input recently passed over. */
+/** Tracks crack stages reported for recent addon mining targets. */
 public final class MiningProgress {
     private static final int MAX_TRACKED = 128;
     private static final long RECENT_CONTACT = 1800;

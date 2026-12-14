@@ -42,7 +42,7 @@ public final class MiningRotationGuard {
         // Reacquiring a cursor released by the addon can refresh Minecraft's key states.
         var attack = client.options.keyAttack;
         boolean held = attack.isDown();
-        PowderMouse.tick(client, false);
+        AddonMouse.tick(client);
         if (held != attack.isDown()) attack.setDown(held);
 
         AddonConfig.save();

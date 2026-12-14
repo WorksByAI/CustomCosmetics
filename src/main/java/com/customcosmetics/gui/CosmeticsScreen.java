@@ -48,7 +48,7 @@ import static com.customcosmetics.gui.PinkUi.*;
 public final class CosmeticsScreen extends ThemedScreen {
     public enum Page {
         MAIN, CHEATING, SIZE, NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS, ANIMATIONS, DAMAGE, ITEMS, ACCESSORIES, MAP, PARTY, LOCATION_SHARING, SKINS, SYNC, THEME, MODULES, SEARCH, EXPERIMENTAL,
-        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX, PREVENT_CLOSING_SCREENS, MINING_PROFIT, MINESHAFT_ANNOUNCE;
+        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX, PREVENT_CLOSING_SCREENS, RESOURCE_RELOAD, MINING_PROFIT, MINESHAFT_ANNOUNCE;
 
         boolean qolOption() { return switch (this) {
             case FREECAM, TEXT_REPLACEMENTS -> true;
@@ -56,7 +56,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         }; }
     }
     private static final List<Page> VANILLA_FIX_OPTIONS = List.of(Page.COMMAND_TOOLTIPS, Page.FAST_PING, Page.HIT_COLOR,
-        Page.HUD_LAYOUT, Page.INVENTORY_BLUR, Page.SIGN_TEXT, Page.DROP_2D, Page.SKYBOX, Page.PREVENT_CLOSING_SCREENS, Page.SNAPLOOK, Page.WINDOW, Page.ZOOM)
+        Page.HUD_LAYOUT, Page.INVENTORY_BLUR, Page.SIGN_TEXT, Page.DROP_2D, Page.SKYBOX, Page.PREVENT_CLOSING_SCREENS, Page.RESOURCE_RELOAD, Page.SNAPLOOK, Page.WINDOW, Page.ZOOM)
         .stream().sorted(java.util.Comparator.comparing(CosmeticsScreen::pageTitle, String.CASE_INSENSITIVE_ORDER)).toList();
     private static final List<com.customcosmetics.config.FeatureModules.Feature> MODULE_OPTIONS =
         Arrays.stream(com.customcosmetics.config.FeatureModules.Feature.values())
@@ -283,6 +283,12 @@ public final class CosmeticsScreen extends ThemedScreen {
             case PREVENT_CLOSING_SCREENS -> toggleRow(pageTitle(page),
                 "Keep chat and local screens open when the server closes a container. Inventories and chests close normally.",
                 () -> ConfigManager.preventClosingScreens, value -> ConfigManager.preventClosingScreens = value);
+            case RESOURCE_RELOAD -> {
+                toggleRow("Hide Resource Reload Overlay", "Keep the current screen visible while resource packs reload.",
+                    () -> ConfigManager.resourceReloadHideOverlay, value -> ConfigManager.resourceReloadHideOverlay = value);
+                toggleRow("Show Reload Progress Bar", "Show a small progress bar when the reload overlay is hidden.",
+                    () -> ConfigManager.resourceReloadShowProgress, value -> ConfigManager.resourceReloadShowProgress = value);
+            }
             case COMMAND_TOOLTIPS -> commandTooltips();
             case SNAPLOOK -> snaplook();
             case MOTION_BLUR -> motionBlur();
@@ -396,6 +402,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case HIT_COLOR -> ConfigManager.resetSettings("hitColor*", "hitOpacity");
             case FAST_PING -> ConfigManager.resetSettings("fastIpPingEnabled");
             case PREVENT_CLOSING_SCREENS -> ConfigManager.resetSettings("preventClosingScreens");
+            case RESOURCE_RELOAD -> ConfigManager.resetSettings("resourceReload*");
             case PACK_DISABLER -> {
                 ConfigManager.resetSettings("hideHypixelSkyBlockPack", "hypixelPack*");
                 resetKeys("key.customcosmetics.pack_whitelist", "key.customcosmetics.pack_debug");
@@ -482,6 +489,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             case SEYMOUR -> "Seymour Analyzer";
             case FAST_PING -> "Fast Ping";
             case PREVENT_CLOSING_SCREENS -> "Prevent Closing Screens";
+            case RESOURCE_RELOAD -> "Resource Pack Reload";
             case COMMAND_TOOLTIPS -> "Command Tooltips";
             case SNAPLOOK -> "Snaplook";
             case MOTION_BLUR -> "Motion Blur";
@@ -1448,10 +1456,15 @@ public final class CosmeticsScreen extends ThemedScreen {
             new NumericSetting("Fill Opacity", () -> ConfigManager.partyEspOpacity, .05, .75, .05, .2,
                 v -> ConfigManager.partyEspOpacity = v),
             new NumericSetting("Outline Width", () -> ConfigManager.partyEspLineWidth, .5, 4, .25, 1.5,
-                v -> ConfigManager.partyEspLineWidth = v),
-            new NumericSetting("Nametag Size", () -> ConfigManager.partyNametagSize, .5, 3, .1, 1,
-                v -> ConfigManager.partyNametagSize = v)
+                v -> ConfigManager.partyEspLineWidth = v)
         ));
+        sliderGrid(List.of(
+            new NumericSetting("Nametag Size", () -> ConfigManager.partyNametagSize, .5, 3, .1, 1,
+                v -> ConfigManager.partyNametagSize = v),
+            new NumericSetting("Nametag Background Opacity (%)", () -> ConfigManager.partyNametagBackgroundOpacity, 0, 100, 1, 25,
+                v -> ConfigManager.partyNametagBackgroundOpacity = (int) v)
+        ), contentWidth >= 300 ? 2 : 1, true, true);
+        toggleRow("Text Shadow", "", () -> ConfigManager.partyNametagShadow, v -> ConfigManager.partyNametagShadow = v);
         paragraph("Without Mod API: /p list for nearby ESP and chat.", DIM);
     }
 
@@ -1505,8 +1518,13 @@ public final class CosmeticsScreen extends ThemedScreen {
         tracerField.setResponder(value->{activity();boolean valid=value.matches("#?[0-9a-fA-F]{6}");tracerField.invalid(!valid);if(valid){ConfigManager.locationTracerColor=Integer.parseInt(value.replace("#",""),16);changed();}});
         sliderGrid(List.of(
             new NumericSetting("Fill Opacity", () -> ConfigManager.locationEspOpacity, .05, .75, .05, .2, v -> ConfigManager.locationEspOpacity = v),
-            new NumericSetting("Outline Width", () -> ConfigManager.locationEspLineWidth, .5, 4, .25, 1.5, v -> ConfigManager.locationEspLineWidth = v),
-            new NumericSetting("Nametag Size", () -> ConfigManager.locationNametagSize, .5, 3, .1, 1, v -> ConfigManager.locationNametagSize = v)));
+            new NumericSetting("Outline Width", () -> ConfigManager.locationEspLineWidth, .5, 4, .25, 1.5, v -> ConfigManager.locationEspLineWidth = v)));
+        sliderGrid(List.of(
+            new NumericSetting("Nametag Size", () -> ConfigManager.locationNametagSize, .5, 3, .1, 1, v -> ConfigManager.locationNametagSize = v),
+            new NumericSetting("Nametag Background Opacity (%)", () -> ConfigManager.locationNametagBackgroundOpacity, 0, 100, 1, 25,
+                v -> ConfigManager.locationNametagBackgroundOpacity = (int) v)
+        ), contentWidth >= 300 ? 2 : 1, true, true);
+        toggleRow("Text Shadow", "", () -> ConfigManager.locationNametagShadow, v -> ConfigManager.locationNametagShadow = v);
     }
 
     private void positionRecipients(){

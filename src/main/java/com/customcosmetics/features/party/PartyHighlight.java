@@ -5,6 +5,7 @@ import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.sync.PartyClient;
 import com.customcosmetics.sync.PartySync;
 import com.customcosmetics.sync.RemoteAccess;
+import com.customcosmetics.utils.NickRenderUtils;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
@@ -17,6 +18,7 @@ import net.minecraft.world.phys.*;
 import java.util.*;
 
 public final class PartyHighlight{
+    private static final double STANDING_PLAYER_HEIGHT = 1.8;
     public record Target(UUID uuid,String name,AABB box,boolean loaded,boolean party){
         public Target(UUID uuid,String name,AABB box,boolean loaded){this(uuid,name,box,loaded,true);}
     }
@@ -91,13 +93,20 @@ public final class PartyHighlight{
         double nameDistanceSquared=origin.distanceToSqr((target.box().minX+target.box().maxX)/2,target.box().minY,(target.box().minZ+target.box().maxZ)/2);
         if(PartyDisplayRange.nametagVisible(SharingVisuals.hideNamesWithin(target.party()),nameDistanceSquared)&&
             (!target.loaded()&&SharingVisuals.farMarkers(target.party())||target.loaded()&&SharingVisuals.names(target.party()))){
-            Vec3 rel=target.box().getCenter().add(0,target.box().getYsize()/2+.3,0).subtract(camera.pos);
+            // Anchor shared labels above standing height even when a crouch snapshot shrinks the box.
+            var bounds = target.box();
+            double labelY = bounds.minY + Math.max(bounds.getYsize(), STANDING_PLAYER_HEIGHT) + .3;
+            Vec3 rel = new Vec3((bounds.minX + bounds.maxX) / 2, labelY, (bounds.minZ + bounds.maxZ) / 2).subtract(camera.pos);
             double range=Math.max(8,Math.min(128,camera.depthFar*.5));double length=rel.length();if(length>range)rel=rel.scale(range/length);
             var pose=new PoseStack();pose.translate(rel.x,rel.y,rel.z);pose.mulPose(new org.joml.Matrix4f().rotation(camera.orientation));
             float scale=PartyNametagScale.scale(SharingVisuals.nametagMode(target.party()),SharingVisuals.nametagSize(target.party()),length,Math.min(length,range));pose.scale(scale,-scale,scale);
             boolean vanilla="vanilla".equals(SharingVisuals.nametagStyle(target.party()));
             var label=vanilla?SharingNametag.label(Minecraft.getInstance(),target.uuid(),target.name()):simpleLabel(target,Math.round(distance));
-            queue.submitText(pose,-font.width(label)/2f,0,label.getVisualOrderText(),false,Font.DisplayMode.SEE_THROUGH,0xF000F0,vanilla?0xFFFFFFFF:0xFF000000|color,0x40000000,0);
+            boolean shadow = SharingVisuals.nametagShadow(target.party());
+            var glyphs = label.getVisualOrderText();
+            queue.submitText(pose, -font.width(label) / 2f, 0, shadow ? glyphs : NickRenderUtils.withoutShadow(glyphs),
+                shadow, Font.DisplayMode.SEE_THROUGH, 0xF000F0, vanilla ? 0xFFFFFFFF : 0xFF000000 | color,
+                SharingVisuals.nametagBackground(target.party()), 0);
         }
     }
     private static Component simpleLabel(Target target,long meters){

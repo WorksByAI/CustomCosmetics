@@ -34,6 +34,7 @@ class CheatingConfigsTest {
     @Test void profilesIncludeEveryLocalSettingWithoutAppearanceOrConnections() {
         var profile = CheatingConfigs.capture().getAsJsonObject("local");
         assertTrue(profile.has("autoClickerLeftItems"));
+        assertTrue(profile.has("autoClickerClickInGui"));
         assertTrue(profile.has("scannerOptions"));
         assertTrue(profile.has("vanguardCorpseColor"));
         assertTrue(profile.has("enabledModulesColor"));

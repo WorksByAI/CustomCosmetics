@@ -59,6 +59,8 @@ public final class ConfigManager {
     public static boolean droppedItems2dEnabled=false;
     public static boolean fastIpPingEnabled = false;
     public static boolean preventClosingScreens = true;
+    public static boolean resourceReloadHideOverlay;
+    public static boolean resourceReloadShowProgress = true;
     public static boolean freecamEnabled = false, freecamCollision = false, freecamExitOnDamage = true;
     public static double freecamSpeed = 12, freecamVerticalSpeed = 12;
     public static String fullscreenStyle = "vanilla";
@@ -208,6 +210,7 @@ public final class ConfigManager {
     public static boolean partyConnectionNotifications=true;
     public static volatile int syncP2pPort=0;
     public static boolean gameplayPanelConfirmed;
+    public static boolean gameplayToggleNotifications = true;
     public static boolean motionBlurEnabled, motionBlurThirdPerson;
     public static boolean motionBlurRefreshRate = true, motionBlurWeighted, motionBlurDepthPass = true;
     public static float motionBlurStrength = 1;
@@ -228,7 +231,7 @@ public final class ConfigManager {
     public static java.util.Map<String, com.customcosmetics.features.gameplay.GameplayModule> gameplayKeybinds = java.util.Map.of();
     public static boolean hideAllPlayers, hidePlayersDungeonOnly, hidePlayersBossOnly, hidePlayersAtDevices, hidePlayersClickThrough;
     public static boolean autoClickerBreakBlocks = true, autoClickerBlockDungeonBreaker = true, autoClickerWhitelistOnly;
-    public static boolean autoClickerRequireKey, autoClickerReverseKey;
+    public static boolean autoClickerRequireKey, autoClickerReverseKey, autoClickerClickInGui;
     public static Set<String> autoClickerLeftItems = Set.of(), autoClickerRightItems = Set.of();
     public static boolean autoI4Precise = true, autoI4Predict = true;
     public static boolean autoI4Rod = false, autoI4Mask = false, autoI4Leap = false, autoI4LeapToMelody = false;
@@ -343,6 +346,8 @@ public final class ConfigManager {
     public static boolean partyFarMarkers=true,partyShowNames=true;
     public static String partyNametagMode="fixed";
     public static String partyNametagStyle="simple";
+    public static int partyNametagBackgroundOpacity = 25;
+    public static boolean partyNametagShadow;
     public static double partyNametagSize=1;
     public static double partyNametagHideDistance=8;
     public static double partyMaxDisplayDistance=0;
@@ -350,6 +355,8 @@ public final class ConfigManager {
     public static boolean locationEspEnabled=true,locationChamsEnabled=false,locationFarMarkers=true,locationShowNames=true;
     public static String locationEspStyle="outline",locationNametagMode="fixed",locationNametagStyle="simple";
     public static int locationEspColor=0xFFA6CF;
+    public static int locationNametagBackgroundOpacity = 25;
+    public static boolean locationNametagShadow;
     public static double locationEspOpacity=.2,locationEspLineWidth=1.5,locationNametagSize=1,locationNametagHideDistance=8,locationMaxDisplayDistance=0;
     public static boolean positionSharingEnabled=false,positionSharingReceive=false;
     public static String positionSharingMode="public";

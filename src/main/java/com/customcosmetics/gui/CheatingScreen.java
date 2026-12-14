@@ -18,6 +18,7 @@ import com.customcosmetics.features.gameplay.WorldScannerSettings;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -36,6 +37,7 @@ import java.util.stream.Stream;
 import static com.customcosmetics.gui.PinkUi.*;
 
 public final class CheatingScreen extends ThemedScreen.English {
+    private static final String TOASTS = "Toggle Notifications";
     @Override public boolean keepsHudVisible() { return true; }
     private static final ScreenSession SESSION = new ScreenSession(GameplayModule.Category.GENERAL.name());
     private static final String ENABLED_PAGE = "ENABLED";
@@ -200,7 +202,9 @@ public final class CheatingScreen extends ThemedScreen.English {
         int row = layout.y() + 56;
         var addons = CheatingAddons.loaded();
         int categoryCount = GameplayModule.Category.values().length + (addons.isEmpty() ? 0 : 1);
-        int categoryStep = Math.clamp((layout.height() - 123) / categoryCount, 13, 28);
+        int notificationsY = notificationsY();
+        int categoryStep = Math.clamp((notificationsY - row - 2) / categoryCount, 11, 28);
+        row = Math.min(row, notificationsY - categoryStep * categoryCount - 2);
         for (var option : GameplayModule.Category.values()) {
             addRenderableWidget(new PinkUi.Action(layout.x() + 9, row, layout.sidebarWidth() - 18, categoryStep - 2,
                 option.label, false, () -> {
@@ -220,6 +224,12 @@ public final class CheatingScreen extends ThemedScreen.English {
             addRenderableWidget(new PinkUi.Action(layout.x() + 9, row, layout.sidebarWidth() - 18, categoryStep - 2,
                 "Addons", false, () -> ClientUiAccess.setScreen(minecraft, new AddonsScreen(navigationParent(), addons, null))).leftAligned());
         }
+        var notifications = addRenderableWidget(new PinkUi.Toggle(layout.x() + 9, notificationsY, TOASTS,
+            () -> ConfigManager.gameplayToggleNotifications, () -> {
+                ConfigManager.gameplayToggleNotifications = !ConfigManager.gameplayToggleNotifications;
+                ConfigManager.requestSave();
+            }).rowWidth(layout.sidebarWidth() - 18));
+        tooltip(notifications, TOASTS);
         addRenderableWidget(new PinkUi.Action(layout.x() + 9, layout.y() + layout.height() - 37, layout.sidebarWidth() - 18, 24, "Config Manager", false, () -> ClientUiAccess.setScreen(minecraft, new CheatingConfigScreen(navigationParent()))));
         if (requestedModule != null) { query = requestedModule; enabledOnly = false; scroll = 0; }
         int right = layout.contentX() + layout.contentWidth();
@@ -901,6 +911,8 @@ public final class CheatingScreen extends ThemedScreen.English {
         clickKey("Right Click Keybind", AutoClick.key(false));
         slider("Right CPS", ConfigManager.autoClickerRightCps, 5, 20, 1, value -> ConfigManager.autoClickerRightCps = (int) value);
         slider("CPS Jitter", ConfigManager.autoClickerJitter, 1, 3, 1, value -> ConfigManager.autoClickerJitter = (int) value);
+        option("Click in GUI", () -> ConfigManager.autoClickerClickInGui, value -> ConfigManager.autoClickerClickInGui = value)
+            .setTooltip(Tooltip.create(Component.literal("Repeat clicks on the slot under the cursor while holding the Auto Clicker key in a container.")));
         option("Allow Breaking Blocks", () -> ConfigManager.autoClickerBreakBlocks, value -> ConfigManager.autoClickerBreakBlocks = value);
         option("Skip Dungeon Breaker", () -> ConfigManager.autoClickerBlockDungeonBreaker, value -> ConfigManager.autoClickerBlockDungeonBreaker = value)
             .setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
@@ -1343,6 +1355,10 @@ public final class CheatingScreen extends ThemedScreen.English {
         finally { graphics.pose().popMatrix(); }
     }
 
+    private int notificationsY() {
+        return layout.y() + layout.height() - 61;
+    }
+
     private void drawPanel(GuiGraphicsExtractor graphics, int x, int y, float delta) {
         if (!(parent instanceof CosmeticsScreen)) ClickGuiChrome.drawPanel(graphics, layout.x(), layout.y(), layout.width(), layout.height(), 9);
         ClickGuiChrome.drawRail(graphics, layout.x() + 6, layout.y() + 47, layout.sidebarWidth() - 12, layout.height() - 57);
@@ -1352,6 +1368,8 @@ public final class CheatingScreen extends ThemedScreen.English {
             TEXT, layout.contentWidth() - filterWidth - 14, 1.55f);
         graphics.nextStratum();
         super.extractRenderState(graphics, x, y, delta);
+        text(graphics, UiFonts.get(font), "Toasts", layout.x() + 10, notificationsY() + 5,
+            TEXT, layout.sidebarWidth() - 56);
         int lineY = cardsTop - dungeonNotice.size() * 10 - 6;
         for (var line : dungeonNotice) {
             graphics.text(font, line, layout.contentX() + 5, lineY, DIM, false);

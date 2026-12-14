@@ -43,12 +43,11 @@ public final class SoftBlockNuker {
          tickAimed(mc, player, cfg);
          return;
       }
-      MiningAttack.BLOCK.release(mc);
       AIM.reset();
       aimTarget = null;
       aimAnchor = null;
       if (!cfg.softNuker) {
-         if (!MiningAttack.available(mc)) return;
+         if (!MiningAim.available(mc)) return;
          double reach = AddonConfig.miningDistance(cfg.softNukerRadius);
          var hit = MiningAim.hit(mc, player, null, false, reach, player.getYRot(), player.getXRot());
          if (hit != null && hit.getType() == Type.BLOCK && isTargetBlock(mc.level.getBlockState(hit.getBlockPos()))) {
@@ -64,7 +63,7 @@ public final class SoftBlockNuker {
    }
 
    private static void tickAimed(Minecraft client, LocalPlayer player, AddonConfig cfg) {
-      if (!MiningAttack.available(client)) {
+      if (!MiningAim.available(client)) {
          AIM.reset();
          return;
       }
@@ -81,26 +80,23 @@ public final class SoftBlockNuker {
          }
       }
       double reach = AddonConfig.miningDistance(cfg.softNukerRadius);
-      boolean nativeMode = cfg.maximumHeadRotationAngle() != 0;
-      Vec3 point = nativeMode ? AIM.point(client, player, aimTarget, reach, pos -> stillValid(client, player, pos))
+      boolean turning = cfg.maximumHeadRotationAngle() != 0;
+      Vec3 point = turning ? AIM.point(client, player, aimTarget, reach, pos -> stillValid(client, player, pos))
          : aimPoint(client, player, aimTarget, cfg, reach);
-      if (point == null || !nativeMode && !MiningAim.allowsTarget(client, player, aimTarget, point, reach, cfg.softMineThroughWalls)) {
+      if (point == null || !turning && !MiningAim.allowsTarget(client, player, aimTarget, point, reach, cfg.softMineThroughWalls)) {
          aimTarget = null;
          AIM.reset();
          return;
       }
       MiningTargetOutline.Source.SOFT.select(aimTarget);
       var hit = AIM.turnAndHit(client, player, aimTarget, point,
-         reach, !nativeMode && cfg.softMineThroughWalls);
-      if (nativeMode) {
-         MiningAttempt.BLOCK.cancel(client);
-         MiningAttack.BLOCK.request(hit != null, reach, cfg.softSwingHand);
-      } else {
-         MiningAttack.BLOCK.release(client);
-         if (hit != null) {
-            sendStart(player, aimTarget, hit.getDirection(), cfg.softSwingHand);
-            aimTarget = null;
-         }
+         reach, !turning && cfg.softMineThroughWalls);
+      if (hit != null) {
+         sendStart(player, aimTarget, hit.getDirection(), cfg.softSwingHand);
+         aimAnchor = aimTarget;
+         aimTarget = null;
+      } else if (turning && cfg.softSwingHand) {
+         AddonSwing.mining(player);
       }
    }
 
@@ -213,7 +209,6 @@ public final class SoftBlockNuker {
 
    static void reset() {
       Minecraft client = Minecraft.getInstance();
-      MiningAttack.BLOCK.release(client);
       MiningAttempt.BLOCK.cancel(client);
       AIM.reset();
       aimTarget = null;

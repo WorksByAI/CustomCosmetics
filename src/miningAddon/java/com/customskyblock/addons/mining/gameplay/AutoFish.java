@@ -4,15 +4,19 @@ package com.customskyblock.addons.mining.gameplay;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.compatibility.SwingAccess;
 import com.customcosmetics.features.animations.PresenceWorld;
+import com.customcosmetics.features.blocking.SwordItems;
 import com.customskyblock.addons.mining.gameplay.mixin.FishingHookAccessor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.FishingRodItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.RandomSource;
 
 import java.util.concurrent.CompletableFuture;
@@ -26,6 +30,7 @@ public final class AutoFish {
    private static ClientLevel previousLevel;
    private static int previousSlot = -1;
    private static RodAction pending;
+   private static FishingHook observedHook;
    private static FishingHook reeledHook;
    private static ArmorStand consumedMarker;
    private static long castRetryAt;
@@ -38,14 +43,24 @@ public final class AutoFish {
       var cfg = AddonConfig.INSTANCE;
       LocalPlayer player = client.player;
       int slot = player == null ? -1 : player.getInventory().getSelectedSlot();
-      if (player != previousPlayer || client.level != previousLevel || slot != previousSlot) {
+      boolean newContext = !cfg.autoFish || player != previousPlayer || client.level != previousLevel;
+      if (newContext) {
+         observedHook = null;
+         reeledHook = null;
+      }
+      if (newContext || slot != previousSlot) {
          previousPlayer = player;
          previousLevel = client.level;
          previousSlot = slot;
          castRetryAt = 0;
-         reeledHook = null;
          consumedMarker = null;
          pending = null;
+      }
+      FishingHook hook = player == null ? null : player.fishing;
+      observeHook(client, player, hook);
+      if (AutoFishCombat.tick(client)) {
+         pending = null;
+         return;
       }
       if (consumedMarker != null && (!consumedMarker.isAlive() || !isBiteMarker(consumedMarker))) consumedMarker = null;
       if (!canUseRod(client, player)) {
@@ -53,7 +68,6 @@ public final class AutoFish {
          return;
       }
 
-      FishingHook hook = player.fishing;
       if (hook == null || !hook.isAlive()) {
          reeledHook = null;
          if (!cfg.autoFishCast || pending != null && pending.hook() != null) pending = null;
@@ -78,6 +92,33 @@ public final class AutoFish {
       schedule(client, new RodAction(player, client.level, slot, hook, marker), delay);
    }
 
+   private static void observeHook(Minecraft client, LocalPlayer player, FishingHook hook) {
+      if (!hasActiveRod(client, player)) {
+         observedHook = null;
+         return;
+      }
+      if (hook != null && hook.isAlive()) {
+         observedHook = hook;
+         return;
+      }
+      if (observedHook != null && observedHook != reeledHook) {
+         AddonConfig.INSTANCE.autoFish = false;
+         pending = null;
+         AddonConfig.save();
+         player.sendSystemMessage(Component.literal("[csb] Auto Fish stopped because the bobber disappeared unexpectedly.")
+            .withStyle(ChatFormatting.YELLOW));
+      }
+      observedHook = null;
+   }
+
+   public static void beforeRodUse(Player user, InteractionHand hand) {
+      if (!AddonConfig.INSTANCE.autoFish || !isFishingRod(user.getItemInHand(hand))) return;
+      var client = Minecraft.getInstance();
+      if (client.player != user || user.fishing == null || !user.fishing.isAlive()) return;
+      reeledHook = user.fishing;
+      AutoFishCombat.beforeRodUse(user, hand);
+   }
+
    static int randomDelay(RandomSource random, int first, int second, int limit) {
       int min = Math.clamp(Math.min(first, second), 0, limit);
       int max = Math.clamp(Math.max(first, second), 0, limit);
@@ -85,12 +126,27 @@ public final class AutoFish {
    }
 
    public static boolean keepsRunningOnFocusLoss(Minecraft client) {
-      return canUseRod(client, client.player);
+      return canUseRod(client, client.player) || AutoFishCombat.active(client);
+   }
+
+   static boolean isFishingRod(ItemStack stack) {
+      return stack.getItem() instanceof FishingRodItem && !isFlayWeapon(stack);
+   }
+
+   private static boolean isFlayWeapon(ItemStack stack) {
+      return switch (SwordItems.skyblockId(stack).orElse("")) {
+         case "FLAMING_FLAY", "SOUL_WHIP" -> true;
+         default -> false;
+      };
+   }
+
+   private static boolean hasActiveRod(Minecraft client, LocalPlayer player) {
+      return AddonConfig.INSTANCE.autoFish && player != null && client.level != null && client.gameMode != null
+         && player.isAlive() && !player.isSpectator() && isFishingRod(player.getMainHandItem());
    }
 
    private static boolean canUseRod(Minecraft client, LocalPlayer player) {
-      return AddonConfig.INSTANCE.autoFish && player != null && client.level != null && client.gameMode != null
-         && player.isAlive() && !player.isSpectator() && player.getMainHandItem().getItem() instanceof FishingRodItem
+      return hasActiveRod(client, player)
          && ClientUiAccess.screen(client) == null && !ClientUiAccess.hasOverlay(client)
          && !client.options.keyUse.isDown();
    }
@@ -115,8 +171,7 @@ public final class AutoFish {
          if (!AddonConfig.INSTANCE.autoFishCast || hook != null && hook.isAlive()) return;
          castRetryAt = System.nanoTime() + CAST_RETRY_NANOS;
       } else {
-         if (hook != action.hook() || !hook.isAlive()) return;
-         reeledHook = hook;
+         if (hook != action.hook() || !hook.isAlive() || hook == reeledHook) return;
          if (action.marker() != null) consumedMarker = action.marker();
       }
       useRod(client, player);

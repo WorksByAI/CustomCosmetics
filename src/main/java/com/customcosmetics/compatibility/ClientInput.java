@@ -14,6 +14,7 @@ public final class ClientInput {
     public static final int PAGE_UP = value("KEY_PAGEUP"), PAGE_DOWN = value("KEY_PAGEDOWN");
     public static final int MOUSE_LEFT = value("MOUSE_BUTTON_LEFT");
     public static final int MOUSE_RIGHT = value("MOUSE_BUTTON_RIGHT");
+    public static final int SHIFT_MODIFIER = value("MOD_SHIFT");
     private ClientInput() {}
     private static int value(String name) {
         try { return InputConstants.class.getField(name).getInt(null); }

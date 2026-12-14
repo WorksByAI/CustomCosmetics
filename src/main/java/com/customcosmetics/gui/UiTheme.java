@@ -3,7 +3,7 @@ package com.customcosmetics.gui;
 
 import com.customcosmetics.config.ConfigManager;
 
-/** Preferences are local; refreshing the palette happens only when a screen is built or edited. */
+/** Caches the current palette until the appearance preferences change. */
 public final class UiTheme {
     public static final int DEFAULT_GLASS_OPACITY = 80;
     public static final int MAX_GLASS_OPACITY = 90;
@@ -21,6 +21,7 @@ public final class UiTheme {
         PinkUi.PINK=palette.accent();PinkUi.PINK_DARK=palette.accentSoft();PinkUi.TEXT=palette.text();
         PinkUi.MUTED=palette.muted();PinkUi.DIM=palette.dim();PinkUi.INK=palette.onAccent();PinkUi.HOVER=palette.hover();
     }
+    static UiPalette palette(){refresh();return palette;}
     public static void accent(int rgb){ConfigManager.uiAccentColor=rgb&0xFFFFFF;refresh();ConfigManager.requestSave();}
     public static void mode(String value){ConfigManager.uiThemeMode="light".equals(value)?"light":"dark";refresh();ConfigManager.requestSave();}
 }

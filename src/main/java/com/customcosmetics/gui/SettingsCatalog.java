@@ -55,14 +55,14 @@ public final class SettingsCatalog {
         add(entries, "Cape", "CAPE", "Cape visibility local import texture upload approval",
             "Show Custom Capes|Choose Image & Crop|Choose Vanilla-Format Cape Image|Submit for Review");
         add(entries, "Party Sharing", "PARTY", "Party teammates markers locations",
-            "Party ESP|Chams|Connection Notifications|Max Display Distance (blocks)|ESP Style|ESP Color|Fill Opacity|Outline Width|Tracers|Tracer Color|Show Names|Nametag Style|Hide Names Within (blocks)|Nametag Scaling|Nametag Size|Distant Markers");
+            "Party ESP|Chams|Connection Notifications|Max Display Distance (blocks)|ESP Style|ESP Color|Fill Opacity|Outline Width|Tracers|Tracer Color|Show Names|Nametag Style|Hide Names Within (blocks)|Nametag Scaling|Nametag Size|Nametag Background Opacity (%)|Text Shadow|Distant Markers");
         add(entries, "Party Sharing", "PARTY", "Party chat messages", "IRC For Party Members|Chat Prefix");
         add(entries, "Party Sharing", "PARTY", "Party chat notification sound resource pack",
             "Chat Notification Sound|Chat Sound|Chat Sound Volume (%)|Chat Sound Pitch|Preview Chat Sound");
         add(entries, "Location Sharing", "LOCATION_SHARING", "Location position sharing audience selected players",
             "Share My Position|Audience|Selected Players|Show Shared Positions|Location Tracers|Location Tracer Color");
         add(entries, "Location Sharing", "LOCATION_SHARING", "Shared players markers ESP chams names colors distance",
-            "Location ESP|Chams|Max Display Distance (blocks)|ESP Style|ESP Color|Fill Opacity|Outline Width|Show Names|Nametag Style|Hide Names Within (blocks)|Nametag Scaling|Nametag Size|Distant Markers");
+            "Location ESP|Chams|Max Display Distance (blocks)|ESP Style|ESP Color|Fill Opacity|Outline Width|Show Names|Nametag Style|Hide Names Within (blocks)|Nametag Scaling|Nametag Size|Nametag Background Opacity (%)|Text Shadow|Distant Markers");
         add(entries, "Skins", "SKINS", "Local skin import PNG Alex Steve P2P",
             "Import Local Skin|Show My Local Skin|Remove Local Skin|Skin Model|Share Skin via P2P|Receive P2P Skins|Blocked Skins|Other Players|Import Global Skin|Slim Global Skin");
         add(entries, "Map Editor", "MAP", "Local visual map dungeon Kuudra rooms",
@@ -83,6 +83,8 @@ public final class SettingsCatalog {
         add(entries, "Windowed Fullscreen", "WINDOW", "Window mode borderless window title icon", "Windowed Fullscreen");
         add(entries, "Fast Ping", "FAST_PING", "Server list DNS numeric IP addresses", "Fast Ping");
         add(entries, "Vanilla Fixes", "PREVENT_CLOSING_SCREENS", "Server closes chat pause menu settings", "Prevent Closing Screens");
+        add(entries, "Vanilla Fixes", "RESOURCE_RELOAD", "texture pack reload loading screen overlay progress bar",
+            "Resource Pack Reload|Hide Resource Reload Overlay|Show Reload Progress Bar");
         add(entries, "Command Tooltips", "COMMAND_TOOLTIPS", "Show command on hover", "Command Tooltips");
         add(entries, "Snaplook", "SNAPLOOK", "Camera perspective", "Snaplook|Snaplook View|Snaplook Keybind…");
         add(entries, "Motion Blur", "MOTION_BLUR", "Camera frame blending", "Motion Blur|Blur Strength");

@@ -81,6 +81,7 @@
     "HypixelPackDisablerMixin$InventoryKeys",
     "DevonianReloadMixin$WorldLoading",
     "DevonianReloadMixin$Pausing",
+    "ResourceReloadOverlayMixin",
     "UiTooltipMixin$Wrap",
     "UiTooltipMixin$Legacy",
     "UiTooltipMixin$Modern",

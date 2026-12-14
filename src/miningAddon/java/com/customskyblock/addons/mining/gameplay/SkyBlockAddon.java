@@ -35,6 +35,7 @@ public class SkyBlockAddon implements CheatingAddon {
    private static final Category CSB_ADDON_CATEGORY = Category.register(Identifier.fromNamespaceAndPath("csb_nearby_mining", "category"));
 
    public static KeyMapping openConfigKey;
+   public static KeyMapping ungrabMouseKey;
    public static KeyMapping toggleChestKey;
    public static KeyMapping toggleChestEspKey;
    public static KeyMapping toggleRadarKey;
@@ -105,6 +106,7 @@ public class SkyBlockAddon implements CheatingAddon {
       var other = com.customcosmetics.features.gameplay.GameplayModule.Category.OTHER;
       var render = com.customcosmetics.features.gameplay.GameplayModule.Category.RENDER;
       return List.of(
+         new ModuleStatus("Ungrab Mouse", other, () -> cfg.ungrabMouse),
          new ModuleStatus(GEMSTONE_POWDER_MACRO, other, () -> cfg.powderNuker),
          new ModuleStatus("Open Chests", other, cfg::openChestsActive),
          new ModuleStatus(BLOCK_MINER, other, () -> cfg.softBlockNuker),
@@ -135,6 +137,7 @@ public class SkyBlockAddon implements CheatingAddon {
       toggleChestEspKey = registerKey("key.csb_nearby_mining.toggle_chest_esp");
       toggleRadarKey = registerKey("key.csb_nearby_mining.toggle_radar");
       openConfigKey = registerKey("key.csb_nearby_mining.open_config");
+      ungrabMouseKey = registerKey("key.csb_nearby_mining.toggle_ungrab_mouse");
       toggleChestKey = registerKey("key.csb_nearby_mining.toggle_chest");
       ClientTickEvents.END_CLIENT_TICK.register((EndTick)client -> {
          while (openConfigKey.consumeClick()) {
@@ -157,7 +160,8 @@ public class SkyBlockAddon implements CheatingAddon {
       });
       ClientTickEvents.START_CLIENT_TICK.register(SkyBlockAddon::handleMiningKeys);
       ClientTickEvents.END_CLIENT_TICK.register(SkyBlockAddon::handleMiningKeys);
-      ClientTickEvents.END_CLIENT_TICK.register(MiningAttack::beginTick);
+      ClientTickEvents.END_CLIENT_TICK.register(client -> MiningProgress.updateLevel(client.level));
+      ClientTickEvents.END_CLIENT_TICK.register(MiningStats::tick);
       ClientTickEvents.END_CLIENT_TICK.register(PowderNuker::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(ChestEsp::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -173,7 +177,14 @@ public class SkyBlockAddon implements CheatingAddon {
       ClientTickEvents.END_CLIENT_TICK.register(SoftBlockNuker::onTick);
       ClientTickEvents.START_CLIENT_TICK.register(CrystalMiner::onPreTick);
       ClientTickEvents.END_CLIENT_TICK.register(CrystalMiner::onTick);
-      ClientTickEvents.END_CLIENT_TICK.register(MiningAttack::finishTick);
+      ClientTickEvents.END_CLIENT_TICK.register(client -> {
+         while (ungrabMouseKey.consumeClick()) {
+            if (client.player == null || ClientUiAccess.screen(client) != null || ClientUiAccess.hasOverlay(client)) continue;
+            AddonConfig.INSTANCE.ungrabMouse = !AddonConfig.INSTANCE.ungrabMouse;
+            AddonConfig.save();
+         }
+         AddonMouse.tick(client);
+      });
       ClientTickEvents.END_CLIENT_TICK.register(client -> {
          while (xrayKey.consumeClick()) AddonConfig.INSTANCE.xray = !AddonConfig.INSTANCE.xray;
       });

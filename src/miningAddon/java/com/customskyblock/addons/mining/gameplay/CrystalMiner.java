@@ -132,13 +132,13 @@ public final class CrystalMiner {
    );
    private static BlockPos target = null;
    private static boolean sent = false;
-   private static boolean nativeTarget;
    private static int outputTicks = 0;
    private static int targetTicks = 4;
    private static int targetGen = 0;
    private static CrystalMiner.Profile targetProf = NONE;
    private static final MiningRotation ROTATION = new MiningRotation();
    private static final MiningAim NATIVE_AIM = new MiningAim();
+   private static final MiningVein METAL_VEIN = new MiningVein();
    private static BlockPos anchor = null;
    private static CrystalMiner.Group anchorGroup = CrystalMiner.Group.NONE;
    private static BlockPos pending = null;
@@ -148,7 +148,6 @@ public final class CrystalMiner {
    private static final int TICK_MARGIN = 1;
    private static final int SOFTCAP_EXTRA_MARGIN = 1;
    private static final int NEARBY_SEARCH_RADIUS = 3;
-   private static final int MIN_NATIVE_TARGET_TIMEOUT_TICKS = 40;
    private static final long CONFIRM_MS = 600L;
    private static int pendingLead = 1;
    private static boolean pendingAim = false;
@@ -299,7 +298,7 @@ public final class CrystalMiner {
       LocalPlayer p = mc.player;
       if (p != null && mc.level != null) {
          AddonConfig cfg = AddonConfig.INSTANCE;
-         if (active() && MiningAttack.available(mc) && holdingTool(p, cfg)) {
+         if (active() && MiningAim.available(mc) && holdingTool(p, cfg)) {
             BlockPos aim = pendingAim && pending != null ? pending : target;
             var group = aim == null ? Group.NONE : profileOf(mc.level.getBlockState(aim)).group();
             Vec3 point = null;
@@ -376,8 +375,7 @@ public final class CrystalMiner {
                BlockPos cur = target;
                boolean gone = !allowed(cfg, st, prof);
                boolean tooFar = !gone && !withinTaskDistance(p, cur, cfg, prof);
-               int timeout = nativeTarget ? Math.max(MIN_NATIVE_TARGET_TIMEOUT_TICKS, targetTicks) : targetTicks;
-               boolean expired = !gone && !tooFar && sent && outputTicks >= timeout;
+               boolean expired = !gone && !tooFar && sent && outputTicks >= targetTicks;
                if (gone) {
                   if (sent) {
                      onHit(targetProf.group());
@@ -410,7 +408,8 @@ public final class CrystalMiner {
                if (next != null) {
                   BlockState nst = mc.level.getBlockState(next);
                   var profile = profileOf(nst);
-                  usable = allowed(cfg, nst, profile) && withinTaskDistance(p, next, cfg, profile);
+                  usable = allowed(cfg, nst, profile) && withinTaskDistance(p, next, cfg, profile)
+                     && (taskOf(profile.group()) != Task.METAL || metalVeinSize(mc, cfg, next, profile.group(), null) >= minimumVein(cfg));
                }
 
                if (usable) {
@@ -437,57 +436,31 @@ public final class CrystalMiner {
             }
 
             boolean turning = needTurn(cfg, targetProf.group()) && cfg.maximumHeadRotationAngle() != 0;
-            if (sent && nativeTarget != turning) {
-               sent = false;
-               outputTicks = 0;
-            }
-            if (turning) {
-               if (!MiningAttack.available(mc)) return;
-               MiningAttempt.MINER.cancel(mc);
-               double reach = taskRadius(cfg, taskOf(targetProf.group()));
-               if (!sent) {
-                  var passed = MiningAttack.MINER.crosshair();
-                  if (resumeCrosshair(mc, p, cfg, passed)) {
-                     target = passed.immutable();
-                     targetProf = profileOf(mc.level.getBlockState(target));
-                     targetTicks = tickBudget(cfg, targetProf);
-                     targetGen = budgetGen.getInt(targetProf.group());
-                     reach = taskRadius(cfg, taskOf(targetProf.group()));
-                  }
-               }
-               MiningTargetOutline.Source.CRYSTAL.select(target);
-               if (!hits(MiningAim.hit(mc, p, target, false, reach, p.getYRot(), p.getXRot()), target)) {
-                  if (MiningAim.nativeAimPoint(mc, p, target, reach) == null) abortTarget();
-                  else {
-                     sent = false;
-                     MiningAttack.MINER.request(false, reach, swingHand(cfg, targetProf.group()));
-                  }
-                  return;
-               }
-               sent = true;
-               nativeTarget = true;
-               if (target.equals(MiningAttack.MINER.crosshair())) outputTicks++;
-               MiningAttack.MINER.request(true, reach, swingHand(cfg, targetProf.group()));
-               return;
-            }
-
-            MiningAttack.MINER.release(mc);
+            if (turning && !MiningAim.available(mc)) return;
             MiningTargetOutline.Source.CRYSTAL.select(target);
+            boolean swing = swingHand(cfg, targetProf.group());
             if (!sent) {
-               boolean throughWalls = throughWalls(cfg, targetProf.group());
+               boolean throughWalls = !turning && throughWalls(cfg, targetProf.group());
                double reach = taskRadius(cfg, taskOf(targetProf.group()));
                var hit = nuker(cfg, targetProf.group()) ? MiningAim.targetHit(mc, p, target, reach, throughWalls)
                   : MiningAim.hit(mc, p, target, throughWalls, reach, p.getYRot(), p.getXRot());
+               if (turning && (!ROTATION.ready(target) || !hits(hit, target) || viewSmoothingActive()
+                     && !hits(MiningAim.hit(mc, p, target, false, reach, visFromYaw, visFromPitch), target))) {
+                  if (MiningAim.nativeAimPoint(mc, p, target, reach) == null) abortTarget();
+                  else if (swing) AddonSwing.mining(p);
+                  return;
+               }
                if (!hits(hit, target)) {
                   abortTarget();
                   return;
                }
+               targetTicks = tickBudget(cfg, targetProf);
                sendStart(p, hit);
-               nativeTarget = false;
                sent = true;
                outputTicks = 0;
             }
 
+            MiningStats.useIfReady(p, target);
             outputTicks++;
             int leadCap = cfg.crystalLeadTicks;
             if (leadCap > 0 && pending == null && target != null && outputTicks >= 1) {
@@ -501,7 +474,7 @@ public final class CrystalMiner {
             }
 
             pendingAim = pending != null && targetTicks - outputTicks <= pendingLead;
-            if (swingHand(cfg, targetProf.group())) AddonSwing.mining(p);
+            if (swing) AddonSwing.mining(p);
          }
       }
    }
@@ -514,7 +487,7 @@ public final class CrystalMiner {
 
    private static int baseBudget(AddonConfig cfg, CrystalMiner.Profile prof) {
       if (prof.group() != CrystalMiner.Group.NONE && prof.blockStrength() > 0) {
-         int speed = Math.max(1, cfg.crystalMiningSpeed);
+         int speed = MiningStats.effectiveSpeed(cfg, prof.group() == Group.GEM, taskOf(prof.group()) == Task.METAL);
          if (prof.instaSpeed() > 0 && speed >= prof.instaSpeed()) {
             return 1;
          }
@@ -528,7 +501,7 @@ public final class CrystalMiner {
 
    private static boolean isSoftCapped(AddonConfig cfg, CrystalMiner.Profile prof) {
       if (prof.group() != CrystalMiner.Group.NONE && prof.blockStrength() > 0) {
-         int speed = Math.max(1, cfg.crystalMiningSpeed);
+         int speed = MiningStats.effectiveSpeed(cfg, prof.group() == Group.GEM, taskOf(prof.group()) == Task.METAL);
          return prof.instaSpeed() > 0 && speed >= prof.instaSpeed() ? false : prof.blockStrength() * 30L / speed < 4L;
       } else {
          return true;
@@ -559,7 +532,7 @@ public final class CrystalMiner {
          return pickWithin(mc, p, cfg, exclude, pp, rFull, eye, yaw, pitch, anchorCenter,
             new MiningOrder(mc.level, p, exclude == null ? anchor : exclude));
       }
-      double rNear = Math.min(NEARBY_SEARCH_RADIUS, rFull);
+      double rNear = cfg.metalMiner ? rFull : Math.min(NEARBY_SEARCH_RADIUS, rFull);
       BlockPos best = pickWithin(mc, p, cfg, exclude, pp, rNear, eye, yaw, pitch, anchorCenter, null);
       if (best == null && rNear < rFull) {
          best = pickWithin(mc, p, cfg, exclude, pp, rFull, eye, yaw, pitch, anchorCenter, null);
@@ -573,6 +546,7 @@ public final class CrystalMiner {
    ) {
       BlockPos best = null;
       double bestScore = Double.MAX_VALUE;
+      int bestVein = 0;
       int r = (int)Math.ceil(radius);
       double radiusSq = radius * radius;
       long now = System.currentTimeMillis();
@@ -593,9 +567,11 @@ public final class CrystalMiner {
                   double pr = taskRadius(cfg, taskOf(prof.group()));
                   boolean turning = needTurn(cfg, prof.group()) && cfg.maximumHeadRotationAngle() != 0;
                   if ((turning ? distanceToBlockSquared(eye, pos) : d2) <= pr * pr) {
+                     int vein = taskOf(prof.group()) == Task.METAL ? metalVeinSize(mc, cfg, pos, prof.group(), exclude) : 0;
+                     if (vein > 0 && vein < minimumVein(cfg)) continue;
                      boolean throughWalls = throughWalls(cfg, prof.group());
                      if (turning && order != null) {
-                        if (order.prefers(pos) && MiningAim.nativeAimPoint(mc, p, pos, pr) != null) order.select(pos);
+                        if (order.prefers(pos, vein) && MiningAim.nativeAimPoint(mc, p, pos, pr) != null) order.select(pos, vein);
                         continue;
                      }
                      boolean reachable = nuker(cfg, prof.group()) ? MiningAim.targetHit(mc, p, pos, pr, throughWalls) != null
@@ -617,8 +593,10 @@ public final class CrystalMiner {
                            score += 0.8;
                         }
 
-                        if (score < bestScore) {
+                        boolean compareVeins = vein > 0 && bestVein > 0 && vein != bestVein;
+                        if (compareVeins ? vein > bestVein : score < bestScore) {
                            bestScore = score;
+                           bestVein = vein;
                            best = pos.immutable();
                         }
                      }
@@ -631,12 +609,18 @@ public final class CrystalMiner {
       return order != null && order.target() != null ? order.target() : best;
    }
 
-   private static boolean resumeCrosshair(Minecraft client, LocalPlayer player, AddonConfig cfg, BlockPos pos) {
-      if (pos == null || pos.equals(target) || MiningProgress.priority(client.level, pos) == 0) return false;
-      var state = client.level.getBlockState(pos);
-      var profile = profileOf(state);
-      return allowed(cfg, state, profile) && needTurn(cfg, profile.group()) && withinTaskDistance(player, pos, cfg, profile)
-         && MiningAim.nativeAimPoint(client, player, pos, taskRadius(cfg, taskOf(profile.group()))) != null;
+   private static int minimumVein(AddonConfig cfg) {
+      return Math.clamp(cfg.metalMinVeinBlocks, 1, 12);
+   }
+
+   private static int metalVeinSize(Minecraft mc, AddonConfig cfg, BlockPos pos, Group group, BlockPos breaking) {
+      int limit = Math.max(minimumVein(cfg), Math.clamp(1 + (MiningStats.spread() + 99) / 100, 8, MiningVein.MAX_BLOCKS));
+      return METAL_VEIN.size(pos, limit, neighbor -> {
+         if (neighbor.equals(breaking) || !mc.level.hasChunkAt(neighbor)) return false;
+         var state = mc.level.getBlockState(neighbor);
+         var profile = profileOf(state);
+         return profile.group() == group && allowed(cfg, state, profile);
+      });
    }
 
    private static boolean hits(BlockHitResult hit, BlockPos target) {
@@ -927,7 +911,6 @@ public final class CrystalMiner {
 
    static void reset() {
       Minecraft client = Minecraft.getInstance();
-      MiningAttack.MINER.release(client);
       MiningAttempt.MINER.cancel(client);
       target = null;
       sent = false;

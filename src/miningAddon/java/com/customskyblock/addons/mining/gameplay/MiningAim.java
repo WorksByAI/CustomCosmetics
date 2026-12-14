@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customskyblock.addons.mining.gameplay;
 
+import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customskyblock.addons.mining.MiningCamera;
 import com.customskyblock.addons.mining.MiningRotation;
 import java.util.concurrent.ThreadLocalRandom;
@@ -27,6 +28,12 @@ final class MiningAim {
    private BlockState aimState;
    private AddonConfig.MiningTargetShape aimShape;
    private Vec3 aimPoint;
+
+   static boolean available(Minecraft client) {
+      return client.player != null && client.player.isAlive() && !client.player.isSpectator()
+         && client.level != null && client.gameMode != null && client.getCameraEntity() == client.player
+         && !client.isPaused() && ClientUiAccess.screen(client) == null && !ClientUiAccess.hasOverlay(client);
+   }
 
    void reset() {
       rotation.reset();

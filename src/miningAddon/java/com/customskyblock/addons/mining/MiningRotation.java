@@ -20,9 +20,17 @@ public final class MiningRotation {
     private boolean settled;
 
     public boolean aim(LocalPlayer player, Object target, float yaw, float pitch) {
+        return aim(player, target, yaw, pitch, AddonConfig.INSTANCE.maximumHeadRotationAngle());
+    }
+
+    public boolean aim(LocalPlayer player, Object target, float yaw, float pitch, int maximumAngle) {
+        return aim(player, target, yaw, pitch, maximumAngle, 1);
+    }
+
+    public boolean aim(LocalPlayer player, Object target, float yaw, float pitch, int maximumAngle, double responseScale) {
         boolean sameTarget = this.player == player && target.equals(this.target);
-        if (!allows(player.getYRot(), player.getXRot(), yaw, pitch)
-            || sameTarget && !allows(fromYaw, fromPitch, yaw, pitch)) {
+        if (!allows(player.getYRot(), player.getXRot(), yaw, pitch, maximumAngle)
+            || sameTarget && !allows(fromYaw, fromPitch, yaw, pitch, maximumAngle)) {
             reset();
             return false;
         }
@@ -39,8 +47,8 @@ public final class MiningRotation {
         goalYaw = yaw;
         goalPitch = pitch;
         float progress = Mth.clamp((player.tickCount-startTick)/(float)ticks,0,1);
-        float lead = approach(progress, LEAD_RESPONSE);
-        float follow = approach(progress, FOLLOW_RESPONSE);
+        float lead = approach(progress, LEAD_RESPONSE * responseScale);
+        float follow = approach(progress, FOLLOW_RESPONSE * responseScale);
         lastYaw = fromYaw + Mth.wrapDegrees(yaw - fromYaw) * (yawLeads ? lead : follow);
         lastPitch = Mth.clamp(Mth.lerp(yawLeads ? follow : lead, fromPitch, pitch), -90, 90);
         player.setYRot(lastYaw);
@@ -50,7 +58,10 @@ public final class MiningRotation {
     }
 
     public static boolean allows(float fromYaw, float fromPitch, float yaw, float pitch) {
-        int angle = AddonConfig.INSTANCE.maximumHeadRotationAngle();
+        return allows(fromYaw, fromPitch, yaw, pitch, AddonConfig.INSTANCE.maximumHeadRotationAngle());
+    }
+
+    private static boolean allows(float fromYaw, float fromPitch, float yaw, float pitch, int angle) {
         if (angle >= 180) return true;
         if (angle == 0) return Math.abs(Mth.wrapDegrees(yaw - fromYaw)) < 0.001f && Math.abs(pitch - fromPitch) < 0.001f;
         var from = Vec3.directionFromRotation(fromPitch, fromYaw);

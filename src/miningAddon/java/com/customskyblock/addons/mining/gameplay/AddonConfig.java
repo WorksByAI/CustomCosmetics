@@ -80,6 +80,7 @@ public class AddonConfig {
    public boolean powderAvoidPlayers = true;
    public boolean powderAutoDefend = false;
    public boolean powderUngrabMouse = false;
+   public boolean ungrabMouse = false;
    public int chestMaxAngle = 360;
    public PowderWalkRegion powderWalkRegion = PowderWalkRegion.ANY;
    public boolean powderOpenChest = true;
@@ -181,6 +182,9 @@ public class AddonConfig {
    public AddonConfig.PureOre crystalPureOre = AddonConfig.PureOre.ALL;
    public boolean crystalRequireTool = true;
    public int crystalMiningSpeed = 7300;
+   public boolean autoMiningSpeed = true;
+   public boolean autoMiningAbility;
+   public int metalMinVeinBlocks = 4;
    public int crystalLeadTicks = 3;
    static final int MIN_HEAD_ROTATION_TIME_MS = 50;
    static final int MAX_HEAD_ROTATION_TIME_MS = 1500;
@@ -209,6 +213,13 @@ public class AddonConfig {
    public boolean xrayHideGrayClay = true;
    public boolean autoFish = false;
    public boolean autoFishCast = false;
+   public boolean autoFishAutoKill;
+   public boolean autoFishBatchKill;
+   public int autoFishBatchSize = 5;
+   public int autoFishWeaponSlot = 2;
+   public AutoFishCombat.Attack autoFishAttack = AutoFishCombat.Attack.LEFT_CLICK;
+   public boolean autoFishSelectMelee = true;
+   public int autoFishMeleeSlot = 0;
    static final int MAX_FISH_CAST_DELAY_MS = 5000;
    static final int MAX_FISH_REEL_DELAY_MS = 3000;
    private Integer autoFishCastDelay;

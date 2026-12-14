@@ -4,8 +4,11 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "ActionBarMixin",
+    "FishingChatMixin",
+    "FishingClientInputAccessor",
     "FishingHookAccessor",
-    "MiningAttackMixin",
+    "FishingReelMixin",
+    "FishingTextDisplayAccessor",
     "MiningProgressMixin",
     "MiningServerRotationMixin",
     "PowderWalkInputMixin",

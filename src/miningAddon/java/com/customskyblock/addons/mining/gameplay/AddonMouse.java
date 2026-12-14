@@ -5,22 +5,26 @@ import com.customcosmetics.compatibility.ClientUiAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 
-final class PowderMouse {
+final class AddonMouse {
     private static LocalPlayer owner;
 
-    private PowderMouse() {}
+    private AddonMouse() {}
 
-    static void tick(Minecraft client, boolean active) {
+    static void tick(Minecraft client) {
+        var cfg = AddonConfig.INSTANCE;
+        boolean active = client.player != null && client.player.isAlive()
+            && (cfg.ungrabMouse || (cfg.powderNuker && cfg.powderUngrabMouse));
+        boolean inWorldView = ClientUiAccess.screen(client) == null && !ClientUiAccess.hasOverlay(client);
         if (owner != client.player) {
             owner = null;
         }
-        if (active && client.player != null) {
-            if (ClientUiAccess.screen(client) == null && client.mouseHandler.isMouseGrabbed()) {
+        if (active) {
+            if (inWorldView && client.mouseHandler.isMouseGrabbed()) {
                 client.mouseHandler.releaseMouse();
                 owner = client.player;
             }
         } else if (owner != null) {
-            if (ClientUiAccess.screen(client) != null) {
+            if (!inWorldView) {
                 owner = null;
             } else if (client.isWindowActive()) {
                 client.mouseHandler.grabMouse();

@@ -18,6 +18,7 @@ final class MiningOrder {
     private double bestGap;
     private double bestCost;
     private int bestProgress;
+    private int bestVein;
 
     MiningOrder(ClientLevel level, LocalPlayer player, BlockPos origin) {
         this.level = level;
@@ -36,7 +37,12 @@ final class MiningOrder {
     }
 
     boolean prefers(BlockPos candidate) {
+        return prefers(candidate, 0);
+    }
+
+    boolean prefers(BlockPos candidate, int vein) {
         if (best == null) return true;
+        if (vein > 0 && bestVein > 0 && vein != bestVein) return vein > bestVein;
         int progress = MiningProgress.priority(level, candidate);
         if ((progress != 0) != (bestProgress != 0)) return progress != 0;
         double gap = gap(candidate);
@@ -49,7 +55,12 @@ final class MiningOrder {
     }
 
     void select(BlockPos candidate) {
+        select(candidate, 0);
+    }
+
+    void select(BlockPos candidate, int vein) {
         best = candidate.immutable();
+        bestVein = vein;
         bestProgress = MiningProgress.priority(level, candidate);
         bestGap = gap(candidate);
         bestCost = lookCost(candidate);

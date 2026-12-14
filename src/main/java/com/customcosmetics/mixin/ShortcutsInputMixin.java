@@ -24,7 +24,11 @@ public final class ShortcutsInputMixin {
         private void customcosmetics$shortcut(long window, int action, KeyEvent event, CallbackInfo callback) {
             if (ConfigManager.tooltipShowHex) TooltipTweaks.keyEvent(window, action, InputConstants.getKey(event));
             if (Shortcuts.keyboard(window, action, event)) callback.cancel();
-            else if (ClientEdition.hasCheating() && GameplayKeybinds.acceptsInput(window, action)) GameplayKeybinds.press(InputConstants.getKey(event));
+            else if (ClientEdition.hasCheating()) {
+                var key = InputConstants.getKey(event);
+                AutoClick.guiInput(window, action, key);
+                if (GameplayKeybinds.acceptsInput(window, action)) GameplayKeybinds.press(key);
+            }
         }
     }
     @Mixin(MouseHandler.class)

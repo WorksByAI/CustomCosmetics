@@ -17,6 +17,11 @@ public final class SharingVisuals {
     public static boolean names(boolean party){return party?ConfigManager.partyShowNames:ConfigManager.locationShowNames;}
     public static String nametagMode(boolean party){return party?ConfigManager.partyNametagMode:ConfigManager.locationNametagMode;}
     public static String nametagStyle(boolean party){return party?ConfigManager.partyNametagStyle:ConfigManager.locationNametagStyle;}
+    public static boolean nametagShadow(boolean party){return party?ConfigManager.partyNametagShadow:ConfigManager.locationNametagShadow;}
+    public static int nametagBackground(boolean party){
+        int opacity = party ? ConfigManager.partyNametagBackgroundOpacity : ConfigManager.locationNametagBackgroundOpacity;
+        return Math.round(Math.clamp(opacity, 0, 100) * 255 / 100f) << 24;
+    }
     public static double nametagSize(boolean party){return party?ConfigManager.partyNametagSize:ConfigManager.locationNametagSize;}
     public static double hideNamesWithin(boolean party){return party?ConfigManager.partyNametagHideDistance:ConfigManager.locationNametagHideDistance;}
     public static double maxDistance(boolean party){return party?ConfigManager.partyMaxDisplayDistance:ConfigManager.locationMaxDisplayDistance;}

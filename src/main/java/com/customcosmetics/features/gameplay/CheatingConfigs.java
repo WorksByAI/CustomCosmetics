@@ -15,7 +15,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 public final class CheatingConfigs {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Set<String> FIELDS = Set.of((
-        "arrowDelayMs arrowLookOnly arrowRange arrowSneakPause autoClickerBlockDungeonBreaker autoClickerBreakBlocks autoClickerJitter autoClickerLeft " +
+        "arrowDelayMs arrowLookOnly arrowRange arrowSneakPause autoClickerBlockDungeonBreaker autoClickerBreakBlocks autoClickerClickInGui autoClickerJitter autoClickerLeft " +
         "autoClickerLeftCps autoClickerLeftItems autoClickerRequireKey autoClickerReverseKey autoClickerRight autoClickerRightCps autoClickerRightItems autoClickerWhitelistOnly " +
         "autoI4Leap autoI4LeapPriority autoI4LeapToMelody autoI4Mask autoI4Precise autoI4Predict autoI4Rod autoI4RotationTime " +
         "autoI4SwapOrder autoLeapAfterBlood autoLeapByName autoLeapClasses autoLeapDelay autoLeapGate autoLeapMelody autoLeapNames " +
