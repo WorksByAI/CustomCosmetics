@@ -11,7 +11,7 @@
 - new feat: Add optional container clicking to Auto Clicker.
 - new feat: Hide the resource reload overlay and optionally show a progress bar in Vanilla Fixes.
 - bug fix: Preserve Shift quick-move actions when Auto Clicker repeats container clicks.
-- bug fix: Restore the addon’s packet-based rotating mining with synchronized swings.
+- bug fix: Restore the addon's packet-based rotating mining with synchronized swings.
 - bug fix: Keep shared nametags at standing height when a player crouches.
 - bug fix: Include Ungrab Mouse in the Module List HUD.
 - bug fix: Detect sea creatures after manual reels and recognize formatted catches and separate mob nameplates.
