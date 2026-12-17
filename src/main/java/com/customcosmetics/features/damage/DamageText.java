@@ -19,19 +19,23 @@ public final class DamageText {
     private DamageText() {}
 
     public static Hit parse(String text) {
-        if (text == null || text.length() > 48) return null;
+        if (text == null || text.isEmpty() || text.length() > 48) return null;
+        char first = text.charAt(0);
+        if (first != '✧' && first != '✯' && (first < '0' || first > '9')) return null;
         var match = NUMBER.matcher(text);
         if (!match.matches()) return null;
+        int start = match.start(2), end = match.end(2);
+        boolean critical = match.start(1) != match.end(1) || match.start(4) != match.end(4);
+        int unit = match.start(3) == match.end(3) ? 0 : UNITS.indexOf(Character.toUpperCase(text.charAt(match.start(3))));
         // Fishing countdowns use bare decimals too. Only accept fractional values
         // when a combat marker or a damage unit distinguishes them from timers.
-        if (match.group(2).contains(".") && match.group(1).isEmpty() && match.group(3).isEmpty()
-                && match.group(4).isEmpty() && match.group(5).isEmpty()) return null;
+        int decimal = text.indexOf('.', start);
+        if (decimal >= 0 && decimal < end && !critical && unit == 0 && match.start(5) == text.length()) return null;
         try {
-            var amount = new BigDecimal(match.group(2).replace(",", ""));
-            int unit = match.group(3).isEmpty() ? 0 : UNITS.indexOf(match.group(3).toUpperCase(Locale.ROOT));
-            amount = amount.scaleByPowerOfTen(unit * 3);
+            var amount = new BigDecimal(text.substring(start, end).replace(",", ""));
+            if (unit != 0) amount = amount.scaleByPowerOfTen(unit * 3);
             if (amount.signum() <= 0 || amount.compareTo(MAX_DAMAGE) > 0) return null;
-            return new Hit(amount, !match.group(1).isEmpty() || !match.group(4).isEmpty(), match.group(5));
+            return new Hit(amount, critical, match.group(5));
         } catch (NumberFormatException error) { return null; }
     }
 
@@ -75,13 +79,18 @@ public final class DamageText {
                                    int start, int end, int originalColor, String colorMode, double seconds, double speed) {
         boolean styled = hit.critical() || styleNormal;
         boolean rainbow = "rainbow".equals(DamageColors.normalize(colorMode));
-        int phase = DamageColors.phase(seconds, speed);
+        int phase = rainbow && styled ? DamageColors.phase(seconds, speed) : 0;
         String numeric = number(hit.amount(), compact, separator);
-        String text = (hit.critical() ? symbol(symbol) : "") + numeric + (hit.critical() ? symbol(symbol) : "") + hit.suffix();
-        int[] codes = text.codePoints().toArray();
-        var result = new java.util.ArrayList<Glyph>(codes.length);
-        for (int i = 0; i < codes.length; i++) result.add(new Glyph(new String(Character.toChars(codes[i])), !styled ? originalColor & 0xFFFFFF
-            : rainbow ? DamageColors.rgb(DamageColors.index(i, codes.length, phase)) : blend(start, end, codes.length == 1 ? 0 : (double) i / (codes.length - 1))));
+        String marker = hit.critical() ? symbol(symbol) : "";
+        String text = marker + numeric + marker + hit.suffix();
+        int count = text.codePointCount(0, text.length());
+        var result = new java.util.ArrayList<Glyph>(count);
+        for (int i = 0, startIndex = 0; i < count; i++) {
+            int endIndex = startIndex + Character.charCount(text.codePointAt(startIndex));
+            result.add(new Glyph(text.substring(startIndex, endIndex), !styled ? originalColor & 0xFFFFFF
+                : rainbow ? DamageColors.rgb(DamageColors.index(i, count, phase)) : blend(start, end, count == 1 ? 0 : (double) i / (count - 1))));
+            startIndex = endIndex;
+        }
         return List.copyOf(result);
     }
 

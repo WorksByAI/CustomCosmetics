@@ -23,7 +23,9 @@
     "RenderOptimiserMixin$Lava",
     "RenderOptimiserMixin$EntityState",
     "RenderOptimiserMixin$Armor",
-    "RenderOptimiserMixin$Glow"
+    "RenderOptimiserMixin$Glow",
+    "NoGemstoneDesyncMixin$ClientBlocks",
+    "NoGemstoneDesyncMixin$PaneShape"
   ],
   "injectors": {"defaultRequire": 1}
 }

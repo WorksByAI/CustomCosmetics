@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.5.3
+
+- new feat: Set per-player item appearance sharing limits in the server admin panel.
+- new feat: Add the No Gemstone Desync rendering option to the Cheating edition.
+- bug fix: Stop sharing an item immediately and refresh its shared slot on the next successful sync.
+- bug fix: Count only previously uncounted Sacks time when Profit Tracker resumes after idle.
+- bug fix: Reduce allocations in party chat and damage labels and avoid repeated module label measurements.
+- bug fix: Avoid redundant admin refresh work, realtime envelopes, and cape catalog scans.
+- bug fix: Use the Mod Settings Font for the Module List HUD when Use ClickGUI Font is enabled.
+- bug fix: Remember the selected font profile when reopening ClickGUI.
+
 ## 3.5.2
 
 - new feat: Add optional, translucent Cheating toggle notifications with quick animations.

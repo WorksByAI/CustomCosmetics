@@ -12,12 +12,12 @@ final class ProfitUptime {
 
     void gain(long now,long idleMillis,long sackWindowMillis) {
         if (manuallyPaused) return;
-        activeMillis=elapsed(now,idleMillis);
-        boolean firstWindow=activeMillis==0;
-        if (sackWindowMillis>0 && (firstWindow || idle(now,idleMillis))) {
-            activeMillis+=firstWindow ? sackWindowMillis : Math.min(sackWindowMillis,idleMillis);
-            hasSackWindow=true;
-        }
+        // The active segment already accounts for up to idleMillis since the last gain.
+        // Manual resume starts a new segment at the resume time, never in the paused gap.
+        long uncounted=sackWindowMillis<=0 ? 0 : lastGain<0 ? sackWindowMillis
+            : Math.min(sackWindowMillis,Math.max(0,now-lastGain-idleMillis));
+        activeMillis=elapsed(now,idleMillis)+uncounted;
+        if (uncounted>0) hasSackWindow=true;
         lastGain=now;
     }
 

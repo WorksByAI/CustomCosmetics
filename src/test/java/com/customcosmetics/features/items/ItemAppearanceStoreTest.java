@@ -98,6 +98,53 @@ class ItemAppearanceStoreTest {
         restored.put(B, new ItemAppearanceStore.Appearance("Shared", "minecraft:stick"));
         assertTrue(restored.shared().isEmpty());
     }
+    @Test void revokingTwoSharesFreesBothSlotsAndKeepsLocalEdits() throws Exception {
+        var path = directory.resolve("unshare.json");
+        var store = new ItemAppearanceStore(path);
+        var shared = new ItemAppearanceStore.Appearance("Custom", "minecraft:stick", "", null, "", true, true,
+            new ItemSharingPreview("Stick", "minecraft:stick", "", ""));
+        var policy = new com.google.gson.JsonObject();
+        policy.addProperty("itemShareLimit", 2);
+        String c = "12345678-1234-1234-1234-123456789abe", d = "12345678-1234-1234-1234-123456789abf";
+        try {
+            SharedItemAppearances.readLimit(policy);
+            store.put(A, shared); store.put(B, shared);
+            assertThrows(IllegalStateException.class, () -> store.put(c, shared));
+            var inFlight = store.shared();
+            assertTrue(store.unshare(A));
+            assertFalse(store.unshare(A));
+            assertEquals(java.util.Set.of(B), store.shared().keySet());
+            assertTrue(store.unshare(B));
+            assertTrue(store.shared().isEmpty());
+            assertEquals(2, inFlight.size());
+            store.put(c, shared); store.put(d, shared); store.save();
+            var loaded = new ItemAppearanceStore(path); loaded.load();
+            assertEquals(java.util.Set.of(c, d), loaded.shared().keySet());
+            for (String id : java.util.List.of(A, B))
+                assertEquals(new ItemAppearanceStore.Appearance("Custom", "minecraft:stick", "", null, "", true), loaded.get(id));
+        } finally { SharedItemAppearances.resetLimit(); }
+    }
+
+    @Test void anonymousPolicyRefreshDoesNotOverwriteAuthenticatedPlayerQuota() {
+        var policy = new com.google.gson.JsonObject();
+        try {
+            SharedItemAppearances.resetLimit();
+            policy.addProperty("itemShareLimit", 3);
+            SharedItemAppearances.readDefaultLimit(policy);
+            assertEquals(3, SharedItemAppearances.limit());
+            policy.addProperty("itemShareLimit", 5);
+            SharedItemAppearances.readDefaultLimit(policy);
+            assertEquals(5, SharedItemAppearances.limit());
+            policy.addProperty("itemShareLimit", 0);
+            SharedItemAppearances.readLimit(policy);
+            policy.addProperty("itemShareLimit", 7);
+            SharedItemAppearances.readDefaultLimit(policy);
+            assertEquals(0, SharedItemAppearances.limit());
+            SharedItemAppearances.resetLimit();
+            assertNull(SharedItemAppearances.serverLimit());
+        } finally { SharedItemAppearances.resetLimit(); }
+    }
+
     @Test void serverLimitStopsSharingWithoutDeletingLocalOverrides() {
         var store = new ItemAppearanceStore(directory.resolve("quota.json"));
         var shared = new ItemAppearanceStore.Appearance("Shared", "", "", null, "", false, true);

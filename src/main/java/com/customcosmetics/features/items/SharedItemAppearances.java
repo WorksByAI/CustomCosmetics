@@ -9,20 +9,38 @@ import java.util.Map;
 
 public final class SharedItemAppearances {
     public static final int DEFAULT_LIMIT = 5;
-    private static volatile Integer serverLimit;
+    private static volatile Integer accountLimit, defaultLimit;
     private SharedItemAppearances() {}
 
-    public static Integer serverLimit() { return serverLimit; }
+    public static Integer serverLimit() {
+        Integer limit = accountLimit;
+        return limit == null ? defaultLimit : limit;
+    }
+
     public static int limit() {
-        Integer limit = serverLimit;
+        Integer limit = serverLimit();
         return limit == null ? DEFAULT_LIMIT : limit;
     }
-    public static void resetLimit() { serverLimit = null; }
+
+    public static void resetLimit() {
+        defaultLimit = null;
+        accountLimit = null;
+    }
 
     public static void readLimit(JsonObject response) {
-        if (!(response.get("itemShareLimit") instanceof com.google.gson.JsonPrimitive value) || !value.isNumber()) return;
+        Integer limit = parseLimit(response);
+        if (limit != null) accountLimit = limit;
+    }
+
+    public static void readDefaultLimit(JsonObject response) {
+        Integer limit = parseLimit(response);
+        if (limit != null) defaultLimit = limit;
+    }
+
+    private static Integer parseLimit(JsonObject response) {
+        if (!(response.get("itemShareLimit") instanceof com.google.gson.JsonPrimitive value) || !value.isNumber()) return null;
         double limit = value.getAsDouble();
-        if (limit >= 0 && limit <= ItemAppearanceStore.MAX_SHARED && limit == Math.rint(limit)) serverLimit = (int) limit;
+        return limit >= 0 && limit <= ItemAppearanceStore.MAX_SHARED && limit == Math.rint(limit) ? (int) limit : null;
     }
 
     public static void encode(JsonObject features, Map<String, Appearance> items, boolean includePreviews) {

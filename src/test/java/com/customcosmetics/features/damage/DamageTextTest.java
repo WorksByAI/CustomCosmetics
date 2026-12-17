@@ -42,6 +42,27 @@ class DamageTextTest {
         assertEquals("",DamageText.symbol(""));assertEquals("✧",DamageText.symbol("§"));assertEquals("✧",DamageText.symbol("\n"));assertEquals("🔥",DamageText.symbol("🔥x"));
         assertEquals(0xFF0000,DamageText.blend(0xFF0000,0,Double.NaN));
     }
+    @Test void preservesDamageMarkersDecimalsLimitsAndMixedCaseUnits() {
+        assertNull(DamageText.parse(""));
+        assertNull(DamageText.parse("✧"));
+        assertNull(DamageText.parse("١٢٣"));
+        assertEquals(0, new BigDecimal("1E18").compareTo(DamageText.parse("1000Q").amount()));
+        assertNull(DamageText.parse("1001Q"));
+        assertEquals(new BigDecimal("1.2").scaleByPowerOfTen(12), DamageText.parse("1.2t").amount());
+        assertEquals(new BigDecimal("0.25"), DamageText.parse("0.25✯").amount());
+        assertEquals("⚔☄", DamageText.parse("✧0.25⚔☄").suffix());
+        assertNull(DamageText.parse("0.25"));
+    }
+    @Test void rainbowUsesCodePointPositionsForSupplementaryMarkersAndSuffixes() {
+        var hit = DamageText.parse("✧12✧⚔");
+        var glyphs = DamageText.glyphs(hit, false, "none", "🔥", false, 0, 0, 0, "rainbow", .75, 1);
+        assertEquals(List.of("🔥", "1", "2", "🔥", "⚔"), glyphs.stream().map(DamageText.Glyph::text).toList());
+        int phase = DamageColors.phase(.75, 1);
+        for (int i = 0; i < glyphs.size(); i++)
+            assertEquals(DamageColors.rgb(DamageColors.index(i, 5, phase)), glyphs.get(i).color());
+        assertEquals(List.of(new DamageText.Glyph("1", 0x123456)),
+            DamageText.glyphs(DamageText.parse("1"), false, "none", "", true, 0x123456, 0xABCDEF, 0));
+    }
     @Test void allAnimationFramesAreFiniteBoundedAndExpire(){
         for(String style:DamageAnimation.STYLES)for(boolean crit:new boolean[]{true,false})for(int i=0;i<=100;i++){
             var frame=DamageAnimation.frame(style,i/100.0,crit,.3,-.2,.5);

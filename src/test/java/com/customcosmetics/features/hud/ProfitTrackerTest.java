@@ -285,7 +285,7 @@ class ProfitTrackerTest {
         assertEquals(31_000,time.elapsed(51_000,15_000));
     }
 
-    @Test void aSackGainAfterIdleCreditsItsWindowUpToTheIdleLimit() {
+    @Test void aSackGainAfterLongIdleCreditsTheFullWindowEvenIfItExceedsTheIdleLimit() {
         long idleLimit=15_000;
         for (long sackWindow : new long[]{11_000,30_000}) {
             var time=new ProfitUptime();
@@ -294,7 +294,7 @@ class ProfitTrackerTest {
             assertEquals(600_000,time.elapsed(900_000,idleLimit));
 
             time.gain(900_000,idleLimit,sackWindow);
-            long resumed=600_000+Math.min(sackWindow,idleLimit);
+            long resumed=600_000+sackWindow;
             assertEquals(resumed,time.elapsed(900_000,idleLimit));
             assertFalse(time.idle(900_000,idleLimit));
             time.gain(905_000,idleLimit,sackWindow);

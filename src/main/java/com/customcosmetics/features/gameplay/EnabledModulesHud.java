@@ -103,7 +103,7 @@ public final class EnabledModulesHud {
     private static int spacing() { return Math.clamp(ConfigManager.enabledModulesSpacing,0,12); }
     private static Font font() {
         var gameFont = Minecraft.getInstance().font;
-        return ConfigManager.enabledModulesUseClickGuiFont ? UiFonts.gameUi(gameFont) : gameFont;
+        return ConfigManager.enabledModulesUseClickGuiFont ? UiFonts.get(gameFont) : gameFont;
     }
     private static int rawWidth(Font font) { return lines.stream().mapToInt(font::width).max().orElse(0) + 8; }
     private static int rowHeight(Font font) { return UiFonts.lineHeight(font) + spacing(); }
@@ -132,11 +132,7 @@ public final class EnabledModulesHud {
         lines = new ArrayList<>(enabled);
         Font font = font();
         Sort sort = sort();
-        if (sort != Sort.ALPHABETICAL) {
-            Comparator<String> byWidth = Comparator.comparingInt(font::width);
-            if (sort == Sort.LONGEST_FIRST) byWidth = byWidth.reversed();
-            lines.sort(byWidth.thenComparing(String::compareToIgnoreCase));
-        }
+        if (sort != Sort.ALPHABETICAL) ModuleLabelOrder.byWidth(lines, font::width, sort == Sort.LONGEST_FIRST);
         float hue = ConfigManager.enabledModulesChroma ? AnimationClock.millis() % 6000L / 6000f : -1;
         if (!preview && ConfigManager.uiAnimationsEnabled) drawAnimated(g, font, hue);
         else {

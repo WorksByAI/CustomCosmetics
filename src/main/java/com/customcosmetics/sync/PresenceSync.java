@@ -69,6 +69,7 @@ public final class PresenceSync {
     private static final StartupSyncNotice STARTUP_NOTICE = new StartupSyncNotice();
     private static final RateLimitNotice RATE_LIMIT_NOTICE = new RateLimitNotice();
     private static final long REPORT_CHANGE_DEBOUNCE_MS = 3_000L;
+    private static final long REPORT_SERVER_WINDOW_MS = 15_250L;
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 10_000;
     private static final int FETCH_READ_TIMEOUT_MS = 10_000;
@@ -91,6 +92,7 @@ public final class PresenceSync {
     private static final AtomicBoolean REPORTING = new AtomicBoolean(false);
 
     private static volatile long nextReportAllowedAt = 0L;
+    private static volatile Map<String, Appearance> lastReportedItems;
     private static volatile String lastReportedSignature = "";
     private static volatile UUID lastSeenLocalPlayerUuid = null;
     private static final SharedAuthSession SESSIONS = new SharedAuthSession();
@@ -139,20 +141,18 @@ public final class PresenceSync {
 
     private static Object indexedItemsSnapshot, indexedItemsBlocklist;
     private static UUID indexedItemsSelf;
-    private static int indexedItemsLimit;
     private static Map<String, Appearance> indexedItems = Map.of();
     public static Map<String, Appearance> remoteItemAppearances() {
         if (!RemoteAccess.online()) return Map.of();
         var snapshot = remoteSnapshot;
         var blocked = ConfigManager.nickTweaksBlockedPlayers;
         var self = Minecraft.getInstance().getUser().getProfileId();
-        int limit = SharedItemAppearances.limit();
-        if (indexedItemsSnapshot == snapshot && indexedItemsBlocklist == blocked && self.equals(indexedItemsSelf) && indexedItemsLimit == limit) return indexedItems;
+        if (indexedItemsSnapshot == snapshot && indexedItemsBlocklist == blocked && self.equals(indexedItemsSelf)) return indexedItems;
         var values = new HashMap<String, Appearance>();
         var duplicates = new java.util.HashSet<String>();
         for (var user : snapshot.users().values()) {
             if (user.stale() || (user.uuid().equals(self) && !snapshot.managed().contains(self)) || PlayerBlocklist.contains(blocked, user.uuid(), user.name())) continue;
-            user.itemAppearances().entrySet().stream().sorted(Map.Entry.comparingByKey()).limit(limit).forEach(entry -> {
+            user.itemAppearances().entrySet().forEach(entry -> {
                 if (values.putIfAbsent(entry.getKey(), entry.getValue()) != null) duplicates.add(entry.getKey());
             });
         }
@@ -161,7 +161,6 @@ public final class PresenceSync {
         indexedItemsSnapshot = snapshot;
         indexedItemsBlocklist = blocked;
         indexedItemsSelf = self;
-        indexedItemsLimit = limit;
         return indexedItems;
     }
 
@@ -214,6 +213,7 @@ public final class PresenceSync {
         CADENCE.reset();
         nextReportAllowedAt = 0L;
         lastReportedSignature = "";
+        lastReportedItems = null;
         lastFetchAuthenticated = false;
         lastFetchStarted = 0L;
         lastSeenLocalPlayerUuid = null;
@@ -300,6 +300,7 @@ public final class PresenceSync {
         PresenceProxyResolver.resetSession();
         SESSIONS.reset();
         lastReportedSignature = "";
+        lastReportedItems = null;
         nextReportAllowedAt = 0;
         remoteSnapshot = new RemoteSnapshot(Map.of(), Map.of(), List.of(), false, Map.of(), List.of(), java.util.Set.of(), java.util.Set.of());
         relaySnapshot=remoteSnapshot;peerSnapshots=Map.of();snapshotRefreshPending=false;lastFetchAuthenticated=false;lastFetchStarted=0L;
@@ -350,8 +351,11 @@ public final class PresenceSync {
                 success = reportLocalState(base + "/report", state, forceRemoteSync, session);
                 if (success) {
                     Minecraft.getInstance().submit(() -> {
-                        if (endpointVersion != ENDPOINT_VERSION.get()) return;
+                        if (endpointVersion != ENDPOINT_VERSION.get()
+                                || !state.uuid().equals(Minecraft.getInstance().getUser().getProfileId())) return;
                         lastReportedSignature = signature;
+                        lastReportedItems = state.itemAppearances();
+                        nextReportAllowedAt = System.currentTimeMillis() + REPORT_SERVER_WINDOW_MS;
                         // The first read can finish before the shared session has authenticated.
                         // Anonymous responses deliberately omit item appearances and equipped slots.
                         if (!lastFetchAuthenticated) snapshotRefreshPending = true;
@@ -364,7 +368,7 @@ public final class PresenceSync {
                 logThrottledWarn(LAST_REGISTER_EXCEPTION_WARN_AT, "[PresenceSync] authentication/upload failed: {}", failure.description());
             } finally {
                 if (!cancelled && endpointVersion == ENDPOINT_VERSION.get()) {
-                    if (!success) nextReportAllowedAt = System.currentTimeMillis() + 10_000;
+                    if (!success) nextReportAllowedAt = System.currentTimeMillis() + REPORT_SERVER_WINDOW_MS;
                     completeNetworkResult(endpointVersion, startupTicket, StartupSyncNotice.Operation.WRITE, success, failure);
                 }
                 REPORTING.set(false);
@@ -528,8 +532,11 @@ public final class PresenceSync {
             if (switchedAccount || lastSeenLocalPlayerUuid == null) {
                 nextReportAllowedAt = 0L;
                 if (switchedAccount) {
+                    SharedItemAppearances.resetLimit();
+                    nextItemLimitFetch = 0;
                     RATE_LIMIT_NOTICE.reset();
                     lastReportedSignature = "";
+                    lastReportedItems = null;
                     lastFetchAuthenticated = false;
                     SESSIONS.reset();
                     CADENCE.reset();
@@ -541,6 +548,7 @@ public final class PresenceSync {
         boolean active = inWorld && !serviceBaseUrl().isBlank();
         if (!active && wasAutoSyncActive) {
             lastReportedSignature = "";
+            lastReportedItems = null;
             RATE_LIMIT_NOTICE.reset();
         }
         wasAutoSyncActive = active;
@@ -550,7 +558,10 @@ public final class PresenceSync {
         SyncCadence.Due due = CADENCE.tick(now, active, pollMs);
         boolean needsAuthenticatedRead = active && snapshotRefreshPending && actionSession() != null;
         if ((due.read() || needsAuthenticatedRead || active && homeRevision != appliedHomeRevision) && now - lastFetchStarted >= 15_250) requestRemoteRefresh(false);
-        if (due.read()) attemptReport(now, true, false);
+        // Compare with the snapshot the server acknowledged, not with an in-flight report.
+        if (active && ConfigManager.syncEnabled && now >= nextReportAllowedAt && !REPORTING.get()
+                && (due.read() || due.checkWrite() && !ItemCosmetics.shared().equals(lastReportedItems)))
+            attemptReport(now, true, false);
         if (inWorld) {
             long version = ENDPOINT_VERSION.get();
             if (MANUAL_RESULT.needs(version, StartupSyncNotice.Operation.READ)) requestRemoteRefresh(true);
@@ -642,11 +653,15 @@ public final class PresenceSync {
         long now = System.currentTimeMillis();
         if (base.isBlank() || now < nextItemLimitFetch || !FETCHING_ITEM_LIMIT.compareAndSet(false, true)) return;
         nextItemLimitFetch = now + 15_000;
+        var identity = actionSession();
+        var profile = Minecraft.getInstance().getUser().getProfileId();
         long endpointVersion = ENDPOINT_VERSION.get();
         CompletableFuture.runAsync(() -> {
             HttpURLConnection connection = null;
             try {
                 connection = openHttpConnection(base + "/items/policy", 0);
+                connection.setInstanceFollowRedirects(false);
+                if (identity != null) connection.setRequestProperty("Authorization", "Bearer " + identity.token());
                 connection.setConnectTimeout(4_000);
                 connection.setReadTimeout(4_000);
                 connection.setUseCaches(false);
@@ -655,8 +670,12 @@ public final class PresenceSync {
                     var response = JsonParser.parseString(new String(stream.readNBytes(4096), StandardCharsets.UTF_8));
                     if (!response.isJsonObject()) return;
                     Minecraft.getInstance().execute(() -> {
-                        if (endpointVersion == ENDPOINT_VERSION.get() && base.equals(serviceBaseUrl()))
-                            SharedItemAppearances.readLimit(response.getAsJsonObject());
+                        if (endpointVersion == ENDPOINT_VERSION.get() && base.equals(serviceBaseUrl())
+                                && profile.equals(Minecraft.getInstance().getUser().getProfileId())
+                                && (identity == null || identity == actionSession())) {
+                            if (identity == null) SharedItemAppearances.readDefaultLimit(response.getAsJsonObject());
+                            else SharedItemAppearances.readLimit(response.getAsJsonObject());
+                        }
                     });
                 }
             } catch (Exception unavailable) {
@@ -761,7 +780,9 @@ public final class PresenceSync {
                         }
                         Minecraft.getInstance().submit(() -> {
                             if (endpointVersion != ENDPOINT_VERSION.get() || !RemoteAccess.online() || !url.equals(resolveFetchUrl())) return;
-                            SharedItemAppearances.readLimit(payload);
+                            if (!account.getProfileId().equals(Minecraft.getInstance().getUser().getProfileId())) return;
+                            if (identity == null) SharedItemAppearances.readDefaultLimit(payload);
+                            else SharedItemAppearances.readLimit(payload);
                             publishSnapshot(decoded);
                             appliedHomeRevision=requestedHomeRevision;
                             lastFetchAuthenticated = identity != null;
@@ -956,7 +977,15 @@ public final class PresenceSync {
                 int code = connection.getResponseCode();
                 if (code >= 200 && code < 300) {
                     try (InputStream responseBody = connection.getInputStream()) {
-                        responseBody.transferTo(java.io.OutputStream.nullOutputStream());
+                        var json = new String(responseBody.readNBytes(4096), StandardCharsets.UTF_8);
+                        try {
+                            var reply = JsonParser.parseString(json);
+                            if (reply.isJsonObject()) Minecraft.getInstance().execute(() -> {
+                                if (session == actionSession()) SharedItemAppearances.readLimit(reply.getAsJsonObject());
+                            });
+                        } catch (RuntimeException ignored) {
+                            // Older servers may omit policy in their acknowledgement.
+                        }
                     }
                     LOGGER.info("[PresenceSync] report ok, code={}, uuid={}, attempt={}", code, state.uuid(), attempt + 1);
                     return true;

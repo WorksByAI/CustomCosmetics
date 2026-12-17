@@ -35,7 +35,11 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
     private boolean dirty;
     private KeyMapping capture;
 
-    private record Row(int y, int x, int width, int height, String label, AbstractWidget widget) {}
+    private record Row(int y, int x, int width, int height, String label, AbstractWidget widget, boolean mutedLabel) {
+        Row(int y, int x, int width, int height, String label, AbstractWidget widget) {
+            this(y, x, width, height, label, widget, widget == null);
+        }
+    }
 
     public static Screen open(Screen parent, CheatingAddon addon) {
         var categories = addon.categories();
@@ -194,7 +198,7 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
         int right = x + width;
         boolean stacked = UiFonts.get(font).width(label) + hexWidth + buttonWidth + 16 > width;
         int controlsY = stacked ? y + 16 : y;
-        rows.add(new Row(y, x, stacked ? width : width - hexWidth - buttonWidth - 12, 20, label, null));
+        rows.add(new Row(y, x, stacked ? width : width - hexWidth - buttonWidth - 12, 20, label, null, false));
         var hex = new Field(font, right - hexWidth - buttonWidth - 4, controlsY, hexWidth, label + " HEX", 21);
         hex.setMaxLength(7);
         hex.setValue(TextColorOverrides.hex(entry.value));
@@ -284,7 +288,7 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
         for (var row : rows) {
             int y = row.y()-scroll;
             if (y + row.height() <= top || y >= bottom) continue;
-            if (!row.label().isEmpty()) text(g,font,row.label(),row.x()+2,y+6,row.widget()==null ? MUTED : TEXT,row.width()-4);
+            if (!row.label().isEmpty()) text(g,font,row.label(),row.x()+2,y+6,row.mutedLabel() ? MUTED : TEXT,row.width()-4);
             if (row.widget()!=null && row.widget().visible) row.widget().extractRenderState(g,mx,my,delta);
         }
         if (maxScroll()>0) {

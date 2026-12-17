@@ -302,6 +302,7 @@ The Croesus menu action and Custom Triggers editor incorporate Quoi commits
 Auto Lasso is adapted from Quoi commit ec7e3c1d78a79a267509489c6e19c00d015b3277.
 The Crystal Hollows map and scanner integrate Quoi's mining modules. The map image uses upstream revision 8502f7a.
 Selected map, route, Croesus and configuration changes are adapted from Quoi's multiversion branch through 6f3b26d.
+No Gemstone Desync is adapted from Quoi commits 684a83b6 and 3f9077b9.
 
 
 Natural Motion Blur

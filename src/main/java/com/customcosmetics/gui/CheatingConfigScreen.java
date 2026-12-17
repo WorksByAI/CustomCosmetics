@@ -199,7 +199,7 @@ public final class CheatingConfigScreen extends ThemedScreen.English implements 
                 ConfigManager.enabledModulesUseClickGuiFont = !ConfigManager.enabledModulesUseClickGuiFont;
                 ConfigManager.requestSave();
             }).rowWidth(columnWidth));
-        fontToggle.setTooltip(Tooltip.create(Component.literal("Use the font selected in QOL → Fonts. Turn off to use the game font.")));
+        fontToggle.setTooltip(Tooltip.create(Component.literal("Use the Mod Settings Font from Appearance → Fonts.")));
         y += Math.max(20, row);
         addStyleSlider(x, y, columnWidth, "Scale", ConfigManager.enabledModulesScale, .2, 5, .1, "%.1f", value -> {
             ConfigManager.enabledModulesScale = (float) value;

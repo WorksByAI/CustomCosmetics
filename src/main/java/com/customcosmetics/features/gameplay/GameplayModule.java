@@ -36,6 +36,7 @@ public enum GameplayModule {
     SAFARI_ESP("Safari ESP", Category.RENDER),
     WORLD_SCANNER("World Scanner", Category.OTHER),
     RENDER_OPTIMISER("Render Optimiser", Category.RENDER),
+    NO_GEMSTONE_DESYNC("No Gemstone Desync", Category.RENDER),
     CHOCOLATE_FACTORY("Chocolate Factory", Category.OTHER),
     DOJO("Dojo", Category.OTHER),
     MIRRORVERSE("Mirrorverse Solvers", Category.OTHER),

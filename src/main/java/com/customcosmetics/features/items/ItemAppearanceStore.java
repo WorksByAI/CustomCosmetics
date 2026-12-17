@@ -151,6 +151,14 @@ public final class ItemAppearanceStore {
         }
         return sharedSnapshot;
     }
+    public synchronized boolean unshare(String uuid) {
+        var saved = get(uuid);
+        if (!saved.shared()) return false;
+        put(uuid, new Appearance(saved.name(), saved.model(), saved.armorModel(), saved.armorColor(),
+            saved.headTexture(), saved.hideGlint(), false));
+        return true;
+    }
+
     public synchronized void put(String uuid, Appearance value) {
         String key = key(uuid);
         if (key.isEmpty()) throw new IllegalArgumentException("This item has no valid unique item UUID.");

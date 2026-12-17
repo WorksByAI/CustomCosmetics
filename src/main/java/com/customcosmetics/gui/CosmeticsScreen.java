@@ -64,6 +64,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     private static final net.minecraft.resources.Identifier MOD_LOGO=net.minecraft.resources.Identifier.fromNamespaceAndPath("customcosmetics","textures/gui/mod-logo.png");
     private static final String DISPLAY_VERSION = "v" + com.customcosmetics.client.CustomCosmeticsClient.version().split("[+-]", 2)[0];
     private static final ScreenSession SESSION = new ScreenSession();
+    private static UiFonts.Profile lastFontProfile = UiFonts.Profile.DEFAULT;
     private final Screen parent;
     private Page page;
     private Screen cheatingPane;
@@ -164,6 +165,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     public CosmeticsScreen(Screen parent, Page page) {
         super(Component.literal(com.customcosmetics.client.ClientEdition.installed().displayName()));
         this.parent = parent;
+        setPendingFontStyle(ConfigManager.fontPreference(fontProfile).style());
         if (page == Page.MAIN) {
             var remembered = SESSION.open(System.currentTimeMillis());
             this.page = Page.valueOf(remembered.page()); scroll = remembered.scroll();
@@ -455,7 +457,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         UiFonts.restore(minecraft);
         fontDrafts.clear();
         fontLoads.clear();
-        fontProfile = UiFonts.Profile.DEFAULT;
+        fontProfile = lastFontProfile = UiFonts.Profile.DEFAULT;
         setPendingFontStyle(UiFonts.Style.DEFAULT);
     }
 
@@ -2340,17 +2342,13 @@ public final class CosmeticsScreen extends ThemedScreen {
 
     private List<java.nio.file.Path> systemFonts;
     private boolean scanningFonts;
-    private UiFonts.Profile fontProfile = UiFonts.Profile.DEFAULT;
+    private UiFonts.Profile fontProfile = lastFontProfile;
     private final java.util.EnumMap<UiFonts.Profile, UiFonts.Style> fontDrafts = new java.util.EnumMap<>(UiFonts.Profile.class);
     private final java.util.EnumMap<UiFonts.Profile, FontLoad> fontLoads = new java.util.EnumMap<>(UiFonts.Profile.class);
     private record FontLoad(java.nio.file.Path path, Boolean bold) {}
-    private float pendingFontSize = ConfigManager.uiFontSize;
-    private float pendingFontSpacing = ConfigManager.uiFontSpacing;
-    private int pendingFontOversample = ConfigManager.uiFontOversample;
-    private float pendingFontBaseline = ConfigManager.uiFontBaseline;
-    private float pendingFontShadow = ConfigManager.uiFontShadow;
-    private boolean pendingFontLinear = ConfigManager.uiFontLinearSampling;
-    private boolean pendingFontFractional = ConfigManager.uiFontFractionalMetrics;
+    private float pendingFontSize, pendingFontSpacing, pendingFontBaseline, pendingFontShadow;
+    private int pendingFontOversample;
+    private boolean pendingFontLinear, pendingFontFractional;
 
     private UiFonts.Style pendingFontStyle() {
         return new UiFonts.Style(pendingFontSize, pendingFontSpacing, pendingFontOversample,
@@ -2379,6 +2377,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             List.of("Default", "English Font", "Chinese Font", "Mod Settings Font"), () -> fontProfile.name(), value -> {
                 flushFontStyle();
                 fontProfile = UiFonts.Profile.valueOf(value);
+                lastFontProfile = fontProfile;
                 setPendingFontStyle(fontDrafts.getOrDefault(fontProfile, ConfigManager.fontPreference(fontProfile).style()));
             }, profileCell);
         var preference = ConfigManager.fontPreference(profile);

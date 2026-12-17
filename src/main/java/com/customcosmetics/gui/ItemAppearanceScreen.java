@@ -98,6 +98,9 @@ public final class ItemAppearanceScreen extends ThemedScreen {
         body.add(new Placement(addWidget(armorPicker),armorPicker.getY()));
         var sharing=addWidget(new PinkUi.Toggle(fx,y+431,"Share This Item Appearance",()->draftShared,()->{
             draftShared=!draftShared;status="";CosmeticsScreen.childInteraction();
+            // Revoking a saved share does not commit edits to the item's appearance.
+            if (!draftShared && ItemCosmetics.store().unshare(uuid) && !ItemCosmetics.save())
+                status="Could not save. Please try again.";
         }).rowWidth(fw));
         sharing.active=!uuid.isEmpty();
         sharing.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(
