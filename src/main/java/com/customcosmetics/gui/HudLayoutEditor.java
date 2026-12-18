@@ -61,8 +61,10 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         toolbarGrab = null;
         var mining = new LayoutTarget(Element.MINING_PROFIT);
         var common = new ArrayList<HudEditTarget>();
-        if (HudLayout.available()) for (var element:Element.values()) {
-            if (element != Element.MINING_PROFIT) common.add(new LayoutTarget(element));
+        for (var element:Element.values()) {
+            if (element != Element.MINING_PROFIT
+                    && (HudLayout.available() || PerformanceHud.isMetric(element) || element==Element.PAPER_DOLL))
+                common.add(new LayoutTarget(element));
         }
         common.add(mining);
         general = List.copyOf(common);
@@ -311,11 +313,12 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
             dx=HudGrid.snap(base.x()+dx)-base.x();
             dy=HudGrid.snap(base.y()+dy)-base.y();
         }
-        int minX=-width,maxX=width,minY=-height,maxY=height;
+        int minX=Integer.MIN_VALUE,maxX=Integer.MAX_VALUE,minY=Integer.MIN_VALUE,maxY=Integer.MAX_VALUE;
         for (var b:origins.values()) {
-            minX=Math.max(minX,-b.x()); minY=Math.max(minY,-b.y());
-            maxX=Math.min(maxX,Math.max(0,width-b.width()-b.x()));
-            maxY=Math.min(maxY,Math.max(0,height-b.height()-b.y()));
+            minX=Math.max(minX,HudViewport.minDelta(b.x(),width,b.width()));
+            minY=Math.max(minY,HudViewport.minDelta(b.y(),height,b.height()));
+            maxX=Math.min(maxX,HudViewport.maxDelta(b.x(),width,b.width()));
+            maxY=Math.min(maxY,HudViewport.maxDelta(b.y(),height,b.height()));
         }
         final int moveX=Math.clamp(dx,minX,maxX), moveY=Math.clamp(dy,minY,maxY);
         origins.forEach((entry,b)->entry.move(b.x()+moveX,b.y()+moveY,width,height));
@@ -380,14 +383,20 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         private final Element element;
         LayoutTarget(Element element) { this.element=element; }
         public String name() { return element.label; }
-        public boolean enabled() { return element==Element.MINING_PROFIT || HudLayout.options(element).visible(); }
+        public boolean enabled() { return hasPreview() || HudLayout.options(element).visible(); }
         public float scale() { return HudLayout.options(element).scale(); }
-        public boolean hasPreview() { return element==Element.MINING_PROFIT; }
+        public boolean hasPreview() {
+            return element==Element.MINING_PROFIT || element==Element.PAPER_DOLL || PerformanceHud.isMetric(element);
+        }
         public void draw(GuiGraphicsExtractor g) {
             var position=bounds(width,height);
-            ProfitTrackerHud.drawPreview(g,position.x(),position.y());
+            if (PerformanceHud.isMetric(element)) PerformanceHud.drawPreview(g,element,position.x(),position.y());
+            else if (element==Element.PAPER_DOLL) PaperDollHud.drawPreview(g,position.x(),position.y());
+            else ProfitTrackerHud.drawPreview(g,position.x(),position.y());
         }
         private Bounds base(int width,int height) {
+            if (PerformanceHud.isMetric(element)) return PerformanceHud.previewBounds(element,width,height);
+            if (element==Element.PAPER_DOLL) return PaperDollHud.previewBounds(width,height);
             if (element==Element.MINING_PROFIT) return ProfitTrackerHud.previewBounds();
             int w=Math.min(width,Math.max(58,font.width(UiText.tr(name()))+12)), h=font.lineHeight+9;
             int x=switch(element) {
@@ -406,8 +415,8 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         public Bounds bounds(int width,int height) {
             var b=base(width,height); var o=HudLayout.options(element);
             int w=Math.round(b.width()*(hasPreview()?o.scale():1)),h=Math.round(b.height()*(hasPreview()?o.scale():1));
-            return new Bounds(Math.clamp(Math.round(b.x()*o.scale()+o.x()),0,Math.max(0,width-w)),
-                Math.clamp(Math.round(b.y()*o.scale()+o.y()),0,Math.max(0,height-h)),w,h);
+            return new Bounds(HudViewport.position(b.x(),o.x(),o.scale(),width,w),
+                HudViewport.position(b.y(),o.y(),o.scale(),height,h),w,h);
         }
         public void move(int x,int y,int width,int height) {
             var b=base(width,height); var o=HudLayout.options(element);

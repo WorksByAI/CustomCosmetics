@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.5.4
+
+- new feat: Add a Baity-inspired Paper Doll to QOL and the HUD Manager.
+- new feat: Let HUDs move halfway past any screen edge.
+- new feat: Add individually styled FPS, TPS, and Ping overlays to QOL and the HUD Manager.
+- new feat: Add independent HUD fonts and configurable TPS precision, with transparent background defaults.
+- bug fix: Prefer recent TPS samples without inventing a rate when updates stop.
+- bug fix: Show TPS without an approximation prefix.
+- bug fix: Clear glyph atlas padding for smooth built-in fonts on Vulkan.
+
 ## 3.5.3
 
 - new feat: Set per-player item appearance sharing limits in the server admin panel.

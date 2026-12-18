@@ -5,6 +5,7 @@ import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.gui.CheatingConfigScreen;
 import com.customcosmetics.features.hud.HudManagerPreview;
+import com.customcosmetics.features.hud.HudViewport;
 import com.customcosmetics.gui.UiFonts;
 import com.customcosmetics.gui.UiMotion;
 import com.customcosmetics.features.nickname.AnimationClock;
@@ -113,7 +114,7 @@ public final class EnabledModulesHud {
     public static int y(int height) { return position(height, height(), ConfigManager.enabledModulesY); }
 
     private static int position(int viewport, int size, float fraction) {
-        return Math.clamp(Math.round(viewport * fraction), 0, Math.max(0, viewport - size));
+        return HudViewport.clamp(Math.round(viewport * fraction), viewport, Math.max(1, size));
     }
 
     public static void draw(GuiGraphicsExtractor g, boolean preview) {

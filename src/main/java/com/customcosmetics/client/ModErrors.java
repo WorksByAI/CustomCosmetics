@@ -21,7 +21,7 @@ public final class ModErrors {
         PACK("Pack Disabler"), GAMEPLAY("Gameplay Features"), MOTION_BLUR("Motion Blur"), DUNGEON("Dungeon"),
         NICK_HIDER("Nick Hider"), MODERATION("Moderation"), ITEM_COOLDOWN("Item Cooldown"), MINESHAFT_ANNOUNCE("Mineshaft Announce"),
         PROFIT_TRACKER("Profit Tracker"), SKY("OptiFine Skies"), WINDOW("Window Appearance"), FONTS("Fonts"),
-        GRADIENT("Nickname Gradient"), NAMETAG("Nametag"), LEVEL_APPEARANCE("SkyBlock Level Appearance");
+        GRADIENT("Nickname Gradient"), NAMETAG("Nametag"), LEVEL_APPEARANCE("SkyBlock Level Appearance"), PERFORMANCE_HUD("Performance HUD"), PAPER_DOLL("Paper Doll");
         public final String label;Key(String label){this.label=label;}
     }
     private record Notice(Key key,String error){}

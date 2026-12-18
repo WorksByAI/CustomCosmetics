@@ -79,6 +79,27 @@ public final class ConfigManager {
     public static boolean zoomScroll = true, zoomScrollBelowInitial = true, zoomSensitivity = true, zoomAnimate = true;
     public static double zoomFactor = 4, zoomInSeconds = 0.25, zoomOutSeconds = 0.25;
     public static boolean hudLayoutEnabled=false;
+    public static boolean paperDollEnabled, paperDollHideArmor, paperDollHeadRestore, paperDollLivePose = true;
+    public static float paperDollHeadRestoreSpeed = 1f, paperDollFacingAngle = 20f,
+        paperDollHeadYawRange = 30f, paperDollHeadPitchRange = 50f;
+    public static boolean performanceFpsEnabled, performanceFpsShadow = true;
+    public static boolean performanceFpsFollowClickGuiFont = true;
+    public static String performanceFpsBracket = "none", performanceFpsPrefix = "FPS: ", performanceFpsSuffix = "", performanceFpsFormat = "#fps";
+    public static int performanceFpsLabelColor = 0xE8EFFA, performanceFpsValueColor = 0xFFFFFF, performanceFpsBackgroundColor = 0x000000;
+    public static float performanceFpsTextOpacity = 1f, performanceFpsBackgroundOpacity = 0f;
+    public static volatile boolean performanceTpsEnabled;
+    public static boolean performanceTpsShadow = true;
+    public static boolean performanceTpsFollowClickGuiFont = true;
+    public static int performanceTpsDecimals = 1;
+    public static boolean performanceTpsTrailingZeros = true;
+    public static String performanceTpsBracket = "none", performanceTpsPrefix = "TPS: ", performanceTpsSuffix = "", performanceTpsFormat = "#tps";
+    public static int performanceTpsLabelColor = 0xE8EFFA, performanceTpsValueColor = 0xFFFFFF, performanceTpsBackgroundColor = 0x000000;
+    public static float performanceTpsTextOpacity = 1f, performanceTpsBackgroundOpacity = 0f;
+    public static boolean performancePingEnabled, performancePingShadow = true;
+    public static boolean performancePingFollowClickGuiFont = true;
+    public static String performancePingBracket = "none", performancePingPrefix = "Ping: ", performancePingSuffix = "", performancePingFormat = "#pingms";
+    public static int performancePingLabelColor = 0xE8EFFA, performancePingValueColor = 0xFFFFFF, performancePingBackgroundColor = 0x000000;
+    public static float performancePingTextOpacity = 1f, performancePingBackgroundOpacity = 0f;
     public static boolean miningProfitEnabled, miningProfitTrackAll = true;
     public static Set<String> miningProfitItems = Set.of();
     public static String miningProfitGemstoneTier = "DEFAULT";
@@ -397,6 +418,61 @@ public final class ConfigManager {
     public static volatile boolean syncProxyFallbackDirect = true;
     public static volatile String syncProxySource = "none";
 
+    private static String performanceHudBracket(String value) {
+        if (value == null) return "none";
+        return switch (value) {
+            case "square", "round", "curly", "angle" -> value;
+            default -> "none";
+        };
+    }
+
+    private static String performanceHudText(String value, String fallback, int limit) {
+        if (value == null) return fallback;
+        String text = value.replace('\r', ' ').replace('\n', ' ');
+        if (text.length() <= limit) return text;
+        return text.substring(0, Character.isHighSurrogate(text.charAt(limit - 1)) ? limit - 1 : limit);
+    }
+
+    private static float performanceHudOpacity(float value, float fallback) {
+        return Float.isFinite(value) ? Math.clamp(value, 0f, 1f) : fallback;
+    }
+
+    private static float paperDollSetting(float value, float min, float max, float fallback) {
+        return Float.isFinite(value) ? Math.clamp(value, min, max) : fallback;
+    }
+
+    private static void normalizePaperDollSettings() {
+        paperDollHeadRestoreSpeed = paperDollSetting(paperDollHeadRestoreSpeed, .25f, 2f, 1f);
+        paperDollFacingAngle = paperDollSetting(paperDollFacingAngle, -180f, 180f, 20f);
+        paperDollHeadYawRange = paperDollSetting(paperDollHeadYawRange, 0f, 90f, 30f);
+        paperDollHeadPitchRange = paperDollSetting(paperDollHeadPitchRange, 0f, 90f, 50f);
+    }
+
+    private static void normalizePerformanceHudSettings() {
+        performanceFpsBracket = performanceHudBracket(performanceFpsBracket);
+        performanceFpsPrefix = performanceHudText(performanceFpsPrefix, "FPS: ", 32);
+        performanceFpsSuffix = performanceHudText(performanceFpsSuffix, "", 32);
+        performanceFpsFormat = performanceHudText(performanceFpsFormat, "#fps", 48);
+        performanceFpsLabelColor &= 0xFFFFFF; performanceFpsValueColor &= 0xFFFFFF; performanceFpsBackgroundColor &= 0xFFFFFF;
+        performanceFpsTextOpacity = performanceHudOpacity(performanceFpsTextOpacity, 1f);
+        performanceFpsBackgroundOpacity = performanceHudOpacity(performanceFpsBackgroundOpacity, 0f);
+        performanceTpsDecimals = Math.clamp(performanceTpsDecimals, 0, 3);
+        performanceTpsBracket = performanceHudBracket(performanceTpsBracket);
+        performanceTpsPrefix = performanceHudText(performanceTpsPrefix, "TPS: ", 32);
+        performanceTpsSuffix = performanceHudText(performanceTpsSuffix, "", 32);
+        performanceTpsFormat = performanceHudText(performanceTpsFormat, "#tps", 48);
+        performanceTpsLabelColor &= 0xFFFFFF; performanceTpsValueColor &= 0xFFFFFF; performanceTpsBackgroundColor &= 0xFFFFFF;
+        performanceTpsTextOpacity = performanceHudOpacity(performanceTpsTextOpacity, 1f);
+        performanceTpsBackgroundOpacity = performanceHudOpacity(performanceTpsBackgroundOpacity, 0f);
+        performancePingBracket = performanceHudBracket(performancePingBracket);
+        performancePingPrefix = performanceHudText(performancePingPrefix, "Ping: ", 32);
+        performancePingSuffix = performanceHudText(performancePingSuffix, "", 32);
+        performancePingFormat = performanceHudText(performancePingFormat, "#pingms", 48);
+        performancePingLabelColor &= 0xFFFFFF; performancePingValueColor &= 0xFFFFFF; performancePingBackgroundColor &= 0xFFFFFF;
+        performancePingTextOpacity = performanceHudOpacity(performancePingTextOpacity, 1f);
+        performancePingBackgroundOpacity = performanceHudOpacity(performancePingBackgroundOpacity, 0f);
+    }
+
     private static final java.util.Map<Field, Object> DEFAULT_SETTINGS = captureDefaults();
 
     private static java.util.Map<Field, Object> captureDefaults() {
@@ -551,6 +627,8 @@ public final class ConfigManager {
                 }
             }
             hudLayout.values().removeIf(java.util.Objects::isNull);
+            normalizePaperDollSettings();
+            normalizePerformanceHudSettings();
             profitTrackerCategories=profitTrackerCategories.stream().filter(java.util.Objects::nonNull)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
             profitTrackerIdleSeconds=Math.clamp(profitTrackerIdleSeconds,15,120);

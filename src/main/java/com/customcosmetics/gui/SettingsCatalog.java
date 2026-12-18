@@ -78,6 +78,10 @@ public final class SettingsCatalog {
         add(entries, "Optifine Skies", "SKYBOX", "Custom skies", "Optifine Skies");
         add(entries, "HUD Manager", "HUD_LAYOUT", "HUD positioning", "HUD Manager");
         add(entries, "Edit HUD Positions", "HUD_LAYOUT", "Drag HUD", "Move HUD");
+        add(entries, "Paper Doll", "PAPER_DOLL", "Bedrock player model character avatar HUD size",
+            "Show Paper Doll|Live Pose|Hide Armor|Head Restore|Restore Speed|Facing Angle|Head Yaw Range|Head Pitch Range|Edit HUD Positions");
+        add(entries, "Performance HUD", "PERFORMANCE_HUD", "Frames per second ticks per second server latency FPS TPS ping",
+            "Show FPS|Show TPS|Show Ping|HUD Metric|Brackets|Metric Label Position|Text Prefix|Text Suffix|Value Format|TPS Decimal Places|Keep TPS Trailing Zeros|Use ClickGUI Font|Text Shadow|Text Opacity|Background Opacity|Label Color|Value Color|Background Color");
         add(entries, "Mineshaft Announce", "MINESHAFT_ANNOUNCE", "glacite mining corpses party chat", "Mineshaft Announce");
         add(entries, "Profit Tracker", "MINING_PROFIT", "sacks inventory loot mining fishing categories compactor Bazaar Auction House earnings", "Profit Tracker|Manage Tracked Items");
         add(entries, "Windowed Fullscreen", "WINDOW", "Window mode borderless window title icon", "Windowed Fullscreen");

@@ -4,11 +4,13 @@ package com.customcosmetics.mixin;
 import com.customcosmetics.compatibility.LocalFontChroma263;
 import com.customcosmetics.compatibility.LocalGradientPipelines;
 import com.customcosmetics.features.nickname.GradientGlyph;
+import com.customcosmetics.gui.LocalFontAtlasPadding;
 import com.customcosmetics.gui.UiFonts;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
@@ -53,6 +55,14 @@ public final class LocalFontSampling263Mixin {
         @Inject(method = "<init>", at = @At("TAIL"))
         private void customcosmetics$filter(Supplier<String> name, GlyphRenderTypes types, boolean colored, CallbackInfo ci) {
             if (UiFonts.registerLocalAtlas(name, this, getTextureView())) {
+                var device = RenderSystem.getDevice();
+                if (LocalFontAtlasPadding.needsClear(device.getDeviceInfo().backendName(), colored)) {
+                    // Vanilla uploads glyph rectangles only. Linear filtering can sample the unwritten gutter.
+                    var atlas = getTexture();
+                    try (var clear = new NativeImage(NativeImage.Format.LUMINANCE, atlas.getWidth(0), atlas.getHeight(0), true)) {
+                        device.createCommandEncoder().writeToTexture(atlas, clear);
+                    }
+                }
                 sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             }
         }

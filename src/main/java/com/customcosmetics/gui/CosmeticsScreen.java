@@ -42,16 +42,18 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
+import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 import static com.customcosmetics.gui.PinkUi.*;
 
 /** Compact settings workspace with local themes and finite, screen-owned motion. */
 public final class CosmeticsScreen extends ThemedScreen {
     public enum Page {
         MAIN, CHEATING, SIZE, NICK, COLOR, CHROMA, PRESETS, RANK, BLOCKED_NICKS, BLOCKED_ACCESSORIES, BLOCKED_CAPES, BLOCKED_SKINS, POSITION_RECIPIENTS, ANIMATIONS, DAMAGE, ITEMS, ACCESSORIES, MAP, PARTY, LOCATION_SHARING, SKINS, SYNC, THEME, MODULES, SEARCH, EXPERIMENTAL,
-        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX, PREVENT_CLOSING_SCREENS, RESOURCE_RELOAD, MINING_PROFIT, MINESHAFT_ANNOUNCE;
+        HUD_LAYOUT, SKYBOX, FONTS, FREECAM, WINDOW, HIT_COLOR, FAST_PING, PACK_DISABLER, INVENTORY_BLUR, DROP_2D, TEXT_REPLACEMENTS, SIGN_TEXT, COMMAND_TOOLTIPS, SNAPLOOK, MOTION_BLUR, PLAYER_SPIN, ZOOM, SEYMOUR, TOOLTIP_TWEAKS, NICK_HIDER, SKYBLOCK_LEVEL, PURSE_DISPLAY, ITEM_COOLDOWN, VANILLA_FIX, PREVENT_CLOSING_SCREENS, RESOURCE_RELOAD, MINING_PROFIT, MINESHAFT_ANNOUNCE, PERFORMANCE_HUD, PAPER_DOLL;
 
         boolean qolOption() { return switch (this) {
-            case FREECAM, TEXT_REPLACEMENTS -> true;
+            case FREECAM, TEXT_REPLACEMENTS, PERFORMANCE_HUD, PAPER_DOLL -> true;
             default -> false;
         }; }
     }
@@ -78,6 +80,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     private PinkUi.Action quoteButton;
     private HomeQuote.ButtonState quoteButtonState;
     private HudLayout.Element hudElement=HudLayout.Element.ITEM_NAME;
+    private HudLayout.Element performanceMetric = HudLayout.Element.PERFORMANCE_FPS;
     private final List<AbstractWidget> navigation = new ArrayList<>();
     private final List<AbstractWidget> pinnedControls = new ArrayList<>();
     private enum Section {
@@ -274,6 +277,8 @@ public final class CosmeticsScreen extends ThemedScreen {
             case SIGN_TEXT -> longSignText();
             case INVENTORY_BLUR -> inventoryBlur();
             case HUD_LAYOUT -> hudLayout();
+            case PERFORMANCE_HUD -> performanceHud();
+            case PAPER_DOLL -> paperDoll();
             case SKYBOX -> customSky();
             case FONTS -> fonts();
             case FREECAM -> freecam();
@@ -387,6 +392,16 @@ public final class CosmeticsScreen extends ThemedScreen {
                 moduleChanged(previous);
             }
             case HUD_LAYOUT -> ConfigManager.resetSettings("hudLayout*");
+            case PAPER_DOLL -> {
+                ConfigManager.resetSettings("paperDoll*");
+                HudLayout.set(HudLayout.Element.PAPER_DOLL, HudLayout.Options.DEFAULT);
+                ConfigManager.requestSave();
+            }
+            case PERFORMANCE_HUD -> {
+                ConfigManager.resetSettings("performanceFps*", "performanceTps*", "performancePing*");
+                for (var metric : PERFORMANCE_METRICS) HudLayout.set(metric, HudLayout.Options.DEFAULT);
+                ConfigManager.requestSave();
+            }
             case SKYBOX -> ConfigManager.resetSettings("customSky*");
             case FONTS -> resetFonts();
             case FREECAM -> {
@@ -482,6 +497,8 @@ public final class CosmeticsScreen extends ThemedScreen {
             case SIGN_TEXT -> "Long Sign Text";
             case INVENTORY_BLUR -> "Inventory Blur";
             case HUD_LAYOUT -> "HUD Manager";
+            case PERFORMANCE_HUD -> "Performance HUD";
+            case PAPER_DOLL -> "Paper Doll";
             case SKYBOX -> "Optifine Skies";
             case FONTS -> "Fonts";
             case FREECAM -> "Freecam";
@@ -533,6 +550,8 @@ public final class CosmeticsScreen extends ThemedScreen {
         navSection(Section.QOL);
         navItem("Freecam", Page.FREECAM);
         navItem("Motion Blur", Page.MOTION_BLUR);
+        navItem("Paper Doll", Page.PAPER_DOLL);
+        navItem("Performance HUD", Page.PERFORMANCE_HUD);
         navItem("Player Spin", Page.PLAYER_SPIN);
         navItem("Text Replacement", Page.TEXT_REPLACEMENTS);
         navItem("Vanilla Fixes", Page.VANILLA_FIX);
@@ -959,6 +978,141 @@ public final class CosmeticsScreen extends ThemedScreen {
         changed();
         setFocused(null);
         rebuildWidgets();
+    }
+
+    private static final List<HudLayout.Element> PERFORMANCE_METRICS = List.of(
+        HudLayout.Element.PERFORMANCE_FPS, HudLayout.Element.PERFORMANCE_TPS, HudLayout.Element.PERFORMANCE_PING);
+    private static final List<String> PERFORMANCE_METRIC_IDS = PERFORMANCE_METRICS.stream().map(Enum::name).toList();
+    private static final List<String> PERFORMANCE_METRIC_NAMES = PERFORMANCE_METRICS.stream().map(metric -> metric.label).toList();
+
+    private record PerformanceSetting<T>(Supplier<T> get, Consumer<T> set) {}
+    private record PerformanceSettings(
+        PerformanceSetting<Boolean> enabled, PerformanceSetting<Boolean> shadow, PerformanceSetting<Boolean> followClickGuiFont,
+        PerformanceSetting<String> bracket,
+        PerformanceSetting<String> prefix, PerformanceSetting<String> suffix, PerformanceSetting<String> format,
+        PerformanceSetting<Integer> labelColor,
+        PerformanceSetting<Integer> valueColor, PerformanceSetting<Integer> backgroundColor, PerformanceSetting<Float> textOpacity,
+        PerformanceSetting<Float> backgroundOpacity) {}
+    private static final PerformanceSettings
+        FPS_SETTINGS = new PerformanceSettings(
+            new PerformanceSetting<>(() -> ConfigManager.performanceFpsEnabled, v -> ConfigManager.performanceFpsEnabled = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceFpsShadow, v -> ConfigManager.performanceFpsShadow = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceFpsFollowClickGuiFont, v -> ConfigManager.performanceFpsFollowClickGuiFont = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceFpsBracket, v -> ConfigManager.performanceFpsBracket = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceFpsPrefix, v -> ConfigManager.performanceFpsPrefix = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceFpsSuffix, v -> ConfigManager.performanceFpsSuffix = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceFpsFormat, v -> ConfigManager.performanceFpsFormat = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceFpsLabelColor, v -> ConfigManager.performanceFpsLabelColor = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceFpsValueColor, v -> ConfigManager.performanceFpsValueColor = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceFpsBackgroundColor, v -> ConfigManager.performanceFpsBackgroundColor = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceFpsTextOpacity, v -> ConfigManager.performanceFpsTextOpacity = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceFpsBackgroundOpacity, v -> ConfigManager.performanceFpsBackgroundOpacity = v)),
+        TPS_SETTINGS = new PerformanceSettings(
+            new PerformanceSetting<>(() -> ConfigManager.performanceTpsEnabled, v -> ConfigManager.performanceTpsEnabled = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceTpsShadow, v -> ConfigManager.performanceTpsShadow = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceTpsFollowClickGuiFont, v -> ConfigManager.performanceTpsFollowClickGuiFont = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceTpsBracket, v -> ConfigManager.performanceTpsBracket = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceTpsPrefix, v -> ConfigManager.performanceTpsPrefix = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceTpsSuffix, v -> ConfigManager.performanceTpsSuffix = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceTpsFormat, v -> ConfigManager.performanceTpsFormat = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceTpsLabelColor, v -> ConfigManager.performanceTpsLabelColor = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceTpsValueColor, v -> ConfigManager.performanceTpsValueColor = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceTpsBackgroundColor, v -> ConfigManager.performanceTpsBackgroundColor = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceTpsTextOpacity, v -> ConfigManager.performanceTpsTextOpacity = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceTpsBackgroundOpacity, v -> ConfigManager.performanceTpsBackgroundOpacity = v)),
+        PING_SETTINGS = new PerformanceSettings(
+            new PerformanceSetting<>(() -> ConfigManager.performancePingEnabled, v -> ConfigManager.performancePingEnabled = v),
+            new PerformanceSetting<>(() -> ConfigManager.performancePingShadow, v -> ConfigManager.performancePingShadow = v),
+            new PerformanceSetting<>(() -> ConfigManager.performancePingFollowClickGuiFont, v -> ConfigManager.performancePingFollowClickGuiFont = v),
+            new PerformanceSetting<>(() -> ConfigManager.performancePingBracket, v -> ConfigManager.performancePingBracket = v),
+            new PerformanceSetting<>(() -> ConfigManager.performancePingPrefix, v -> ConfigManager.performancePingPrefix = v),
+            new PerformanceSetting<>(() -> ConfigManager.performancePingSuffix, v -> ConfigManager.performancePingSuffix = v),
+            new PerformanceSetting<>(() -> ConfigManager.performancePingFormat, v -> ConfigManager.performancePingFormat = v),
+            new PerformanceSetting<>(() -> ConfigManager.performancePingLabelColor, v -> ConfigManager.performancePingLabelColor = v),
+            new PerformanceSetting<>(() -> ConfigManager.performancePingValueColor, v -> ConfigManager.performancePingValueColor = v),
+            new PerformanceSetting<>(() -> ConfigManager.performancePingBackgroundColor, v -> ConfigManager.performancePingBackgroundColor = v),
+            new PerformanceSetting<>(() -> ConfigManager.performancePingTextOpacity, v -> ConfigManager.performancePingTextOpacity = v),
+            new PerformanceSetting<>(() -> ConfigManager.performancePingBackgroundOpacity, v -> ConfigManager.performancePingBackgroundOpacity = v));
+
+    private void performanceHud() {
+        toggleRow("Show FPS", "", FPS_SETTINGS.enabled().get()::get, FPS_SETTINGS.enabled().set());
+        toggleRow("Show TPS", "Estimated from the server's clock updates.", TPS_SETTINGS.enabled().get()::get,
+            TPS_SETTINGS.enabled().set());
+        toggleRow("Show Ping", "", PING_SETTINGS.enabled().get()::get, PING_SETTINGS.enabled().set());
+        fullButton("Edit HUD Positions", this::openHudEditor, true);
+        section("HUD Style", "");
+        dropdown("HUD Metric", PERFORMANCE_METRIC_IDS, PERFORMANCE_METRIC_NAMES,
+            () -> performanceMetric.name(), id -> performanceMetric = HudLayout.Element.valueOf(id));
+        var style = switch (performanceMetric) {
+            case PERFORMANCE_TPS -> TPS_SETTINGS;
+            case PERFORMANCE_PING -> PING_SETTINGS;
+            default -> FPS_SETTINGS;
+        };
+        dropdown("Brackets", List.of("none", "square", "round", "curly", "angle"),
+            List.of("None", "[ ]", "( )", "{ }", "< >"), style.bracket().get(), style.bracket().set());
+        String metricLabel = performanceMetric.label;
+        dropdown("Metric Label Position", List.of("prefix", "suffix", "hidden", "custom"),
+            List.of("As Prefix", "As Suffix", "No Label", "Custom"), () -> {
+                String prefix = style.prefix().get().get(), suffix = style.suffix().get().get();
+                if ((metricLabel + ": ").equals(prefix) && "".equals(suffix)) return "prefix";
+                if ("".equals(prefix) && (" " + metricLabel).equals(suffix)) return "suffix";
+                return "".equals(prefix) && "".equals(suffix) ? "hidden" : "custom";
+            }, position -> {
+                if ("custom".equals(position)) return;
+                style.prefix().set().accept("prefix".equals(position) ? metricLabel + ": " : "");
+                style.suffix().set().accept("suffix".equals(position) ? " " + metricLabel : "");
+            });
+        fieldRow("Text Prefix", "Text Prefix", style.prefix().get().get(), 32, "", 132,
+            value -> { style.prefix().set().accept(value); changed(); });
+        fieldRow("Text Suffix", "Text Suffix", style.suffix().get().get(), 32, "", 132,
+            value -> { style.suffix().set().accept(value); changed(); });
+        fieldRow("Value Format", "Value Format", style.format().get().get(), 48,
+            "Customize how the metric value and its units are displayed.", 132,
+            value -> { style.format().set().accept(value); changed(); });
+        if (performanceMetric == HudLayout.Element.PERFORMANCE_TPS) {
+            sliderGrid(List.of(new NumericSetting("TPS Decimal Places", () -> ConfigManager.performanceTpsDecimals,
+                0, 3, 1, 1, v -> ConfigManager.performanceTpsDecimals = (int)v)));
+            toggleRow("Keep TPS Trailing Zeros", "", () -> ConfigManager.performanceTpsTrailingZeros,
+                v -> ConfigManager.performanceTpsTrailingZeros = v);
+        }
+        toggleRow("Use ClickGUI Font", "", style.followClickGuiFont().get()::get, style.followClickGuiFont().set());
+        toggleRow("Text Shadow", "", style.shadow().get()::get, style.shadow().set());
+        sliderGrid(List.of(
+            new NumericSetting("Text Opacity", () -> style.textOpacity().get().get(), 0, 1, .05, 1,
+                v -> style.textOpacity().set().accept((float) v)),
+            new NumericSetting("Background Opacity", () -> style.backgroundOpacity().get().get(), 0, 1, .05, 0,
+                v -> style.backgroundOpacity().set().accept((float) v))));
+        performanceHudColor("Label Color", style.labelColor().get().get(), style.labelColor().set()::accept);
+        performanceHudColor("Value Color", style.valueColor().get().get(), style.valueColor().set()::accept);
+        performanceHudColor("Background Color", style.backgroundColor().get().get(), style.backgroundColor().set()::accept);
+    }
+
+    private void performanceHudColor(String title, int color, IntConsumer save) {
+        int y = row(73);
+        indexOption(title, "", y);
+        label(title, contentX + 6, y + 1, TEXT, contentWidth - 12);
+        add(new PinkUi.ColorPicker(contentX + 6, y + 15, Math.min(290, contentWidth - 12), 54, color,
+            rgb -> { save.accept(rgb); changed(); }));
+    }
+
+    private void paperDoll() {
+        toggleRow("Show Paper Doll", "Display a small model of your player on the HUD.",
+            () -> ConfigManager.paperDollEnabled, value -> ConfigManager.paperDollEnabled = value);
+        toggleRow("Live Pose", "Show your current movement and pose instead of a standing model.",
+            () -> ConfigManager.paperDollLivePose, value -> ConfigManager.paperDollLivePose = value);
+        toggleRow("Hide Armor", "", () -> ConfigManager.paperDollHideArmor, value -> ConfigManager.paperDollHideArmor = value);
+        toggleRow("Head Restore", "Return the model's head to center when you stop looking around.",
+            () -> ConfigManager.paperDollHeadRestore, value -> ConfigManager.paperDollHeadRestore = value);
+        fullButton("Edit HUD Positions", this::openHudEditor, true, "Drag the Paper Doll to move it and scroll to resize it.");
+        sliderGrid(List.of(
+            new NumericSetting("Restore Speed", () -> ConfigManager.paperDollHeadRestoreSpeed, .25, 2, .05, 1,
+                v -> ConfigManager.paperDollHeadRestoreSpeed = (float) v, "Applies when Head Restore is enabled."),
+            new NumericSetting("Facing Angle", () -> ConfigManager.paperDollFacingAngle, -180, 180, 1, 20,
+                v -> ConfigManager.paperDollFacingAngle = (float) v),
+            new NumericSetting("Head Yaw Range", () -> ConfigManager.paperDollHeadYawRange, 0, 90, 1, 30,
+                v -> ConfigManager.paperDollHeadYawRange = (float) v),
+            new NumericSetting("Head Pitch Range", () -> ConfigManager.paperDollHeadPitchRange, 0, 90, 1, 50,
+                v -> ConfigManager.paperDollHeadPitchRange = (float) v)));
     }
 
     private void hudLayout(){

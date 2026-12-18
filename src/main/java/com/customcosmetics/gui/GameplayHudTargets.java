@@ -71,9 +71,9 @@ public final class GameplayHudTargets {
             if (id==2) return new Bounds(EnabledModulesHud.x(width),EnabledModulesHud.y(height),
                 Math.max(30,EnabledModulesHud.width()),Math.max(12,EnabledModulesHud.height()));
             var font=Minecraft.getInstance().font;
-            return new Bounds(GameplayFeatures.hudX(id,width),GameplayFeatures.hudY(id,height),
-                (int)Math.ceil(font.width(GameplayFeatures.hudPreview(id))*scale()),
-                (int)Math.ceil(font.lineHeight*scale()));
+            int w=(int)Math.ceil(font.width(GameplayFeatures.hudPreview(id))*scale());
+            int h=(int)Math.ceil(font.lineHeight*scale());
+            return new Bounds(GameplayFeatures.hudX(id,width,w),GameplayFeatures.hudY(id,height,h),w,h);
         }
         public boolean enabled() { return GameplayFeatures.hudEnabled(id); }
         public float scale() { return id==2 ? EnabledModulesHud.scale() : GameplayFeatures.hudScale(id); }

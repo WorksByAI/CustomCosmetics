@@ -19,6 +19,10 @@ val usesSharedSources = sc.current.isActive
 
 sourceSets.named("main") {
     java.srcDir(rootProject.file("../../src/main/java/com/customcosmetics/features/gameplay/dungeonapi"))
+    java.source(objects.sourceDirectorySet("hostHudViewport", "Host HUD viewport math").apply {
+        srcDir(rootProject.file("../../src/main/java/com/customcosmetics/features/hud"))
+        include("HudViewport.java")
+    })
     val unrelatedMixins = listOf(
         "ChatComponentMixin", "ChatScreenMixin", "GuiGraphicsMixin", "HudMixin",
         "PreparedTextBuilderMixin"
@@ -101,7 +105,9 @@ loom {
 }
 
 tasks {
-    named<Jar>("jar") { exclude("com/customcosmetics/features/gameplay/dungeonapi/**") }
+    named<Jar>("jar") {
+        exclude("com/customcosmetics/features/gameplay/dungeonapi/**", "com/customcosmetics/features/hud/HudViewport.class")
+    }
     test {
         useJUnitPlatform()
     }

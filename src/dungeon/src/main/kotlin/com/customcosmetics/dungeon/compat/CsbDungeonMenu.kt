@@ -1,5 +1,7 @@
 package com.customcosmetics.dungeon.compat
 
+import com.customcosmetics.features.hud.HudViewport
+
 import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu
 import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu.*
 import java.util.function.BiConsumer
@@ -71,13 +73,18 @@ object CsbDungeonMenu : DungeonMenu {
             object : PositionHud {
                 override fun name(): String = "${hud.module.name} · ${hud.name}"
                 override fun scale(): Float = hud.scale.value
+                private fun rawWidth(width: Int) = hud.element?.width?.takeIf { it > 0 } ?: minOf(100, width).toFloat()
+                private fun rawHeight(height: Int) = hud.element?.height?.takeIf { it > 0 } ?: minOf(20, height).toFloat()
+
                 override fun bounds(width: Int, height: Int): HudRectangle {
-                    val w = (hud.element?.width ?: 0f).roundToInt().coerceAtLeast(100).coerceAtMost(width)
-                    val h = (hud.element?.height ?: 0f).roundToInt().coerceAtLeast(20).coerceAtMost(height)
+                    val rawWidth = rawWidth(width)
+                    val rawHeight = rawHeight(height)
+                    val w = (rawWidth * scale()).roundToInt().coerceAtLeast(1)
+                    val h = (rawHeight * scale()).roundToInt().coerceAtLeast(1)
                     val anchor = (hud as? TextHud)?.anchorSetting?.selected
-                    val x = (width * hud.x.value / 100f - w * (anchor?.x ?: 0f)).roundToInt()
-                    val y = (height * hud.y.value / 100f - h * (anchor?.y ?: 0f)).roundToInt()
-                    return HudRectangle(x.coerceIn(0,width-w), y.coerceIn(0,height-h), w, h)
+                    val x = (width * hud.x.value / 100f - rawWidth * (anchor?.x ?: 0f)).roundToInt()
+                    val y = (height * hud.y.value / 100f - rawHeight * (anchor?.y ?: 0f)).roundToInt()
+                    return HudRectangle(HudViewport.clamp(x, width, w), HudViewport.clamp(y, height, h), w, h)
                 }
 
                 override fun setScale(scale: Float) {
@@ -92,10 +99,9 @@ object CsbDungeonMenu : DungeonMenu {
                 }
 
                 override fun move(x: Int, y: Int, width: Int, height: Int) {
-                    val b = bounds(width,height)
                     val anchor = (hud as? TextHud)?.anchorSetting?.selected
-                    hud.x.value = ((x+b.width()*(anchor?.x ?: 0f))*100f/width).coerceIn(0f,100f)
-                    hud.y.value = ((y+b.height()*(anchor?.y ?: 0f))*100f/height).coerceIn(0f,100f)
+                    hud.x.value = (x + rawWidth(width) * (anchor?.x ?: 0f)) * 100f / width
+                    hud.y.value = (y + rawHeight(height) * (anchor?.y ?: 0f)) * 100f / height
                 }
             }
         }

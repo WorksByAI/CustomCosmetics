@@ -7,6 +7,7 @@ import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.compatibility.PartyRenderPipeline;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.animations.PresenceWorld;
+import com.customcosmetics.features.hud.HudViewport;
 import com.customcosmetics.features.map.MapEditor;
 import com.customcosmetics.features.pack.LegacyPackItems;
 import com.customcosmetics.features.party.PartyGeometry;
@@ -437,13 +438,23 @@ public final class GameplayFeatures {
     }
 
     public static int hudX(int id, int width) {
-        float position = id == 0 ? ConfigManager.f7HudX : ConfigManager.trevorHudX;
-        return Math.min(Math.max(0, width - 100), Math.round(width * position));
+        var font = Minecraft.getInstance().font;
+        return hudX(id, width, (int)Math.ceil(font.width(hudPreview(id))*hudScale(id)));
     }
 
     public static int hudY(int id, int height) {
+        var font = Minecraft.getInstance().font;
+        return hudY(id, height, (int)Math.ceil(font.lineHeight*hudScale(id)));
+    }
+
+    public static int hudX(int id, int width, int extent) {
+        float position = id == 0 ? ConfigManager.f7HudX : ConfigManager.trevorHudX;
+        return HudViewport.clamp(Math.round(width * position), width, extent);
+    }
+
+    public static int hudY(int id, int height, int extent) {
         float position = id == 0 ? ConfigManager.f7HudY : ConfigManager.trevorHudY;
-        return Math.min(Math.max(0, height - 22), Math.round(height * position));
+        return HudViewport.clamp(Math.round(height * position), height, extent);
     }
 
     public static void drawHud(GuiGraphicsExtractor graphics, boolean preview) {
@@ -510,8 +521,9 @@ public final class GameplayFeatures {
 
     private static void draw(GuiGraphicsExtractor graphics, Component text, int id) {
         var font = Minecraft.getInstance().font;
-        int x = hudX(id, graphics.guiWidth()), y = hudY(id, graphics.guiHeight());
         float scale = hudScale(id);
+        int x = hudX(id, graphics.guiWidth(), (int)Math.ceil(font.width(text)*scale));
+        int y = hudY(id, graphics.guiHeight(), (int)Math.ceil(font.lineHeight*scale));
         if (scale == 1f) {
             graphics.text(font, text, x, y, 0xFFF3E9F0, true);
             return;

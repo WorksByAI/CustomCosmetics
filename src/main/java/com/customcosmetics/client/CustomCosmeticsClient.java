@@ -67,6 +67,8 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
         ModErrors.run(ModErrors.Key.MINESHAFT_ANNOUNCE, com.customcosmetics.features.waypoint.MineshaftAnnounce::init);
         ModErrors.run(ModErrors.Key.ITEM_COOLDOWN, com.customcosmetics.features.hud.ItemCooldown::init);
         ModErrors.run(ModErrors.Key.PROFIT_TRACKER, com.customcosmetics.features.hud.ProfitTracker::init);
+        ModErrors.run(ModErrors.Key.PERFORMANCE_HUD, com.customcosmetics.features.hud.PerformanceHud::init);
+        ModErrors.run(ModErrors.Key.PAPER_DOLL, com.customcosmetics.features.hud.PaperDollHud::init);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> ModErrors.attempt(ModErrors.Key.COMMANDS,()->SyncCommands.register(dispatcher)));
         // Callback objects are built once; ordinary ticks do not allocate guard lambdas.
         var steps = new java.util.ArrayList<>(java.util.List.of(

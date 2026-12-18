@@ -4,6 +4,7 @@ import java.util.UUID
 import com.google.gson.JsonElement
 import com.google.gson.JsonPrimitive
 import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu.HudBounds
+import com.customcosmetics.features.hud.HudViewport
 import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu.HollowsHud
 import com.customcosmetics.features.gameplay.dungeonapi.HollowsMapOverlay
 import com.customcosmetics.dungeon.utils.ChatUtils.literal
@@ -223,8 +224,8 @@ object CrystalHollowsMap : Module(
 
     private fun hudBounds(width: Int, height: Int): HudBounds {
         val size = (MAP_SIZE * hollowsMap.scale.value / sf).roundToInt().coerceIn(1, minOf(width, height).coerceAtLeast(1))
-        val x = (width * hollowsMap.x.value / 100f).roundToInt().coerceIn(0, (width - size).coerceAtLeast(0))
-        val y = (height * hollowsMap.y.value / 100f).roundToInt().coerceIn(0, (height - size).coerceAtLeast(0))
+        val x = HudViewport.clamp((width * hollowsMap.x.value / 100f).roundToInt(), width, size)
+        val y = HudViewport.clamp((height * hollowsMap.y.value / 100f).roundToInt(), height, size)
         return HudBounds(x, y, size)
     }
 
