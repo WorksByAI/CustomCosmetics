@@ -2,6 +2,7 @@
 package com.customskyblock.addons.mining.gameplay;
 
 import com.customcosmetics.features.hud.HudEditTarget;
+import com.customcosmetics.features.hud.HudViewport;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 final class AddonHud implements HudEditTarget {
@@ -40,8 +41,8 @@ final class AddonHud implements HudEditTarget {
    @Override public void move(int x, int y, int width, int height) {
       var box = bounds(width, height);
       var cfg = AddonConfig.INSTANCE;
-      cfg.radarOffsetX = Math.clamp(x, 0, Math.max(0, width - box.width()));
-      cfg.radarOffsetY = Math.clamp(y, 0, Math.max(0, height - box.height()));
+      cfg.radarOffsetX = HudViewport.clamp(x, width, box.width());
+      cfg.radarOffsetY = HudViewport.clamp(y, height, box.height());
    }
 
    @Override public void reset() {

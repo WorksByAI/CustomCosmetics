@@ -73,7 +73,7 @@ public final class AutoFishCombat {
     private static final double RIGHT_CLICK_RANGE = 10;
     private static final double WITHER_IMPACT_RANGE = 6;
     private static final Object FISHING_VIEW = new Object();
-    private static final Object GROUND_VIEW = new Object();
+    private static final Object WEAPON_CAST_VIEW = new Object();
     private static Session session;
     private static ClientLevel batchLevel;
     private static final Map<LivingEntity, CatchTraits> batch = new LinkedHashMap<>();
@@ -97,7 +97,7 @@ public final class AutoFishCombat {
 
     public static void beforeRodUse(Player user, InteractionHand hand) {
         var cfg = AddonConfig.INSTANCE;
-        if (!cfg.autoFish || !cfg.autoFishAutoKill || hand != InteractionHand.MAIN_HAND) return;
+        if (!cfg.autoFish || !(cfg.autoFishAutoKill || cfg.autoFishCastOnReel) || hand != InteractionHand.MAIN_HAND) return;
         var client = Minecraft.getInstance();
         if (client.player != user || client.level == null || client.player.fishing == null
                 || !client.player.fishing.isAlive() || user.isSpectator()
@@ -116,7 +116,7 @@ public final class AutoFishCombat {
     // The original system message is observed before other mods shorten or suppress it.
     public static void onSystemMessage(Component message) {
         var current = session;
-        if (current == null || current.targets != null || Util.getMillis() >= current.findUntil) return;
+        if (current == null || current.castOnReel || current.targets != null || Util.getMillis() >= current.findUntil) return;
         String text = message.getString();
         if (AddonConfig.INSTANCE.autoFishBatchKill && SeaCreatureCatalog.isCatchLimit(text)) {
             current.caughtAtLimit = true;
@@ -138,7 +138,7 @@ public final class AutoFishCombat {
 
     static boolean tick(Minecraft client) {
         var cfg = AddonConfig.INSTANCE;
-        if (batchLevel != client.level || !cfg.autoFish || !cfg.autoFishAutoKill || !cfg.autoFishBatchKill
+        if (batchLevel != client.level || !cfg.autoFish || !cfg.autoFishAutoKill || !cfg.autoFishBatchKill || cfg.autoFishCastOnReel
             || client.player == null || !client.player.isAlive()) {
             batch.clear();
             batchLevel = null;
@@ -192,10 +192,11 @@ public final class AutoFishCombat {
         private final MiningRotation rotation = new MiningRotation();
         private final int rodSlot, defaultSlot, meleeSlot;
         private final Attack defaultAttack;
-        private final boolean selectMelee;
+        private final boolean selectMelee, castOnReel;
         private int weaponSlot;
         private Attack attack;
         private Weapon weapon;
+        private ItemStack reelCastWeapon = ItemStack.EMPTY;
         private int expected = 1;
         private SeaCreatureCatalog.Creature caught;
         private long findUntil = Util.getMillis() + CATCH_WAIT_MS;
@@ -206,7 +207,8 @@ public final class AutoFishCombat {
         private boolean switched, aimed, meleeLabel, returning, imploded, flayOpeningSwing;
         private boolean caughtAtLimit, clearingBatch;
         private float rodYaw, rodPitch, lastYaw, lastPitch;
-        private float impactYaw, impactPitch;
+        private boolean keepCurrentView;
+        private float impactPitch;
         private double impactTurnResponse;
 
         Session(LocalPlayer player, ClientLevel level, FishingHook hook, int rodSlot, AddonConfig cfg) {
@@ -218,29 +220,36 @@ public final class AutoFishCombat {
             meleeSlot = cfg.autoFishMeleeSlot <= 0 ? defaultSlot : Math.clamp(cfg.autoFishMeleeSlot, 1, 9) - 1;
             defaultAttack = attack(cfg);
             selectMelee = cfg.autoFishSelectMelee;
+            castOnReel = cfg.autoFishCastOnReel;
             bobber = hook.position();
             reelEnd = player.position();
             spawnArea = new AABB(bobber, reelEnd).inflate(SPAWN_RADIUS, 6, SPAWN_RADIUS);
-            level.getEntities(player, spawnArea, Session::isCandidate)
-                .forEach(entity -> existing.add(entity.getId()));
-            otherBobbers = level.getEntitiesOfClass(FishingHook.class, spawnArea.inflate(3), other -> other != hook && other.isAlive())
-                .stream().map(Entity::position).toList();
+            if (castOnReel) {
+                otherBobbers = List.of();
+            } else {
+                level.getEntities(player, spawnArea, Session::isCandidate)
+                    .forEach(entity -> existing.add(entity.getId()));
+                otherBobbers = level.getEntitiesOfClass(FishingHook.class, spawnArea.inflate(3), other -> other != hook && other.isAlive())
+                    .stream().map(Entity::position).toList();
+            }
         }
 
         boolean canContinue(Minecraft client) {
             return canControl(client) && (!switched || !client.options.keyUse.isDown())
                 && player.getInventory().getSelectedSlot() == (switched ? weaponSlot : rodSlot)
-                && (targets == null || sameWeapon());
+                && (!switched && targets == null || sameWeapon());
         }
 
         private boolean sameWeapon() {
             ItemStack stack = player.getInventory().getItem(weaponSlot);
+            if (castOnReel) return ItemStack.isSameItemSameComponents(stack, reelCastWeapon);
             return weapon == null ? stack.isEmpty() : Weapon.from(stack) == weapon;
         }
 
         private boolean canControl(Minecraft client) {
             var cfg = AddonConfig.INSTANCE;
-            return cfg.autoFish && cfg.autoFishAutoKill && client.player == player && client.level == level
+            return cfg.autoFish && (castOnReel ? cfg.autoFishCastOnReel : cfg.autoFishAutoKill && !cfg.autoFishCastOnReel)
+                && client.player == player && client.level == level
                 && client.gameMode != null && player.isAlive() && !player.isSpectator() && client.getCameraEntity() == player
                 && ClientUiAccess.screen(client) == null && !ClientUiAccess.hasOverlay(client)
                 && !client.options.keyAttack.isDown()
@@ -253,12 +262,13 @@ public final class AutoFishCombat {
         }
 
         boolean tick(Minecraft client, long now) {
+            if (castOnReel) return tickReelCast(client, now);
             if (targets == null) {
                 var cfg = AddonConfig.INSTANCE;
                 if (cfg.autoFishBatchKill && caughtAtLimit && !batch.isEmpty()) {
                     beginBatch();
                 } else if (caught == null) {
-                    if (reelConfirmedAt < 0 && (player.fishing == null || !player.fishing.isAlive() || player.fishing.getId() != hookId)) {
+                    if (reelConfirmedAt < 0 && reelFinished()) {
                         reelConfirmedAt = now;
                     }
                     long deadline = reelConfirmedAt < 0 || expected > 1 ? findUntil : Math.min(findUntil, reelConfirmedAt + REELED_CHAT_GRACE_MS);
@@ -296,12 +306,7 @@ public final class AutoFishCombat {
             var target = focusTarget;
             if (target == null || client.options.keyUse.isDown()) return true;
             boolean castAtFeet = usesWitherImpact();
-            if (!switched) {
-                rodYaw = player.getYRot();
-                rodPitch = player.getXRot();
-                player.getInventory().setSelectedSlot(weaponSlot);
-                switched = true;
-            }
+            if (!switched) switchToWeapon();
             boolean flay = usesFlay(attack, weapon);
             if (flay && now < nextAttack) return true;
             if (flay && !flayOpeningSwing) {
@@ -312,21 +317,58 @@ public final class AutoFishCombat {
                 }
                 return true;
             }
-            if (castAtFeet && impactTurnResponse == 0) pickImpactDirection();
-            var box = target.getBoundingBox();
-            var center = box.getCenter();
-            // Flay's sweep rises in flight. Aim at the lower part of the mob as it is reeled in.
-            Vec3 aim = flay
-                ? new Vec3(center.x, Mth.lerp(.23, box.minY, box.maxY), center.z) : center;
-            Vec3 offset = aim.subtract(player.getEyePosition());
-            float yaw = castAtFeet ? impactYaw : (float) (Math.atan2(offset.z, offset.x) * Mth.RAD_TO_DEG) - 90;
-            float pitch = castAtFeet ? impactPitch : (float) (-Math.atan2(offset.y, offset.horizontalDistance()) * Mth.RAD_TO_DEG);
-            if (!turn(castAtFeet ? GROUND_VIEW : target, yaw, pitch) || now < nextAttack) return true;
+            boolean aimedAtCast;
+            if (castAtFeet) {
+                if (impactTurnResponse == 0) pickWeaponPitch();
+                aimedAtCast = aimWeaponCast();
+            } else {
+                var box = target.getBoundingBox();
+                var center = box.getCenter();
+                // Flay's sweep rises in flight. Aim at the lower part of the mob as it is reeled in.
+                Vec3 aim = flay
+                    ? new Vec3(center.x, Mth.lerp(.23, box.minY, box.maxY), center.z) : center;
+                Vec3 offset = aim.subtract(player.getEyePosition());
+                float yaw = (float) (Math.atan2(offset.z, offset.x) * Mth.RAD_TO_DEG) - 90;
+                float pitch = (float) (-Math.atan2(offset.y, offset.horizontalDistance()) * Mth.RAD_TO_DEG);
+                aimedAtCast = turn(target, yaw, pitch);
+            }
+            if (!aimedAtCast || now < nextAttack) return true;
             if (!click(client)) return true;
             nextAttack = now + (attack == Attack.LEFT_CLICK ? 300 : 500);
             imploded = castAtFeet && !clearingBatch;
-            if (castAtFeet && clearingBatch) pickImpactDirection();
+            if (castAtFeet && clearingBatch) pickWeaponPitch();
             return true;
+        }
+
+        private boolean tickReelCast(Minecraft client, long now) {
+            if (imploded) return false;
+            if (!switched) {
+                if (now >= findUntil) return false;
+                if (!reelFinished() || client.options.keyUse.isDown()) return true;
+                ItemStack stack = player.getInventory().getItem(defaultSlot);
+                if (defaultSlot == rodSlot || stack.isEmpty() || AutoFish.isFishingRod(stack)) return false;
+                weaponSlot = defaultSlot;
+                reelCastWeapon = stack.copy();
+                attack = Attack.RIGHT_CLICK;
+                switchToWeapon();
+                pickWeaponPitch();
+                fightUntil = now + MiningRotation.maximumTurnTicks() * 50L + 250;
+            }
+            if (now >= fightUntil) return false;
+            if (aimWeaponCast()) imploded = click(client);
+            return true;
+        }
+
+        private boolean reelFinished() {
+            var hook = player.fishing;
+            return hook == null || !hook.isAlive() || hook.getId() != hookId;
+        }
+
+        private void switchToWeapon() {
+            rodYaw = player.getYRot();
+            rodPitch = player.getXRot();
+            player.getInventory().setSelectedSlot(weaponSlot);
+            switched = true;
         }
 
         private void beginBatch() {
@@ -373,11 +415,22 @@ public final class AutoFishCombat {
             return false;
         }
 
-        private void pickImpactDirection() {
+        private void pickWeaponPitch() {
             var random = ThreadLocalRandom.current();
-            impactYaw = rodYaw + random.nextFloat(-16, 16);
-            impactPitch = random.nextFloat(78, 89);
+            var cfg = AddonConfig.INSTANCE;
+            int minTilt = cfg.minimumFishWeaponTilt();
+            int maxTilt = cfg.maximumFishWeaponTilt();
+            float tilt = minTilt == maxTilt ? minTilt : random.nextFloat(minTilt, maxTilt);
+            keepCurrentView = tilt == 0;
+            float pitch = player.getXRot();
+            // Positive Minecraft pitch looks down, so negative tilt moves toward +90.
+            impactPitch = Mth.lerp(Math.abs(tilt) / 100f, pitch, tilt < 0 ? 90f : -90f);
             impactTurnResponse = random.nextDouble(.8, 1.25);
+            rotation.reset();
+        }
+
+        private boolean aimWeaponCast() {
+            return keepCurrentView || player.getXRot() == impactPitch || turn(WEAPON_CAST_VIEW, player.getYRot(), impactPitch);
         }
 
         private boolean click(Minecraft client) {
@@ -486,7 +539,7 @@ public final class AutoFishCombat {
         private boolean turn(Object target, float yaw, float pitch) {
             float previousYaw = player.getYRot();
             float previousPitch = player.getXRot();
-            boolean settled = rotation.aim(player, target, yaw, pitch, 180, target == GROUND_VIEW ? impactTurnResponse : 1);
+            boolean settled = rotation.aim(player, target, yaw, pitch, 180, target == WEAPON_CAST_VIEW ? impactTurnResponse : 1);
             lastYaw = player.getYRot();
             lastPitch = player.getXRot();
             aimed = true;

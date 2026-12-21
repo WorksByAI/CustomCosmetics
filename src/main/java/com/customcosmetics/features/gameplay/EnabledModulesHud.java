@@ -3,7 +3,6 @@ package com.customcosmetics.features.gameplay;
 
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.compatibility.ClientUiAccess;
-import com.customcosmetics.gui.CheatingConfigScreen;
 import com.customcosmetics.features.hud.HudManagerPreview;
 import com.customcosmetics.features.hud.HudViewport;
 import com.customcosmetics.gui.UiFonts;
@@ -110,11 +109,30 @@ public final class EnabledModulesHud {
     private static int rowHeight(Font font) { return UiFonts.lineHeight(font) + spacing(); }
     public static int width() { return (int) Math.ceil(rawWidth(font()) * scale()); }
     public static int height() { return (int) Math.ceil(lines.size() * rowHeight(font()) * scale()); }
-    public static int x(int width) { return position(width, width(), ConfigManager.enabledModulesX); }
-    public static int y(int height) { return position(height, height(), ConfigManager.enabledModulesY); }
+    public static int x(int viewport) { return x(viewport, width()); }
+    public static int y(int viewport) { return y(viewport, height()); }
 
-    private static int position(int viewport, int size, float fraction) {
-        return HudViewport.clamp(Math.round(viewport * fraction), viewport, Math.max(1, size));
+    public static void move(int left, int top, int screenWidth, int screenHeight) {
+        ConfigManager.enabledModulesX = (float) left / screenWidth;
+        ConfigManager.enabledModulesY = (float) top / screenHeight;
+        ConfigManager.enabledModulesAnchorWidth = (float) width() / screenWidth;
+        ConfigManager.enabledModulesAnchorHeight = (float) height() / screenHeight;
+    }
+
+    private static int x(int viewport, int size) {
+        return position(viewport, size, ConfigManager.enabledModulesX,
+            ConfigManager.enabledModulesRightAlign ? ConfigManager.enabledModulesAnchorWidth : -1);
+    }
+
+    private static int y(int viewport, int size) {
+        return position(viewport, size, ConfigManager.enabledModulesY,
+            ConfigManager.enabledModulesY >= .5f ? ConfigManager.enabledModulesAnchorHeight : -1);
+    }
+
+    private static int position(int viewport, int size, float fraction, float originalSize) {
+        int start = originalSize < 0 ? Math.round(viewport * fraction)
+            : Math.round(viewport * (fraction + originalSize)) - size;
+        return HudViewport.clamp(start, viewport, Math.max(1, size));
     }
 
     public static void draw(GuiGraphicsExtractor g, boolean preview) {
@@ -125,12 +143,15 @@ public final class EnabledModulesHud {
         }
         if (!preview) {
             var screen = ClientUiAccess.screen(client);
-            if (screen instanceof HudManagerPreview editor && editor.previewsModuleHuds()
-                    || screen instanceof CheatingConfigScreen config && config.previewsModuleList()) return;
+            if (screen instanceof HudManagerPreview editor && editor.previewsModuleList()) return;
         }
         var enabled = moduleNames(true, null);
         if (preview && enabled.isEmpty()) enabled.add(TITLE);
         lines = new ArrayList<>(enabled);
+        // Older profiles stored a top-left position. Capture the visible edges once, before animation.
+        if (!lines.isEmpty() && ConfigManager.enabledModulesAnchorWidth < 0) {
+            move(x(g.guiWidth()), y(g.guiHeight()), g.guiWidth(), g.guiHeight());
+        }
         Font font = font();
         Sort sort = sort();
         if (sort != Sort.ALPHABETICAL) ModuleLabelOrder.byWidth(lines, font::width, sort == Sort.LONGEST_FIRST);
@@ -202,8 +223,8 @@ public final class EnabledModulesHud {
         var pose = g.pose();
         pose.pushMatrix();
         try {
-            pose.translate(position(g.guiWidth(), (int) Math.ceil(width * scale), ConfigManager.enabledModulesX),
-                position(g.guiHeight(), (int) Math.ceil(height * scale), ConfigManager.enabledModulesY));
+            pose.translate(x(g.guiWidth(), (int) Math.ceil(width * scale)),
+                y(g.guiHeight(), (int) Math.ceil(height * scale)));
             pose.scale(scale, scale);
             float y = 0;
             for (int index = 0; index < liveRows.size(); index++) {

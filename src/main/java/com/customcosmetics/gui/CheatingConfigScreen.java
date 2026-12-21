@@ -58,7 +58,7 @@ public final class CheatingConfigScreen extends ThemedScreen.English implements 
         hudEditor = style && parent instanceof HudLayoutEditor editor ? editor : null;
     }
 
-    public boolean previewsModuleList() { return style; }
+    @Override public boolean previewsModuleList() { return style; }
     public boolean previewsGameplayHud() { return hudEditor != null; }
     @Override public boolean previewsModuleHuds() { return hudEditor != null && hudEditor.previewsModuleHuds(); }
 
@@ -179,6 +179,7 @@ public final class CheatingConfigScreen extends ThemedScreen.English implements 
         y += row;
         addRenderableWidget(new PinkUi.Action(x, y, columnWidth, buttonHeight,
             "Align: " + (ConfigManager.enabledModulesRightAlign ? "Right" : "Left"), false, () -> {
+                EnabledModulesHud.move(EnabledModulesHud.x(this.width), EnabledModulesHud.y(height), this.width, height);
                 ConfigManager.enabledModulesRightAlign = !ConfigManager.enabledModulesRightAlign;
                 changed();
             }));

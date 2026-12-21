@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.5.5
+
+- new feat: Add an optional weapon cast after each Auto Fish reel in the Gameplay Addon.
+- new feat: Configure a randomized weapon tilt relative to your current view in Auto Fish.
+- new feat: Add Dangerous Mode to Gemstone, Ore, and Metal Miner Nuker with a shared 20-packet-per-second limit.
+- new feat: Add Dangerous Mode debug logging for mining packets and server crack stages.
+- new feat: Configure how many Dangerous Mode targets start in one tick and show mining debug output in local chat.
+- new feat: Pause each miner in mid-air and set a delay before resuming after landing.
+- new feat: Use vanilla mining with or without automatic camera rotation in the Gameplay Addon.
+- bug fix: Keep Dangerous Mode mining targets active through mining-speed-based completion and retries.
+- bug fix: Preserve mining progress when servers only track one block and show multiple Dangerous Mode targets.
+- bug fix: Use normal label contrast for editable color fields in Addon settings.
+- bug fix: Keep the mining camera still when the next block is already in reach.
+- bug fix: Balance block damage and turn angle when selecting the next mining target.
+- bug fix: Smooth camera turns and avoid spinning when mining overhead.
+- bug fix: Keep the Module List anchored when toggling modules.
+- bug fix: Allow dragging the Module List the first time HUD Manager opens.
+- bug fix: Remove the redundant item appearance sharing tooltip.
+- bug fix: Prevent SkyHanni Chroma crashes when rendering grayscale world text on Minecraft 26.3.
+- bug fix: Bind SkyHanni Chroma uniforms when drawing see-through text with custom fonts.
+- bug fix: Clear stale glyph coloring after disabling SkyHanni 9.9.0 Chroma.
+
 ## 3.5.4
 
 - new feat: Add a Baity-inspired Paper Doll to QOL and the HUD Manager.

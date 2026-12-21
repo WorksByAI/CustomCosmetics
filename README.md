@@ -6,7 +6,7 @@ This is a private mod. Quality and stability are not guaranteed.
 
 选择 **Legit** 或 **Cheating** 安装包，用 `/csb` 打开。更新器沿用已安装的类型。试用过统一包的玩家，切换时需移除统一包和 `CustomSkyBlock-optional-module.jar`。
 
-v3.5.4。支持 Minecraft 26.2～26.3 的 Fabric 模组，部分外观可在玩家间同步。支持中英文、系统字体和本地字体。
+v3.5.5。支持 Minecraft 26.2～26.3 的 Fabric 模组，部分外观可在玩家间同步。支持中英文、系统字体和本地字体。
 
 目前模组所有功能（[√] 表示其他安装本模组的玩家可见）：
 
@@ -36,7 +36,7 @@ The Experimental Features addon appears under Cheating → Addons.
 
 Choose **Legit** or **Cheating** and open `/csb`. Updates keep your edition. When switching from the unified preview, remove its client JAR and `CustomSkyBlock-optional-module.jar`.
 
-v3.5.4. Fabric cosmetics for Minecraft 26.2–26.3 with optional sync, English and Simplified Chinese, and system or local font support.
+v3.5.5. Fabric cosmetics for Minecraft 26.2–26.3 with optional sync, English and Simplified Chinese, and system or local font support.
 
 Features ([√] visible to other mod users):
 

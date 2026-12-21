@@ -96,6 +96,8 @@
     "LocalFontSamplingMixin$Gui",
     "LocalFontSampling263Mixin$World",
     "LocalFontSampling263Mixin$WorldLayers",
+    "LocalFontSampling263Mixin$ChromaUniforms",
+    "LocalFontSampling263Mixin$ChromaGlyphState",
     "LocalFontSampling263Mixin$Gui",
     "LocalFontSampling263Mixin$GuiChroma",
     "RoundedGuiSamplingMixin",

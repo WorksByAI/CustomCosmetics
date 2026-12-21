@@ -158,9 +158,11 @@ public class SkyBlockAddon implements CheatingAddon {
 
 
       });
+      ClientTickEvents.START_CLIENT_TICK.register(MiningLanding::update);
+      ClientTickEvents.END_CLIENT_TICK.register(MiningLanding::update);
       ClientTickEvents.START_CLIENT_TICK.register(SkyBlockAddon::handleMiningKeys);
       ClientTickEvents.END_CLIENT_TICK.register(SkyBlockAddon::handleMiningKeys);
-      ClientTickEvents.END_CLIENT_TICK.register(client -> MiningProgress.updateLevel(client.level));
+      ClientTickEvents.END_CLIENT_TICK.register(MiningAttack::beginTick);
       ClientTickEvents.END_CLIENT_TICK.register(MiningStats::tick);
       ClientTickEvents.END_CLIENT_TICK.register(PowderNuker::onTick);
       ClientTickEvents.END_CLIENT_TICK.register(ChestEsp::onTick);
@@ -177,6 +179,7 @@ public class SkyBlockAddon implements CheatingAddon {
       ClientTickEvents.END_CLIENT_TICK.register(SoftBlockNuker::onTick);
       ClientTickEvents.START_CLIENT_TICK.register(CrystalMiner::onPreTick);
       ClientTickEvents.END_CLIENT_TICK.register(CrystalMiner::onTick);
+      ClientTickEvents.END_CLIENT_TICK.register(MiningAttack::finishTick);
       ClientTickEvents.END_CLIENT_TICK.register(client -> {
          while (ungrabMouseKey.consumeClick()) {
             if (client.player == null || ClientUiAccess.screen(client) != null || ClientUiAccess.hasOverlay(client)) continue;

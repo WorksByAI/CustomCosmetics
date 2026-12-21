@@ -45,6 +45,8 @@ final class AddonConfigScreen {
       powder.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.powderMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.powderMineThroughWalls = value));
       powder.add(swingHand(eb, cfg.powderSwingHand, value -> cfg.powderSwingHand = value));
+      powder.add(stopMiningMidAir(eb, cfg.powderStopMiningMidAir, true, value -> cfg.powderStopMiningMidAir = value));
+      powder.add(landingDelay(eb, cfg.powderLandingDelayTenths, value -> cfg.powderLandingDelayTenths = value));
 
       powder.add(eb.startBooleanToggle(Component.literal("PathFinder"), cfg.powderAutoWalk)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.powderAutoWalk = value));
@@ -97,6 +99,8 @@ final class AddonConfigScreen {
       soft.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.softMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.softMineThroughWalls = value));
       soft.add(swingHand(eb, cfg.softSwingHand, value -> cfg.softSwingHand = value));
+      soft.add(stopMiningMidAir(eb, !cfg.softNukerAllowMidAir, false, value -> cfg.softNukerAllowMidAir = !value));
+      soft.add(landingDelay(eb, cfg.softLandingDelayTenths, value -> cfg.softLandingDelayTenths = value));
       soft.add(miningRange(eb, cfg.softNukerRadius,
          value -> cfg.softNukerRadius = value));
       soft.add(eb.startBooleanToggle(Component.literal("Sand"), cfg.nukeSand)
@@ -109,8 +113,6 @@ final class AddonConfigScreen {
          .setDefaultValue(true).setSaveConsumer(value -> cfg.nukeMycelium = value));
       soft.add(eb.startBooleanToggle(Component.literal("Netherrack"), cfg.nukeNetherrack)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.nukeNetherrack = value));
-      soft.add(eb.startBooleanToggle(Component.literal("Allow mid-air mining"), cfg.softNukerAllowMidAir)
-         .setDefaultValue(true).setSaveConsumer(value -> cfg.softNukerAllowMidAir = value));
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.BLOCK_MINER), soft));
 
       List<Entry<?>> mithril = new ArrayList<>();
@@ -123,6 +125,8 @@ final class AddonConfigScreen {
       mithril.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.dwarvenMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.dwarvenMineThroughWalls = value));
       mithril.add(swingHand(eb, cfg.dwarvenSwingHand, value -> cfg.dwarvenSwingHand = value));
+      mithril.add(stopMiningMidAir(eb, cfg.dwarvenStopMiningMidAir, false, value -> cfg.dwarvenStopMiningMidAir = value));
+      mithril.add(landingDelay(eb, cfg.dwarvenLandingDelayTenths, value -> cfg.dwarvenLandingDelayTenths = value));
       mithril.add(miningRange(eb, cfg.dwarvenMinerRadius,
          value -> cfg.dwarvenMinerRadius = value));
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.MITHRIL_MINER), mithril));
@@ -134,9 +138,12 @@ final class AddonConfigScreen {
       gems.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.gemTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.gemTurnCamera = value));
       gems.add(nuker(eb, cfg.gemNuker, value -> cfg.gemNuker = value));
+      gems.add(dangerousMode(eb, cfg.gemDangerousMode, value -> cfg.gemDangerousMode = value));
       gems.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.gemMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.gemMineThroughWalls = value));
       gems.add(swingHand(eb, cfg.gemSwingHand, value -> cfg.gemSwingHand = value));
+      gems.add(stopMiningMidAir(eb, cfg.gemStopMiningMidAir, false, value -> cfg.gemStopMiningMidAir = value));
+      gems.add(landingDelay(eb, cfg.gemLandingDelayTenths, value -> cfg.gemLandingDelayTenths = value));
       gems.add(miningRange(eb, cfg.gemMinerRadius,
          value -> cfg.gemMinerRadius = value));
       mining.addEntry(eb.startSubCategory(Component.literal(SkyBlockAddon.GEMSTONE_MINER), gems));
@@ -148,9 +155,12 @@ final class AddonConfigScreen {
       ores.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.oreTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.oreTurnCamera = value));
       ores.add(nuker(eb, cfg.oreNuker, value -> cfg.oreNuker = value));
+      ores.add(dangerousMode(eb, cfg.oreDangerousMode, value -> cfg.oreDangerousMode = value));
       ores.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.oreMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.oreMineThroughWalls = value));
       ores.add(swingHand(eb, cfg.oreSwingHand, value -> cfg.oreSwingHand = value));
+      ores.add(stopMiningMidAir(eb, cfg.oreStopMiningMidAir, false, value -> cfg.oreStopMiningMidAir = value));
+      ores.add(landingDelay(eb, cfg.oreLandingDelayTenths, value -> cfg.oreLandingDelayTenths = value));
       ores.add(miningRange(eb, cfg.oreMinerRadius,
          value -> cfg.oreMinerRadius = value));
       ores.add(eb.startEnumSelector(Component.literal("Ore type"), AddonConfig.PureOre.class, cfg.crystalPureOre)
@@ -181,9 +191,12 @@ final class AddonConfigScreen {
       metal.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.metalTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.metalTurnCamera = value));
       metal.add(nuker(eb, cfg.metalNuker, value -> cfg.metalNuker = value));
+      metal.add(dangerousMode(eb, cfg.metalDangerousMode, value -> cfg.metalDangerousMode = value));
       metal.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.metalMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.metalMineThroughWalls = value));
       metal.add(swingHand(eb, cfg.metalSwingHand, value -> cfg.metalSwingHand = value));
+      metal.add(stopMiningMidAir(eb, cfg.metalStopMiningMidAir, false, value -> cfg.metalStopMiningMidAir = value));
+      metal.add(landingDelay(eb, cfg.metalLandingDelayTenths, value -> cfg.metalLandingDelayTenths = value));
       metal.add(miningRange(eb, cfg.metalMinerRadius,
          value -> cfg.metalMinerRadius = value));
       metal.add(eb.startBooleanToggle(Component.literal("Umber"), cfg.metalUmber)
@@ -203,6 +216,17 @@ final class AddonConfigScreen {
 
       List<Entry<?>> sharedMining = new ArrayList<>();
       var defaults = new AddonConfig();
+      sharedMining.add(eb.startBooleanToggle(Component.literal("Vanilla Mining"), cfg.vanillaMining)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.vanillaMining = value)
+         .setTooltip(Component.literal("Hold vanilla attack with or without Rotate Camera. Without rotation, aim at a target manually. Nuker still uses packets.")));
+      sharedMining.add(eb.startIntSlider(Component.literal("Dangerous Mode Batch Size"), cfg.dangerousMiningBatchSize(),
+            1, MiningPacketBudget.MAX_PACKETS)
+         .setDefaultValue(defaults.dangerousMiningBatchSize)
+         .setSaveConsumer(value -> cfg.dangerousMiningBatchSize = value)
+         .setTooltip(Component.literal("Maximum blocks started in the same tick. All Dangerous Mode packets share the 20-packet-per-second limit.")));
+      sharedMining.add(eb.startBooleanToggle(Component.literal("Dangerous Mode Debug"), cfg.dangerousMiningDebug)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.dangerousMiningDebug = value)
+         .setTooltip(Component.literal("Show Dangerous Mode packets and server crack stages in local chat and logs/latest.log.")));
       sharedMining.add(eb.startBooleanToggle(Component.literal("Target Outline"), cfg.miningTargetOutline)
          .setDefaultValue(defaults.miningTargetOutline).setSaveConsumer(value -> cfg.miningTargetOutline = value));
       sharedMining.add(eb.startColorField(Component.literal("Target Outline Color"), cfg.miningTargetOutlineColor)
@@ -278,17 +302,25 @@ final class AddonConfigScreen {
       var autoKill = eb.startBooleanToggle(Component.literal("Auto Kill"), cfg.autoFishAutoKill)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.autoFishAutoKill = value);
       fish.add(autoKill);
-      try {
-         autoKill.setFullWidth();
-      } catch (NoSuchMethodError olderHost) {
-         fish.add(eb.startTextDescription(Component.empty()));
-      }
+      fish.add(eb.startBooleanToggle(Component.literal("Cast Weapon After Every Reel"), cfg.autoFishCastOnReel)
+         .setDefaultValue(false).setSaveConsumer(value -> cfg.autoFishCastOnReel = value)
+         .setTooltip(Component.literal("After each reel, apply Weapon Tilt and right-click Weapon Slot once, even without a sea creature. Overrides Auto Kill and Batch Kill.")));
       fish.add(eb.startIntSlider(Component.literal("Weapon Slot"), Math.clamp(cfg.autoFishWeaponSlot, 1, 9), 1, 9)
          .setDefaultValue(defaults.autoFishWeaponSlot).setSaveConsumer(value -> cfg.autoFishWeaponSlot = value)
-         .setTooltip(Component.literal("Hotbar slot containing Hyperion, Flaming Flay, or Soul Whip.")));
+         .setTooltip(Component.literal("Hotbar slot used for the weapon cast or for Hyperion, Flaming Flay, and Soul Whip in Auto Kill.")));
       fish.add(eb.startEnumSelector(Component.literal("Attack"), AutoFishCombat.Attack.class, AutoFishCombat.attack(cfg))
          .setDefaultValue(defaults.autoFishAttack).setEnumNameProvider(attack -> Component.literal(attack.label))
          .setSaveConsumer(value -> cfg.autoFishAttack = value));
+      var weaponTiltTooltip = Component.literal("Tilt from your current view. -100% looks straight down, 0% holds your view, and +100% looks straight up.");
+      int tiltLimit = AddonConfig.MAX_FISH_WEAPON_TILT;
+      fish.add(eb.startIntSlider(Component.literal("Min Weapon Tilt"), cfg.minimumFishWeaponTilt(), -tiltLimit, tiltLimit)
+         .setDefaultValue(defaults.autoFishWeaponTiltMin).setTextGetter(value -> Component.literal(value + "%"))
+         .setTooltip(weaponTiltTooltip)
+         .setSaveConsumer(value -> cfg.autoFishWeaponTiltMin = value));
+      fish.add(eb.startIntSlider(Component.literal("Max Weapon Tilt"), cfg.maximumFishWeaponTilt(), -tiltLimit, tiltLimit)
+         .setDefaultValue(defaults.autoFishWeaponTiltMax).setTextGetter(value -> Component.literal(value + "%"))
+         .setTooltip(weaponTiltTooltip)
+         .setSaveConsumer(value -> cfg.autoFishWeaponTiltMax = value));
       fish.add(eb.startBooleanToggle(Component.literal("Batch Kill"), cfg.autoFishBatchKill)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.autoFishBatchKill = value));
       fish.add(eb.startIntSlider(Component.literal("Sea Creatures per Batch"), AutoFishCombat.batchSize(cfg), 2, 10)
@@ -599,6 +631,21 @@ final class AddonConfigScreen {
       return miningDistance(settings, "Range", current, AddonConfig.DEFAULT_MINING_RANGE, save);
    }
 
+   private static Entry<Double> landingDelay(AddonSettings settings, int tenths, IntConsumer save) {
+      return settings.startDecimalSlider(Component.literal("Mining Delay After Landing"),
+            Math.clamp(tenths, 0, MiningLanding.MAX_TENTHS) / 10.0, 0, MiningLanding.MAX_TENTHS)
+         .setDefaultValue(1.0)
+         .setTextGetter(value -> Component.literal(String.format(Locale.ROOT, "%.1f s", value)))
+         .setTooltip(Component.literal("Wait before mining and turning again when Stop Mining While in Mid-Air is enabled."))
+         .setSaveConsumer(value -> save.accept((int) Math.round(value * 10)));
+   }
+
+   private static Entry<Boolean> stopMiningMidAir(AddonSettings settings, boolean enabled, boolean defaultValue,
+                                                java.util.function.Consumer<Boolean> save) {
+      return settings.startBooleanToggle(Component.literal("Stop Mining While in Mid-Air"), enabled)
+         .setDefaultValue(defaultValue).setSaveConsumer(save);
+   }
+
    private static Entry<Boolean> swingHand(AddonSettings settings, boolean enabled, java.util.function.Consumer<Boolean> save) {
       return settings.startBooleanToggle(Component.literal("Swing Hand"), enabled)
          .setDefaultValue(true).setSaveConsumer(save);
@@ -608,6 +655,13 @@ final class AddonConfigScreen {
       return settings.startBooleanToggle(Component.literal("Nuker"), enabled)
          .setDefaultValue(false)
          .setTooltip(Component.literal("Mine nearby targets without rotating the camera."))
+         .setSaveConsumer(save);
+   }
+
+   private static Entry<Boolean> dangerousMode(AddonSettings settings, boolean enabled, java.util.function.Consumer<Boolean> save) {
+      return settings.startBooleanToggle(Component.literal("Dangerous Mode"), enabled)
+         .setDefaultValue(false)
+         .setTooltip(Component.literal("Requires Nuker. Attempts multiple nearby targets without turning, with 20 packets per second shared across miners. Pauses automatic mining abilities."))
          .setSaveConsumer(save);
    }
 

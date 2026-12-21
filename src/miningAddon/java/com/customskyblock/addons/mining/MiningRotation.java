@@ -3,6 +3,7 @@ package com.customskyblock.addons.mining;
 
 import com.customskyblock.addons.mining.gameplay.AddonConfig;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.util.Mth;
@@ -14,7 +15,7 @@ public final class MiningRotation {
     private static final double FOLLOW_RESPONSE = 6.25;
     private LocalPlayer player;
     private Object target;
-    private int startTick, ticks;
+    private int startTick, ticks, step;
     private float fromYaw, fromPitch, goalYaw, goalPitch, lastYaw, lastPitch;
     private boolean yawLeads;
     private boolean settled;
@@ -46,14 +47,18 @@ public final class MiningRotation {
         }
         goalYaw = yaw;
         goalPitch = pitch;
-        float progress = Mth.clamp((player.tickCount-startTick)/(float)ticks,0,1);
-        float lead = approach(progress, LEAD_RESPONSE * responseScale);
-        float follow = approach(progress, FOLLOW_RESPONSE * responseScale);
+        // Block turns start on this frame and share one easing curve across both axes.
+        // Keep the existing response for combat, fishing and pathfinding.
+        boolean block = target instanceof BlockPos;
+        step = Mth.clamp(player.tickCount - startTick + (block ? 1 : 0), 0, ticks);
+        float progress = step / (float) ticks;
+        float lead = block ? ease(progress) : approach(progress, LEAD_RESPONSE * responseScale);
+        float follow = block ? lead : approach(progress, FOLLOW_RESPONSE * responseScale);
         lastYaw = fromYaw + Mth.wrapDegrees(yaw - fromYaw) * (yawLeads ? lead : follow);
         lastPitch = Mth.clamp(Mth.lerp(yawLeads ? follow : lead, fromPitch, pitch), -90, 90);
         player.setYRot(lastYaw);
         player.setXRot(lastPitch);
-        settled = player.tickCount-startTick >= ticks;
+        settled = step >= ticks;
         return settled;
     }
 
@@ -79,14 +84,30 @@ public final class MiningRotation {
         return (float)(travel / total);
     }
 
-    public boolean ready(Object target) {
-        return settled && target.equals(this.target);
+    public boolean turningTo(LocalPlayer player, BlockPos pos) {
+        return !settled && player == this.player && pos.equals(target)
+            && Math.abs(Mth.wrapDegrees(player.getYRot() - lastYaw)) < .01f
+            && Math.abs(player.getXRot() - lastPitch) < .01f;
+    }
+
+    private static float ease(float t) {
+        return t * t * (3 - 2 * t);
+    }
+
+    // Interpolate within this tick's slice of the whole turn, without easing to a stop every tick.
+    public float frameFraction(float partial) {
+        float t = Mth.clamp(partial, 0, 1);
+        if (step <= 0 || ticks <= 0) return t;
+        float start = ease((step - 1f) / ticks);
+        float end = ease(step / (float) ticks);
+        return Mth.clamp((ease((step - 1 + t) / ticks) - start) / (end - start), 0, 1);
     }
 
     public void reset() {
         player = null;
         target = null;
         settled = false;
+        step = 0;
     }
 
     private static int sampleTurnTicks() {

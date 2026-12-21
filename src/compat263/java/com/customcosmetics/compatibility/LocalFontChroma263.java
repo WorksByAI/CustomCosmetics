@@ -22,6 +22,10 @@ public final class LocalFontChroma263 {
         return PIPELINES.computeIfAbsent(pipeline, GrayscalePipeline::new);
     }
 
+    public static RenderPipeline uniformSource(RenderPipeline pipeline) {
+        return pipeline instanceof GrayscalePipeline gray ? gray.original : pipeline;
+    }
+
     public static String useCoverageChannel(String source) {
         // The local R8 atlas stores coverage in red. Its alpha channel samples as one, even outside the glyph.
         return source.replace("texture(Sampler0, texCoord0) * vertexColor",
@@ -29,11 +33,14 @@ public final class LocalFontChroma263 {
     }
 
     private static final class GrayscalePipeline extends RenderPipeline {
+        private final RenderPipeline original;
+
         private GrayscalePipeline(RenderPipeline original) {
             super(GRAYSCALE_CHROMA, shaders(original), original.getShaderDefines(), original.getBindGroupLayouts(),
                 original.getColorTargetStates().toArray(ColorTargetState[]::new), original.getDepthStencilState(),
                 original.getPolygonMode(), original.isCull(), original.getVertexFormatBindings().toArray(VertexFormat[]::new),
                 original.getPrimitiveTopology(), original.pushConstantSize(), original.getSortKey());
+            this.original = original;
         }
 
         private static EnumMap<ShaderType, Identifier> shaders(RenderPipeline original) {

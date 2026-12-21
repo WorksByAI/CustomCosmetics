@@ -4,4 +4,5 @@ package com.customcosmetics.features.hud;
 /** Identifies editor screens that replace the live module HUDs with previews. */
 public interface HudManagerPreview {
     boolean previewsModuleHuds();
+    default boolean previewsModuleList() { return previewsModuleHuds(); }
 }

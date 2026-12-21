@@ -10,23 +10,32 @@ import it.unimi.dsi.fastutil.objects.Object2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class CrystalMiner {
    private static final int MAX_SCAN = 4096;
@@ -132,6 +141,7 @@ public final class CrystalMiner {
    );
    private static BlockPos target = null;
    private static boolean sent = false;
+   private static boolean nativeTarget;
    private static int outputTicks = 0;
    private static int targetTicks = 4;
    private static int targetGen = 0;
@@ -139,6 +149,14 @@ public final class CrystalMiner {
    private static final MiningRotation ROTATION = new MiningRotation();
    private static final MiningAim NATIVE_AIM = new MiningAim();
    private static final MiningVein METAL_VEIN = new MiningVein();
+   private static final MiningPacketBudget DANGEROUS_PACKETS = new MiningPacketBudget(System::nanoTime);
+   private static final int MIN_DANGEROUS_OUTLINES = 3;
+   private static final LinkedHashMap<BlockPos, DangerousMiningAttempt> dangerousAttempts = new LinkedHashMap<>();
+   private static final Map<BlockPos, Integer> dangerousLastStart = new HashMap<>();
+   private static ClientLevel dangerousLevel;
+   private static boolean dangerousRunning;
+   private static int dangerousBatchStarted;
+   private static boolean dangerousSingleTarget;
    private static BlockPos anchor = null;
    private static CrystalMiner.Group anchorGroup = CrystalMiner.Group.NONE;
    private static BlockPos pending = null;
@@ -295,6 +313,10 @@ public final class CrystalMiner {
    }
 
    public static void onPreTick(Minecraft mc) {
+      if (dangerousActive(AddonConfig.INSTANCE)) {
+         stopViewSmoothing();
+         return;
+      }
       LocalPlayer p = mc.player;
       if (p != null && mc.level != null) {
          AddonConfig cfg = AddonConfig.INSTANCE;
@@ -302,12 +324,14 @@ public final class CrystalMiner {
             BlockPos aim = pendingAim && pending != null ? pending : target;
             var group = aim == null ? Group.NONE : profileOf(mc.level.getBlockState(aim)).group();
             Vec3 point = null;
-            if (aim != null && needTurn(cfg, group) && cfg.maximumHeadRotationAngle() != 0) {
-               point = NATIVE_AIM.point(mc, p, aim, taskRadius(cfg, taskOf(group)), pos -> {
-                  var state = mc.level.getBlockState(pos);
-                  var profile = profileOf(state);
-                  return allowed(cfg, state, profile) && needTurn(cfg, profile.group()) && withinTaskDistance(p, pos, cfg, profile);
-               });
+            if (aim != null && !paused(cfg, taskOf(group)) && needTurn(cfg, group) && cfg.maximumHeadRotationAngle() != 0) {
+               double reach = taskRadius(cfg, taskOf(group));
+               if (!ROTATION.turningTo(p, aim) && (aim.equals(MiningAim.crosshair(mc, p, reach))
+                     || pendingAim && directTarget(mc, p, cfg, target) != null)) {
+                  stopViewSmoothing();
+                  return;
+               }
+               point = NATIVE_AIM.point(mc, p, aim, reach);
             }
             if (point != null) {
                if (visActive) {
@@ -318,7 +342,7 @@ public final class CrystalMiner {
                   visFromPitch = p.getXRot();
                }
 
-               turnToward(p, aim, point);
+               MiningAim.turn(ROTATION, p, aim, point);
                visToYaw = p.getYRot();
                visToPitch = p.getXRot();
                visActive = true;
@@ -358,12 +382,27 @@ public final class CrystalMiner {
       MiningTargetOutline.Source.CRYSTAL.beginTick(mc.level);
       LocalPlayer p = mc.player;
       AddonConfig cfg = AddonConfig.INSTANCE;
+      boolean dangerous = dangerousActive(cfg);
+      DangerousMiningTrace.update(mc, cfg.dangerousMiningDebug, dangerousEnabled(cfg, Task.GEM)
+         || dangerousEnabled(cfg, Task.ORE) || dangerousEnabled(cfg, Task.METAL));
       if (p == null || mc.level == null) {
          reset();
       } else if (!active()) {
          gateTool = true;
          reset();
+      } else if (!cancelPausedAttempts(mc, p, cfg)) {
+         // Wait for packet budget before switching to ordinary mining.
+         return;
+      } else if (dangerous) {
+         gateTool = holdingTool(p, cfg);
+         tickDangerous(mc, p, cfg);
       } else {
+         clearDangerousTargets();
+         if (target != null && paused(cfg, taskOf(targetProf.group()))) {
+            MiningAttempt.MINER.cancel(mc);
+            abortTarget();
+            nextRescanMs = 0L;
+         }
          pollConfirm(mc, cfg, System.currentTimeMillis());
          gateTool = holdingTool(p, cfg);
          if (!gateTool) {
@@ -375,7 +414,8 @@ public final class CrystalMiner {
                BlockPos cur = target;
                boolean gone = !allowed(cfg, st, prof);
                boolean tooFar = !gone && !withinTaskDistance(p, cur, cfg, prof);
-               boolean expired = !gone && !tooFar && sent && outputTicks >= targetTicks;
+               int timeout = nativeTarget ? Math.max(40, targetTicks) : targetTicks;
+               boolean expired = !gone && !tooFar && sent && outputTicks >= timeout;
                if (gone) {
                   if (sent) {
                      onHit(targetProf.group());
@@ -400,7 +440,12 @@ public final class CrystalMiner {
             }
 
             if (target == null) {
-               BlockPos next = pending;
+               BlockPos next = directTarget(mc, p, cfg, null);
+               // A newly exposed block can require less rotation than the old prediction.
+               if (next == null && pending != null) {
+                  var group = profileOf(mc.level.getBlockState(pending)).group();
+                  if (!needTurn(cfg, group) || cfg.maximumHeadRotationAngle() == 0) next = pending;
+               }
                pending = null;
                pendingAim = false;
                pendingLead = 1;
@@ -408,7 +453,8 @@ public final class CrystalMiner {
                if (next != null) {
                   BlockState nst = mc.level.getBlockState(next);
                   var profile = profileOf(nst);
-                  usable = allowed(cfg, nst, profile) && withinTaskDistance(p, next, cfg, profile)
+                  usable = allowed(cfg, nst, profile) && !paused(cfg, taskOf(profile.group()))
+                     && withinTaskDistance(p, next, cfg, profile)
                      && (taskOf(profile.group()) != Task.METAL || metalVeinSize(mc, cfg, next, profile.group(), null) >= minimumVein(cfg));
                }
 
@@ -436,6 +482,47 @@ public final class CrystalMiner {
             }
 
             boolean turning = needTurn(cfg, targetProf.group()) && cfg.maximumHeadRotationAngle() != 0;
+            boolean nativeMode = cfg.vanillaMining && !nuker(cfg, targetProf.group());
+            if (sent && nativeTarget != nativeMode) {
+               sent = false;
+               outputTicks = 0;
+            }
+            if (nativeMode) {
+               if (!MiningAim.available(mc)) return;
+               MiningAttempt.MINER.cancel(mc);
+               double reach = taskRadius(cfg, taskOf(targetProf.group()));
+               if (turning && !sent) {
+                  var passed = MiningAttack.MINER.crosshair();
+                  if (resumeCrosshair(mc, p, cfg, passed)) {
+                     target = passed.immutable();
+                     targetProf = profileOf(mc.level.getBlockState(target));
+                     targetTicks = tickBudget(cfg, targetProf);
+                     targetGen = budgetGen.getInt(targetProf.group());
+                     reach = taskRadius(cfg, taskOf(targetProf.group()));
+                  }
+               }
+               MiningTargetOutline.Source.CRYSTAL.select(target);
+               if (turning && ROTATION.turningTo(p, target) ||
+                     !hits(MiningAim.hit(mc, p, target, false, reach, p.getYRot(), p.getXRot()), target)) {
+                  if (!turning || MiningAim.nativeAimPoint(mc, p, target, reach) == null) abortTarget();
+                  else {
+                     sent = false;
+                     MiningAttack.MINER.request(false, reach, swingHand(cfg, targetProf.group()));
+                  }
+                  return;
+               }
+               nativeTarget = true;
+               if (target.equals(MiningAttack.MINER.crosshair())) {
+                  sent = true;
+                  outputTicks++;
+               }
+               if (turning) MiningAttack.MINER.request(true, reach, swingHand(cfg, targetProf.group()));
+               else MiningAttack.MINER.requestAt(target, reach, swingHand(cfg, targetProf.group()));
+               return;
+            }
+
+            MiningAttack.MINER.release(mc);
+            nativeTarget = false;
             if (turning && !MiningAim.available(mc)) return;
             MiningTargetOutline.Source.CRYSTAL.select(target);
             boolean swing = swingHand(cfg, targetProf.group());
@@ -444,7 +531,7 @@ public final class CrystalMiner {
                double reach = taskRadius(cfg, taskOf(targetProf.group()));
                var hit = nuker(cfg, targetProf.group()) ? MiningAim.targetHit(mc, p, target, reach, throughWalls)
                   : MiningAim.hit(mc, p, target, throughWalls, reach, p.getYRot(), p.getXRot());
-               if (turning && (!ROTATION.ready(target) || !hits(hit, target) || viewSmoothingActive()
+               if (turning && (ROTATION.turningTo(p, target) || !hits(hit, target) || viewSmoothingActive()
                      && !hits(MiningAim.hit(mc, p, target, false, reach, visFromYaw, visFromPitch), target))) {
                   if (MiningAim.nativeAimPoint(mc, p, target, reach) == null) abortTarget();
                   else if (swing) AddonSwing.mining(p);
@@ -479,6 +566,194 @@ public final class CrystalMiner {
       }
    }
 
+   private static void tickDangerous(Minecraft mc, LocalPlayer player, AddonConfig cfg) {
+      if (dangerousLevel != mc.level) clearDangerousTargets();
+      if (!gateTool || !MiningAim.available(mc) || !player.connection.getConnection().isConnected()) {
+         dangerousAttempts.clear();
+         return;
+      }
+
+      if (!dangerousRunning) {
+         MiningAttack.MINER.release(mc);
+         if (!MiningAttempt.MINER.cancel(mc, DANGEROUS_PACKETS)) return;
+         abortTarget();
+         anchor = null;
+         anchorGroup = Group.NONE;
+         recent.clear();
+         nextRescanMs = 0L;
+         dangerousRunning = true;
+         dangerousLevel = mc.level;
+      }
+
+      int tick = player.tickCount;
+      int confirmationTicks = Math.max(8, rttTicks(mc) + 4);
+      double reach = 0;
+      for (Task task : Task.values()) {
+         if (dangerousEnabled(cfg, task) && !paused(cfg, task)) reach = Math.max(reach, taskRadius(cfg, task));
+      }
+
+      Vec3 eye = player.getEyePosition();
+      BlockPos center = BlockPos.containing(eye);
+      int radius = (int) Math.ceil(reach);
+      BlockPos min = center.offset(-radius, -radius, -radius);
+      BlockPos max = center.offset(radius, radius, radius);
+      var outline = MiningTargetOutline.Source.CRYSTAL;
+      var attempts = dangerousAttempts.reversed().entrySet().iterator();
+      boolean swing = false;
+      boolean sentStop = false;
+      while (attempts.hasNext()) {
+         var entry = attempts.next();
+         var pos = entry.getKey();
+         var attempt = entry.getValue();
+         if (!validDangerousTarget(mc, cfg, eye, pos, attempt)) {
+            attempts.remove();
+            continue;
+         }
+         var profile = profileOf(mc.level.getBlockState(pos));
+         var task = taskOf(profile.group());
+         int speed = MiningStats.effectiveSpeed(cfg, task == Task.GEM, task == Task.METAL);
+         int miningTicks = DangerousMiningAttempt.miningTicks(profile.blockStrength(), profile.instaSpeed(), speed);
+         var action = attempt.next(tick, miningTicks, confirmationTicks);
+         if (action == DangerousMiningAttempt.Action.START) {
+            // Some servers only retain the latest START. Keep one break open if a batch failed to finish.
+            if (!dangerousSingleTarget && dangerousBatchStarted > 1) {
+               dangerousSingleTarget = true;
+               DangerousMiningTrace.fallback(pos);
+            }
+            attempts.remove();
+            continue;
+         }
+         outline.selectBatch(pos);
+         swing |= !attempt.finishing() && swingHand(cfg, profile.group());
+         if (action == DangerousMiningAttempt.Action.STOP && !sentStop
+               && DANGEROUS_PACKETS.trySend(1, () ->
+                  MiningAttempt.sendDangerous(player, pos, attempt.face(), Action.STOP_DESTROY_BLOCK))) {
+            entry.setValue(new DangerousMiningAttempt(tick, attempt.blockId(), true, attempt.face()));
+            sentStop = true;
+         }
+      }
+      if (swing && tick % 4 == 0) DANGEROUS_PACKETS.trySend(1, () -> {
+         if (AddonSwing.mining(player)) DangerousMiningTrace.swing();
+      });
+      dangerousLastStart.keySet().removeIf(pos -> pos.getX() < min.getX() || pos.getX() > max.getX()
+         || pos.getY() < min.getY() || pos.getY() > max.getY() || pos.getZ() < min.getZ() || pos.getZ() > max.getZ());
+      boolean canStart = dangerousAttempts.isEmpty();
+      if (canStart) dangerousBatchStarted = 0;
+      int batchLimit = cfg.dangerousMiningBatchSize();
+      int startLimit = canStart ? (dangerousSingleTarget ? 1 : batchLimit) : 0;
+      int outlineLimit = cfg.miningTargetOutline ? Math.max(MIN_DANGEROUS_OUTLINES, batchLimit) : 0;
+      if (outlineLimit <= outline.batchSize() && (startLimit == 0 || DANGEROUS_PACKETS.remaining() == 0)) return;
+
+      var candidates = new ArrayList<DangerousTarget>();
+      for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
+         if (!mc.level.hasChunkAt(pos) || dangerousAttempts.containsKey(pos)) continue;
+         var state = mc.level.getBlockState(pos);
+         var profile = profileOf(state);
+         if (!allowed(cfg, state, profile)) continue;
+         Task task = taskOf(profile.group());
+         if (!dangerousEnabled(cfg, task) || paused(cfg, task)) continue;
+         double range = taskRadius(cfg, task);
+         double distance = distanceToBlockSquared(eye, pos);
+         if (distance <= range * range) {
+            candidates.add(new DangerousTarget(pos.immutable(), profile, BuiltInRegistries.BLOCK.getId(state.getBlock()),
+               range, distance, dangerousLastStart.getOrDefault(pos, Integer.MIN_VALUE)));
+         }
+      }
+
+      candidates.sort(Comparator.comparingInt(DangerousTarget::lastPacketTick)
+         .thenComparingDouble(DangerousTarget::distance));
+      var starts = new ArrayList<DangerousStart>(startLimit);
+      for (var candidate : candidates) {
+         if (starts.size() >= startLimit && outline.batchSize() >= outlineLimit) break;
+         var group = candidate.profile().group();
+         var pos = candidate.position();
+         if (taskOf(group) == Task.METAL && metalVeinSize(mc, cfg, pos, group, null) < minimumVein(cfg)) continue;
+         var hit = MiningAim.targetHit(mc, player, pos, candidate.range(), throughWalls(cfg, group));
+         if (hit == null) continue;
+         outline.selectBatch(pos);
+         if (starts.size() < startLimit) starts.add(new DangerousStart(hit, candidate.blockId()));
+      }
+      if (starts.isEmpty()) return;
+
+      // Reserve the whole batch together so two eligible targets never start in different ticks.
+      DANGEROUS_PACKETS.trySend(starts.size(), () -> {
+         for (var start : starts) {
+            var pos = start.hit().getBlockPos();
+            var face = start.hit().getDirection();
+            MiningAttempt.sendDangerous(player, pos, face, Action.START_DESTROY_BLOCK);
+            dangerousAttempts.put(pos, new DangerousMiningAttempt(tick, start.blockId(), false, face));
+            dangerousLastStart.put(pos, tick);
+            dangerousBatchStarted++;
+         }
+      });
+   }
+
+   private static boolean validDangerousTarget(Minecraft mc, AddonConfig cfg, Vec3 eye, BlockPos pos, DangerousMiningAttempt attempt) {
+      if (!mc.level.hasChunkAt(pos)) return false;
+      var state = mc.level.getBlockState(pos);
+      if (BuiltInRegistries.BLOCK.getId(state.getBlock()) != attempt.blockId()) {
+         DangerousMiningTrace.targetChanged(pos, state);
+         return false;
+      }
+      var profile = profileOf(state);
+      if (!allowed(cfg, state, profile) || !dangerousEnabled(cfg, taskOf(profile.group()))) return false;
+      double reach = taskRadius(cfg, taskOf(profile.group()));
+      return distanceToBlockSquared(eye, pos) <= reach * reach;
+   }
+
+   private static boolean paused(AddonConfig cfg, Task task) {
+      return switch (task) {
+         case DWARVEN -> cfg.dwarvenStopMiningMidAir && MiningLanding.paused(cfg.dwarvenLandingDelayTenths);
+         case GEM -> cfg.gemStopMiningMidAir && MiningLanding.paused(cfg.gemLandingDelayTenths);
+         case ORE -> cfg.oreStopMiningMidAir && MiningLanding.paused(cfg.oreLandingDelayTenths);
+         case METAL -> cfg.metalStopMiningMidAir && MiningLanding.paused(cfg.metalLandingDelayTenths);
+         case null -> false;
+      };
+   }
+
+   private static boolean cancelPausedAttempts(Minecraft mc, LocalPlayer player, AddonConfig cfg) {
+      if (dangerousLevel != mc.level || dangerousAttempts.isEmpty()) return true;
+      var attempts = dangerousAttempts.entrySet().iterator();
+      while (attempts.hasNext()) {
+         var entry = attempts.next();
+         var pos = entry.getKey();
+         var attempt = entry.getValue();
+         var state = mc.level.getBlockState(pos);
+         if (BuiltInRegistries.BLOCK.getId(state.getBlock()) != attempt.blockId()
+               || !paused(cfg, taskOf(profileOf(state).group()))) continue;
+         if (!attempt.finishing() && !DANGEROUS_PACKETS.trySend(1, () ->
+               MiningAttempt.sendDangerous(player, pos, attempt.face(), Action.ABORT_DESTROY_BLOCK))) return false;
+         attempts.remove();
+      }
+      return true;
+   }
+
+   private static boolean dangerousActive(AddonConfig cfg) {
+      for (Task task : Task.values()) {
+         if (dangerousEnabled(cfg, task) && !paused(cfg, task)) return true;
+      }
+      return false;
+   }
+
+   private static boolean dangerousEnabled(AddonConfig cfg, Task task) {
+      return switch (task) {
+         case GEM -> cfg.gemMiner && cfg.gemNuker && cfg.gemDangerousMode;
+         case ORE -> cfg.oreMiner && cfg.oreNuker && cfg.oreDangerousMode;
+         case METAL -> cfg.metalMiner && cfg.metalNuker && cfg.metalDangerousMode;
+         case DWARVEN -> false;
+      };
+   }
+
+   private static void clearDangerousTargets() {
+      if (!dangerousRunning) return;
+      dangerousAttempts.clear();
+      dangerousLastStart.clear();
+      dangerousBatchStarted = 0;
+      dangerousSingleTarget = false;
+      dangerousLevel = null;
+      dangerousRunning = false;
+   }
+
    private static int tickBudget(AddonConfig cfg, CrystalMiner.Profile prof) {
       int base = baseBudget(cfg, prof);
       int extra = extraTicks.getInt(prof.group());
@@ -508,13 +783,37 @@ public final class CrystalMiner {
       }
    }
 
+   // While leading a packet break, look past only the current block. Never mine through it.
+   private static BlockPos directTarget(Minecraft mc, LocalPlayer player, AddonConfig cfg, BlockPos breaking) {
+      if (cfg.maximumHeadRotationAngle() == 0) return null;
+      var eye = player.getEyePosition();
+      var end = eye.add(player.getLookAngle().scale(AddonConfig.MAX_MINING_DISTANCE_TENTHS / 10.0));
+      var hit = mc.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player) {
+         @Override
+         public VoxelShape getBlockShape(BlockState state, BlockGetter level, BlockPos pos) {
+            return pos.equals(breaking) ? Shapes.empty() : super.getBlockShape(state, level, pos);
+         }
+      });
+      if (hit.getType() != HitResult.Type.BLOCK) return null;
+      var pos = hit.getBlockPos();
+      var state = mc.level.getBlockState(pos);
+      var profile = profileOf(state);
+      var task = taskOf(profile.group());
+      if (!allowed(cfg, state, profile) || paused(cfg, task) || !needTurn(cfg, profile.group())
+            || confirm.containsKey(pos.asLong()) || recent.getOrDefault(pos.asLong(), 0L) > System.currentTimeMillis()) return null;
+      double reach = taskRadius(cfg, task);
+      if (eye.distanceToSqr(hit.getLocation()) > reach * reach
+            || task == Task.METAL && metalVeinSize(mc, cfg, pos, profile.group(), breaking) < minimumVein(cfg)) return null;
+      return pos;
+   }
+
    private static BlockPos pickNext(Minecraft mc, LocalPlayer p, AddonConfig cfg, BlockPos exclude) {
       Vec3 eye = p.getEyePosition();
       BlockPos pp = BlockPos.containing(eye);
       double rFull = 0;
 
       for (CrystalMiner.Task t : CrystalMiner.Task.values()) {
-         if (taskEnabled(cfg, t)) {
+         if (taskEnabled(cfg, t) && !paused(cfg, t)) {
             rFull = Math.max(rFull, taskRadius(cfg, t));
          }
       }
@@ -526,13 +825,14 @@ public final class CrystalMiner {
       float yaw = p.getYRot();
       float pitch = p.getXRot();
       Vec3 anchorCenter = anchor == null ? null : Vec3.atCenterOf(anchor);
-      if (cfg.maximumHeadRotationAngle() > 0 && (cfg.dwarvenMiner && needTurn(cfg, Group.MITHRIL)
-               || cfg.gemMiner && needTurn(cfg, Group.GEM) || cfg.oreMiner && needTurn(cfg, Group.PURE_ORE)
-               || cfg.metalMiner && needTurn(cfg, Group.GLACITE))) {
+      if (cfg.maximumHeadRotationAngle() > 0 && (cfg.dwarvenMiner && !paused(cfg, Task.DWARVEN) && needTurn(cfg, Group.MITHRIL)
+               || cfg.gemMiner && !paused(cfg, Task.GEM) && needTurn(cfg, Group.GEM)
+               || cfg.oreMiner && !paused(cfg, Task.ORE) && needTurn(cfg, Group.PURE_ORE)
+               || cfg.metalMiner && !paused(cfg, Task.METAL) && needTurn(cfg, Group.GLACITE))) {
          return pickWithin(mc, p, cfg, exclude, pp, rFull, eye, yaw, pitch, anchorCenter,
-            new MiningOrder(mc.level, p, exclude == null ? anchor : exclude));
+            new MiningOrder(mc, p, exclude == null ? anchor : exclude));
       }
-      double rNear = cfg.metalMiner ? rFull : Math.min(NEARBY_SEARCH_RADIUS, rFull);
+      double rNear = cfg.metalMiner && !paused(cfg, Task.METAL) ? rFull : Math.min(NEARBY_SEARCH_RADIUS, rFull);
       BlockPos best = pickWithin(mc, p, cfg, exclude, pp, rNear, eye, yaw, pitch, anchorCenter, null);
       if (best == null && rNear < rFull) {
          best = pickWithin(mc, p, cfg, exclude, pp, rFull, eye, yaw, pitch, anchorCenter, null);
@@ -563,15 +863,15 @@ public final class CrystalMiner {
             if ((order == null ? d2 : distanceToBlockSquared(eye, pos)) <= radiusSq && !confirm.containsKey(pos.asLong()) && recent.getOrDefault(pos.asLong(), 0L) <= now) {
                BlockState st = mc.level.getBlockState(pos);
                CrystalMiner.Profile prof = profileOf(st);
-               if (allowed(cfg, st, prof)) {
+               if (allowed(cfg, st, prof) && !paused(cfg, taskOf(prof.group()))) {
                   double pr = taskRadius(cfg, taskOf(prof.group()));
                   boolean turning = needTurn(cfg, prof.group()) && cfg.maximumHeadRotationAngle() != 0;
                   if ((turning ? distanceToBlockSquared(eye, pos) : d2) <= pr * pr) {
                      int vein = taskOf(prof.group()) == Task.METAL ? metalVeinSize(mc, cfg, pos, prof.group(), exclude) : 0;
                      if (vein > 0 && vein < minimumVein(cfg)) continue;
-                     boolean throughWalls = throughWalls(cfg, prof.group());
+                     boolean throughWalls = (!cfg.vanillaMining || nuker(cfg, prof.group())) && throughWalls(cfg, prof.group());
                      if (turning && order != null) {
-                        if (order.prefers(pos, vein) && MiningAim.nativeAimPoint(mc, p, pos, pr) != null) order.select(pos, vein);
+                        order.consider(pos, pr, vein);
                         continue;
                      }
                      boolean reachable = nuker(cfg, prof.group()) ? MiningAim.targetHit(mc, p, pos, pr, throughWalls) != null
@@ -623,19 +923,27 @@ public final class CrystalMiner {
       });
    }
 
+   static boolean nativeMiningActive(AddonConfig cfg) {
+      Task task = taskOf(targetProf.group());
+      return target != null && task != null && taskEnabled(cfg, task) && !paused(cfg, task)
+         && !nuker(cfg, targetProf.group()) && !dangerousActive(cfg);
+   }
+
+   private static boolean resumeCrosshair(Minecraft client, LocalPlayer player, AddonConfig cfg, BlockPos pos) {
+      if (pos == null || pos.equals(target) || MiningProgress.priority(client.level, pos) == 0) return false;
+      var state = client.level.getBlockState(pos);
+      var profile = profileOf(state);
+      return allowed(cfg, state, profile) && !paused(cfg, taskOf(profile.group())) && needTurn(cfg, profile.group()) && withinTaskDistance(player, pos, cfg, profile)
+         && (taskOf(profile.group()) != Task.METAL || metalVeinSize(client, cfg, pos, profile.group(), null) >= minimumVein(cfg))
+         && MiningAim.nativeAimPoint(client, player, pos, taskRadius(cfg, taskOf(profile.group()))) != null;
+   }
+
    private static boolean hits(BlockHitResult hit, BlockPos target) {
       return hit != null && hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(target);
    }
 
    private static void sendStart(LocalPlayer player, BlockHitResult hit) {
       MiningAttempt.MINER.start(player, hit.getBlockPos(), hit.getDirection());
-   }
-
-   private static void turnToward(LocalPlayer player, BlockPos pos, Vec3 point) {
-      Vec3 delta = point.subtract(player.getEyePosition());
-      float yaw = (float)(Math.atan2(delta.z,delta.x)*Mth.RAD_TO_DEG)-90;
-      float pitch = (float)(-Math.atan2(delta.y,delta.horizontalDistance())*Mth.RAD_TO_DEG);
-      ROTATION.aim(player,pos,yaw,pitch);
    }
 
    public static boolean viewSmoothingActive() {
@@ -648,7 +956,7 @@ public final class CrystalMiner {
       }
 
       float d = Mth.wrapDegrees(visToYaw - visFromYaw);
-      return Math.abs(d) < 0.02F ? fallback : Mth.wrapDegrees(visFromYaw + d * Mth.clamp(partialTick, 0.0F, 1.0F));
+      return Math.abs(d) < 0.02F ? fallback : Mth.wrapDegrees(visFromYaw + d * ROTATION.frameFraction(partialTick));
    }
 
    public static float smoothPitch(float fallback, float partialTick) {
@@ -657,7 +965,7 @@ public final class CrystalMiner {
       }
 
       float d = visToPitch - visFromPitch;
-      return Math.abs(d) < 0.02F ? fallback : visFromPitch + d * Mth.clamp(partialTick, 0.0F, 1.0F);
+      return Math.abs(d) < 0.02F ? fallback : visFromPitch + d * ROTATION.frameFraction(partialTick);
    }
 
    private static void stopViewSmoothing() {
@@ -911,7 +1219,9 @@ public final class CrystalMiner {
 
    static void reset() {
       Minecraft client = Minecraft.getInstance();
+      MiningAttack.MINER.release(client);
       MiningAttempt.MINER.cancel(client);
+      clearDangerousTargets();
       target = null;
       sent = false;
       outputTicks = 0;
@@ -944,6 +1254,12 @@ public final class CrystalMiner {
    }
 
    private record Confirm(CrystalMiner.Group group, long deadlineMs, int gen, int baseTicks) {
+   }
+
+   private record DangerousTarget(BlockPos position, Profile profile, int blockId, double range, double distance, int lastPacketTick) {
+   }
+
+   private record DangerousStart(BlockHitResult hit, int blockId) {
    }
 
    private enum Group {

@@ -1500,7 +1500,6 @@
   "customcosmetics.ui.skyblock_level_color": "Level Color",
   "customcosmetics.ui.skyblock_level_reset_digit": "Reset Digit to Automatic",
   "customcosmetics.ui.share_item_appearance": "Share This Item Appearance",
-  "customcosmetics.ui.share_item_appearance_desc": "Share this item's name and appearance online, and send a thumbnail to the admin panel.",
   "customcosmetics.ui.share_item_appearance_saved": "Saved. Sharing is enabled for this item.",
   "customcosmetics.ui.share_item_appearance_limit": "Server sharing limit: ",
   "customcosmetics.ui.server_item_share_limit_unknown": "Server sharing limit unavailable.",

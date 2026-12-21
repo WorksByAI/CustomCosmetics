@@ -9,11 +9,17 @@ import net.minecraft.world.entity.Entity;
 public final class MiningCamera {
     private static LocalPlayer player;
     private static int tick;
+    private static MiningRotation turn;
     private static float fromYaw, fromPitch, toYaw, toPitch;
 
     private MiningCamera() {}
 
     public static void record(LocalPlayer target,float oldYaw,float oldPitch,float yaw,float pitch) {
+        record(target, oldYaw, oldPitch, yaw, pitch, null);
+    }
+
+    public static void record(LocalPlayer target, float oldYaw, float oldPitch, float yaw, float pitch, MiningRotation rotation) {
+        turn = rotation;
         player=target;
         tick=target.tickCount;
         fromYaw=oldYaw;
@@ -22,14 +28,18 @@ public final class MiningCamera {
         toPitch=pitch;
     }
 
-    public static void clear() { player=null; }
+    public static void clear() { player=null; turn=null; }
 
     public static float yaw(Entity entity,float fallback,float partial) {
-        return applies(entity) ? interpolate(fromYaw,toYaw,partial) : fallback;
+        return applies(entity) ? interpolate(fromYaw,toYaw,fraction(partial)) : fallback;
     }
 
     public static float pitch(Entity entity,float fallback,float partial) {
-        return applies(entity) ? Mth.lerp(Mth.clamp(partial,0,1),fromPitch,toPitch) : fallback;
+        return applies(entity) ? Mth.lerp(fraction(partial),fromPitch,toPitch) : fallback;
+    }
+
+    private static float fraction(float partial) {
+        return turn == null ? Mth.clamp(partial, 0, 1) : turn.frameFraction(partial);
     }
 
     private static boolean applies(Entity entity) {

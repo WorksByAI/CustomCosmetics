@@ -61,10 +61,16 @@ tasks.named('processMiningAddonResources', ProcessResources) {
     inputs.property('version', project.version)
     filesMatching('fabric.mod.json') { expand version: project.version }
 }
-tasks.register('miningAddonJar', Jar) {
+def miningAddonJar = tasks.register('miningAddonJar', Jar) {
     archiveFileName = "CustomSkyBlock-${project.version}-gameplay-addon.jar"
     from(miningAddon.output)
     from('LICENSE', 'NOTICE')
+}
+
+tasks.named('test', Test) {
+    dependsOn miningAddonJar
+    classpath += files(miningAddonJar.flatMap { it.archiveFile })
+    systemProperty 'customcosmetics.miningAddonJar', miningAddonJar.get().archiveFile.get().asFile.absolutePath
 }
 
 tasks.named('processResources', ProcessResources) { inputs.property('client_edition', edition) }
@@ -202,8 +208,12 @@ jar {
 
 tasks.named('runClientGameTest') {
     dependsOn prepareDungeon
+    def dangerousMiningTest = providers.gradleProperty('dangerous_mining_game_only').getOrElse('false').toBoolean()
+    if (dangerousMiningTest) dependsOn miningAddonJar
     doFirst {
-        systemProperty 'fabric.addMods', files("build/dungeon/dungeon-${project.minecraft_version}.jar", 'build/dungeon/dungeon-common.jar').asPath
+        def testMods = files("build/dungeon/dungeon-${project.minecraft_version}.jar", 'build/dungeon/dungeon-common.jar')
+        if (dangerousMiningTest) testMods += files(miningAddonJar.get().archiveFile)
+        systemProperty 'fabric.addMods', testMods.asPath
     }
 }
 

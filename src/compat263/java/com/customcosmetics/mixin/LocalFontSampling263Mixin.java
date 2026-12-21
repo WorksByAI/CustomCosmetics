@@ -3,6 +3,7 @@ package com.customcosmetics.mixin;
 
 import com.customcosmetics.compatibility.LocalFontChroma263;
 import com.customcosmetics.compatibility.LocalGradientPipelines;
+import com.customcosmetics.compatibility.SkyHanniGlyphAtlas;
 import com.customcosmetics.features.nickname.GradientGlyph;
 import com.customcosmetics.gui.LocalFontAtlasPadding;
 import com.customcosmetics.gui.UiFonts;
@@ -24,8 +25,10 @@ import net.minecraft.client.renderer.state.gui.GlyphRenderState;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -35,11 +38,41 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.function.Supplier;
 
 public final class LocalFontSampling263Mixin {
+    @Pseudo
+    @Mixin(targets = "at.hannibal2.skyhanni.features.chroma.ChromaFontManager", remap = false)
+    public static class ChromaGlyphState {
+        @Shadow private static boolean glyphIsChroma;
+
+        // 9.9.0 returns early when disabled, leaving the previous glyph's flag set.
+        @Inject(method = "checkIfGlyphIsChroma", at = @At("HEAD"))
+        private static void csb$resetChromaGlyph(CallbackInfo ci) {
+            glyphIsChroma = false;
+        }
+    }
+
+    @Pseudo
+    @Mixin(targets = "at.hannibal2.skyhanni.mixins.hooks.GuiRendererHook", remap = false)
+    public static class ChromaUniforms {
+        // SkyHanni checks pipeline identity before binding SkyHanniChromaUniforms.
+        // Only its binding hook needs the original. The draw still uses the R8 shader.
+        @ModifyVariable(method = "insertChromaSetUniform(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V",
+            at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
+        private static RenderPipeline csb$chromaUniformSource(RenderPipeline pipeline) {
+            return LocalFontChroma263.uniformSource(pipeline);
+        }
+    }
+
     @Mixin(GlyphRenderTypes.class)
     public static class WorldLayers {
         @Shadow @Final private RenderType normal;
         @Shadow @Final private RenderType seeThrough;
         @Shadow @Final private RenderType polygonOffset;
+
+        @ModifyReturnValue(method = "createForGrayscaleTexture", at = @At("RETURN"))
+        private static GlyphRenderTypes customcosmetics$rememberGrayscaleAtlas(GlyphRenderTypes types, Identifier atlas) {
+            SkyHanniGlyphAtlas.fillMissingIdentifier(types, atlas);
+            return types;
+        }
 
         @WrapMethod(method = "select")
         private RenderType customcosmetics$selectOwnedGradientLayer(Font.DisplayMode mode, Operation<RenderType> original) {

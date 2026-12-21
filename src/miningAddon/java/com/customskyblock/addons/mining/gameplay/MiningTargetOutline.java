@@ -18,6 +18,7 @@ final class MiningTargetOutline {
     private static final long ATTEMPT_VISIBLE_NS = 140_000_000L;
     private static final Source[] SOURCES = Source.values();
     private static final LongOpenHashSet VISIBLE = new LongOpenHashSet();
+    private static final LongOpenHashSet BATCH_VISIBLE = new LongOpenHashSet();
     private static final int OUTER_EDGE_ALPHA = 48;
     private static final int INNER_EDGE_ALPHA = 142;
 
@@ -34,6 +35,7 @@ final class MiningTargetOutline {
 
         private final Predicate<AddonConfig> enabled;
         private final Long2LongOpenHashMap attempted = new Long2LongOpenHashMap();
+        private final LongOpenHashSet batch = new LongOpenHashSet();
         private ClientLevel level;
         private BlockPos target;
 
@@ -43,6 +45,7 @@ final class MiningTargetOutline {
 
         void beginTick(ClientLevel current) {
             target = null;
+            batch.clear();
             var config = AddonConfig.INSTANCE;
             if (level != current || !config.miningTargetOutline || !enabled.test(config)) {
                 attempted.clear();
@@ -62,6 +65,14 @@ final class MiningTargetOutline {
                 attempted.put(position.asLong(), System.nanoTime() + ATTEMPT_VISIBLE_NS);
             }
         }
+
+        void selectBatch(BlockPos position) {
+            if (AddonConfig.INSTANCE.miningTargetOutline) batch.add(position.asLong());
+        }
+
+        int batchSize() {
+            return batch.size();
+        }
     }
 
     private static void render(Minecraft client) {
@@ -69,9 +80,11 @@ final class MiningTargetOutline {
         if (!config.miningTargetOutline || client.level == null || client.player == null) return;
 
         VISIBLE.clear();
+        BATCH_VISIBLE.clear();
         long now = System.nanoTime();
         for (var source : SOURCES) {
             if (source.level != client.level || !source.enabled.test(config)) continue;
+            BATCH_VISIBLE.addAll(source.batch);
             if (source.target != null) VISIBLE.add(source.target.asLong());
             if (source.target == null) {
                 var entries = source.attempted.long2LongEntrySet().fastIterator();
@@ -81,7 +94,7 @@ final class MiningTargetOutline {
                 }
             }
         }
-        if (VISIBLE.isEmpty()) return;
+        if (VISIBLE.isEmpty() && BATCH_VISIBLE.isEmpty()) return;
 
         int rgb = config.miningTargetOutlineColor & 0xFFFFFF;
         float width = (float) config.miningOutlineWidth();
@@ -90,20 +103,29 @@ final class MiningTargetOutline {
         var inner = GizmoStyle.stroke(INNER_EDGE_ALPHA << 24 | rgb, width);
         var core = GizmoStyle.stroke(0xFF000000 | rgb, Math.max(0.25f, width - 0.8f));
         Vec3 camera = client.gameRenderer.mainCamera().position();
+        var batch = BATCH_VISIBLE.iterator();
+        while (batch.hasNext()) {
+            var position = BlockPos.of(batch.nextLong());
+            if (!client.level.isEmptyBlock(position)) draw(client, config, camera, position, outer, inner, core);
+        }
+
         BlockPos nearest = null;
         double distance = Double.POSITIVE_INFINITY;
         var positions = VISIBLE.iterator();
         while (positions.hasNext()) {
             var position = BlockPos.of(positions.nextLong());
-            if (client.level.isEmptyBlock(position)) continue;
+            if (client.level.isEmptyBlock(position) || BATCH_VISIBLE.contains(position.asLong())) continue;
             double nextDistance = camera.distanceToSqr(Vec3.atCenterOf(position));
             if (nextDistance < distance) {
                 nearest = position;
                 distance = nextDistance;
             }
         }
-        if (nearest == null) return;
-        BlockPos drawPosition = nearest;
+        if (nearest != null) draw(client, config, camera, nearest, outer, inner, core);
+    }
+
+    private static void draw(Minecraft client, AddonConfig config, Vec3 camera, BlockPos drawPosition,
+                             GizmoStyle outer, GizmoStyle inner, GizmoStyle core) {
         var shape = config.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION
             ? MiningAim.collisionShape(client, client.player, drawPosition) : Shapes.block();
         Vec3 center = Vec3.atCenterOf(drawPosition);

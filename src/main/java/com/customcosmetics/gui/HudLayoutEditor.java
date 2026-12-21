@@ -18,11 +18,13 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public final class HudLayoutEditor extends ThemedScreen implements HudManagerPreview {
-    private record ModuleSupport(Supplier<List<HudEditTarget>> entries, Function<Screen,Screen> styleEditor) {}
+    private record ModuleSupport(Supplier<List<HudEditTarget>> entries, HudEditTarget moduleList,
+                                 Function<Screen,Screen> styleEditor) {}
     private static ModuleSupport moduleSupport;
 
-    public static void installModuleSupport(Supplier<List<HudEditTarget>> targets,Function<Screen,Screen> styleEditor) {
-        moduleSupport = new ModuleSupport(targets,styleEditor);
+    public static void installModuleSupport(Supplier<List<HudEditTarget>> targets, HudEditTarget moduleList,
+                                            Function<Screen,Screen> styleEditor) {
+        moduleSupport = new ModuleSupport(targets, moduleList, styleEditor);
     }
     private static final int TOOL_HEIGHT = 23;
     private static final int TOOL_WIDTH = 138;
@@ -67,11 +69,16 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
                 common.add(new LayoutTarget(element));
         }
         common.add(mining);
-        general = List.copyOf(common);
         var support = moduleSupport;
         var moduleEntries = new ArrayList<HudEditTarget>();
         if (support != null) moduleEntries.addAll(support.entries().get());
         moduleEntries.add(mining);
+        // Keep the visible list on top in both modes so drawing and reverse-order hit testing agree.
+        if (support != null) {
+            common.add(support.moduleList());
+            moduleEntries.add(support.moduleList());
+        }
+        general = List.copyOf(common);
         moduleTargets = List.copyOf(moduleEntries);
 
         toolItems.clear();
@@ -160,6 +167,7 @@ public final class HudLayoutEditor extends ThemedScreen implements HudManagerPre
         if (!open && toolItems.contains(getFocused())) setFocused(null);
     }
 
+    @Override public boolean previewsModuleList() { return moduleSupport != null; }
     @Override public boolean previewsModuleHuds() { return modules; }
     private List<HudEditTarget> targets() { return modules ? moduleTargets : general; }
     private void nextHud() {

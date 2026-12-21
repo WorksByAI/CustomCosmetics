@@ -7,6 +7,7 @@ import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.features.gameplay.CheatingConfigs;
 import com.customcosmetics.features.gameplay.EnabledModulesHud;
+import com.customcosmetics.features.hud.HudLayout;
 import com.customcosmetics.features.gameplay.GameplayModule;
 import com.customcosmetics.features.gameplay.GameplayFeatures;
 import com.customcosmetics.features.nickname.SkyBlockLevel;
@@ -33,6 +34,9 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    ConfigManager.syncEnabled = false;
   });
   try(var world=context.worldBuilder().create()) {
+   context.getInput().resizeWindow(1440, 900);
+   context.waitTicks(3);
+   checkFirstModuleListDrag(context);
    context.getInput().resizeWindow(640, 480);
    context.waitTicks(2);
    context.runOnClient(client->{
@@ -45,6 +49,9 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
     ClientUiAccess.setScreen(client,(net.minecraft.client.gui.screens.Screen)ctor.newInstance(null,true));
     var editor = ClientUiAccess.screen(client);
     var window = client.getWindow();
+    // Keep the scroll probe clear of the always-visible Profit Tracker preview.
+    ConfigManager.trevorHudX = .55f;
+    ConfigManager.trevorHudY = .85f;
     int x = GameplayFeatures.hudX(1, window.getGuiScaledWidth()) + 3;
     int y = GameplayFeatures.hudY(1, window.getGuiScaledHeight()) + 3;
     ConfigManager.gameplayPanelConfirmed = true;
@@ -89,11 +96,11 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
     widget(screen, "Sort: Shortest First");
     var scale = (PinkUi.Slider) widget(screen, "Scale:");
     scale.setActual(1.8);
-    if (!scale.getMessage().getString().equals("Scale: 1.8×")) throw new AssertionError("Scale has no numerical value");
-    var spacing = (PinkUi.Slider) widget(screen, "Line Spacing:");
+    if (!styleValue(screen, "Scale").equals("1.8")) throw new AssertionError("Scale has no numerical value");
+    var spacing = (PinkUi.Slider) widget(screen, "Line Spacing (px):");
     spacing.setActual(4);
-    if (!spacing.getMessage().getString().equals("Line Spacing: 4 px")) throw new AssertionError("Spacing has no pixel value");
-    if (!widget(screen, "Background Opacity:").getMessage().getString().equals("Background Opacity: 53%")) {
+    if (!styleValue(screen, "Line Spacing (px)").equals("4")) throw new AssertionError("Spacing has no pixel value");
+    if (!styleValue(screen, "Background Opacity (%)").equals("53")) {
      throw new AssertionError("Opacity display differs from actual alpha");
     }
     var color = (PinkUi.Field) widget(screen, "Text Color HEX");
@@ -166,9 +173,9 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
     ClientUiAccess.setScreen(client, null);
    });
    System.out.println("CHEATING_CONFIG_SCREENS_AND_HUD_OK");
+   checkAnimatedModuleList(context);
    checkHudFont(context);
    checkFloatingHudPanel(context);
-   checkAnimatedModuleList(context);
    context.runOnClient(client -> {
     ConfigManager.uiAnimationsEnabled = true;
     var dispatcher = ClientCommands.getActiveDispatcher();
@@ -326,7 +333,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
         || (boolean) arrowRunning.invoke(nativeArrow) || !simon.enabled().getAsBoolean() || !GameplayModule.AUTO_I4.configured()) {
      throw new AssertionError("Turning off the parent either left children running or cleared child settings");
     }
-    click(widget(screen, "⚙"));
+    click(widget(screen, "Settings for Device"));
     var labels = java.util.List.of("Simon Says", "Light Device", "Arrow Align", "Auto I4");
     var headings = screen.children().stream().filter(child -> child.getClass() == PinkUi.Action.class)
         .map(child -> ((PinkUi.Action) child).getMessage().getString()).filter(labels::contains).toList();
@@ -386,6 +393,42 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
   System.out.println("CSB_DEVICE_MASTER_GATE_SEPARATE_BINDINGS_MIGRATION_AND_HUD_OK");
  }
 
+ private static void checkFirstModuleListDrag(ClientGameTestContext context) {
+  context.runOnClient(client -> {
+   ConfigManager.gameplayPanelConfirmed = true;
+   ConfigManager.enabledModulesHud = true;
+   ConfigManager.enabledModulesRightAlign = true;
+   ConfigManager.enabledModulesScale = 1;
+   ConfigManager.enabledModulesHidden = java.util.Set.of();
+   ConfigManager.gameplayModules = java.util.Set.of(GameplayModule.TREVOR_HELPER.name());
+   ConfigManager.hudLayoutGrid = false;
+   ConfigManager.enabledModulesX = .65f;
+   ConfigManager.enabledModulesY = .15f;
+   ConfigManager.enabledModulesAnchorWidth = ConfigManager.enabledModulesAnchorHeight = -1;
+   ClientUiAccess.setScreen(client, new com.customcosmetics.gui.HudLayoutEditor(null));
+  });
+  context.waitTicks(3);
+  context.runOnClient(client -> {
+   var editor = ClientUiAccess.screen(client);
+   int w = client.getWindow().getGuiScaledWidth(), h = client.getWindow().getGuiScaledHeight();
+   int x = EnabledModulesHud.x(w), y = EnabledModulesHud.y(h);
+   var start = mouseAt(x + EnabledModulesHud.width() - 5, y + 5);
+   var end = mouseAt((int) start.x() - 23, (int) start.y() + 17);
+   if (!editor.mouseClicked(start, false) || !editor.mouseDragged(end, -23, 17) || !editor.mouseReleased(end)
+       || EnabledModulesHud.x(w) != x - 23 || EnabledModulesHud.y(h) != y + 17) {
+    throw new AssertionError("Module List was not draggable on first open in the default HUD Manager");
+   }
+   var outside = mouseAt(-100, end.y());
+   if (!editor.mouseClicked(end, false) || !editor.mouseDragged(outside, outside.x() - end.x(), 0)
+       || !editor.mouseReleased(outside) || EnabledModulesHud.x(w) != -(EnabledModulesHud.width() / 2)) {
+    throw new AssertionError("Module List lost half-screen-edge dragging after the first move");
+   }
+   EnabledModulesHud.move(x, y, w, h);
+   editor.onClose();
+  });
+  System.out.println("CSB_MODULE_LIST_FIRST_DRAG_AND_EDGE_OK");
+ }
+
  private static void checkAnimatedModuleList(ClientGameTestContext context) throws ReflectiveOperationException {
   var rows = EnabledModulesHud.class.getDeclaredField("liveRows");
   rows.setAccessible(true);
@@ -399,6 +442,17 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
   context.waitTicks(5);
   context.runOnClient(client -> {
    if (((java.util.List<?>) rows.get(null)).isEmpty()) throw new AssertionError("Live HUD did not show the enabled module");
+   ConfigManager.enabledModulesScale = 1;
+   ConfigManager.enabledModulesRightAlign = true;
+   EnabledModulesHud.move(200 - EnabledModulesHud.width(), 160 - EnabledModulesHud.height(), 320, 200);
+   ConfigManager.gameplayModules = java.util.Set.of(GameplayModule.TREVOR_HELPER.name(), GameplayModule.NO_GEMSTONE_DESYNC.name());
+  });
+  context.waitTicks(8);
+  context.runOnClient(client -> {
+   if (((java.util.List<?>) rows.get(null)).size() != 2 || EnabledModulesHud.x(320) + EnabledModulesHud.width() != 200
+       || EnabledModulesHud.y(200) + EnabledModulesHud.height() != 160) {
+    throw new AssertionError("Module list moved after adding a row");
+   }
    ConfigManager.gameplayModules = java.util.Set.of();
   });
   context.waitTicks(8);
@@ -409,6 +463,8 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
   context.waitTicks(5);
   context.runOnClient(client -> {
    if (((java.util.List<?>) rows.get(null)).isEmpty()) throw new AssertionError("The module did not reappear");
+   if (EnabledModulesHud.x(320) + EnabledModulesHud.width() != 200
+       || EnabledModulesHud.y(200) + EnabledModulesHud.height() != 160) throw new AssertionError("HUD anchor changed after empty list");
    ConfigManager.gameplayModules = java.util.Set.of();
   });
   System.out.println("CSB_MODULE_LIST_LIVE_TRANSITIONS_OK");
@@ -459,7 +515,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    ConfigManager.gameplayModules = java.util.Set.of(GameplayModule.AUTO_CLICKER.name());
    ConfigManager.enabledModulesScale = 1;
    ConfigManager.enabledModulesHud = true;
-   UiFonts.load(client, path, new UiFonts.Style(12, 2, 3, 0, 1), loaded::complete);
+   UiFonts.load(client, UiFonts.Profile.SETTINGS, path, new UiFonts.Style(12, 2, 3, 0, 1), false, loaded::complete);
   });
   context.waitFor(client -> loaded.isDone(), 100);
   context.runOnClient(client -> {
@@ -492,6 +548,11 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
   context.takeScreenshot("module-list-clickgui-font-live");
   context.runOnClient(client -> UiFonts.clear());
   System.out.println("MODULE_LIST_CLICKGUI_FONT_SCOPE_OK");
+ }
+
+ private static String styleValue(Screen screen, String label) {
+  return screen.children().stream().filter(PinkUi.Field.class::isInstance).map(PinkUi.Field.class::cast)
+      .filter(field -> field.getMessage().getString().equals(label)).findFirst().orElseThrow().getValue();
  }
 
  private static AbstractWidget widget(Screen screen, String prefix) {
@@ -533,8 +594,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
     throw new AssertionError("HUD Tools did not open above the bottom dock");
    }
    click(grid);
-   ConfigManager.enabledModulesX = 50f / window.getGuiScaledWidth();
-   ConfigManager.enabledModulesY = 100f / window.getGuiScaledHeight();
+   HudLayout.set(HudLayout.Element.MINING_PROFIT, new HudLayout.Options(true, .5f, 1, 500, 0));
    ConfigManager.trevorHudX = 30f / window.getGuiScaledWidth();
    ConfigManager.trevorHudY = 60f / window.getGuiScaledHeight();
   });
@@ -543,6 +603,8 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    var editor = ClientUiAccess.screen(client);
    var window = client.getWindow();
    int width = window.getGuiScaledWidth(), height = window.getGuiScaledHeight();
+   // Anchor the actual preview after it has measured the new module and font.
+   EnabledModulesHud.move(50, 100, width, height);
    var boxStart = mouseAt(20, 45);
    var boxEnd = mouseAt(150, 125);
    if (!editor.mouseClicked(boxStart, false) || !editor.mouseDragged(boxEnd, 130, 80) || !editor.mouseReleased(boxEnd)) {
@@ -556,7 +618,8 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
     throw new AssertionError("Selected HUDs did not move together on the grid: Trevor %d,%d, Module List %d,%d".formatted(
         GameplayFeatures.hudX(1, width), GameplayFeatures.hudY(1, height), EnabledModulesHud.x(width), EnabledModulesHud.y(height)));
    }
-   ConfigManager.enabledModulesX = .85f;
+   HudLayout.set(HudLayout.Element.MINING_PROFIT, HudLayout.Options.DEFAULT);
+   EnabledModulesHud.move(Math.round(width * .85f), 10, width, height);
    ConfigManager.trevorHudX = .02f;
    ConfigManager.trevorHudY = .32f;
    click(widget(editor, "HUD Tools"));

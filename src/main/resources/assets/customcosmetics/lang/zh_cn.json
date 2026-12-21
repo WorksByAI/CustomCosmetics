@@ -1477,7 +1477,6 @@
   "customcosmetics.ui.skyblock_level_reset_digit": "将此位恢复为自动颜色",
   "customcosmetics.ui.external_baity_motion_blur": "动态模糊由 Baity 控制，请在 Baity 的设置中调整。",
   "customcosmetics.ui.share_item_appearance": "共享此物品外观",
-  "customcosmetics.ui.share_item_appearance_desc": "在线共享此物品的名称和外观，并向管理后台提交物品缩略图。",
   "customcosmetics.ui.share_item_appearance_saved": "已保存。此物品的共享已开启。",
   "customcosmetics.ui.share_item_appearance_limit": "服务器共享上限：",
   "customcosmetics.ui.server_item_share_limit_unknown": "暂未获取服务器共享上限。",

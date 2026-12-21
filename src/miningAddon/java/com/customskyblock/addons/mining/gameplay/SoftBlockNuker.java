@@ -34,24 +34,31 @@ public final class SoftBlockNuker {
          return;
       }
       LocalPlayer player = mc.player;
-      if (!cfg.softNukerAllowMidAir && !player.onGround()) {
-         AIM.reset();
+      if (!cfg.softNukerAllowMidAir && MiningLanding.paused(cfg.softLandingDelayTenths)) {
+         reset();
          return;
       }
 
-      if (!cfg.softNuker && cfg.softTurnCamera) {
+      if (!cfg.softNuker && cfg.softTurnCamera && (!cfg.vanillaMining || cfg.maximumHeadRotationAngle() != 0)) {
          tickAimed(mc, player, cfg);
          return;
       }
+      if (cfg.softNuker || !cfg.vanillaMining) MiningAttack.BLOCK.release(mc);
       AIM.reset();
       aimTarget = null;
       aimAnchor = null;
       if (!cfg.softNuker) {
+         if (cfg.vanillaMining) MiningAttempt.BLOCK.cancel(mc);
          if (!MiningAim.available(mc)) return;
          double reach = AddonConfig.miningDistance(cfg.softNukerRadius);
          var hit = MiningAim.hit(mc, player, null, false, reach, player.getYRot(), player.getXRot());
          if (hit != null && hit.getType() == Type.BLOCK && isTargetBlock(mc.level.getBlockState(hit.getBlockPos()))) {
-            sendStart(player, hit.getBlockPos(), hit.getDirection(), cfg.softSwingHand);
+            if (cfg.vanillaMining) {
+               MiningTargetOutline.Source.SOFT.select(hit.getBlockPos());
+               MiningAttack.BLOCK.requestAt(hit.getBlockPos(), reach, cfg.softSwingHand);
+            } else {
+               sendStart(player, hit.getBlockPos(), hit.getDirection(), cfg.softSwingHand);
+            }
          }
          return;
       }
@@ -81,7 +88,7 @@ public final class SoftBlockNuker {
       }
       double reach = AddonConfig.miningDistance(cfg.softNukerRadius);
       boolean turning = cfg.maximumHeadRotationAngle() != 0;
-      Vec3 point = turning ? AIM.point(client, player, aimTarget, reach, pos -> stillValid(client, player, pos))
+      Vec3 point = turning ? AIM.point(client, player, aimTarget, reach)
          : aimPoint(client, player, aimTarget, cfg, reach);
       if (point == null || !turning && !MiningAim.allowsTarget(client, player, aimTarget, point, reach, cfg.softMineThroughWalls)) {
          aimTarget = null;
@@ -91,6 +98,12 @@ public final class SoftBlockNuker {
       MiningTargetOutline.Source.SOFT.select(aimTarget);
       var hit = AIM.turnAndHit(client, player, aimTarget, point,
          reach, !turning && cfg.softMineThroughWalls);
+      if (turning && cfg.vanillaMining) {
+         MiningAttempt.BLOCK.cancel(client);
+         MiningAttack.BLOCK.request(hit != null, reach, cfg.softSwingHand);
+         return;
+      }
+      MiningAttack.BLOCK.release(client);
       if (hit != null) {
          sendStart(player, aimTarget, hit.getDirection(), cfg.softSwingHand);
          aimAnchor = aimTarget;
@@ -160,16 +173,18 @@ public final class SoftBlockNuker {
    }
 
    private static BlockPos nextAimedTarget(Minecraft client, LocalPlayer player) {
-      var order = new MiningOrder(client.level, player, aimAnchor);
-      java.util.function.Predicate<BlockPos> eligible = pos -> stillValid(client, player, pos)
-         && MiningAim.nativeAimPoint(client, player, pos, AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius)) != null;
-      order.considerNeighbors(eligible);
-      for (Cand candidate : cache) order.consider(candidate.pos(), eligible);
+      double reach = AddonConfig.miningDistance(AddonConfig.INSTANCE.softNukerRadius);
+      var direct = MiningAim.crosshair(client, player, reach);
+      if (direct != null && stillValid(client, player, direct)) return direct;
+      var order = new MiningOrder(client, player, aimAnchor);
+      java.util.function.Predicate<BlockPos> eligible = pos -> stillValid(client, player, pos);
+      order.considerNeighbors(reach, eligible);
+      for (Cand candidate : cache) order.consider(candidate.pos(), reach, eligible);
       long now = System.currentTimeMillis();
       if (now >= nextAimRefill) {
          nextAimRefill = now + 100L;
          refill(client, player);
-         for (Cand candidate : cache) order.consider(candidate.pos(), eligible);
+         for (Cand candidate : cache) order.consider(candidate.pos(), reach, eligible);
       }
       return order.target();
    }
@@ -209,6 +224,7 @@ public final class SoftBlockNuker {
 
    static void reset() {
       Minecraft client = Minecraft.getInstance();
+      MiningAttack.BLOCK.release(client);
       MiningAttempt.BLOCK.cancel(client);
       AIM.reset();
       aimTarget = null;

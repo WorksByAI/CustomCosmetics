@@ -12,6 +12,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -140,6 +141,14 @@ public final class NametagAntialiasing263Mixin {
             var pipeline = NametagSampling263.blendGrayscaleSeeThrough(original.pipeline());
             var oit = original.oitPipelineSet();
             var textures = original.textures();
+            if (LocalFontChroma263.CHROMA.equals(pipeline.getShaders().get(ShaderType.FRAGMENT))) {
+                for (var binding : textures) {
+                    if ("Sampler0".equals(binding.name()) && binding.textureView().texture().getFormat() == GpuFormat.R8_UNORM) {
+                        pipeline = LocalFontChroma263.forGrayscaleAtlas(pipeline);
+                        break;
+                    }
+                }
+            }
             if (name.startsWith(CSB_NAMETAG)) {
                 for (int i = 0; i < textures.size(); i++) {
                     var binding = textures.get(i);

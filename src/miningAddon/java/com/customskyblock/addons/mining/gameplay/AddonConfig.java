@@ -15,7 +15,7 @@ public class AddonConfig {
    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("customcosmetics/addon.json");
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private static boolean loaded;
-   private static final int CURRENT_CONFIG_VERSION = 13;
+   private static final int CURRENT_CONFIG_VERSION = 14;
    public static AddonConfig INSTANCE = freshConfig();
 
    private static AddonConfig freshConfig() {
@@ -96,10 +96,17 @@ public class AddonConfig {
    static final int MIN_MINING_OUTLINE_WIDTH_TENTHS = 10;
    static final int MAX_MINING_OUTLINE_WIDTH_TENTHS = 80;
    public boolean miningTargetOutline = true;
+   public boolean vanillaMining;
+   public boolean dangerousMiningDebug;
+   public int dangerousMiningBatchSize = 2;
    public int miningTargetOutlineColor = DEFAULT_MINING_OUTLINE_COLOR;
    public double miningTargetOutlineWidth = DEFAULT_MINING_OUTLINE_WIDTH;
    public MiningTargetShape miningTargetShape = MiningTargetShape.COLLISION;
    private Boolean nukeTargetOutline;
+
+   int dangerousMiningBatchSize() {
+      return Math.clamp(dangerousMiningBatchSize, 1, MiningPacketBudget.MAX_PACKETS);
+   }
 
    double miningOutlineWidth() {
       return Double.isFinite(miningTargetOutlineWidth) ? Math.clamp(miningTargetOutlineWidth,
@@ -108,6 +115,8 @@ public class AddonConfig {
    public boolean playerFacingFace = true;
    public boolean powderMineThroughWalls = false;
    public boolean powderSwingHand = true;
+   public int powderLandingDelayTenths = 10;
+   public boolean powderStopMiningMidAir = true;
 
    public int configVersion = 0;
    public boolean nukeRequireTool = true;
@@ -134,6 +143,7 @@ public class AddonConfig {
    public boolean softNuker;
    public boolean softMineThroughWalls = false;
    public boolean softSwingHand = true;
+   public int softLandingDelayTenths = 10;
    public boolean nukeSand = true;
    public boolean nukeRedSand = true;
    public boolean nukeGravel = true;
@@ -145,24 +155,35 @@ public class AddonConfig {
    public boolean dwarvenNuker;
    public boolean dwarvenMineThroughWalls = false;
    public boolean dwarvenSwingHand = true;
+   public int dwarvenLandingDelayTenths = 10;
+   public boolean dwarvenStopMiningMidAir;
    public double dwarvenMinerRadius = DEFAULT_MINING_RANGE;
    public boolean gemMiner = false;
    public boolean gemTurnCamera = true;
    public boolean gemNuker;
+   public boolean gemDangerousMode;
    public boolean gemMineThroughWalls = false;
    public boolean gemSwingHand = true;
+   public int gemLandingDelayTenths = 10;
+   public boolean gemStopMiningMidAir;
    public double gemMinerRadius = DEFAULT_MINING_RANGE;
    public boolean oreMiner = false;
    public boolean oreTurnCamera = true;
    public boolean oreNuker;
+   public boolean oreDangerousMode;
    public boolean oreMineThroughWalls = false;
    public boolean oreSwingHand = true;
+   public int oreLandingDelayTenths = 10;
+   public boolean oreStopMiningMidAir;
    public double oreMinerRadius = DEFAULT_MINING_RANGE;
    public boolean metalMiner = false;
    public boolean metalTurnCamera = true;
    public boolean metalNuker;
+   public boolean metalDangerousMode;
    public boolean metalMineThroughWalls = false;
    public boolean metalSwingHand = true;
+   public int metalLandingDelayTenths = 10;
+   public boolean metalStopMiningMidAir;
    public double metalMinerRadius = DEFAULT_MINING_RANGE;
    public boolean metalUmber = true;
    public boolean metalTungsten = true;
@@ -214,12 +235,17 @@ public class AddonConfig {
    public boolean autoFish = false;
    public boolean autoFishCast = false;
    public boolean autoFishAutoKill;
+   public boolean autoFishCastOnReel;
    public boolean autoFishBatchKill;
    public int autoFishBatchSize = 5;
    public int autoFishWeaponSlot = 2;
+   public int autoFishWeaponTiltMin = -99;
+   public int autoFishWeaponTiltMax = -87;
+   private Integer autoFishWeaponAngleMin, autoFishWeaponAngleMax;
    public AutoFishCombat.Attack autoFishAttack = AutoFishCombat.Attack.LEFT_CLICK;
    public boolean autoFishSelectMelee = true;
    public int autoFishMeleeSlot = 0;
+   static final int MAX_FISH_WEAPON_TILT = 100;
    static final int MAX_FISH_CAST_DELAY_MS = 5000;
    static final int MAX_FISH_REEL_DELAY_MS = 3000;
    private Integer autoFishCastDelay;
@@ -228,6 +254,14 @@ public class AddonConfig {
    public int autoFishCastDelayMaxMs = 800;
    public int autoFishReelDelayMinMs = 100;
    public int autoFishReelDelayMaxMs = 350;
+
+   int minimumFishWeaponTilt() {
+      return Math.clamp(Math.min(autoFishWeaponTiltMin, autoFishWeaponTiltMax), -MAX_FISH_WEAPON_TILT, MAX_FISH_WEAPON_TILT);
+   }
+
+   int maximumFishWeaponTilt() {
+      return Math.clamp(Math.max(autoFishWeaponTiltMin, autoFishWeaponTiltMax), -MAX_FISH_WEAPON_TILT, MAX_FISH_WEAPON_TILT);
+   }
 
    public void applyMigrations() {
       this.applyMigrations(false);
@@ -363,7 +397,25 @@ public class AddonConfig {
          changed = true;
       }
 
+      if (configVersion < 14) {
+         if (!dryRun) {
+            if (autoFishWeaponAngleMin != null || autoFishWeaponAngleMax != null) {
+               int first = legacyWeaponTilt(autoFishWeaponAngleMin == null ? 168 : autoFishWeaponAngleMin);
+               int second = legacyWeaponTilt(autoFishWeaponAngleMax == null ? 179 : autoFishWeaponAngleMax);
+               autoFishWeaponTiltMin = Math.min(first, second);
+               autoFishWeaponTiltMax = Math.max(first, second);
+               autoFishWeaponAngleMin = autoFishWeaponAngleMax = null;
+            }
+            configVersion = 14;
+         }
+         changed = true;
+      }
+
       return changed;
+   }
+
+   private static int legacyWeaponTilt(int angle) {
+      return Math.round((90 - Math.clamp(angle, 0, 180)) * (100f / 90f));
    }
 
    public enum MiningTargetShape {

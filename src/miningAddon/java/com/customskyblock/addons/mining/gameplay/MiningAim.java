@@ -4,8 +4,6 @@ package com.customskyblock.addons.mining.gameplay;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customskyblock.addons.mining.MiningCamera;
 import com.customskyblock.addons.mining.MiningRotation;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Predicate;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -41,7 +39,7 @@ final class MiningAim {
       aimPoint = null;
    }
 
-   Vec3 point(Minecraft client, LocalPlayer player, BlockPos target, double reach, Predicate<BlockPos> canMineNext) {
+   Vec3 point(Minecraft client, LocalPlayer player, BlockPos target, double reach) {
       var eye = player.getEyePosition();
       var state = client.level.getBlockState(target);
       var shapeMode = AddonConfig.INSTANCE.miningTargetShape;
@@ -49,58 +47,38 @@ final class MiningAim {
             && shapeMode == aimShape && reaches(client, player, target, eye, aimPoint, reach)) {
          return aimPoint;
       }
+      var direct = hit(client, player, target, false, reach, player.getYRot(), player.getXRot());
+      if (hits(direct, target)) return direct.getLocation();
       aimLevel = client.level;
       aimBlock = target.immutable();
       aimState = state;
       aimShape = shapeMode;
       aimPoint = nativeAimPoint(client, player, target, reach);
-      if (aimPoint == null) return null;
-
-      var order = new MiningOrder(client.level, player, target);
-      order.considerNeighbors(pos -> canMineNext.test(pos) && nativeAimPoint(client, player, pos, reach) != null);
-      var next = order.target();
-      var context = CollisionContext.of(player);
-      var shape = shapeMode == AddonConfig.MiningTargetShape.COLLISION
-         ? state.getCollisionShape(client.level, target, context) : state.getShape(client.level, target, context);
-      for (var bounds : shape.toAabbs()) {
-         var box = bounds.move(target.getX(), target.getY(), target.getZ());
-         if (!box.contains(aimPoint)) continue;
-         var random = ThreadLocalRandom.current();
-         for (int attempt = 0; attempt < 5; attempt++) {
-            double x = aimFraction(random, next == null ? 0 : next.getX() - target.getX());
-            double y = aimFraction(random, next == null ? 0 : next.getY() - target.getY());
-            double z = aimFraction(random, next == null ? 0 : next.getZ() - target.getZ());
-            var sample = new Vec3(Mth.lerp(x, box.minX, box.maxX), Mth.lerp(y, box.minY, box.maxY),
-               Mth.lerp(z, box.minZ, box.maxZ));
-            if (reaches(client, player, target, eye, sample, reach)) {
-               aimPoint = sample;
-               return sample;
-            }
-         }
-      }
       return aimPoint;
-   }
-
-   private static double aimFraction(ThreadLocalRandom random, int towardNext) {
-      return .5 + .13 * towardNext + random.nextDouble(-.14, .14);
    }
 
    BlockHitResult turnAndHit(Minecraft client, LocalPlayer player, BlockPos target, Vec3 point,
                              double reach, boolean throughWalls) {
-      if (AddonConfig.INSTANCE.maximumHeadRotationAngle() == 0) {
+      var aimed = hit(client, player, target, throughWalls, reach, player.getYRot(), player.getXRot());
+      if (AddonConfig.INSTANCE.maximumHeadRotationAngle() == 0 || hits(aimed, target) && !rotation.turningTo(player, target)) {
          rotation.reset();
-         var aimed = hit(client, player, target, throughWalls, reach, player.getYRot(), player.getXRot());
          return hits(aimed, target) ? aimed : null;
       }
-      Vec3 delta = point.subtract(player.getEyePosition());
-      float yaw = (float)(Math.atan2(delta.z, delta.x) * Mth.RAD_TO_DEG) - 90;
-      float pitch = (float)(-Math.atan2(delta.y, delta.horizontalDistance()) * Mth.RAD_TO_DEG);
       float oldYaw = player.getYRot(), oldPitch = player.getXRot();
-      boolean ready = rotation.aim(player, target, yaw, pitch);
-      MiningCamera.record(player, oldYaw, oldPitch, player.getYRot(), player.getXRot());
-      if (!ready || !hits(hit(client, player, target, throughWalls, reach, oldYaw, oldPitch), target)) return null;
+      boolean ready = turn(rotation, player, target, point);
+      MiningCamera.record(player, oldYaw, oldPitch, player.getYRot(), player.getXRot(), rotation);
+      if (!ready) return null;
       BlockHitResult result = hit(client, player, target, throughWalls, reach, player.getYRot(), player.getXRot());
       return hits(result, target) ? result : null;
+   }
+
+   static boolean turn(MiningRotation rotation, LocalPlayer player, BlockPos target, Vec3 point) {
+      var delta = point.subtract(player.getEyePosition());
+      double horizontal = delta.horizontalDistance();
+      // Yaw is undefined directly above the eye. Do not let atan2(0, 0) choose a heading.
+      float yaw = horizontal < 1.0e-5 ? player.getYRot() : (float)(Math.atan2(delta.z, delta.x) * Mth.RAD_TO_DEG) - 90;
+      float pitch = (float)(-Math.atan2(delta.y, horizontal) * Mth.RAD_TO_DEG);
+      return rotation.aim(player, target, yaw, pitch);
    }
 
    static boolean allowsTarget(Minecraft client, LocalPlayer player, BlockPos pos, Vec3 point,
@@ -112,6 +90,11 @@ final class MiningAim {
       if (limit == 0) return hits(hit(client, player, pos, throughWalls, reach, yaw, pitch), pos);
       Vec3 delta = point.subtract(player.getEyePosition());
       return Vec3.directionFromRotation(pitch, yaw).dot(delta.normalize()) >= Math.cos(limit * Mth.DEG_TO_RAD);
+   }
+
+   static BlockPos crosshair(Minecraft client, LocalPlayer player, double reach) {
+      var hit = hit(client, player, null, false, reach, player.getYRot(), player.getXRot());
+      return hit != null && hit.getType() == HitResult.Type.BLOCK ? hit.getBlockPos() : null;
    }
 
    static BlockHitResult hit(Minecraft client, LocalPlayer player, BlockPos target, boolean throughWalls,
@@ -128,8 +111,12 @@ final class MiningAim {
       var state = client.level.getBlockState(pos);
       var context = CollisionContext.of(player);
       boolean collision = AddonConfig.INSTANCE.miningTargetShape == AddonConfig.MiningTargetShape.COLLISION;
-      if (!collision && reaches(client, player, pos, eye, center, reach)) return center;
       var shape = collision ? state.getCollisionShape(client.level, pos, context) : state.getShape(client.level, pos, context);
+      if (center.y - eye.y > center.subtract(eye).horizontalDistance()) {
+         var vertical = overheadPoint(client, player, pos, eye, shape, reach);
+         if (vertical != null) return vertical;
+      }
+      if (!collision && reaches(client, player, pos, eye, center, reach)) return center;
       for (var box : shape.toAabbs()) {
          Vec3 middle = box.getCenter().add(pos.getX(), pos.getY(), pos.getZ());
          if (reaches(client, player, pos, eye, middle, reach)) return middle;
@@ -145,6 +132,21 @@ final class MiningAim {
                if (reaches(client, player, pos, eye, sample, reach)) return sample;
             }
          }
+      }
+      return null;
+   }
+
+   // Intersect the vertical plane of the current heading with the actual block shape.
+   // Starting at the far edge gives a shallow pitch and avoids turning toward a center behind us.
+   private static Vec3 overheadPoint(Minecraft client, LocalPlayer player, BlockPos pos, Vec3 eye,
+                                     VoxelShape shape, double reach) {
+      var forward = Vec3.directionFromRotation(0, player.getYRot()).scale(reach + 2);
+      for (var bounds : shape.toAabbs()) {
+         var box = bounds.move(pos.getX(), pos.getY(), pos.getZ()).deflate(.005);
+         var above = new Vec3(eye.x, box.getCenter().y, eye.z);
+         var edge = box.clip(above.add(forward), above).orElse(null);
+         if (edge != null && reaches(client, player, pos, eye, edge, reach)) return edge;
+         if (box.contains(above) && reaches(client, player, pos, eye, above, reach)) return above;
       }
       return null;
    }

@@ -13,7 +13,8 @@ import java.util.List;
 public final class GameplayHudTargets {
     private GameplayHudTargets() {}
     public static void init() {
-        HudLayoutEditor.installModuleSupport(GameplayHudTargets::entries,parent -> new CheatingConfigScreen(parent,true));
+        HudLayoutEditor.installModuleSupport(GameplayHudTargets::entries, new GameplayTarget(2),
+            parent -> new CheatingConfigScreen(parent,true));
     }
 
     static List<HudEditTarget> entries() {
@@ -23,7 +24,8 @@ public final class GameplayHudTargets {
             result.add(new MapTarget(menu,menu.hollowsHud()));
             for (var target : menu.hudTargets()) result.add(new DungeonTarget(menu,target));
         }
-        for (int id=0;id<3;id++) result.add(new GameplayTarget(id));
+        result.add(new GameplayTarget(0));
+        result.add(new GameplayTarget(1));
         for (var hud : CheatingAddons.huds()) result.add(hud.target());
         return List.copyOf(result);
     }
@@ -82,7 +84,7 @@ public final class GameplayHudTargets {
             switch(id) {
                 case 0 -> { ConfigManager.f7HudX=fx; ConfigManager.f7HudY=fy; }
                 case 1 -> { ConfigManager.trevorHudX=fx; ConfigManager.trevorHudY=fy; }
-                default -> { ConfigManager.enabledModulesX=fx; ConfigManager.enabledModulesY=fy; }
+                default -> EnabledModulesHud.move(x, y, width, height);
             }
         }
         public void scale(double amount) {
@@ -92,6 +94,7 @@ public final class GameplayHudTargets {
         public void reset() {
             if (id==2) {
                 ConfigManager.enabledModulesX=.8f; ConfigManager.enabledModulesY=.05f; ConfigManager.enabledModulesScale=1;
+                ConfigManager.enabledModulesAnchorWidth = ConfigManager.enabledModulesAnchorHeight = -1;
                 return;
             }
             if (id==0) { ConfigManager.f7HudX=.02f; ConfigManager.f7HudY=.08f; }

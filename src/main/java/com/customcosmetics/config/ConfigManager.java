@@ -240,6 +240,7 @@ public final class ConfigManager {
     public static boolean missingEnchantsEnabled, missingEnchantsRequireShift = true;
     public static boolean enabledModulesHud = true, enabledModulesShadow = true, enabledModulesBackground = true;
     public static float enabledModulesX = .8f, enabledModulesY = .05f, enabledModulesScale = 1f;
+    public static float enabledModulesAnchorWidth = -1, enabledModulesAnchorHeight = -1;
     public static int enabledModulesColor = 0xFFFFA6CF, enabledModulesBackgroundColor = 0x88000000;
     public static boolean enabledModulesChroma;
     public static int enabledModulesSort, enabledModulesSpacing = 2;

@@ -27,7 +27,7 @@ public final class CheatingConfigs {
         "dojoForceHighlight dojoMasteryAmount dojoMasteryAuto dojoMasteryOffset dojoMasterySneakStops dojoMasteryTracer dojoSwiftnessAuto dojoSwiftnessCurve " +
         "dojoSwiftnessLead dojoSwiftnessRotation dojoSwiftnessStop dojoSwiftnessTurnDistance dojoTenacityColor dojoTenacityHighlight dojoTenacityLine doorAura " +
         "doorAuraRange doorInMenus doorRetryMs doorSwing enabledModulesBackground enabledModulesBackgroundColor enabledModulesChroma enabledModulesColor enabledModulesHidden enabledModulesHud " +
-        "enabledModulesRightAlign enabledModulesScale enabledModulesShadow enabledModulesSort enabledModulesSpacing enabledModulesUseClickGuiFont enabledModulesX enabledModulesY experimentAutoClose " +
+        "enabledModulesRightAlign enabledModulesScale enabledModulesShadow enabledModulesSort enabledModulesSpacing enabledModulesUseClickGuiFont enabledModulesX enabledModulesY enabledModulesAnchorWidth enabledModulesAnchorHeight experimentAutoClose " +
         "experimentGetMax experimentMaxDelay experimentMinDelay experimentSerums f7HudX f7HudY f7TimerTicks fastLeapAfterBlood " +
         "fastLeapClasses fastLeapMelody fastLeapNames fastLeapTarget fastLeapTriggers gameplayDeviceEnabled gameplayHudScales gameplayKeybinds gameplayModules " +
         "harpClickDelay hideAllPlayers hideNearbyPlayersRadius hidePlayersAtDevices hidePlayersBossOnly hidePlayersClickThrough hidePlayersDungeonOnly lapisCorpse " +
@@ -103,6 +103,11 @@ public final class CheatingConfigs {
             throw new IllegalArgumentException("Unsupported config format");
         root = root.deepCopy();
         if (format == 1) consolidateDevices(root);
+        var localSettings = root.getAsJsonObject("local");
+        if (localSettings.has("enabledModulesX") && !localSettings.has("enabledModulesAnchorWidth")) {
+            localSettings.addProperty("enabledModulesAnchorWidth", -1);
+            localSettings.addProperty("enabledModulesAnchorHeight", -1);
+        }
         var device = root.getAsJsonObject("device");
         DeviceConfig.inferMaster(device);
         DeviceConfig.restoreLocal(root.getAsJsonObject("local"), device);

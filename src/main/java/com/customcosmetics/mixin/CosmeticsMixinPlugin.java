@@ -70,6 +70,9 @@ public final class CosmeticsMixinPlugin implements IMixinConfigPlugin {
         }
         if(mixin.endsWith("UiTooltipMixin$Legacy")||mixin.endsWith("UiTooltipMixin$Modern"))return mixin.endsWith("Modern")==FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getMetadata().getVersion().getFriendlyString().startsWith("26.3");
         if (mixin.contains("LocalFontSampling") || mixin.contains("RoundedGuiSampling")) {
+            if (mixin.endsWith("$ChromaUniforms") && !FabricLoader.getInstance().isModLoaded("skyhanni")) return false;
+            if (mixin.endsWith("$ChromaGlyphState") && FabricLoader.getInstance().getModContainer("skyhanni")
+                    .filter(mod -> mod.getMetadata().getVersion().getFriendlyString().equals("9.9.0")).isEmpty()) return false;
             var version = FabricLoader.getInstance().getModContainer("minecraft").orElseThrow().getMetadata().getVersion().getFriendlyString();
             return mixin.contains("263Mixin") == version.startsWith("26.3");
         }

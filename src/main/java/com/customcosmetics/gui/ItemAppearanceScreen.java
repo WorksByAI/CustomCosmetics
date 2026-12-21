@@ -103,8 +103,6 @@ public final class ItemAppearanceScreen extends ThemedScreen {
                 status="Could not save. Please try again.";
         }).rowWidth(fw));
         sharing.active=!uuid.isEmpty();
-        sharing.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(
-            "Share this item's name and appearance online, and send a thumbnail to the admin panel.")));
         body.add(new Placement(sharing,sharing.getY()));
         int part=(w-44)/3;
         action(x+16,y+h-38,part,"Reset Item",this::reset);
