@@ -115,7 +115,7 @@ object ChatUtils {
         if (!executeClientCommand(command)) command(command)
     }
 
-    private fun executeClientCommand(command: String): Boolean {
+    fun executeClientCommand(command: String): Boolean {
         val source = mc.connection?.suggestionsProvider as? FabricClientCommandSource ?: return false
         return ClientCommandInternals.executeCommand(command, source, null)
     }

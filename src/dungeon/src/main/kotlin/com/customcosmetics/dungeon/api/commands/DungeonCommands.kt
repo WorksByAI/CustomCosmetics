@@ -7,6 +7,7 @@ object DungeonCommands {
     val devCommand = BaseCommand("csbdungeon-debug")
 
     fun init() {
+        TimerCommands.addTo(command)
         command.requires("Open Cheating and confirm the warning first.") { com.customcosmetics.dungeon.DungeonClient.allowed }.register()
     }
 }

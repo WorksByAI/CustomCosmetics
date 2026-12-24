@@ -2,6 +2,12 @@ plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
+ext.mc264Build = providers.gradleProperty('mc264').getOrElse('false').toBoolean()
+if (mc264Build) {
+    ext.loader_version = '0.20.1'
+    ext.minecraft_version = '26.4'
+    ext.fabric_api_version = '0.169.4+26.4'
+}
 version = project.mod_version
 group = project.maven_group
 
@@ -88,7 +94,7 @@ loom.runs.named('clientGameTest') {
     vmArg "-Dcustomcosmetics.nicknameAnimation=${providers.gradleProperty('nickname_capture_animation').getOrElse('false')}"
     vmArg "-Dcustomcosmetics.damageRainbowOnly=${providers.gradleProperty('damage_rainbow_game_only').getOrElse('false')}"
     // Match Mojang's Windows launch arguments for the 26.3 graphics backend.
-    if (project.minecraft_version.startsWith('26.3') && System.getProperty('os.name').startsWith('Windows')) {
+    if (!project.minecraft_version.startsWith('26.2') && System.getProperty('os.name').startsWith('Windows')) {
         vmArg '-XX:StackShadowPages=32'
     }
 }
@@ -414,7 +420,49 @@ jar {
     from('LICENSES') { into 'LICENSES' }
 }
 
-apply from: 'gradle/client-compat.gradle'
+if (!mc264Build) {
+    apply from: 'gradle/client-compat.gradle'
+}
+else {
+    dependencies { compileOnly 'org.lwjgl:lwjgl-glfw:3.4.1' }
+    // Match the legacy compiler so unchanged classes can live in the shared outer JAR.
+    tasks.named('compileJava', JavaCompile) {
+        if (!providers.gradleProperty('client_debug_locals').getOrElse('false').toBoolean()) {
+            options.debugOptions.debugLevel = 'source,lines'
+        }
+    }
+    def generated = layout.buildDirectory.dir('generated/mc264')
+    def generate = tasks.register('generate264', Exec) {
+        inputs.files(fileTree('src/test/java'), fileTree('src/gametest/java'), fileTree('src/main/java'), fileTree('src/compat263/java'), fileTree('src/miningAddon/java'), file('gradle/mc264.py'))
+        outputs.dir(generated)
+        commandLine 'python', 'gradle/mc264.py', generated.get().asFile
+    }
+    sourceSets.test.java.setSrcDirs([generated.map { it.dir('test') }])
+    sourceSets.gametest.java.setSrcDirs([generated.map { it.dir('gametest') }])
+    sourceSets.main.java.setSrcDirs([generated.map { it.dir('main') }])
+    tasks.withType(JavaCompile).configureEach { dependsOn generate }
+    tasks.named('sourcesJar') { dependsOn generate }
+    processResources {
+        doLast {
+            File metadata = new File(destinationDir, 'fabric.mod.json')
+            def json = new groovy.json.JsonSlurper().parse(metadata)
+            json.depends.minecraft = '~26.4'
+            json.depends['fabric-api'] = '>=0.169.4'
+            json.jars = [[file:'META-INF/dungeon/dungeon-26.4.jar']]
+            json.mixins.remove('csb-motionblur-262.mixins.json')
+            metadata.text = groovy.json.JsonOutput.toJson(json)
+            File blur = new File(destinationDir, 'csb-motionblur-263.mixins.json')
+            blur.text = blur.text.replace('.v263.', '.v264.')
+            File cheating = new File(destinationDir, 'customcosmetics-cheating.mixins.json')
+            if (cheating.exists()) cheating.text = cheating.text.replace('"GameplayMixin$ContainerTools",','"GameplayMixin$ContainerTools","GameplayMixin$ChronoTile","GameplayMixin$ContainerInputHooks",')
+            File config = new File(destinationDir, 'customcosmetics.mixins.json')
+            def hooks = new groovy.json.JsonSlurper().parse(config)
+            hooks.client.add('HudLayoutMixin$TabList')
+            hooks.client.removeAll { it.startsWith('LocalFontSamplingMixin') || it in ['RoundedGuiSamplingMixin','HitColorPipelines262Mixin'] }
+            config.text = groovy.json.JsonOutput.toJson(hooks)
+        }
+    }
+}
 
 tasks.named('sourcesJar', Jar) {
     from('LICENSE')
@@ -432,7 +480,8 @@ tasks.register('fullSourceZip', Zip) {
             include 'LICENSE', 'NOTICE', 'LICENSES/**', 'README.md', 'CHANGELOG.md'
             include '.gitignore', '.gitattributes', 'build.gradle', 'settings.gradle', 'gradle.properties'
             include 'gradlew', 'gradlew.bat', 'gradle/wrapper/gradle-wrapper.jar', 'gradle/wrapper/gradle-wrapper.properties'
-            include 'gradle/client-compat.gradle', 'src/compat261/**', 'src/compat263/**'
+            include 'gradle/client-compat.gradle', 'gradle/dungeon.gradle', 'gradle/mc264.py', 'gradle/universal.py', 'src/compat263/**'
+            include 'src/dungeon/src/main/**', 'src/dungeon/src/test/**', 'src/dungeon/LICENSE', 'src/dungeon/*.kts', 'src/dungeon/gradle.properties', 'src/dungeon/versions/*/gradle.properties'
             include 'src/main/**', 'src/test/**', 'src/gametest/**'
             include 'tools/*.py'
         }

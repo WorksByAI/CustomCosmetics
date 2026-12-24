@@ -4,9 +4,10 @@ import groovy.json.JsonOutput
 import java.lang.classfile.ClassFile
 import java.lang.classfile.constantpool.Utf8Entry
 
+def suffix = project.mc264Build ? '-mc26.4' : ''
 def edition = providers.gradleProperty('client_edition').getOrElse('cheating')
 if (!(edition in ['cheating', 'legit'])) throw new GradleException('client_edition must be cheating or legit')
-tasks.named('jar', Jar) { archiveFileName = "CustomSkyBlock-${project.version}-${edition}.jar" }
+tasks.named('jar', Jar) { archiveFileName = "CustomSkyBlock-${project.version}-${edition}${suffix}.jar" }
 
 tasks.withType(Zip).matching { it.name == 'fullSourceZip' }.configureEach {
     into("CustomCosmetics-${project.version}") {
@@ -53,16 +54,25 @@ if (edition == 'legit') {
 
 def addonHostJar = providers.gradleProperty('addon_host_jar')
 def miningAddon = sourceSets.create('miningAddon') {
+    if (project.mc264Build) java.setSrcDirs(['build/generated/mc264/miningAddon'])
     if (addonHostJar.isPresent()) compileClasspath += files(addonHostJar.get())
     else compileClasspath += sourceSets.main.output
     compileClasspath += sourceSets.main.compileClasspath
 }
 tasks.named('processMiningAddonResources', ProcessResources) {
     inputs.property('version', project.version)
-    filesMatching('fabric.mod.json') { expand version: project.version }
+    inputs.property('mc264', project.mc264Build)
+    inputs.property('hostLoader', project.loader_version)
+    filesMatching('fabric.mod.json') {
+        expand version: project.version
+        if (project.mc264Build) filter { line ->
+            line.replace('>=26.2 <26.4', '~26.4').replace('>=3.4.4', '>=3.5.6')
+                .replace('>=0.19.5', ">=" + project.loader_version)
+        }
+    }
 }
 def miningAddonJar = tasks.register('miningAddonJar', Jar) {
-    archiveFileName = "CustomSkyBlock-${project.version}-gameplay-addon.jar"
+    archiveFileName = "CustomSkyBlock-${project.version}-gameplay-addon${suffix}.jar"
     from(miningAddon.output)
     from('LICENSE', 'NOTICE')
 }
@@ -75,7 +85,7 @@ tasks.named('test', Test) {
 
 tasks.named('processResources', ProcessResources) { inputs.property('client_edition', edition) }
 
-def dungeonVariants = ['26.2', '26.3']
+def dungeonVariants = project.mc264Build ? ['26.4'] : ['26.2', '26.3']
 def dungeonDir = layout.buildDirectory.dir('dungeon')
 def dungeonVersion = project.version.toString()
 def dungeonBuilds = dungeonVariants.collectEntries { mc ->
@@ -97,6 +107,7 @@ def prepareDungeon = tasks.register('prepareDungeon') {
             def packaged = jars.collectEntries { mc, jar ->
                 def metadata = { path -> jar.getInputStream(jar.getEntry(path)).withCloseable { new JsonSlurper().parse(it) } }
                 def hooks = metadata('dungeon-mixins.json')
+                if (mc == '26.4') hooks.add('SlotWidgetMixin')
                 def entrypoints = metadata('fabric.mod.json').entrypoints.values().flatten().collect { entry ->
                     entry.value.replace('.', '/') + '.class'
                 }
@@ -201,18 +212,18 @@ jar {
         exclude 'fabric.mod.json'
     }
     from(dungeonDir) {
-        include 'dungeon-26.2.jar', 'dungeon-26.3.jar'
+        include dungeonVariants.collect { "dungeon-${it}.jar" }
         into 'META-INF/dungeon'
     }
 }
 
 tasks.named('runClientGameTest') {
     dependsOn prepareDungeon
-    def dangerousMiningTest = providers.gradleProperty('dangerous_mining_game_only').getOrElse('false').toBoolean()
-    if (dangerousMiningTest) dependsOn miningAddonJar
+    def addonMiningTest = providers.gradleProperty('addon_mining_game_only').getOrElse('false').toBoolean()
+    if (addonMiningTest) dependsOn miningAddonJar
     doFirst {
         def testMods = files("build/dungeon/dungeon-${project.minecraft_version}.jar", 'build/dungeon/dungeon-common.jar')
-        if (dangerousMiningTest) testMods += files(miningAddonJar.get().archiveFile)
+        if (addonMiningTest) testMods += files(miningAddonJar.get().archiveFile)
         systemProperty 'fabric.addMods', testMods.asPath
     }
 }

@@ -151,10 +151,21 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
             verify(editor.mouseDragged(end, 53, -32), "HUD item-name drag was not accepted");
             editor.mouseReleased(end);
             var options = com.customcosmetics.features.hud.HudLayout.options(itemName);
-            verify(options.x() == 55 && options.y() == -30, "Item-name offset did not snap to the 5 px grid");
+            // The editor snaps the absolute label origin, not the mouse delta.
+            var font = com.customcosmetics.gui.UiFonts.get(client.font);
+            int originX = x - Math.max(58, font.width(com.customcosmetics.gui.UiText.tr(itemName.label)) + 12) / 2;
+            int originY = client.getWindow().getGuiScaledHeight() - 53;
+            int snappedX = Math.round((originX + 53) / 5f) * 5;
+            int snappedY = Math.round((originY - 32) / 5f) * 5;
+            verify(options.x() == snappedX - originX && options.y() == snappedY - originY, "Item-name offset did not snap to the 5 px grid");
             com.customcosmetics.features.hud.HudLayout.set(itemName,
                 new com.customcosmetics.features.hud.HudLayout.Options(false, 1, 1, 0, 0));
-            verify(!editor.mouseClicked(start, false), "A hidden HUD retained its drag handle");
+            // A press on empty space can start a selection rectangle.
+            editor.mouseClicked(start, false);
+            editor.mouseDragged(end, 53, -32);
+            editor.mouseReleased(end);
+            var hidden = com.customcosmetics.features.hud.HudLayout.options(itemName);
+            verify(!hidden.visible() && hidden.x() == 0 && hidden.y() == 0, "A hidden HUD retained its drag handle");
             com.customcosmetics.features.hud.HudLayout.set(itemName, options);
             clickButton(editor, "Done");
             verify(ClientUiAccess.screen(client) == parent, "HUD editor did not return to HUD Manager");
@@ -188,6 +199,7 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
             var screen = ClientUiAccess.screen(client);
             clickButton(screen, "Back to Vanilla Fixes");
             button(screen, "Long Sign Text");
+            ConfigManager.uiFontCoverage = "all";
             ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.FONTS));
         });
         context.waitTicks(10);
@@ -209,6 +221,8 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
         var loaded = new CompletableFuture<Boolean>();
         context.runOnClient(client -> {
             ConfigManager.useFontInGame = false;
+            UiFonts.clear();
+            ConfigManager.uiFontCoverage = "chinese";
             UiFonts.load(client, font, new UiFonts.Style(12, 2, 3, 0, 1), loaded::complete);
         });
         context.waitFor(client -> loaded.isDone(), 100);

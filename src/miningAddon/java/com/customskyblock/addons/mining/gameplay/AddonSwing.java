@@ -29,13 +29,13 @@ final class AddonSwing {
         catch (ReflectiveOperationException error) { throw new IllegalStateException("Could not play swing", error); }
     }
 
-    static boolean mining(LocalPlayer player) {
-        if (lastPlayer.get() == player && lastTick == player.tickCount) return false;
+    static void mining(LocalPlayer player) {
+        if (lastPlayer.get() == player && lastTick == player.tickCount) return;
         if (lastPlayer.get() != player) lastPlayer = new WeakReference<>(player);
         lastTick = player.tickCount;
         if (MODERN == null) {
             SwingAccess.swingMainHand(player);
-            return true;
+            return;
         }
         try {
             Object animation = MODERN.animation().invoke(player.getMainHandItem());
@@ -45,7 +45,6 @@ final class AddonSwing {
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Could not synchronize mining swing", error);
         }
-        return true;
     }
 
     private static ModernSwing modernSwing() {

@@ -168,10 +168,11 @@ public final class WindowAppearance {
                 var packType = Class.forName("net.minecraft.server.packs.PackMetadataResources");
                 Window.class.getMethod("setIcon", packType, IconSet.class).invoke(window, pack, fallback);
             } else {
-                window.setIcon(resources, fallback);
+                var packType = Class.forName("net.minecraft.server.packs.PackResources");
+                Window.class.getMethod("setIcon", packType, IconSet.class).invoke(window, resources, fallback);
             }
             return true;
-        } catch (IOException | ReflectiveOperationException | LinkageError failure) {
+        } catch (ReflectiveOperationException | LinkageError failure) {
             CustomCosmeticsClient.LOGGER.warn("Could not apply the local window icon", failure);
             return false;
         }

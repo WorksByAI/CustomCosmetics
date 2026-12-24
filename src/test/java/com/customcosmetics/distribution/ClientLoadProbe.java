@@ -8,7 +8,7 @@ public final class ClientLoadProbe {
     public static void main(String[] args) throws Exception {
         var loader = new Knot(EnvType.CLIENT).init(new String[] {"--version", System.getProperty("fabric.gameVersion"),
             "--gameDir", System.getProperty("customcosmetics.probeDir"), "--accessToken", "0"});
-        String firstPersonRenderer = System.getProperty("fabric.gameVersion").startsWith("26.3")
+        String firstPersonRenderer = !System.getProperty("fabric.gameVersion").startsWith("26.2")
             ? "net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer" : "net.minecraft.client.renderer.ItemInHandRenderer";
         for (String type : new String[] {
             "com.customcosmetics.features.damage.DamageSplash", "com.customcosmetics.features.damage.DamageText", "com.customcosmetics.features.damage.DamageAnimation",
@@ -119,7 +119,7 @@ public final class ClientLoadProbe {
         checkGameReferences(loader,"com/customcosmetics/features/party/PartyPositionTrack");
         checkGameReferences(loader,"com/customcosmetics/features/party/PartyFeatures");
         checkGameReferences(loader,"com/customcosmetics/features/party/PartyConnectionNotice");
-        if(!System.getProperty("fabric.gameVersion").startsWith("26.3")){
+        if(System.getProperty("fabric.gameVersion").startsWith("26.2")){
             var target=Class.forName("net.minecraft.client.renderer.rendertype.OutputTarget",false,loader);
             if(java.util.Arrays.stream(target.getDeclaredMethods()).noneMatch(m->m.getName().contains("customcosmetics$appearanceTarget")))throw new AssertionError("Chams material target hook missing");
         }
@@ -135,7 +135,7 @@ public final class ClientLoadProbe {
         Class.forName("com.customcosmetics.compatibility.AccessoryRenderAccess",true,loader).getMethod("validate",Class.class)
             .invoke(null,Class.forName("net.minecraft.client.renderer.OrderedSubmitNodeCollector",false,loader));
         Class.forName("com.customcosmetics.compatibility.NativeFileDialogs",true,loader).getMethod("validate",boolean.class)
-            .invoke(null,System.getProperty("fabric.gameVersion").startsWith("26.3"));
+            .invoke(null,!System.getProperty("fabric.gameVersion").startsWith("26.2"));
         checkGameReferences(loader,"com/customcosmetics/gui/CapeScreen");
         checkGameReferences(loader,"com/customcosmetics/gui/CapePreview");
         Class.forName("com.customcosmetics.compatibility.CapePreviewSwing",true,loader).getMethod("validate",Class.class)
@@ -163,7 +163,7 @@ public final class ClientLoadProbe {
             .getMethod("validate", Class.class).invoke(null, Class.forName("net.minecraft.client.player.LocalPlayer", false, loader));
         Class.forName("com.customcosmetics.compatibility.SwingAccess", true, loader)
             .getMethod("validateItem", Class.class).invoke(null, Class.forName("net.minecraft.world.item.ItemStack", false, loader));
-        if (System.getProperty("fabric.gameVersion").startsWith("26.3")) {
+        if (!System.getProperty("fabric.gameVersion").startsWith("26.2")) {
             Class.forName("net.minecraft.client.player.FirstPersonHandsAndItems", false, loader).getDeclaredMethods();
             checkGameReferences(loader, "com/customcosmetics/mixin/SwordBlockingMixin$ModernEquipment");
             var playerState = Class.forName("net.minecraft.client.renderer.state.level.PlayerRenderState", false, loader);
@@ -236,13 +236,50 @@ public final class ClientLoadProbe {
         System.out.println("TRANSFORMED_BLOCKING_POSE_OK " + System.getProperty("fabric.gameVersion"));
     }
 
+    // The legacy build ships two renderer implementations. Only resolve references for the
+    // active one, mirroring CosmeticsMixinPlugin and IntegratedClientPorts.
+    private static boolean activeClass(String path) {
+        if (!path.startsWith("com/customcosmetics/") || !path.endsWith(".class")) return false;
+        var game = System.getProperty("fabric.gameVersion");
+        if (game.startsWith("26.2")) {
+            return !(path.contains("/motionblur/v263/") || path.contains("263Mixin")
+                || path.contains("/SkyRenderer26_3") || path.contains("/NametagSampling263")
+                || path.contains("/LocalFontChroma263") || path.contains("/LegacyNametagRender263")
+                || path.contains("/SdlCursor") || path.contains("/SkyPass26_3Mixin"));
+        }
+        if (game.startsWith("26.3")) {
+            return !(path.contains("/motionblur/v262/") || path.contains("/SkyRenderer26_2")
+                || path.contains("/HitColorPipelines262Mixin") || path.contains("/SkyPass26_2Mixin")
+                || path.contains("/LocalFontSamplingMixin") || path.contains("/RoundedGuiSamplingMixin"));
+        }
+        return true;
+    }
+
     private static void checkAllGameReferences(ClassLoader loader) throws Exception {
         int count = 0;
         try (var jar = new java.util.jar.JarFile(System.getProperty("fabric.addMods"))) {
+            if (jar.getEntry("META-INF/jars/customcosmetics_runtime-26.4.jar") != null) {
+                var game = System.getProperty("fabric.gameVersion");
+                var target = game.startsWith("26.4") ? "26.4" : "26.2-26.3";
+                var runtime = net.fabricmc.loader.api.FabricLoader.getInstance()
+                    .getModContainer("customcosmetics_runtime").orElseThrow();
+                if (!runtime.getMetadata().getVersion().getFriendlyString().endsWith("+" + target))
+                    throw new AssertionError("Wrong runtime selected for " + game);
+                var nested = jar.getJarEntry("META-INF/jars/customcosmetics_runtime-" + target + ".jar");
+                try (var input = new java.util.jar.JarInputStream(jar.getInputStream(nested))) {
+                    for (var item = input.getNextJarEntry(); item != null; item = input.getNextJarEntry()) {
+                        String name = item.getName();
+                        if (activeClass(name)) {
+                            checkGameReferences(loader, name.substring(0, name.length() - 6));
+                            count++;
+                        }
+                    }
+                }
+            }
             var entries = jar.entries();
             while (entries.hasMoreElements()) {
                 String name = entries.nextElement().getName();
-                if (!name.startsWith("com/customcosmetics/") || !name.endsWith(".class")) continue;
+                if (!activeClass(name)) continue;
                 checkGameReferences(loader, name.substring(0, name.length() - 6));
                 count++;
             }

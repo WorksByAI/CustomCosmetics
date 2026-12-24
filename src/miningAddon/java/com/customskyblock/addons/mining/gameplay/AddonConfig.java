@@ -97,16 +97,10 @@ public class AddonConfig {
    static final int MAX_MINING_OUTLINE_WIDTH_TENTHS = 80;
    public boolean miningTargetOutline = true;
    public boolean vanillaMining;
-   public boolean dangerousMiningDebug;
-   public int dangerousMiningBatchSize = 2;
    public int miningTargetOutlineColor = DEFAULT_MINING_OUTLINE_COLOR;
    public double miningTargetOutlineWidth = DEFAULT_MINING_OUTLINE_WIDTH;
    public MiningTargetShape miningTargetShape = MiningTargetShape.COLLISION;
    private Boolean nukeTargetOutline;
-
-   int dangerousMiningBatchSize() {
-      return Math.clamp(dangerousMiningBatchSize, 1, MiningPacketBudget.MAX_PACKETS);
-   }
 
    double miningOutlineWidth() {
       return Double.isFinite(miningTargetOutlineWidth) ? Math.clamp(miningTargetOutlineWidth,
@@ -161,7 +155,6 @@ public class AddonConfig {
    public boolean gemMiner = false;
    public boolean gemTurnCamera = true;
    public boolean gemNuker;
-   public boolean gemDangerousMode;
    public boolean gemMineThroughWalls = false;
    public boolean gemSwingHand = true;
    public int gemLandingDelayTenths = 10;
@@ -170,7 +163,6 @@ public class AddonConfig {
    public boolean oreMiner = false;
    public boolean oreTurnCamera = true;
    public boolean oreNuker;
-   public boolean oreDangerousMode;
    public boolean oreMineThroughWalls = false;
    public boolean oreSwingHand = true;
    public int oreLandingDelayTenths = 10;
@@ -179,7 +171,6 @@ public class AddonConfig {
    public boolean metalMiner = false;
    public boolean metalTurnCamera = true;
    public boolean metalNuker;
-   public boolean metalDangerousMode;
    public boolean metalMineThroughWalls = false;
    public boolean metalSwingHand = true;
    public int metalLandingDelayTenths = 10;

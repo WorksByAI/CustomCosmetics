@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.5.6
+
+- new feat: Support Minecraft 26.2 through 26.4.1 in one JAR per edition. Minecraft 26.4 and 26.4.1 are marked untested for this release.
+- new feat: Add Action Rings and an in-game editor for location-based actions.
+- new feat: Add Auto Leap triggers for Maxor and M7 Necron deaths.
+- new feat: Highlight the current and next Chronomatron tiles and gray out the others.
+
 ## 3.5.5
 
 - bug fix: Keep the Module List anchored when toggling modules.

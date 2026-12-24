@@ -37,7 +37,7 @@ object CsbDungeonMenu : DungeonMenu {
         ModuleManager.modules.map { module ->
             val settings by lazy { controls(module.settings) }
             val category = when (module) {
-                LoadoutKeybinds, PetKeybinds, SlotBinds -> Category.GENERAL
+                LoadoutKeybinds, PetKeybinds, SlotBinds, com.customcosmetics.dungeon.module.impl.general.ActionRings -> Category.GENERAL
                 AutoLasso, CrystalHollowsMap -> Category.OTHER
                 SlayerNametags -> Category.RENDER
                 else -> Category.DUNGEON

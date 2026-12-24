@@ -29,7 +29,8 @@ class DungeonLicensePackagingTest {
                 assertFalse(jar.stream().anyMatch(e -> e.getName().startsWith("com/customcosmetics/dungeon/")));
                 return;
             }
-            assertEquals(2, nested.size());
+            var variants = jar.getName().endsWith("-mc26.4.jar") ? List.of("26.4") : List.of("26.2", "26.3");
+            assertEquals(variants.size(), nested.size());
             var common = new HashSet<String>();
             for (var item : jar.stream().toList()) {
                 var path = item.getName();
@@ -40,7 +41,7 @@ class DungeonLicensePackagingTest {
                     }
                 }
             }
-            for (var version : List.of("26.2", "26.3")) {
+            for (var version : variants) {
                 var variant = read(jar, version);
                 var available = new HashSet<>(common);
                 available.addAll(variant.paths);

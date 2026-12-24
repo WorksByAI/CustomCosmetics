@@ -286,9 +286,10 @@ public final class DojoGames {
     }
 
     static void particles(ClientboundLevelParticlesPacket packet) {
-        if (active != Test.TENACITY || !ConfigManager.dojoTenacityHighlight || !GameplayModule.DOJO.enabled()
-            || packet.getParticle().getType() != ParticleTypes.FLAME) return;
-        var pos = new Vec3(packet.getX(), packet.getY(), packet.getZ());
+        if (active != Test.TENACITY || !ConfigManager.dojoTenacityHighlight || !GameplayModule.DOJO.enabled()) return;
+        var data = (com.customcosmetics.mixin.GameplayMixin.ParticleAccess) (Object) packet;
+        if (data.csb$particle().getType() != ParticleTypes.FLAME) return;
+        var pos = new Vec3(data.csb$x(), data.csb$y(), data.csb$z());
         Fireball nearest = null;
         double distance = 25;
         for (var fireball : fireballs.values()) {

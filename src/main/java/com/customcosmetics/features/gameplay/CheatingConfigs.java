@@ -28,7 +28,7 @@ public final class CheatingConfigs {
         "dojoSwiftnessLead dojoSwiftnessRotation dojoSwiftnessStop dojoSwiftnessTurnDistance dojoTenacityColor dojoTenacityHighlight dojoTenacityLine doorAura " +
         "doorAuraRange doorInMenus doorRetryMs doorSwing enabledModulesBackground enabledModulesBackgroundColor enabledModulesChroma enabledModulesColor enabledModulesHidden enabledModulesHud " +
         "enabledModulesRightAlign enabledModulesScale enabledModulesShadow enabledModulesSort enabledModulesSpacing enabledModulesUseClickGuiFont enabledModulesX enabledModulesY enabledModulesAnchorWidth enabledModulesAnchorHeight experimentAutoClose " +
-        "experimentGetMax experimentMaxDelay experimentMinDelay experimentSerums f7HudX f7HudY f7TimerTicks fastLeapAfterBlood " +
+        "experimentChronoHints experimentGetMax experimentMaxDelay experimentMinDelay experimentSerums f7HudX f7HudY f7TimerTicks fastLeapAfterBlood " +
         "fastLeapClasses fastLeapMelody fastLeapNames fastLeapTarget fastLeapTriggers gameplayDeviceEnabled gameplayHudScales gameplayKeybinds gameplayModules " +
         "harpClickDelay hideAllPlayers hideNearbyPlayersRadius hidePlayersAtDevices hidePlayersBossOnly hidePlayersClickThrough hidePlayersDungeonOnly lapisCorpse " +
         "lapisCorpseColor mirrorverseJumpDelay mirrorverseLavaMaze mirrorverseLavaParkour mirrorversePunchDelay mirrorverseRedGreen mirrorverseRedGreenActionDelay mirrorverseRedGreenInteractDelay " +

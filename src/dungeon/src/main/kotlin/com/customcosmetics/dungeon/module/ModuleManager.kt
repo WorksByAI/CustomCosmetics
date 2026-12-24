@@ -14,6 +14,7 @@ object ModuleManager : EventListener {
 
     fun initialise() {
         modules += listOf(
+            com.customcosmetics.dungeon.module.impl.general.ActionRings,
             com.customcosmetics.dungeon.module.impl.general.LoadoutKeybinds,
             com.customcosmetics.dungeon.module.impl.general.PetKeybinds,
             com.customcosmetics.dungeon.module.impl.general.SlotBinds,

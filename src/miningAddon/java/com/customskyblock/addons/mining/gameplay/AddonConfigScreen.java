@@ -138,7 +138,6 @@ final class AddonConfigScreen {
       gems.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.gemTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.gemTurnCamera = value));
       gems.add(nuker(eb, cfg.gemNuker, value -> cfg.gemNuker = value));
-      gems.add(dangerousMode(eb, cfg.gemDangerousMode, value -> cfg.gemDangerousMode = value));
       gems.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.gemMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.gemMineThroughWalls = value));
       gems.add(swingHand(eb, cfg.gemSwingHand, value -> cfg.gemSwingHand = value));
@@ -155,7 +154,6 @@ final class AddonConfigScreen {
       ores.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.oreTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.oreTurnCamera = value));
       ores.add(nuker(eb, cfg.oreNuker, value -> cfg.oreNuker = value));
-      ores.add(dangerousMode(eb, cfg.oreDangerousMode, value -> cfg.oreDangerousMode = value));
       ores.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.oreMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.oreMineThroughWalls = value));
       ores.add(swingHand(eb, cfg.oreSwingHand, value -> cfg.oreSwingHand = value));
@@ -191,7 +189,6 @@ final class AddonConfigScreen {
       metal.add(eb.startBooleanToggle(Component.literal("Rotate Camera"), cfg.metalTurnCamera)
          .setDefaultValue(true).setSaveConsumer(value -> cfg.metalTurnCamera = value));
       metal.add(nuker(eb, cfg.metalNuker, value -> cfg.metalNuker = value));
-      metal.add(dangerousMode(eb, cfg.metalDangerousMode, value -> cfg.metalDangerousMode = value));
       metal.add(eb.startBooleanToggle(Component.literal("Through Walls"), cfg.metalMineThroughWalls)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.metalMineThroughWalls = value));
       metal.add(swingHand(eb, cfg.metalSwingHand, value -> cfg.metalSwingHand = value));
@@ -219,14 +216,6 @@ final class AddonConfigScreen {
       sharedMining.add(eb.startBooleanToggle(Component.literal("Vanilla Mining"), cfg.vanillaMining)
          .setDefaultValue(false).setSaveConsumer(value -> cfg.vanillaMining = value)
          .setTooltip(Component.literal("Hold vanilla attack with or without Rotate Camera. Without rotation, aim at a target manually. Nuker still uses packets.")));
-      sharedMining.add(eb.startIntSlider(Component.literal("Dangerous Mode Batch Size"), cfg.dangerousMiningBatchSize(),
-            1, MiningPacketBudget.MAX_PACKETS)
-         .setDefaultValue(defaults.dangerousMiningBatchSize)
-         .setSaveConsumer(value -> cfg.dangerousMiningBatchSize = value)
-         .setTooltip(Component.literal("Maximum blocks started in the same tick. All Dangerous Mode packets share the 20-packet-per-second limit.")));
-      sharedMining.add(eb.startBooleanToggle(Component.literal("Dangerous Mode Debug"), cfg.dangerousMiningDebug)
-         .setDefaultValue(false).setSaveConsumer(value -> cfg.dangerousMiningDebug = value)
-         .setTooltip(Component.literal("Show Dangerous Mode packets and server crack stages in local chat and logs/latest.log.")));
       sharedMining.add(eb.startBooleanToggle(Component.literal("Target Outline"), cfg.miningTargetOutline)
          .setDefaultValue(defaults.miningTargetOutline).setSaveConsumer(value -> cfg.miningTargetOutline = value));
       sharedMining.add(eb.startColorField(Component.literal("Target Outline Color"), cfg.miningTargetOutlineColor)
@@ -655,13 +644,6 @@ final class AddonConfigScreen {
       return settings.startBooleanToggle(Component.literal("Nuker"), enabled)
          .setDefaultValue(false)
          .setTooltip(Component.literal("Mine nearby targets without rotating the camera."))
-         .setSaveConsumer(save);
-   }
-
-   private static Entry<Boolean> dangerousMode(AddonSettings settings, boolean enabled, java.util.function.Consumer<Boolean> save) {
-      return settings.startBooleanToggle(Component.literal("Dangerous Mode"), enabled)
-         .setDefaultValue(false)
-         .setTooltip(Component.literal("Requires Nuker. Attempts multiple nearby targets without turning, with 20 packets per second shared across miners. Pauses automatic mining abilities."))
          .setSaveConsumer(save);
    }
 

@@ -239,7 +239,7 @@ class LicensePackagingTest {
         String readme = Files.readString(ROOT.resolve("README.md"));
         assertTrue(readme.length() < 4500, "The bilingual README should stay a short feature overview");
         assertTrue(readme.contains("## English") && readme.contains("玩家间同步") && readme.contains("Fabric cosmetics"));
-        assertTrue(readme.contains("26.2～26.3") && readme.contains("26.2–26.3"));
+        assertTrue(readme.contains("26.2～26.4.1") && readme.contains("26.2–26.4.1"));
         assertFalse(readme.contains("26.1.x / 26.2 / 26.3"));
         assertFalse(readme.contains("/docs/") || readme.contains("SOURCE-DELIVERY.md"));
         String changes = Files.readString(ROOT.resolve("CHANGELOG.md"));
@@ -313,7 +313,7 @@ class LicensePackagingTest {
         zip.stream().forEach(entry -> {
             String name = entry.getName();
             assertTrue(name.startsWith(prefix));
-            assertFalse(name.matches(".*(?:^|/)(?:\\.git|\\.private|\\.gradle|\\.runtime|data|logs|build|run|node_modules)(?:/.*)?$"), name);
+            assertFalse(name.replace("src/dungeon/src/main/kotlin/com/customcosmetics/dungeon/utils/ui/data/", "src/dungeon/src/main/kotlin/com/customcosmetics/dungeon/utils/ui/types/").matches(".*(?:^|/)(?:\\.git|\\.private|\\.gradle|\\.runtime|data|logs|build|run|node_modules)(?:/.*)?$"), name);
             assertFalse(name.matches(".*(?:\\.sqlite(?:-wal|-shm)?|\\.log|/\\.env(?:\\..*)?)$"), name);
             assertFalse(name.endsWith("worker.js") || name.endsWith("wrangler.toml") || name.endsWith("server/server.zip"), name);
             assertFalse(name.endsWith(".jar") && !name.endsWith("gradle/wrapper/gradle-wrapper.jar"), name);

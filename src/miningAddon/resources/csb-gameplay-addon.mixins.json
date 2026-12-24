@@ -4,7 +4,6 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "ActionBarMixin",
-    "DangerousMiningTraceMixin",
     "FishingChatMixin",
     "FishingClientInputAccessor",
     "FishingHookAccessor",

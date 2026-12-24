@@ -261,6 +261,7 @@ public final class ConfigManager {
     public static int bookCombineResultDelay = 10;
     public static int experimentMinDelay = 200, experimentMaxDelay = 250, experimentSerums;
     public static boolean experimentAutoClose, experimentGetMax;
+    public static boolean experimentChronoHints = true;
     public static boolean bookCombineDisableAfterFinish = true, bookCombineCloseAfterFinish;
     public static boolean trajectoryLine = true, trajectoryBox, trajectoryPlane, trajectoryDepth = true;
     public static int trajectoryTicks = 40;

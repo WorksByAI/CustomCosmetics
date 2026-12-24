@@ -19,7 +19,8 @@ enum MiningAttempt {
     private Direction face;
 
     void start(LocalPlayer player, BlockPos position, Direction face) {
-        sendStart(player, position, face);
+        player.connection.send(new ServerboundPlayerActionPacket(Action.START_DESTROY_BLOCK, position, face, MiningSequence.next()));
+        if (player.level() instanceof ClientLevel clientLevel) MiningProgress.touch(clientLevel, position);
         this.player = player;
         this.level = player.level();
         this.position = position.immutable();
@@ -28,41 +29,13 @@ enum MiningAttempt {
     }
 
     void cancel(Minecraft client) {
-        cancel(client, null);
-    }
-
-    boolean cancel(Minecraft client, MiningPacketBudget budget) {
         if (position != null && client.player == player && client.level == level
                 && !level.isEmptyBlock(position) && player.connection.getConnection().isConnected()) {
-            var packet = new ServerboundPlayerActionPacket(Action.ABORT_DESTROY_BLOCK, position, face);
-            if (budget == null) player.connection.send(packet);
-            else if (!budget.trySend(1, () -> {
-                player.connection.send(packet);
-                DangerousMiningTrace.sent(packet);
-            })) return false;
+            player.connection.send(new ServerboundPlayerActionPacket(Action.ABORT_DESTROY_BLOCK, position, face));
         }
         player = null;
         level = null;
         position = null;
         face = null;
-        return true;
-    }
-
-    private static ServerboundPlayerActionPacket sendStart(LocalPlayer player, BlockPos position, Direction face) {
-        var packet = send(player, position, face, Action.START_DESTROY_BLOCK);
-        if (player.level() instanceof ClientLevel clientLevel) MiningProgress.touch(clientLevel, position);
-        return packet;
-    }
-
-    static void sendDangerous(LocalPlayer player, BlockPos position, Direction face, Action action) {
-        var packet = action == Action.START_DESTROY_BLOCK
-            ? sendStart(player, position, face) : send(player, position, face, action);
-        DangerousMiningTrace.sent(packet);
-    }
-
-    private static ServerboundPlayerActionPacket send(LocalPlayer player, BlockPos position, Direction face, Action action) {
-        var packet = new ServerboundPlayerActionPacket(action, position, face, MiningSequence.next());
-        player.connection.send(packet);
-        return packet;
     }
 }

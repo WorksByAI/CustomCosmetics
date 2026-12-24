@@ -391,6 +391,9 @@ public final class CheatingScreen extends ThemedScreen.English {
                     v -> ConfigManager.experimentMinDelay = (int) v);
                 slider("Max Click Delay (ms)", ConfigManager.experimentMaxDelay, 100, 1000, 1,
                     v -> ConfigManager.experimentMaxDelay = (int) v);
+                tooltip(option("Chronomatron Hints", () -> ConfigManager.experimentChronoHints,
+                    v -> ConfigManager.experimentChronoHints = v),
+                    "Green marks the current tile, yellow marks the next tile. Other tiles turn gray during playback.");
                 option("Auto Close", () -> ConfigManager.experimentAutoClose, v -> ConfigManager.experimentAutoClose = v);
                 slider("Serums Applied", ConfigManager.experimentSerums, 0, 3, 1, v -> ConfigManager.experimentSerums = (int) v);
                 option("Get Max", () -> ConfigManager.experimentGetMax, v -> ConfigManager.experimentGetMax = v);

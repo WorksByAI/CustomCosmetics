@@ -10,20 +10,15 @@ import it.unimi.dsi.fastutil.objects.Object2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.BlockGetter;
@@ -149,14 +144,6 @@ public final class CrystalMiner {
    private static final MiningRotation ROTATION = new MiningRotation();
    private static final MiningAim NATIVE_AIM = new MiningAim();
    private static final MiningVein METAL_VEIN = new MiningVein();
-   private static final MiningPacketBudget DANGEROUS_PACKETS = new MiningPacketBudget(System::nanoTime);
-   private static final int MIN_DANGEROUS_OUTLINES = 3;
-   private static final LinkedHashMap<BlockPos, DangerousMiningAttempt> dangerousAttempts = new LinkedHashMap<>();
-   private static final Map<BlockPos, Integer> dangerousLastStart = new HashMap<>();
-   private static ClientLevel dangerousLevel;
-   private static boolean dangerousRunning;
-   private static int dangerousBatchStarted;
-   private static boolean dangerousSingleTarget;
    private static BlockPos anchor = null;
    private static CrystalMiner.Group anchorGroup = CrystalMiner.Group.NONE;
    private static BlockPos pending = null;
@@ -313,10 +300,6 @@ public final class CrystalMiner {
    }
 
    public static void onPreTick(Minecraft mc) {
-      if (dangerousActive(AddonConfig.INSTANCE)) {
-         stopViewSmoothing();
-         return;
-      }
       LocalPlayer p = mc.player;
       if (p != null && mc.level != null) {
          AddonConfig cfg = AddonConfig.INSTANCE;
@@ -382,22 +365,12 @@ public final class CrystalMiner {
       MiningTargetOutline.Source.CRYSTAL.beginTick(mc.level);
       LocalPlayer p = mc.player;
       AddonConfig cfg = AddonConfig.INSTANCE;
-      boolean dangerous = dangerousActive(cfg);
-      DangerousMiningTrace.update(mc, cfg.dangerousMiningDebug, dangerousEnabled(cfg, Task.GEM)
-         || dangerousEnabled(cfg, Task.ORE) || dangerousEnabled(cfg, Task.METAL));
       if (p == null || mc.level == null) {
          reset();
       } else if (!active()) {
          gateTool = true;
          reset();
-      } else if (!cancelPausedAttempts(mc, p, cfg)) {
-         // Wait for packet budget before switching to ordinary mining.
-         return;
-      } else if (dangerous) {
-         gateTool = holdingTool(p, cfg);
-         tickDangerous(mc, p, cfg);
       } else {
-         clearDangerousTargets();
          if (target != null && paused(cfg, taskOf(targetProf.group()))) {
             MiningAttempt.MINER.cancel(mc);
             abortTarget();
@@ -566,141 +539,6 @@ public final class CrystalMiner {
       }
    }
 
-   private static void tickDangerous(Minecraft mc, LocalPlayer player, AddonConfig cfg) {
-      if (dangerousLevel != mc.level) clearDangerousTargets();
-      if (!gateTool || !MiningAim.available(mc) || !player.connection.getConnection().isConnected()) {
-         dangerousAttempts.clear();
-         return;
-      }
-
-      if (!dangerousRunning) {
-         MiningAttack.MINER.release(mc);
-         if (!MiningAttempt.MINER.cancel(mc, DANGEROUS_PACKETS)) return;
-         abortTarget();
-         anchor = null;
-         anchorGroup = Group.NONE;
-         recent.clear();
-         nextRescanMs = 0L;
-         dangerousRunning = true;
-         dangerousLevel = mc.level;
-      }
-
-      int tick = player.tickCount;
-      int confirmationTicks = Math.max(8, rttTicks(mc) + 4);
-      double reach = 0;
-      for (Task task : Task.values()) {
-         if (dangerousEnabled(cfg, task) && !paused(cfg, task)) reach = Math.max(reach, taskRadius(cfg, task));
-      }
-
-      Vec3 eye = player.getEyePosition();
-      BlockPos center = BlockPos.containing(eye);
-      int radius = (int) Math.ceil(reach);
-      BlockPos min = center.offset(-radius, -radius, -radius);
-      BlockPos max = center.offset(radius, radius, radius);
-      var outline = MiningTargetOutline.Source.CRYSTAL;
-      var attempts = dangerousAttempts.reversed().entrySet().iterator();
-      boolean swing = false;
-      boolean sentStop = false;
-      while (attempts.hasNext()) {
-         var entry = attempts.next();
-         var pos = entry.getKey();
-         var attempt = entry.getValue();
-         if (!validDangerousTarget(mc, cfg, eye, pos, attempt)) {
-            attempts.remove();
-            continue;
-         }
-         var profile = profileOf(mc.level.getBlockState(pos));
-         var task = taskOf(profile.group());
-         int speed = MiningStats.effectiveSpeed(cfg, task == Task.GEM, task == Task.METAL);
-         int miningTicks = DangerousMiningAttempt.miningTicks(profile.blockStrength(), profile.instaSpeed(), speed);
-         var action = attempt.next(tick, miningTicks, confirmationTicks);
-         if (action == DangerousMiningAttempt.Action.START) {
-            // Some servers only retain the latest START. Keep one break open if a batch failed to finish.
-            if (!dangerousSingleTarget && dangerousBatchStarted > 1) {
-               dangerousSingleTarget = true;
-               DangerousMiningTrace.fallback(pos);
-            }
-            attempts.remove();
-            continue;
-         }
-         outline.selectBatch(pos);
-         swing |= !attempt.finishing() && swingHand(cfg, profile.group());
-         if (action == DangerousMiningAttempt.Action.STOP && !sentStop
-               && DANGEROUS_PACKETS.trySend(1, () ->
-                  MiningAttempt.sendDangerous(player, pos, attempt.face(), Action.STOP_DESTROY_BLOCK))) {
-            entry.setValue(new DangerousMiningAttempt(tick, attempt.blockId(), true, attempt.face()));
-            sentStop = true;
-         }
-      }
-      if (swing && tick % 4 == 0) DANGEROUS_PACKETS.trySend(1, () -> {
-         if (AddonSwing.mining(player)) DangerousMiningTrace.swing();
-      });
-      dangerousLastStart.keySet().removeIf(pos -> pos.getX() < min.getX() || pos.getX() > max.getX()
-         || pos.getY() < min.getY() || pos.getY() > max.getY() || pos.getZ() < min.getZ() || pos.getZ() > max.getZ());
-      boolean canStart = dangerousAttempts.isEmpty();
-      if (canStart) dangerousBatchStarted = 0;
-      int batchLimit = cfg.dangerousMiningBatchSize();
-      int startLimit = canStart ? (dangerousSingleTarget ? 1 : batchLimit) : 0;
-      int outlineLimit = cfg.miningTargetOutline ? Math.max(MIN_DANGEROUS_OUTLINES, batchLimit) : 0;
-      if (outlineLimit <= outline.batchSize() && (startLimit == 0 || DANGEROUS_PACKETS.remaining() == 0)) return;
-
-      var candidates = new ArrayList<DangerousTarget>();
-      for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
-         if (!mc.level.hasChunkAt(pos) || dangerousAttempts.containsKey(pos)) continue;
-         var state = mc.level.getBlockState(pos);
-         var profile = profileOf(state);
-         if (!allowed(cfg, state, profile)) continue;
-         Task task = taskOf(profile.group());
-         if (!dangerousEnabled(cfg, task) || paused(cfg, task)) continue;
-         double range = taskRadius(cfg, task);
-         double distance = distanceToBlockSquared(eye, pos);
-         if (distance <= range * range) {
-            candidates.add(new DangerousTarget(pos.immutable(), profile, BuiltInRegistries.BLOCK.getId(state.getBlock()),
-               range, distance, dangerousLastStart.getOrDefault(pos, Integer.MIN_VALUE)));
-         }
-      }
-
-      candidates.sort(Comparator.comparingInt(DangerousTarget::lastPacketTick)
-         .thenComparingDouble(DangerousTarget::distance));
-      var starts = new ArrayList<DangerousStart>(startLimit);
-      for (var candidate : candidates) {
-         if (starts.size() >= startLimit && outline.batchSize() >= outlineLimit) break;
-         var group = candidate.profile().group();
-         var pos = candidate.position();
-         if (taskOf(group) == Task.METAL && metalVeinSize(mc, cfg, pos, group, null) < minimumVein(cfg)) continue;
-         var hit = MiningAim.targetHit(mc, player, pos, candidate.range(), throughWalls(cfg, group));
-         if (hit == null) continue;
-         outline.selectBatch(pos);
-         if (starts.size() < startLimit) starts.add(new DangerousStart(hit, candidate.blockId()));
-      }
-      if (starts.isEmpty()) return;
-
-      // Reserve the whole batch together so two eligible targets never start in different ticks.
-      DANGEROUS_PACKETS.trySend(starts.size(), () -> {
-         for (var start : starts) {
-            var pos = start.hit().getBlockPos();
-            var face = start.hit().getDirection();
-            MiningAttempt.sendDangerous(player, pos, face, Action.START_DESTROY_BLOCK);
-            dangerousAttempts.put(pos, new DangerousMiningAttempt(tick, start.blockId(), false, face));
-            dangerousLastStart.put(pos, tick);
-            dangerousBatchStarted++;
-         }
-      });
-   }
-
-   private static boolean validDangerousTarget(Minecraft mc, AddonConfig cfg, Vec3 eye, BlockPos pos, DangerousMiningAttempt attempt) {
-      if (!mc.level.hasChunkAt(pos)) return false;
-      var state = mc.level.getBlockState(pos);
-      if (BuiltInRegistries.BLOCK.getId(state.getBlock()) != attempt.blockId()) {
-         DangerousMiningTrace.targetChanged(pos, state);
-         return false;
-      }
-      var profile = profileOf(state);
-      if (!allowed(cfg, state, profile) || !dangerousEnabled(cfg, taskOf(profile.group()))) return false;
-      double reach = taskRadius(cfg, taskOf(profile.group()));
-      return distanceToBlockSquared(eye, pos) <= reach * reach;
-   }
-
    private static boolean paused(AddonConfig cfg, Task task) {
       return switch (task) {
          case DWARVEN -> cfg.dwarvenStopMiningMidAir && MiningLanding.paused(cfg.dwarvenLandingDelayTenths);
@@ -709,49 +547,6 @@ public final class CrystalMiner {
          case METAL -> cfg.metalStopMiningMidAir && MiningLanding.paused(cfg.metalLandingDelayTenths);
          case null -> false;
       };
-   }
-
-   private static boolean cancelPausedAttempts(Minecraft mc, LocalPlayer player, AddonConfig cfg) {
-      if (dangerousLevel != mc.level || dangerousAttempts.isEmpty()) return true;
-      var attempts = dangerousAttempts.entrySet().iterator();
-      while (attempts.hasNext()) {
-         var entry = attempts.next();
-         var pos = entry.getKey();
-         var attempt = entry.getValue();
-         var state = mc.level.getBlockState(pos);
-         if (BuiltInRegistries.BLOCK.getId(state.getBlock()) != attempt.blockId()
-               || !paused(cfg, taskOf(profileOf(state).group()))) continue;
-         if (!attempt.finishing() && !DANGEROUS_PACKETS.trySend(1, () ->
-               MiningAttempt.sendDangerous(player, pos, attempt.face(), Action.ABORT_DESTROY_BLOCK))) return false;
-         attempts.remove();
-      }
-      return true;
-   }
-
-   private static boolean dangerousActive(AddonConfig cfg) {
-      for (Task task : Task.values()) {
-         if (dangerousEnabled(cfg, task) && !paused(cfg, task)) return true;
-      }
-      return false;
-   }
-
-   private static boolean dangerousEnabled(AddonConfig cfg, Task task) {
-      return switch (task) {
-         case GEM -> cfg.gemMiner && cfg.gemNuker && cfg.gemDangerousMode;
-         case ORE -> cfg.oreMiner && cfg.oreNuker && cfg.oreDangerousMode;
-         case METAL -> cfg.metalMiner && cfg.metalNuker && cfg.metalDangerousMode;
-         case DWARVEN -> false;
-      };
-   }
-
-   private static void clearDangerousTargets() {
-      if (!dangerousRunning) return;
-      dangerousAttempts.clear();
-      dangerousLastStart.clear();
-      dangerousBatchStarted = 0;
-      dangerousSingleTarget = false;
-      dangerousLevel = null;
-      dangerousRunning = false;
    }
 
    private static int tickBudget(AddonConfig cfg, CrystalMiner.Profile prof) {
@@ -926,7 +721,7 @@ public final class CrystalMiner {
    static boolean nativeMiningActive(AddonConfig cfg) {
       Task task = taskOf(targetProf.group());
       return target != null && task != null && taskEnabled(cfg, task) && !paused(cfg, task)
-         && !nuker(cfg, targetProf.group()) && !dangerousActive(cfg);
+         && !nuker(cfg, targetProf.group());
    }
 
    private static boolean resumeCrosshair(Minecraft client, LocalPlayer player, AddonConfig cfg, BlockPos pos) {
@@ -1221,7 +1016,6 @@ public final class CrystalMiner {
       Minecraft client = Minecraft.getInstance();
       MiningAttack.MINER.release(client);
       MiningAttempt.MINER.cancel(client);
-      clearDangerousTargets();
       target = null;
       sent = false;
       outputTicks = 0;
@@ -1254,12 +1048,6 @@ public final class CrystalMiner {
    }
 
    private record Confirm(CrystalMiner.Group group, long deadlineMs, int gen, int baseTicks) {
-   }
-
-   private record DangerousTarget(BlockPos position, Profile profile, int blockId, double range, double distance, int lastPacketTick) {
-   }
-
-   private record DangerousStart(BlockHitResult hit, int blockId) {
    }
 
    private enum Group {

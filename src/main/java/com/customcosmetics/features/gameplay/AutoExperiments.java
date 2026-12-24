@@ -153,6 +153,25 @@ public final class AutoExperiments {
         }
     }
 
+    // Render a substitute only. The menu and packet reader must keep seeing the original tile.
+    public static ItemStack chronoHint(AbstractContainerScreen<?> menu, net.minecraft.world.inventory.Slot slot) {
+        if (menu != screen || !chrono || !playing || index >= order.size() || !ConfigManager.experimentChronoHints
+                || slot.index < 9 || slot.index > 44 || !GameplayModule.AUTO_EXPERIMENTS.enabled()
+                || !menu.getMenu().slots.get(49).getItem().is(Items.CLOCK)) return ItemStack.EMPTY;
+        var item = slot.getItem().getItem();
+        if (!Items.STAINED_GLASS.asList().contains(item) && !Items.DYED_TERRACOTTA.asList().contains(item))
+            return ItemStack.EMPTY;
+        if (slot.index == order.get(index)) return Hints.CURRENT;
+        if (index + 1 < order.size() && slot.index == order.get(index + 1)) return Hints.NEXT;
+        return Hints.OTHER;
+    }
+
+    private static final class Hints {
+        static final ItemStack CURRENT = new ItemStack(Items.STAINED_GLASS.lime());
+        static final ItemStack NEXT = new ItemStack(Items.STAINED_GLASS.yellow());
+        static final ItemStack OTHER = new ItemStack(Items.STAINED_GLASS.lightGray());
+    }
+
     private static boolean highlighted(ItemStack tile) {
         return Boolean.TRUE.equals(tile.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE));
     }

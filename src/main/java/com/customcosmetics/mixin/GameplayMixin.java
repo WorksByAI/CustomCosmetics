@@ -19,6 +19,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 public final class GameplayMixin {
+    // The particle packet became a record in 26.3. Its field names are stable across versions.
+    @Mixin(net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket.class)
+    public interface ParticleAccess {
+        @org.spongepowered.asm.mixin.gen.Accessor("particle") net.minecraft.core.particles.ParticleOptions csb$particle();
+        @org.spongepowered.asm.mixin.gen.Accessor("x") double csb$x();
+        @org.spongepowered.asm.mixin.gen.Accessor("y") double csb$y();
+        @org.spongepowered.asm.mixin.gen.Accessor("z") double csb$z();
+    }
+
     @Mixin(net.minecraft.client.renderer.entity.EntityRenderer.class)
     public static class PlayerNametagDisplay {
         @Inject(method = "submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;I)V",
@@ -64,6 +73,16 @@ public final class GameplayMixin {
         @Override
         @Invoker("getHoveredSlot")
         public abstract Slot customcosmetics$slotAt(double x, double y);
+
+        @Inject(method = "extractSlot", at = @At("HEAD"), cancellable = true)
+        private void csb$chronoHint(net.minecraft.client.gui.GuiGraphicsExtractor graphics, Slot slot,
+                                    int mouseX, int mouseY, CallbackInfo callback) {
+            var hint = com.customcosmetics.features.gameplay.AutoExperiments.chronoHint(
+                (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) (Object) this, slot);
+            if (hint.isEmpty()) return;
+            graphics.item(hint, slot.x, slot.y);
+            callback.cancel();
+        }
 
         @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
         private void csb$experimentClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick,

@@ -9,6 +9,8 @@ import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 import com.customcosmetics.dungeon.DungeonClient.logger
 import net.fabricmc.loader.api.FabricLoader
+import com.customcosmetics.dungeon.api.actionrings.ActionRing
+import com.customcosmetics.dungeon.api.actionrings.RingRegistry
 import com.customcosmetics.dungeon.api.autoroutes.RouteAwait
 import com.customcosmetics.dungeon.api.autoroutes.RouteRegistry
 import com.customcosmetics.dungeon.api.autoroutes.RouteNode
@@ -21,7 +23,7 @@ import kotlin.reflect.KClass
 import kotlin.reflect.full.findAnnotation
 
 // https://github.com/Noamm9/CatgirlAddons/blob/main/src/main/kotlin/catgirlroutes/utils/ConfigSystem.kt
-val configPath: File = FabricLoader.getInstance().configDir.resolve("customcosmetics/dungeon").toFile()
+val configPath: File by lazy { FabricLoader.getInstance().configDir.resolve("customcosmetics/dungeon").toFile() }
 object ConfigSystem {
     @PublishedApi
     internal val failedLoads = mutableSetOf<File>()
@@ -29,6 +31,7 @@ object ConfigSystem {
     val gson: Gson = GsonBuilder()
         .registerTypeHierarchyAdapter(Vec3::class.java, Vec3Adapter())
         .registerTypeHierarchyAdapter(BlockPos::class.java, BlockPosAdapter())
+        .registerTypeAdapterFactory(routeNodeAdapter<ActionRing>(RingRegistry.ringClasses))
         .registerTypeAdapterFactory(routeNodeAdapter<RouteNode>(RouteRegistry._nodeTypes))
         .registerTypeAdapterFactory(routeNodeAdapter<RouteAwait>(RouteRegistry.awaitTypes))
         .setPrettyPrinting()
