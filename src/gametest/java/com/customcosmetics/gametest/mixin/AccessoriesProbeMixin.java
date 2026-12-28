@@ -16,7 +16,8 @@ public class AccessoriesProbeMixin {
     @Inject(method="submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/AvatarRenderState;FF)V",at=@At("HEAD"))
     private void begin(PoseStack pose,SubmitNodeCollector queue,int light,AvatarRenderState state,float yaw,float pitch,CallbackInfo ci){parts=0;}
     @Inject(method="part",at=@At("TAIL"))
-    private static void observe(SubmitNodeCollector queue,PoseStack pose,ModelPart model,int light,int color,boolean glow,net.minecraft.resources.Identifier texture,CallbackInfo ci){
+    private static void observe(SubmitNodeCollector queue,PoseStack pose,ModelPart model,int light,int color,boolean glow,net.minecraft.resources.Identifier texture,
+                                @Coerce Object bend,CallbackInfo ci){
         if(!model.getAllParts().stream().anyMatch(p->!p.isEmpty()))throw new AssertionError("Empty accessory mesh was submitted");
         var expected=AccessoriesGameTest.expectedTextures.get(model);if(expected!=null&&!texture.toString().equals(expected))throw new AssertionError("Detailed and pixel material atlases were swapped");
         if(!pose.last().pose().isFinite())throw new AssertionError("Invalid accessory transform");parts++;

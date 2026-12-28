@@ -81,7 +81,11 @@ public final class SkinGameTest implements FabricClientGameTest {
         var messages = chat.getClass().getDeclaredField("allMessages");
         messages.setAccessible(true);
         var last = (net.minecraft.client.multiplayer.chat.GuiMessage) ((List<?>) messages.get(chat)).getFirst();
-        check(last.content().getString().equals("Unknown command. Type \"help\" for help. ('csbban')"),
+        // sb263 adds a clock to incoming chat. Keep the entire underlying message assertion.
+        String line = last.content().getString();
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("chatpatches"))
+            line = line.replaceFirst("^\\[[0-9]{2}:[0-9]{2}:[0-9]{2}\\] ", "");
+        check(line.equals("Unknown command. Type \"help\" for help. ('csbban')"),
             "The unknown command message revealed the mod: " + last.content().getString());
 
         var body = Component.literal("Fixture disconnect reason");
@@ -346,8 +350,15 @@ public final class SkinGameTest implements FabricClientGameTest {
         var self = connection.getPlayerInfo(client.getUser().getProfileId());
         boolean online = mode.getBoolean(connection);
         boolean listedSelf = self != null && listed.remove(self);
+        // The 26.4 overlay checks the TAB binding and hides single-entry local rosters.
+        var other = new PlayerInfo(new com.mojang.authlib.GameProfile(
+                UUID.fromString("98a8686d-1548-4739-87bc-ad41099878f1"), "ControlEntry"), false);
+        var key = client.options.keyPlayerList;
+        boolean held = key.isDown();
         listed.add(rosterEntry);
+        listed.add(other);
         mode.setBoolean(connection, true);
+        key.setDown(true);
         try {
             var maskView = client.getTextureManager().getTexture(mask).getTextureView();
             var hud = hud(client);
@@ -369,6 +380,8 @@ public final class SkinGameTest implements FabricClientGameTest {
             ConfigManager.nickHiderSelfSkin = true;
             System.out.println("TAB_ROSTER_USES_MASK_TEXTURE_AND_RESTORES_ORIGINAL_OK");
         } finally {
+            key.setDown(held);
+            listed.remove(other);
             listed.remove(rosterEntry);
             if (listedSelf) listed.add(self);
             mode.setBoolean(connection, online);

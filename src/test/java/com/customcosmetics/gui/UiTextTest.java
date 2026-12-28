@@ -44,6 +44,16 @@ class UiTextTest {
         for(String key:en.keySet()) assertFalse(en.get(key).getAsString().isBlank(),key);
         for(String key:zh.keySet()) assertFalse(zh.get(key).getAsString().isBlank(),key);
     }
+    @Test void hudElementPickerAndItsControlsFollowTheInterfaceLanguage() {
+        UiText.configure("zh_cn", "en_us");
+        for (var element : com.customcosmetics.features.hud.HudLayout.Element.values()) {
+            if (!element.label.equals("FPS") && !element.label.equals("TPS")) translated(element.label);
+        }
+        assertTrue(SettingsCatalog.find("精细调整").stream().anyMatch(entry -> entry.title().equals("Fine adjustments")));
+        for (String action : new String[]{"General", "Modules", "Select HUD", "Snap on", "Snap off",
+            "Hidden", "Module off", "Show", "Hide", "Reset", "Next HUD", "X Offset", "Y Offset", "Tray", "Rim"})
+            translated(action);
+    }
     @Test void cheatingLabelsHaveEnglishFallbacksInChinese()throws Exception{
         UiText.configure("zh_cn","zh_cn");
         for (String label : new String[]{"Cheating", "Config Manager", "Auto Clicker", "Crystal Hollows Map", "Module List Style"})

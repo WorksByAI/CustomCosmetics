@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.gui;
 import com.customcosmetics.features.cape.*;
+import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
-import com.mojang.blaze3d.platform.NativeImage;
+import com.customcosmetics.features.avatar.AvatarTextures;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import com.customcosmetics.compatibility.ClientTextures;
 import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import java.awt.image.BufferedImage;
@@ -18,12 +19,13 @@ public final class CapeCropScreen extends ThemedScreen {
     private Identifier texture;private int x,y,w,h;private double scale,bx,by;private boolean dragging;private String notice="Drag to move · Scroll to resize";
     public CapeCropScreen(Screen parent,BufferedImage source){super(Component.literal("Crop Cape"));this.parent=parent;this.source=source;crop=CapeImages.Crop.centered(source.getWidth(),source.getHeight());}
     @Override protected void init(){
+        dragging = false;
         w=Math.min(650,width-16);h=Math.min(440,height-16);x=(width-w)/2;y=(height-h)/2;
         scale=Math.min((w-32.0)/source.getWidth(),Math.max(20,h-112.0)/source.getHeight());bx=x+(w-source.getWidth()*scale)/2;by=y+45+(h-112-source.getHeight()*scale)/2;
         if(texture==null)try{
-            texture=Identifier.fromNamespaceAndPath("customcosmetics","cape_crop");var pixels=new NativeImage(source.getWidth(),source.getHeight(),false);
-            for(int iy=0;iy<source.getHeight();iy++)for(int ix=0;ix<source.getWidth();ix++)pixels.setPixel(ix,iy,source.getRGB(ix,iy));
-            minecraft.getTextureManager().register(texture,new DynamicTexture(()->"CustomSkyBlock crop",pixels));
+            var id = Identifier.fromNamespaceAndPath("customcosmetics", "cape_crop");
+            ClientTextures.register(id, "CustomSkyBlock crop", AvatarTextures.pixels(source));
+            texture = id;
         }catch(Exception failure){notice="Could not preview image.";}
         int cell=(w-48)/3;
         addRenderableWidget(new PinkUi.Action(x+14,y+h-32,cell,22,"Reset Crop",false,()->crop=CapeImages.Crop.centered(source.getWidth(),source.getHeight())));
@@ -44,11 +46,24 @@ public final class CapeCropScreen extends ThemedScreen {
         uiText(g,font,notice,x+14,y+h-55,MUTED,w-28);super.extractRenderState(g,mx,my,dt);
     }
     private boolean inside(double mx,double my){return mx>=bx&&my>=by&&mx<bx+source.getWidth()*scale&&my<by+source.getHeight()*scale;}
-    @Override public boolean mouseClicked(MouseButtonEvent event,boolean twice){if(event.button()==0&&inside(event.x(),event.y())){dragging=true;return true;}return super.mouseClicked(event,twice);}
-    @Override public boolean mouseDragged(MouseButtonEvent event,double dx,double dy){if(dragging){crop=crop.move(dx/scale,dy/scale,source.getWidth(),source.getHeight());return true;}return super.mouseDragged(event,dx,dy);}
-    @Override public boolean mouseReleased(MouseButtonEvent event){dragging=false;return super.mouseReleased(event);}
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        if (event.button() != ClientInput.MOUSE_LEFT || !inside(event.x(), event.y()))
+            return super.mouseClicked(event, twice);
+        dragging = true;
+        return true;
+    }
+    @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (!dragging || event.button() != ClientInput.MOUSE_LEFT) return super.mouseDragged(event, dx, dy);
+        crop = crop.move(dx / scale, dy / scale, source.getWidth(), source.getHeight());
+        return true;
+    }
+    @Override public boolean mouseReleased(MouseButtonEvent event) {
+        if (!dragging || event.button() != ClientInput.MOUSE_LEFT) return super.mouseReleased(event);
+        dragging = false;
+        return true;
+    }
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){if(inside(mx,my)){crop=crop.zoom(Math.pow(1.1,-vertical),source.getWidth(),source.getHeight());return true;}return super.mouseScrolled(mx,my,horizontal,vertical);}
     @Override public void onClose(){CosmeticsScreen.childInteraction();ClientUiAccess.setScreen(minecraft,parent);}
-    @Override public void removed(){if(texture!=null){minecraft.getTextureManager().release(texture);texture=null;}}
+    @Override public void removed(){if(texture!=null){ClientTextures.release(texture);texture=null;}}
     @Override public boolean isPauseScreen(){return false;}
 }

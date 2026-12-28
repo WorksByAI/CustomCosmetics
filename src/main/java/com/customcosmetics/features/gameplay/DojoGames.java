@@ -285,9 +285,17 @@ public final class DojoGames {
         };
     }
 
+    /** The packet changed accessors in 26.3. Keep the mixin implementation out of runtime code. */
+    public interface ParticleView {
+        net.minecraft.core.particles.ParticleOptions csb$particle();
+        double csb$x();
+        double csb$y();
+        double csb$z();
+    }
+
     static void particles(ClientboundLevelParticlesPacket packet) {
         if (active != Test.TENACITY || !ConfigManager.dojoTenacityHighlight || !GameplayModule.DOJO.enabled()) return;
-        var data = (com.customcosmetics.mixin.GameplayMixin.ParticleAccess) (Object) packet;
+        if (!((Object) packet instanceof ParticleView data)) return;
         if (data.csb$particle().getType() != ParticleTypes.FLAME) return;
         var pos = new Vec3(data.csb$x(), data.csb$y(), data.csb$z());
         Fireball nearest = null;

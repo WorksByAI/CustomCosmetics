@@ -38,7 +38,11 @@ public final class CapePreview {
             if(style==PreviewStyle.MODEL)extracted=extract.invoke(dispatcher,client.player,1f);
             else{
                 com.customcosmetics.features.creature.CreatureModels.beginAvatarPreview();
-                try{extracted=extract.invoke(dispatcher,client.player,1f);}
+                try {
+                    float partial = style == PreviewStyle.EQUIPMENT
+                        ? client.getDeltaTracker().getGameTimeDeltaPartialTick(false) : 1f;
+                    extracted = extract.invoke(dispatcher, client.player, partial);
+                }
                 finally{com.customcosmetics.features.creature.CreatureModels.endAvatarPreview();}
             }
             if(!(extracted instanceof net.minecraft.client.renderer.entity.state.EntityRenderState state)||style!=PreviewStyle.MODEL&&!(state instanceof AvatarRenderState)){
@@ -50,11 +54,19 @@ public final class CapePreview {
             if(state instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState living){living.isInvisibleToPlayer=false;living.bodyRot=living.yRot=living.xRot=0;}
             prepareNames(state,client.player);
             if(entity==null)entity=java.util.Arrays.stream(graphics.getClass().getMethods()).filter(m->m.getName().equals("entity")&&m.getParameterCount()==9).findFirst().orElseThrow();
-            double framing=3.1;
-            if(style==PreviewStyle.EQUIPMENT){var settings=((com.customcosmetics.features.accessories.AccessoryRenderState)state).customcosmetics$accessories();double size=1;for(var slot:com.customcosmetics.features.accessories.AccessoryCatalog.slots()){var part=settings.part(slot.id());if(part.enabled())size=Math.max(size,part.scale());}var proportions=com.customcosmetics.features.playersize.PlayerSize.settings(((AvatarRenderState)state).id);framing=3.8*size*Math.max(1,Math.max(proportions.x(),Math.max(proportions.y(),proportions.z())));}
             var rotation=new Quaternionf().rotationZ((float)Math.PI).rotateY((front?(float)Math.PI:0)+(capeOnly?0:(float)Math.toRadians(camera.yaw())));
             if(!capeOnly)rotation.rotateX((float)Math.toRadians(camera.pitch()));
-            double scale=Math.max(style==PreviewStyle.MODEL?1:capeOnly?12:6,height/framing);
+            if (style == PreviewStyle.EQUIPMENT) {
+                var frame = EquipmentFrame.fit((AvatarRenderState) state, camera, width, height);
+                state.nameTag = null;
+                state.scoreText = null;
+                state.nameTagAttachment = null;
+                state.shadowPieces.clear();
+                entity.invoke(graphics, state, (float) frame.scale(), new Vector3f(0, (float) frame.center(), 0),
+                    rotation, null, x, y, x + width, y + height);
+                return;
+            }
+            double scale = Math.max(12, height / 3.1);
             if(style==PreviewStyle.MODEL){
                 var model=com.customcosmetics.features.creature.CreatureModels.previewEntity(client.player);
                 double visualWidth=model.getBbWidth(),visualHeight=model.getBbHeight(),visualDepth=model.getBbWidth();
@@ -75,7 +87,7 @@ public final class CapePreview {
                 int bodyY=y+nameHeight,bodyHeight=Math.max(1,height-nameHeight);
                 scale=PreviewModelFit.scale(width,bodyHeight,PreviewModelFit.projectedWidth(visualWidth,visualDepth,camera.yaw()),PreviewModelFit.projectedHeight(visualHeight,visualWidth,visualDepth,camera.yaw(),camera.pitch()))*camera.zoom();
                 entity.invoke(graphics,state,(float)scale,new Vector3f(0,(float)(visualHeight/2),0),rotation,null,x,bodyY,x+width,bodyY+bodyHeight);
-            }else entity.invoke(graphics,state,(float)scale*(capeOnly?1:camera.zoom()),new Vector3f(0,capeOnly?1:1.15f,0),rotation,null,x,y,x+width,y+height);
+            }else entity.invoke(graphics,state,(float)scale,new Vector3f(0,1,0),rotation,null,x,y,x+width,y+height);
         }catch(ReflectiveOperationException|RuntimeException|LinkageError|AssertionError error){
             Throwable cause=error instanceof java.lang.reflect.InvocationTargetException wrapped&&wrapped.getCause()!=null?wrapped.getCause():error;
             com.customcosmetics.client.ModErrors.report(com.customcosmetics.client.ModErrors.Key.PREVIEW,cause);unavailable(graphics,x,y,width);

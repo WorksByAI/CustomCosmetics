@@ -143,14 +143,25 @@ public final class UiFonts {
     // The GPU may discard texture labels. Record the actual view when Minecraft creates the atlas.
     public static boolean registerLocalAtlas(Supplier<String> name, AbstractTexture texture, Object view) {
         if (LOADED.isEmpty() || name == null) return false;
-        String label = name.get();
-        if (label == null || !label.startsWith("customcosmetics:" + ATLAS_PATH)) return false;
+        var owner = atlasOwner(name.get());
+        if (owner == null) return false;
+        ATLASES.put(view, new LocalAtlas(owner, texture));
+        return owner.style.linearSampling();
+    }
+
+    // On 26.4 the texture view is not available yet when Minecraft chooses the sampler.
+    public static boolean linearLocalAtlasId(Identifier id) {
+        if (LOADED.isEmpty() || !id.getNamespace().equals("customcosmetics")) return false;
+        var owner = atlasOwner(id.toString());
+        return owner != null && owner.style.linearSampling();
+    }
+
+    private static Loaded atlasOwner(String label) {
+        if (label == null || !label.startsWith("customcosmetics:" + ATLAS_PATH)) return null;
         for (var active : LOADED.values()) {
-            if (!label.startsWith(active.atlasPrefix)) continue;
-            ATLASES.put(view, new LocalAtlas(active, texture));
-            return active.style.linearSampling();
+            if (label.startsWith(active.atlasPrefix)) return active;
         }
-        return false;
+        return null;
     }
 
     public static AbstractTexture localAtlas(Object view) {

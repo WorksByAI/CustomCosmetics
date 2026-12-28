@@ -46,13 +46,13 @@ public record RankSettings(boolean enabled, String plusColor, String type, Strin
                 json.has("tagColor")?json.get("tagColor").getAsString():"gold");
         } catch (RuntimeException invalid) { return OFF; }
     }
-    /** A short single-line legacy-colored prefix, accepted only from the authenticated server's admin snapshot. */
+    /** A single-line prefix with legacy colors and the CSB rainbow marker, accepted only from the authenticated server's admin snapshot. */
     public static String adminPrefix(String value) {
         if(value==null||value.length()>128||value.isBlank())return "";
         StringBuilder result=new StringBuilder();
         for(int i=0;i<value.length();i++){
             char c=value.charAt(i);
-            if((c=='&'||c=='\u00a7')&&i+1<value.length()&&"0123456789abcdefklmnor".indexOf(Character.toLowerCase(value.charAt(i+1)))>=0){
+            if((c=='&'||c=='\u00a7')&&i+1<value.length()&&"0123456789abcdefklmnorz".indexOf(Character.toLowerCase(value.charAt(i+1)))>=0){
                 result.append('\u00a7').append(Character.toLowerCase(value.charAt(++i)));continue;
             }
             if(c<32||c==127||c=='\u00a7')return "";

@@ -110,6 +110,7 @@ public final class CustomCosmeticsClient implements ClientModInitializer {
             ModErrors.cleanup(ModErrors.Key.FREECAM,()->com.customcosmetics.features.map.Freecam.stop(client));
             ModErrors.cleanup(ModErrors.Key.MAP,com.customcosmetics.features.map.MapEditor::flushRooms);
             ModErrors.cleanup(ModErrors.Key.CAPE,com.customcosmetics.features.cape.CapeCosmetics::close);
+            ModErrors.cleanup(ModErrors.Key.SYNC,com.customcosmetics.sync.AvatarSync::clear);
             ModErrors.cleanup(ModErrors.Key.SKINS,com.customcosmetics.features.skins.LocalSkins::close);
             ModErrors.cleanup(ModErrors.Key.PREVIEW,com.customcosmetics.gui.BlockingPreview::close);
             ModErrors.cleanup(ModErrors.Key.BLOCKING,com.customcosmetics.sync.BlockingSync::disconnect);

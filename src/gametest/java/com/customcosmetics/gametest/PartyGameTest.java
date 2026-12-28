@@ -10,6 +10,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.player.RemotePlayer;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -72,16 +74,17 @@ public final class PartyGameTest implements FabricClientGameTest{
                 if(!ClientSendMessageEvents.ALLOW_CHAT.invoker().allowSendChatMessage("`disabled"))throw new AssertionError("Disabled party chat intercepted input");
                 ConfigManager.partyChatPrefix="`";ConfigManager.partyChatEnabled=true;
                 try{
-                    ClientUiAccess.chat(client).clearMessages(true);
+                    // Chat history mods may retain earlier lines. Check only what these synchronous calls change.
                     var messages=net.minecraft.client.gui.components.ChatComponent.class.getDeclaredField("allMessages");messages.setAccessible(true);
+                    var before = List.copyOf((List<?>) messages.get(ClientUiAccess.chat(client)));
                     ConfigManager.partyConnectionNotifications=false;
                     PartyFeatures.connected(false);PartyFeatures.connected(true);
                     ConfigManager.partyConnectionNotifications=true;PartyFeatures.connected(true);
-                    if(!((List<?>)messages.get(ClientUiAccess.chat(client))).isEmpty())throw new AssertionError("Disabled notices appeared or enabling caused a stale notice");
+                    if(!before.equals(messages.get(ClientUiAccess.chat(client))))throw new AssertionError("Disabled notices appeared or enabling caused a stale notice");
                     var rosterField=PartyFeatures.class.getDeclaredField("roster");rosterField.setAccessible(true);var savedRoster=rosterField.get(null);
                     rosterField.set(null,PartyRoster.EMPTY);PartyFeatures.connected(true);rosterField.set(null,savedRoster);
                     PartyFeatures.connected(false);PartyFeatures.connected(true);PartyFeatures.connected(true);
-                    if(((List<?>)messages.get(ClientUiAccess.chat(client))).size()!=1)throw new AssertionError("Connection notice was missing or repeated");
+                    if(((List<?>)messages.get(ClientUiAccess.chat(client))).size()!=before.size()+1)throw new AssertionError("Connection notice was missing or repeated");
                     var dispatcher=new com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource>();SyncCommands.register(dispatcher);
                     if(dispatcher.execute(PartyConnectionNotice.SETTINGS_COMMAND.substring(1),null)!=1)throw new AssertionError("Party settings command failed");
                 }catch(ReflectiveOperationException|com.mojang.brigadier.exceptions.CommandSyntaxException error){throw new AssertionError(error);}
@@ -104,6 +107,7 @@ public final class PartyGameTest implements FabricClientGameTest{
             context.takeScreenshot("party-settings");
             checkChatSound(context);
             checkNearNametagSetting(context);
+            checkAvatarSettings(context);
             checkCompactSettings(context);
             checkSyncDev(context);
             context.runOnClient(client->{try{
@@ -209,7 +213,10 @@ public final class PartyGameTest implements FabricClientGameTest{
         });
         context.waitTicks(3);clickSetting(context,"Share My Position");
         context.runOnClient(client->{if(!ConfigManager.positionSharingEnabled)throw new AssertionError("Share My Position switch failed");});
-        clickSetting(context,"Audience: Public · Same World");
+        clickSetting(context,"Audience: Public · Same World  ▾");
+        context.getInput().pressKey(ClientInput.UP);
+        context.getInput().pressKey(ClientInput.ENTER);
+        context.waitTicks(3);
         context.runOnClient(client->{if(!ConfigManager.positionSharingMode.equals("selected"))throw new AssertionError("Audience switch failed");});
         context.takeScreenshot("location-sharing-selected-settings");
         clickSetting(context,"Selected Players: 0");
@@ -324,6 +331,64 @@ public final class PartyGameTest implements FabricClientGameTest{
         });
         System.out.println("PARTY_NEAR_NAMETAG_NATIVE_INPUT_VALIDATION_AND_ZERO_DISABLE_OK");
     }
+    private static void checkAvatarSettings(ClientGameTestContext context) {
+        var parent=new java.util.concurrent.atomic.AtomicReference<CosmeticsScreen>();
+        context.runOnClient(client -> {
+            parent.set(new CosmeticsScreen(null,CosmeticsScreen.Page.LOCATION_SHARING));
+            ClientUiAccess.setScreen(client,parent.get());
+        });
+        context.waitTicks(3);
+        context.runOnClient(client -> {
+            var action=parent.get().children().stream().filter(com.customcosmetics.gui.PinkUi.Action.class::isInstance)
+                    .map(com.customcosmetics.gui.PinkUi.Action.class::cast)
+                    .filter(button -> button.getMessage().getString().equals("Avatar")).findFirst().orElseThrow();
+            action.onClick(null,false);
+        });
+        context.waitTicks(4);
+        context.takeScreenshot("connections-avatar");
+        context.runOnClient(client -> {
+            if (!(ClientUiAccess.screen(client) instanceof com.customcosmetics.gui.AvatarScreen editor))
+                throw new AssertionError("Connections did not open Avatar");
+            var toggles=editor.children().stream().filter(com.customcosmetics.gui.PinkUi.Toggle.class::isInstance)
+                    .map(com.customcosmetics.gui.PinkUi.Toggle.class::cast).toList();
+            if (toggles.size()!=3) throw new AssertionError("Missing avatar display settings");
+            int initial=avatarMask();
+            var size = editor.children().stream().filter(com.customcosmetics.gui.PinkUi.Slider.class::isInstance)
+                    .map(com.customcosmetics.gui.PinkUi.Slider.class::cast)
+                    .filter(slider -> slider.getMessage().getString().startsWith("Avatar Size")).findFirst().orElseThrow();
+            if (size.actual() != 100 || !size.active)
+                throw new AssertionError("Avatar size must work without a selected photo");
+            double party = ConfigManager.partyNametagSize, location = ConfigManager.locationNametagSize;
+            var left = new MouseButtonInfo(ClientInput.MOUSE_LEFT, 0);
+            int x = size.getX() + 4, y = size.getY() + 22;
+            for (int percent : new int[]{50, 200, 125, 100}) {
+                int dx = Math.round((size.getWidth() - 8) * (percent - 50) / 150f);
+                var end = new MouseButtonEvent(x + dx, y, left);
+                editor.mouseClicked(new MouseButtonEvent(x, y, left), false);
+                editor.mouseDragged(end, dx, 0);
+                editor.mouseReleased(end);
+                if (ConfigManager.avatarSizePercent != percent || avatarMask() != initial
+                        || ConfigManager.partyNametagSize != party || ConfigManager.locationNametagSize != location)
+                    throw new AssertionError("Avatar size affected visibility or name text at " + percent);
+            }
+            System.out.println("AVATAR_LOCAL_SIZE_WITHOUT_UPLOAD_AND_LABEL_ISOLATION_OK");
+            for(int i=0;i<3;i++) {
+                var toggle=toggles.get(i);
+                toggle.onClick(null,false);
+                if (avatarMask()!=(initial^(1<<i))) throw new AssertionError("Avatar switch changed another channel");
+                toggle.onClick(null,false);
+            }
+            if (avatarMask()!=initial) throw new AssertionError("Could not restore avatar visibility");
+            editor.onClose();
+            if (ClientUiAccess.screen(client)!=parent.get()) throw new AssertionError("Lost Connections on close");
+        });
+        System.out.println("AVATAR_NAVIGATION_INDEPENDENT_VISIBILITY_AND_PARENT_OK");
+    }
+
+    private static int avatarMask(){
+        return (ConfigManager.avatarNametag?1:0)|(ConfigManager.avatarLocation?2:0)|(ConfigManager.avatarParty?4:0);
+    }
+
     private static void checkCompactSettings(ClientGameTestContext context){
         var style=new java.util.concurrent.atomic.AtomicReference<String>();context.runOnClient(client->{style.set(ConfigManager.nickTweaksGradientStyle);ConfigManager.nickTweaksGradientStyle="shimmer";});
         for(boolean compact:new boolean[]{false,true}){
@@ -332,7 +397,8 @@ public final class PartyGameTest implements FabricClientGameTest{
                 context.runOnClient(client->{try{
                     ClientUiAccess.setScreen(client,new CosmeticsScreen(null,page));var screen=(CosmeticsScreen)ClientUiAccess.screen(client);
                     int x=(Integer)uiField(screen,"contentX"),width=(Integer)uiField(screen,"contentWidth");
-                    var names=List.of("Cape","Equipments","Nick Changer","Player Size","Skins","Location Sharing","Party Sharing","Animations","Damage Splash","Item Customization","Map Editor");
+                    var names=List.of("Animations","Cape","Equipments","Fonts","Hypixel Rank","Nick Changer","Player Size",
+                            "Skins","Avatar","Location Sharing","Party Sharing","Damage Splash","Item Customization","Map Editor");
                     var navigation=screen.children().stream().filter(child->child instanceof com.customcosmetics.gui.PinkUi.Action widget&&names.contains(widget.getMessage().getString())).map(child->(net.minecraft.client.gui.components.AbstractWidget)child).filter(widget->widget.getX()<x).toList();
                     if(!navigation.stream().map(widget->widget.getMessage().getString()).toList().equals(names))throw new AssertionError("Sidebar lost its Appearance/SkyBlock/Connections navigation or separate sharing destinations");
                     int minimumNavWidth=Math.min(90,(Integer)uiField(screen,"sideWidth")-25);

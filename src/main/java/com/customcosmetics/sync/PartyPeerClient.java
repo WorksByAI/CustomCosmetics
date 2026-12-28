@@ -37,6 +37,8 @@ public final class PartyPeerClient implements AutoCloseable {
         List<InetSocketAddress> candidates=List.of();final Map<InetSocketAddress,PeerPath> paths=new HashMap<>();final Map<Long,Pending> pending=new HashMap<>();
         InetSocketAddress address,observedAddress;
         SkinTransfer skin;
+        AvatarPeer avatar;
+        boolean avatarSupported;
     }
     private static final class Counters {long[] outgoing=new long[3];Replay[] replay={null,new Replay(),new Replay()};long ping;}
     private final Sender sender;private final Receiver receiver;private final Map<String,Peer> peers=new HashMap<>();
@@ -50,6 +52,11 @@ public final class PartyPeerClient implements AutoCloseable {
     private long permittedUntil;
     private double tokens=25000;private long budgetTime;
     private long offersReceived,offersAccepted,offersRejected;private String lastRejection="";
+    private AvatarPeer.Source avatarSource;
+    void avatars(AvatarPeer.Source source) {
+        avatarSource = Objects.requireNonNull(source);
+        for (var p : peers.values()) p.avatar = new AvatarPeer(p.uuid, source);
+    }
     private SkinTransfer.Source skinSource=SkinTransfer.Source.NONE;private double skinTokens=SKIN_BURST_BYTES;private long skinBudgetTime;private int skinRoundRobin;
     public PartyPeerClient(Sender sender,Receiver receiver){this.sender=sender;this.receiver=receiver;}
     public void skins(SkinTransfer.Source source){skinSource=Objects.requireNonNull(source);}
@@ -139,6 +146,7 @@ public final class PartyPeerClient implements AutoCloseable {
         if(peer==null){if(peers.size()>=MAX_PEERS||!counters.containsKey(id)&&counters.size()>=4096){reject("Direct peer capacity reached");return;}peers.values().removeIf(p->p.uuid.equals(uuid));peer=new Peer();peer.id=id;peer.key=key;peer.uuid=uuid;peer.name=name;peer.epoch=epoch;peer.scope=scope;peer.probingSince=now;
             peer.counters=counters.computeIfAbsent(id,ignored->new Counters());
             peer.skin=new SkinTransfer(document->skinSource.received(uuid,document));
+            if (avatarSource != null) peer.avatar = new AvatarPeer(uuid, avatarSource);
             Peer receivingPeer=peer;
             peer.appearanceTransfer=new AppearanceTransfer(features->{
                 if(features==null){receivingPeer.appearanceState=null;receivingPeer.appearanceUntil=0;return;}
@@ -183,7 +191,7 @@ public final class PartyPeerClient implements AutoCloseable {
                 if(p.observedAddress!=null&&allowed(p.candidates,p.observedAddress))addresses.add(p.observedAddress);
                 if(p.address!=null&&allowed(p.candidates,p.address))addresses.add(p.address);
                 addresses.addAll(p.candidates);
-                for(var address:addresses){if(p.pending.size()>=16)break;long ping=++p.counters.ping;var m=new JsonObject();m.addProperty("type","probe");m.addProperty("ping",ping);m.addProperty("want",p.want);m.addProperty("appearanceVersion",p.appearance?1:0);
+                for(var address:addresses){if(p.pending.size()>=16)break;long ping=++p.counters.ping;var m=new JsonObject();m.addProperty("type","probe");m.addProperty("ping",ping);m.addProperty("want",p.want);m.addProperty("appearanceVersion",p.appearance?1:0);if(p.avatar!=null)m.addProperty("avatarVersion",1);
                     if(send(p,2,m,address,now)){p.probesSent++;p.pending.put(ping,new Pending(now,address));}}
             }
         }
@@ -192,20 +200,36 @@ public final class PartyPeerClient implements AutoCloseable {
         if(!all.equals(connected))connected=Set.copyOf(all);
         var result=Set.copyOf(next);if(!result.equals(selected)){for(var p:peers.values())if(result.contains(p.uuid)!=selected.contains(p.uuid))p.nextProbe=0;selected=result;changed=true;}
         publishAppearances(now);
-        if(skinSource!=SkinTransfer.Source.NONE&&!peers.isEmpty()){
-            var local=skinSource.local();var ordered=new ArrayList<>(peers.values());int first=Math.floorMod(skinRoundRobin++,ordered.size());
-            for(int i=0;i<ordered.size();i++){var p=ordered.get((first+i)%ordered.size());if((p.want&&p.remoteWant||p.appearance&&p.appearanceVersion==1&&appearancePath(p,now))&&p.address!=null)p.skin.tick(now,local,skinSource.receiving(p.uuid,p.name),m->sendSkin(p,m,now));else p.skin.suspend();}
+        if ((skinSource != SkinTransfer.Source.NONE || avatarSource != null) && !peers.isEmpty()) {
+            var local = skinSource.local();
+            var avatar = avatarSource == null ? null : avatarSource.local();
+            var ordered = new ArrayList<>(peers.values());
+            int first = Math.floorMod(skinRoundRobin++, ordered.size());
+            for (int i = 0; i < ordered.size(); i++) {
+                var p = ordered.get((first+i) % ordered.size());
+                boolean ready = p.address != null && (p.want && p.remoteWant ||
+                        p.appearance && p.appearanceVersion == 1 && appearancePath(p, now));
+                if (p.avatar != null) {
+                    if (ready && p.avatarSupported && appearancePath(p, now))
+                        p.avatar.tick(now, avatar, m -> sendImage(p, m, now, "avatar"));
+                    else p.avatar.suspend();
+                }
+                if (ready && skinSource != SkinTransfer.Source.NONE)
+                    p.skin.tick(now, local, skinSource.receiving(p.uuid, p.name), m -> sendImage(p, m, now, "skin"));
+                else p.skin.suspend();
+            }
         }
     }
     private boolean appearancePath(Peer peer,long now){var path=peer.address==null?null:peer.paths.get(peer.address);return path!=null&&path.good>=3&&now-path.lastPong<=path.freshness()&&path.viable(now,peer.relayRtt+500);}
     private boolean sendAppearance(Peer peer,JsonObject message,long now){
         message.addProperty("type","appearance");message.addProperty("scope",context.scope());message.addProperty("world",context.world());return send(peer,1,message,peer.address,now);
     }
-    private boolean sendSkin(Peer peer,JsonObject message,long now){
-        message.addProperty("type","skin");message.addProperty("scope",context.scope());message.addProperty("world",context.world());
-        int size=message.toString().getBytes(StandardCharsets.UTF_8).length+UdpPacket.HEADER+16+28;
+    private boolean sendImage(Peer peer,JsonObject message,long now,String type){
+        message.addProperty("type",type);message.addProperty("scope",context.scope());message.addProperty("world",context.world());
+        byte[] body=message.toString().getBytes(StandardCharsets.UTF_8);
+        int size=body.length+UdpPacket.HEADER+16+28;
         skinTokens=Math.min(SKIN_BURST_BYTES,skinTokens+Math.max(0,now-skinBudgetTime)*(SKIN_BYTES_PER_SECOND/1000.0));skinBudgetTime=now;if(skinTokens<size)return false;
-        if(send(peer,1,message,peer.address,now,true)){skinTokens-=size;return true;}return false;
+        if(send(peer,1,body,peer.address,now,true)){skinTokens-=size;return true;}return false;
     }
     public void publish(JsonObject state,long now){
         for(var p:peers.values()){
@@ -221,11 +245,11 @@ public final class PartyPeerClient implements AutoCloseable {
         }
     }
     private boolean send(Peer p,int flow,JsonObject m,InetSocketAddress address,long now){
-        return send(p,flow,m,address,now,false);
+        return send(p,flow,m.toString().getBytes(StandardCharsets.UTF_8),address,now,false);
     }
-    private boolean send(Peer p,int flow,JsonObject m,InetSocketAddress address,long now,boolean skin){
+    private boolean send(Peer p,int flow,byte[] body,InetSocketAddress address,long now,boolean skin){
         try{if(!skin){tokens=Math.min(25000,tokens+Math.max(0,now-budgetTime)*250);budgetTime=now;}
-            byte[] data=p.cipher.encode(flow,++p.counters.outgoing[flow],m.toString().getBytes(StandardCharsets.UTF_8));if(!skin&&tokens<data.length+28){p.budgetDrops++;return false;}
+            byte[] data=p.cipher.encode(flow,++p.counters.outgoing[flow],body);if(!skin&&tokens<data.length+28){p.budgetDrops++;return false;}
             if(!skin)tokens-=data.length+28;sender.send(data,address);return true;
         }catch(Exception unavailable){p.sendFailures++;return false;}
     }
@@ -236,8 +260,9 @@ public final class PartyPeerClient implements AutoCloseable {
         try{
             var packet=p.cipher.decode(bytes);if(!p.counters.replay[packet.flow()].accept(packet.sequence())){p.replays++;return true;}
             var m=JsonParser.parseString(new String(packet.body(),StandardCharsets.UTF_8)).getAsJsonObject();String type=m.get("type").getAsString();
-            if(!type.equals("skin")&&++p.count>80)return true;
+            if(!type.equals("skin")&&!type.equals("avatar")&&++p.count>80)return true;
             if(packet.flow()==2){
+                p.avatarSupported = m.has("avatarVersion") && m.get("avatarVersion").getAsInt() == 1;
                 p.appearanceVersion=m.has("appearanceVersion")&&m.get("appearanceVersion").getAsInt()==1?1:0;
                 long ping=m.get("ping").getAsLong();boolean want=m.get("want").getAsBoolean();if(ping<1)return true;
                 if(type.equals("probe")){
@@ -247,7 +272,7 @@ public final class PartyPeerClient implements AutoCloseable {
                     // prove its return path with our own probes before accepting state.
                     var observed=p.candidates.contains(source)?null:source;
                     if(!Objects.equals(p.observedAddress,observed)){p.observedAddress=observed;p.nextProbe=Math.min(p.nextProbe,now+250);}
-                    var reply=new JsonObject();reply.addProperty("type","pong");reply.addProperty("ping",ping);reply.addProperty("clock",now);reply.addProperty("want",p.want);reply.addProperty("appearanceVersion",p.appearance?1:0);send(p,2,reply,source,now);
+                    var reply=new JsonObject();reply.addProperty("type","pong");reply.addProperty("ping",ping);reply.addProperty("clock",now);reply.addProperty("want",p.want);reply.addProperty("appearanceVersion",p.appearance?1:0);if(p.avatar!=null)reply.addProperty("avatarVersion",1);send(p,2,reply,source,now);
                 }
                 else if(type.equals("pong")){
                     var pending=p.pending.remove(ping);if(pending==null||!pending.address().getAddress().equals(source.getAddress()))return true;
@@ -262,10 +287,18 @@ public final class PartyPeerClient implements AutoCloseable {
                 var verified=p.paths.get(source);if(verified==null||verified.good<3||now-verified.lastPong>verified.freshness())return true;
                 p.appearanceNow=now;p.appearanceTransfer.receive(m,now,appearanceDocument);publishAppearances(now);return true;
             }
-            if(type.equals("skin")){
-                if(skinSource==SkinTransfer.Source.NONE||!(selected.contains(p.uuid)&&p.remoteWant||p.appearance&&p.appearanceVersion==1&&appearancePath(p,now))||m.get("scope").getAsLong()!=p.scope||!m.get("world").getAsString().equals(context.world()))return true;
-                var path=p.paths.get(source);if(path==null||path.good<3||now-path.lastPong>path.freshness())return true;
-                p.skin.receive(m,now,skinSource.local(),skinSource.receiving(p.uuid,p.name));return true;
+            if (type.equals("skin") || type.equals("avatar")) {
+                if (packet.flow() != 1 || !(selected.contains(p.uuid) && p.remoteWant ||
+                        p.appearance && p.appearanceVersion == 1 && appearancePath(p, now))
+                        || m.get("scope").getAsLong() != p.scope || !m.get("world").getAsString().equals(context.world())) return true;
+                var path = p.paths.get(source);
+                if (path == null || path.good < 3 || now-path.lastPong > path.freshness()) return true;
+                if (type.equals("avatar")) {
+                    if (p.avatar != null && p.avatarSupported && appearancePath(p, now)) p.avatar.receive(m, now);
+                } else if (skinSource != SkinTransfer.Source.NONE) {
+                    p.skin.receive(m, now, skinSource.local(), skinSource.receiving(p.uuid, p.name));
+                }
+                return true;
             }
             if(!type.equals("state")||m.get("scope").getAsLong()!=p.scope||!m.get("world").getAsString().equals(context.world()))return true;
             String channel=m.get("channel").getAsString();long ttl=channel.equals("position")?3000:channel.equals("blocking")?1250:0;

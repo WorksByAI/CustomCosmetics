@@ -7,9 +7,18 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 class AccessoryCollectionsTest {
     @Test void bothCollectionsAreDisjointAndTogetherCoverTheEntireCatalog(){
-        assertEquals(97,AccessoryCatalog.count(AccessoryCatalog.Collection.PIXEL));assertEquals(26,AccessoryCatalog.count(AccessoryCatalog.Collection.DETAILED));
+        assertEquals(98,AccessoryCatalog.count(AccessoryCatalog.Collection.PIXEL));assertEquals(26,AccessoryCatalog.count(AccessoryCatalog.Collection.DETAILED));
         assertEquals(17,AccessoryCatalog.slots(AccessoryCatalog.Collection.PIXEL).size());assertEquals(10,AccessoryCatalog.slots(AccessoryCatalog.Collection.DETAILED).size());
         for(var collection:AccessoryCatalog.Collection.values())for(var slot:AccessoryCatalog.slots(collection)){assertFalse(slot.styles().isEmpty());for(var style:slot.styles())assertEquals(collection,style.collection());}
+    }
+    @Test void retiredStylesStayReadableButCannotBeSelected(){
+        var retired = java.util.Map.of("hat","jester","hair","spiky","head","diver","back","boombox");
+        retired.forEach((key,id) -> {
+            var old = AccessoryCatalog.style(key,id);
+            assertEquals(id,old.id());
+            assertTrue(old.retired());
+            assertFalse(AccessoryCatalog.styles(key,AccessoryCatalog.Collection.PIXEL).contains(old));
+        });
     }
     @Test void allPreviousPixelStylesKeepTheirIdsShapesVariantsAndColors()throws Exception{
         try(var input=getClass().getResourceAsStream("/accessories/pixel-catalog-v1.json")){

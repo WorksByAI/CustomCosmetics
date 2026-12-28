@@ -4,6 +4,17 @@ from pathlib import Path as P
 import re
 
 
+def convert_gui_methods(s):
+    def signature(m):
+        method, g, x, y, dt = m.groups()
+        return f'{method}(GuiGraphicsExtractor {g}) {{ int {x}={g}.mouseX(), {y}={g}.mouseY(); float {dt}={g}.deltaTracker().getGameTimeDeltaPartialTick(false);'
+    methods = r'(extractRenderState|extractWidgetRenderState|extractBackground|extractContents)'
+    s = re.sub(
+        methods+r'\(GuiGraphicsExtractor\s+(\w+),\s*int\s+(\w+),\s*int\s+(\w+),\s*float\s+(\w+)\)\s*\{', signature, s)
+    s = re.sub(r'\.'+methods+r'\((\w+),\s*[^,;]+,\s*[^,;]+,\s*\w+\)', r'.\1(\2)', s)
+    return s
+
+
 def convert(p, s):
     n = p.stem
     if '/v262/' in p.as_posix() or n in ('SkyRenderer26_2', 'HitColorPipelines262Mixin', 'LocalFontSamplingMixin', 'RoundedGuiSamplingMixin'):
@@ -15,8 +26,7 @@ def convert(p, s):
         ('net.minecraft.server.packs.DownloadQueue', 'net.minecraft.client.resources.server.DownloadQueue'),
         ('net.minecraft.commands.SharedSuggestionProvider', 'net.minecraft.commands.suggestions.SuggestionContext'),
         ('SharedSuggestionProvider', 'SuggestionContext'),
-        ('new DynamicTexture(', 'TextureResources.from2dImage('), ('DynamicTexture',
-                                                                   'TextureResources'), ('AbstractTexture', 'TextureResources'),
+        ('AbstractTexture', 'TextureResources'),
             ('Mth.clamp(', 'Math.clamp('), ('.getTextureView()',
                                             '.textureView()'), ('isHoveredOrFocused()', '(isHovered() || isFocused())'),
             ('startsWith("26.3")', 'startsWith("26.4")')]:
@@ -33,13 +43,7 @@ def convert(p, s):
         s = re.sub(r'\.visible\s*=(?!=)\s*([^;]+);', r'.setVisible(\1);', s)
         s = re.sub(r'\.visible\b(?!\()', '.isVisible()', s)
 
-    def signature(m):
-        method, g, x, y, dt = m.groups()
-        return f'{method}(GuiGraphicsExtractor {g}) {{ int {x}={g}.mouseX(), {y}={g}.mouseY(); float {dt}={g}.deltaTracker().getGameTimeDeltaPartialTick(false);'
-    methods = r'(extractRenderState|extractWidgetRenderState|extractBackground|extractContents)'
-    s = re.sub(
-        methods+r'\(GuiGraphicsExtractor\s+(\w+),\s*int\s+(\w+),\s*int\s+(\w+),\s*float\s+(\w+)\)\s*\{', signature, s)
-    s = re.sub(r'\.'+methods+r'\((\w+),\s*[^,;]+,\s*[^,;]+,\s*\w+\)', r'.\1(\2)', s)
+    s = convert_gui_methods(s)
     if n == 'NickRenderUtils':
         s = s.replace('plain = text.getString();', 'plain = text.getString(Integer.MAX_VALUE);')
     if n == 'TextReplacements':
@@ -55,9 +59,6 @@ def convert(p, s):
     if n in ('PartyChatSound', 'TrevorHelper'):
         s = s.replace('SoundEvent.createVariableRangeEvent(id)',
                       'net.minecraft.core.Holder.direct(SoundEvent.createVariableRangeEvent(id))')
-    if n in ('LocalSkins', 'CapeCropScreen', 'CapeCosmetics'):
-        s = re.sub(r'getTextureManager\(\).register\((\w+),(.+?)\);(?=textures|$)',
-                   r'getTextureManager().registerProvider(\1,new net.minecraft.client.renderer.texture.ExternalTextureProvider(\2));', s, flags=re.M)
     if n == 'SkyRenderer26_3':
         s = s.replace('import com.mojang.renderpearl.api.pipeline.*;',
                       'import com.mojang.renderpearl.api.pipeline.*;\nimport com.mojang.blaze3d.pipeline.RenderPipeline;').replace(',GpuFormat.RGBA8_UNORM,', ',')
@@ -91,12 +92,6 @@ def convert(p, s):
     }
 }
 """
-    if n == 'LocalFontSampling263Mixin':
-        s = s.replace('class World extends TextureResources {', 'class World {\\n        @Shadow @Final private TextureResources texture;'.replace('\\n', '\n')).replace('Supplier<String> name, GlyphRenderTypes types', 'net.minecraft.client.renderer.texture.TextureManager manager, Identifier id, GlyphRenderTypes types').replace('name, this, getTextureView()', 'id::toString, texture, texture.textureView()').replace(
-            'var atlas = getTexture();', 'var atlas = texture.texture();').replace('device.createCommandEncoder().writeToTexture(atlas, clear);', 'clear.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), atlas);').replace('                sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);', '')
-    if n == 'HitColorMixin':
-        s = s.replace('private TextureResources texture;', 'private com.mojang.renderpearl.api.textures.GpuTextureView textureView;').replace('var pixels = texture.getPixels();', 'try (var pixels = new com.mojang.blaze3d.platform.NativeImage(16, 16, true)) {').replace(
-            'if (pixels == null) return;', 'for (int x = 0; x < 16; x++) for (int y = 8; y < 16; y++) pixels.setPixel(x, y, ((int)((1 - x / 15f * 0.75f) * 255) << 24) | 0xffffff);').replace('texture.upload();', 'pixels.writeToGpuTexture(com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder(), textureView.texture()); }')
     if n == 'LegacyNametagOrder263Mixin':
         s = s[:s.index('            var descriptor = RenderPassDescriptor')] + """            try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 () -> "CustomSkyBlock nametag foreground", net.minecraft.client.renderer.RenderPassLayouts.COLOR_DEPTH,
@@ -235,26 +230,52 @@ def build():
         raise ValueError(out)
     for stale in out.rglob("*.java"):
         stale.unlink()
+    # These classes have different resource ownership on 26.4. Keep their implementations in Java.
+    modern = P('src/compat264/java')
+    replacements = {p.relative_to(modern): p for p in modern.rglob('*.java')}
     for root in ('main', 'compat263', 'miningAddon', 'gametest', 'test'):
         for p in P(f'src/{root}/java').rglob('*.java'):
+            relative = p.relative_to(f'src/{root}/java')
             s = p.read_text('utf8')
-            if root == 'test':
+            if root in ('main', 'compat263') and relative in replacements:
+                s = replacements.pop(relative).read_text('utf8')
+            elif root == 'test':
                 if p.stem in ('NicknameBlocklistTest', 'MessageUtilsTest', 'PartyConnectionNoticeTest',
                               'SyncDebugTest', 'UpdateCheckerTest'):
                     s = s.replace('visit(', 'visitUnbounded(')
                 if p.stem == 'NicknameBlocklistTest':
                     s = s.replace('.getString()', '.getString(Integer.MAX_VALUE)')
             elif root == 'gametest':
-                if p.stem in ('LegitEditionGameTest', 'CustomSkyBlockGameTest'):
-                    s = re.sub(r'KeyEvent\((ClientInput\.\w+), 0, 0\)', r'KeyEvent(\1, 0, 0, false)', s)
-                    s = s.replace('.visible ', '.isVisible() ').replace('.visible,', '.isVisible(),').replace(
-                        'handleFormattedText(nametag).getString()', 'handleFormattedText(nametag).getString(Integer.MAX_VALUE)')
+                s = s.replace('.getTextureView()', '.textureView()')
+                s = re.sub(r'\bKeyEvent\(\s*([^,;\n]+), 0, 0\)',
+                           r'KeyEvent(\1, 0, 0, false)', s)
+                if p.stem in ('LegitEditionGameTest', 'CustomSkyBlockGameTest', 'DamageSplashGameTest',
+                              'PartyGameTest', 'NicknameGradientGameTest', 'AccessoriesGameTest',
+                              'CheatingGuiGameTest'):
+                    s = re.sub(r'\.visible\b(?!\()', '.isVisible()', s)
+                if p.stem in ('NicknameGradientGameTest', 'ResourceReloadOverlayGameTest'):
+                    s = convert_gui_methods(s)
+                if p.stem == 'NicknameGradientGameTest':
+                    s = s.replace('text.getString()', 'text.getString(Integer.MAX_VALUE)')
+                if p.stem == 'ResourceReloadOverlayGameTest':
+                    s = s.replace('new GuiGraphicsExtractor(client, state, 0, 0), 0, 0, 0)',
+                                  'new GuiGraphicsExtractor(client, state, 0, 0))')
+                s = re.sub(r'(handleFormattedText\(\w+\))\.getString\(\)', r'\1.getString(Integer.MAX_VALUE)', s)
+                if p.stem == 'UiPerformanceGameTest':
+                    s = s.replace('worldAtlas.getSampler()', 'worldAtlas.sampler()')
+                    s = s.replace('glyph, null).pipeline()', 'glyph, null).pipeline().pipeline()')
+                if p.stem == 'SharingVisualsGameTest':
+                    s = s.replace('text.visit(', 'text.visitUnbounded(')
+                if p.stem == 'SkinGameTest':
+                    s = s.replace(', 440, client.level.getScoreboard(), null)', ')')
             else:
                 s = convert(p, s)
             if s is not None:
-                path = out/('main' if root == 'compat263' else root)/p.relative_to(f'src/{root}/java')
+                path = out/('main' if root == 'compat263' else root)/relative
                 path.parent.mkdir(exist_ok=True, parents=True)
                 path.write_text(s, encoding='utf8')
+    if replacements:
+        raise ValueError(f'26.4 overrides without matching client source: {list(replacements)}')
 
 
 if __name__ == '__main__':

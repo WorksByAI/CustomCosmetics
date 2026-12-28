@@ -25,7 +25,7 @@ final class SharingModelFixture {
         var id=net.minecraft.resources.Identifier.fromNamespaceAndPath("customcosmetics",name);
         var image=new com.mojang.blaze3d.platform.NativeImage(width,height,false);
         for(int y=0;y<height;y++)for(int x=0;x<width;x++)image.setPixel(x,y,(x+y)%2==0?a:b);
-        client.getTextureManager().register(id,new net.minecraft.client.renderer.texture.DynamicTexture(()->name,image));
+        com.customcosmetics.compatibility.ClientTextures.register(id, name, image);
         return new net.minecraft.core.ClientAsset.Texture(){public net.minecraft.resources.Identifier id(){return id;}public net.minecraft.resources.Identifier texturePath(){return id;}};
     }
 }

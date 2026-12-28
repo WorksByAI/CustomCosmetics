@@ -9,6 +9,26 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConfigManagerTest {
+    @Test void avatarDisplaySizeIsLocalAndBounded() throws Exception {
+        var path = directory.resolve("avatar-display.json");
+        int original = ConfigManager.avatarSizePercent;
+        try {
+            ConfigManager.avatarSizePercent = 155;
+            ConfigManager.save(path);
+            ConfigManager.resetSettings("avatarSizePercent");
+            assertEquals(100, ConfigManager.avatarSizePercent);
+            ConfigManager.load(path);
+            assertEquals(155, ConfigManager.avatarSizePercent);
+            for (int invalid : new int[]{-10, 999}) {
+                Files.writeString(path, "{\"settings\":{\"avatarSizePercent\":" + invalid + "}}");
+                ConfigManager.load(path);
+                assertEquals(invalid < 0 ? 50 : 200, ConfigManager.avatarSizePercent);
+            }
+        } finally {
+            ConfigManager.avatarSizePercent = original;
+        }
+    }
+
     @Test void fontScopeRoundTripsAndDefaultsToAllForOldSettings() throws Exception {
         var file = directory.resolve("font-scope.json");
         String previousCoverage = ConfigManager.uiFontCoverage;

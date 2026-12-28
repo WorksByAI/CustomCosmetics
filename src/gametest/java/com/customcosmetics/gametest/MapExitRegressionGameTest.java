@@ -57,7 +57,12 @@ public final class MapExitRegressionGameTest implements FabricClientGameTest {
             boolean originsSaved=false;
             for(int i=0;i<120&&!originsSaved;i++){boolean[] done={false};context.runOnClient(client->done[0]=MapEditor.DATA.snapshot().size()==512&&Boolean.TRUE.equals(MapEditor.ROOMS.originallyAir("floor:M7",new MapEdits.Position(0,80,0))));originsSaved=done[0];if(!originsSaved)context.waitTicks(1);}
             check(originsSaved,"First automatic restore did not retain sampled original-air flags");
-            context.runOnClient(client->{check(MapEditor.roomOriginWorkerThread().startsWith("CustomCosmetics-MapPrepare"),"Origin normalization ran on the client thread");System.out.println("MAP_ORIGIN_COMMIT_WORKER="+MapEditor.roomOriginWorkerThread());});
+            context.runOnClient(client -> {
+                var worker = MapEditor.roomOriginWorkerThread();
+                check(worker.startsWith("CustomSkyBlock-MapPrepare") && !worker.equals(Thread.currentThread().getName()),
+                    "Expected origin normalization on the map preparation worker, got " + worker);
+                System.out.println("MAP_ORIGIN_COMMIT_WORKER=" + worker);
+            });
             world.getServer().runOnServer(MapExitRegressionGameTest::hub);context.waitTicks(10);
             context.runOnClient(client->{
                 check(!MapEditor.inDungeon(client)&&MapEditor.visible().isEmpty(),"Saved map remained visible outside the dungeon");

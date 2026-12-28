@@ -21,11 +21,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public final class GameplayMixin {
     // The particle packet became a record in 26.3. Its field names are stable across versions.
     @Mixin(net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket.class)
-    public interface ParticleAccess {
-        @org.spongepowered.asm.mixin.gen.Accessor("particle") net.minecraft.core.particles.ParticleOptions csb$particle();
-        @org.spongepowered.asm.mixin.gen.Accessor("x") double csb$x();
-        @org.spongepowered.asm.mixin.gen.Accessor("y") double csb$y();
-        @org.spongepowered.asm.mixin.gen.Accessor("z") double csb$z();
+    public abstract static class ParticleAccess implements com.customcosmetics.features.gameplay.DojoGames.ParticleView {
+        @org.spongepowered.asm.mixin.gen.Accessor("particle") public abstract net.minecraft.core.particles.ParticleOptions csb$particle();
+        @org.spongepowered.asm.mixin.gen.Accessor("x") public abstract double csb$x();
+        @org.spongepowered.asm.mixin.gen.Accessor("y") public abstract double csb$y();
+        @org.spongepowered.asm.mixin.gen.Accessor("z") public abstract double csb$z();
     }
 
     @Mixin(net.minecraft.client.renderer.entity.EntityRenderer.class)

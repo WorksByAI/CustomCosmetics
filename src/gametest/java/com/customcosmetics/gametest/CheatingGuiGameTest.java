@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.gui.UiText;
 import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.features.gameplay.CheatingConfigs;
 import com.customcosmetics.features.gameplay.EnabledModulesHud;
@@ -408,6 +409,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    ClientUiAccess.setScreen(client, new com.customcosmetics.gui.HudLayoutEditor(null));
   });
   context.waitTicks(3);
+  context.takeScreenshot("hud-manager-general");
   context.runOnClient(client -> {
    var editor = ClientUiAccess.screen(client);
    int w = client.getWindow().getGuiScaledWidth(), h = client.getWindow().getGuiScaledHeight();
@@ -424,8 +426,44 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
     throw new AssertionError("Module List lost half-screen-edge dragging after the first move");
    }
    EnabledModulesHud.move(x, y, w, h);
+   click(widget(editor, "Select HUD"));
+   var previous = widget(editor, "‹");
+   for (int i = 0; i < HudLayout.Element.values().length && previous.active; i++) click(previous);
+   click(widget(editor, UiText.tr(HudLayout.Element.ACTION_BAR.label)));
+   click(widget(editor, "+"));
+   var zoom = HudLayout.options(HudLayout.Element.ACTION_BAR);
+   if (Math.abs(zoom.scale() - 1.1f) > .001f) throw new AssertionError("Scale button missed the selected HUD");
+   click(widget(editor, "Hide"));
+   if (HudLayout.options(HudLayout.Element.ACTION_BAR).visible())
+    throw new AssertionError("Hide did not change the HUD");
+   click(widget(editor, "Select HUD"));
+  });
+  context.waitTicks(2);
+  context.takeScreenshot("hud-manager-picker-hidden");
+  context.runOnClient(client -> {
+   var editor = ClientUiAccess.screen(client);
+   click(widget(editor, UiText.tr(HudLayout.Element.ACTION_BAR.label)));
+   click(widget(editor, "Show"));
+   var shown = HudLayout.options(HudLayout.Element.ACTION_BAR);
+   if (!shown.visible() || Math.abs(shown.scale() - 1.1f) > .001f)
+    throw new AssertionError("Showing a hidden HUD lost its scale");
+  });
+  context.waitTicks(2);
+  context.takeScreenshot("hud-manager-selected");
+  context.runOnClient(client -> {
+   var editor = ClientUiAccess.screen(client);
+   click(widget(editor, "Reset"));
+   if (!HudLayout.options(HudLayout.Element.ACTION_BAR).equals(HudLayout.Options.DEFAULT))
+    throw new AssertionError("Reset did not restore the selected HUD");
+   click(widget(editor, "Modules"));
+   if (widget(editor, "Reset").visible) throw new AssertionError("Selection leaked across tabs");
+   click(widget(editor, "Select HUD"));
+   if (!widget(editor, "Module List Style").visible) throw new AssertionError("Missing style settings");
+   click(widget(editor, "Select HUD"));
+   click(widget(editor, "General"));
    editor.onClose();
   });
+  System.out.println("CSB_HUD_PICKER_VISIBILITY_SCALE_RESET_OK");
   System.out.println("CSB_MODULE_LIST_FIRST_DRAG_AND_EDGE_OK");
  }
 
@@ -577,7 +615,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    ClientUiAccess.setScreen(client, (Screen) constructor.newInstance(null,true));
    var editor = ClientUiAccess.screen(client);
    var window = client.getWindow();
-   var tools = widget(editor, "HUD Tools");
+   var tools = widget(editor, "General");
    int originalX = tools.getX(), originalY = tools.getY();
    if (originalY <= 45) throw new AssertionError("HUD toolbar overlaps the top HUDs");
    var grip = mouseAt(originalX - 8, originalY + tools.getHeight() / 2);
@@ -587,13 +625,16 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
        || tools.getBottom() > window.getGuiScaledHeight()) {
     throw new AssertionError("HUD toolbar did not dock inside the window");
    }
-   click(tools);
-   var grid = widget(editor, "5 px Grid");
-   var reset = widget(editor, "Reset HUD");
-   if (!grid.visible || grid.getY() < 0 || reset.getBottom() >= tools.getY()) {
-    throw new AssertionError("HUD Tools did not open above the bottom dock");
-   }
+   var grid = widget(editor, "Snap off");
+   if (!grid.visible || widget(editor, "Reset").visible) throw new AssertionError("Unexpected idle controls");
    click(grid);
+   if (!ConfigManager.hudLayoutGrid || !grid.getMessage().getString().equals("Snap on"))
+    throw new AssertionError("Snap state not reflected in the dock");
+   click(widget(editor, "Select HUD"));
+   var style = widget(editor, "Module List Style");
+   if (!style.visible || style.getY() < 0 || style.getBottom() >= tools.getY())
+    throw new AssertionError("HUD picker did not open above the bottom dock");
+   click(widget(editor, "Select HUD"));
    HudLayout.set(HudLayout.Element.MINING_PROFIT, new HudLayout.Options(true, .5f, 1, 500, 0));
    ConfigManager.trevorHudX = 30f / window.getGuiScaledWidth();
    ConfigManager.trevorHudY = 60f / window.getGuiScaledHeight();
@@ -622,7 +663,9 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    EnabledModulesHud.move(Math.round(width * .85f), 10, width, height);
    ConfigManager.trevorHudX = .02f;
    ConfigManager.trevorHudY = .32f;
-   click(widget(editor, "HUD Tools"));
+   if (!widget(editor, "Reset").visible || !widget(editor, "+").visible)
+    throw new AssertionError("Group controls didn't follow the selection");
+   click(widget(editor, "Select HUD"));
    click(widget(editor, "Module List Style"));
   });
   context.waitTicks(3);

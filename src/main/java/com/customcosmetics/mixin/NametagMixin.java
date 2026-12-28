@@ -29,6 +29,9 @@ public final class NametagMixin {
     @Mixin(EntityRenderState.class)
     public static class IdentityMixin implements EntityIdentity {
         @Unique private int customcosmetics$entityId = -1;
+        @Unique private java.util.UUID customcosmetics$avatarOwner;
+        @Override public java.util.UUID customcosmetics$getAvatarOwner() { return customcosmetics$avatarOwner; }
+        @Override public void customcosmetics$setAvatarOwner(java.util.UUID owner) { customcosmetics$avatarOwner = owner; }
         @Override public int customcosmetics$getEntityId() { return customcosmetics$entityId; }
         @Override public void customcosmetics$setEntityId(int id) { customcosmetics$entityId = id; }
     }
@@ -37,9 +40,13 @@ public final class NametagMixin {
     public static class EntityMixin {
         @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;F)V", at = @At("TAIL"))
         private void customcosmetics$identify(Entity entity, EntityRenderState state, float delta, CallbackInfo ci) {
-            ((EntityIdentity) state).customcosmetics$setEntityId(entity.getId());
-            if(entity instanceof net.minecraft.client.player.AbstractClientPlayer&&state.nameTag!=null)
-                com.customcosmetics.features.party.SharingNametag.remember(net.minecraft.client.Minecraft.getInstance(),entity.getUUID(),state.nameTag);
+            var identity = (EntityIdentity) state;
+            identity.customcosmetics$setEntityId(entity.getId());
+            var owner = entity instanceof net.minecraft.client.player.AbstractClientPlayer && state.nameTag != null
+                    ? entity.getUUID() : null;
+            identity.customcosmetics$setAvatarOwner(owner);
+            if (owner != null)
+                com.customcosmetics.features.party.SharingNametag.remember(net.minecraft.client.Minecraft.getInstance(),owner,state.nameTag);
         }
 
         @Inject(method = "submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;I)V", at = @At("HEAD"))
@@ -47,6 +54,14 @@ public final class NametagMixin {
                                                  CameraRenderState camera, int line, CallbackInfo ci) {
             float offset = SmolPeopleNametag.getMirrorNametagArmorStandOffset(((EntityIdentity) state).customcosmetics$getEntityId());
             if (offset != 0) pose.translate(0, offset, 0);
+        }
+
+        @Inject(method = "submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;I)V",
+                at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V"))
+        private void customcosmetics$avatar(EntityRenderState state, PoseStack pose, SubmitNodeCollector collector,
+                                             CameraRenderState camera, int line, CallbackInfo ci) {
+            if (state.nameTag != null) com.customcosmetics.features.avatar.AvatarBillboards.vanilla(
+                    ((EntityIdentity) state).customcosmetics$getAvatarOwner(), pose, state.nameTagAttachment, camera, line);
         }
     }
 

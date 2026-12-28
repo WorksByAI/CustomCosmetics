@@ -52,6 +52,8 @@ public final class SettingsCatalog {
         add(entries, "SkyBlock Level", "SKYBLOCK_LEVEL", "Level prefix appearance chat tab list nameplate", "Displayed Level|Level Colors|Per-Digit Colors|Level Color");
         add(entries, "Equipments", "ACCESSORIES", "Accessories outfit wardrobe style colors size shoulder", "Open Wardrobe|Clear Outfit");
         add(entries, "Equipments", "BLOCKED_ACCESSORIES", "Blocked accessories players outfit", "Block Other Players' Equipments");
+        add(entries, "Avatar", "AVATAR", "Connections photo picture upload square crop approval P2P display size scale",
+            "Choose Avatar Photo|Submit for Review|Avatar Size · All players on your screen|Nametags|Location Sharing|Party Sharing");
         add(entries, "Cape", "CAPE", "Cape visibility local import texture upload approval",
             "Show Custom Capes|Choose Image & Crop|Choose Vanilla-Format Cape Image|Submit for Review");
         add(entries, "Party Sharing", "PARTY", "Party teammates markers locations",
@@ -77,7 +79,8 @@ public final class SettingsCatalog {
         add(entries, "Vanilla Fixes", "DROP_2D", "Camera-facing dropped item sprites", "2D Drop");
         add(entries, "Optifine Skies", "SKYBOX", "Custom skies", "Optifine Skies");
         add(entries, "HUD Manager", "HUD_LAYOUT", "HUD positioning", "HUD Manager");
-        add(entries, "Edit HUD Positions", "HUD_LAYOUT", "Drag HUD", "Move HUD");
+        add(entries, "HUD Manager", "HUD_LAYOUT", "Drag HUD, move HUD", "Edit HUD Positions|5 px Grid");
+        add(entries, "HUD Manager", "HUD_LAYOUT", "Choose a HUD to edit its position, scale and opacity.", "Fine adjustments");
         add(entries, "Paper Doll", "PAPER_DOLL", "Bedrock player model character avatar HUD size",
             "Show Paper Doll|Live Pose|Hide Armor|Head Restore|Restore Speed|Facing Angle|Head Yaw Range|Head Pitch Range|Edit HUD Positions");
         add(entries, "Performance HUD", "PERFORMANCE_HUD", "Frames per second ticks per second server latency FPS TPS ping",

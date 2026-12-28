@@ -62,6 +62,22 @@ class PeerAppearanceSnapshotTest {
             assertTrue(PresenceSync.getChromaProfileByName("Alice").italicSelf());
             assertTrue(PresenceSync.remoteRanks().stream().anyMatch(rank->rank.administrator()&&rank.prefix().equals("[MOD]")));
             var effective=PresenceSync.remoteRanks().stream().filter(rank->rank.uuid().equals(id)).reduce((first,last)->last).orElseThrow();assertTrue(effective.administrator());assertEquals("[MOD]",effective.prefix());
+            override.addProperty("prefix","&c[&6V&eI&bP&9]");
+            override.addProperty("animatedPrefix","&z[VIP]");
+            publish.invoke(null,decode.invoke(null,root));
+            assertTrue(PresenceSync.remoteRanks().stream().anyMatch(rank->rank.administrator()&&rank.prefix().equals("§z[VIP]")));
+            override.remove("animatedPrefix");
+            override.addProperty("prefix","&7");
+            publish.invoke(null,decode.invoke(null,root));
+            assertTrue(PresenceSync.remoteRanks().stream().anyMatch(rank->rank.administrator()&&rank.prefix().equals("§7")));
+            override.addProperty("prefix","");
+            publish.invoke(null,decode.invoke(null,root));
+            assertTrue(PresenceSync.remoteRanks().stream().anyMatch(rank->rank.administrator()&&rank.prefix().isEmpty()));
+            for(var invalid:List.of(JsonNull.INSTANCE,new JsonPrimitive(123),new JsonPrimitive("x".repeat(129)))){
+                override.add("prefix",invalid);
+                publish.invoke(null,decode.invoke(null,root));
+                assertFalse(PresenceSync.remoteRanks().stream().anyMatch(PresenceSync.RemoteRank::administrator));
+            }
             PresenceSync.peerAppearances(Map.of());assertEquals("Relay",PresenceSync.getChromaProfileByName("Alice").nickChanger());assertEquals(true,field("snapshotRefreshPending").get(null));
             assertFalse(PresenceSync.getChromaProfileByName("Alice").italicSelf(), "Legacy relay snapshots default to regular text");
         }finally{for(var entry:saved.entrySet())entry.getKey().set(null,entry.getValue());ConfigManager.offlineMode=offline;}

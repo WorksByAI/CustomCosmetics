@@ -12,6 +12,75 @@ class RankTextTest {
     private RankText renderer(String prefix){return new RankText(List.of(new RankText.Target("Alice",prefix)));}
     private FormattedCharSequence sequence(String text){return sink->StringDecomposer.iterateFormatted(text,Style.EMPTY,sink);}
     private String plain(FormattedCharSequence text){var s=new StringBuilder();text.accept((i,style,cp)->{s.appendCodePoint(cp);return true;});return s.toString();}
+    @Test void rainbowAdvancesAcrossOnlyTheRankAndLoops(){
+        var r=renderer(RankSettings.adminPrefix("&z[MVP++]"));
+        var source=sequence("Party > [VIP] §bAlice§f: hi");
+        var frames=new ArrayList<List<Integer>>();
+        for(long t:new long[]{0,250,500,3500}){
+            var line=r.apply(source,RankText.Context.CHAT,t);
+            assertEquals("Party > [MVP++] Alice: hi",plain(line));
+            var colors=new ArrayList<Integer>();
+            line.accept((i,s,c)->{colors.add(s.getColor()==null?-1:s.getColor().getValue());return true;});
+            frames.add(colors);
+            assertEquals(0x55FFFF,colors.get(16));
+            assertEquals(0xFFFFFF,colors.get(21));
+        }
+        assertEquals(frames.get(0),frames.get(3));
+        assertNotEquals(frames.get(0).get(8),frames.get(1).get(8));
+        assertNotEquals(frames.get(2).get(8),frames.get(1).get(8));
+        assertEquals(frames.get(0).get(8),frames.get(2).get(9));
+        assertFalse(renderer(RankSettings.adminPrefix("&b[MVP&c++&b]")).animated());
+        assertEquals("[MVP++] Alice",plain(sequence(r.apply("[VIP] Alice"))));
+    }
+    @Test void rainbowSpansCanBeShortLongOrMixedWithVanillaColors(){
+        assertFalse(renderer(RankSettings.adminPrefix("&c[&6M&eV&aP&b+&9+&d]")).animated());
+        for(String label:List.of("A","[VIP]","[YOUTUBE]","[矿工🌟]","X".repeat(126))){
+            var r=renderer(RankSettings.adminPrefix("&Z"+label));
+            assertTrue(r.animated());
+            var source=sequence("[MVP+] Alice");
+            var first=r.apply(source,RankText.Context.EXISTING,0);
+            var later=r.apply(source,RankText.Context.EXISTING,250);
+            assertEquals(label+" Alice",plain(first));
+            assertEquals(plain(first),plain(later));
+            assertNotEquals(RankText.legacy(first),RankText.legacy(later));
+            assertEquals(label+" Alice",plain(sequence(r.apply("[VIP] Alice"))));
+        }
+        var mixed=renderer(RankSettings.adminPrefix("&7[&z&l🌟王&c+&zA&r]"));
+        for(long time:new long[]{0,250}){
+            var line=mixed.apply(sequence("[VIP] Alice"),RankText.Context.EXISTING,time);
+            assertEquals("[🌟王+A] Alice",plain(line));
+            line.accept((i,s,c)->{
+                if(i==0)assertEquals(0xAAAAAA,s.getColor().getValue());
+                if(i==1||i==2)assertTrue(s.isBold());
+                if(i==3)assertEquals(0xFF5555,s.getColor().getValue());
+                if(i==4)assertNotNull(s.getColor());
+                if(i>=5)assertNull(s.getColor());
+                return true;
+            });
+        }
+    }
+    @Test void emptyOverrideRemovesOnlyAnExistingRankAndItsSeparator(){
+        var hidden=renderer("");
+        for(var context:RankText.Context.values()){
+            assertEquals("[123] Alice: hello",hidden.apply("[123] [MVP++] Alice: hello",context));
+            assertEquals("Alice",plain(hidden.apply(sequence("§c[VIP] §bAlice"),context)));
+            for(var original:List.of("Alice: hi","Hi Alice","[123] Alice","[VIP] Bob"))
+                assertEquals(original,hidden.apply(original,context));
+        }
+    }
+    @Test void colorOnlyOverrideColorsJustTheName(){
+        var gray=renderer(RankSettings.adminPrefix("&7"));
+        for(String original:List.of("[MVP+] §bAlice§f: hello","§bAlice§f: hello")){
+            var result=gray.apply(sequence(original),RankText.Context.CHAT);
+            assertEquals("Alice: hello",plain(result));
+            result.accept((i,s,c)->{
+                assertEquals(i<5?0xAAAAAA:0xFFFFFF,s.getColor().getValue());
+                return true;
+            });
+        }
+        assertEquals("Hi Alice",gray.apply("Hi Alice",RankText.Context.CHAT));
+        assertEquals("Alice",plain(sequence(gray.apply("[VIP] Alice"))));
+    }
     @Test void selectedMvpPlusPlusColorsBothPlusesAndRoundTripsForEveryPreset(){
         for(var color:RankSettings.PlusColor.values()){
             var setting=new RankSettings(true,color.id(),"mvp_plus_plus");assertEquals(setting,RankSettings.parse(setting.json()));

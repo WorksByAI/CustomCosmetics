@@ -31,7 +31,7 @@ class AccessoriesSettingsTest {
         assertSame(AccessoriesSettings.NONE,AccessoriesSettings.chooseForRendering(self,null,false,draft,draft));
     }
     @Test void everyOriginalStyleRoundTripsAndUnknownModelOrSlotCannotReachTheRenderer(){
-        assertEquals(17,AccessoryCatalog.slots().size());assertEquals(123,AccessoryCatalog.count());
+        assertEquals(17,AccessoryCatalog.slots().size());assertEquals(128,AccessoryCatalog.count());
         var keys=new java.util.HashSet<String>();
         for(var slot:AccessoryCatalog.slots())for(var style:slot.styles()){
             assertTrue(keys.add(slot.id()+":"+style.id()));

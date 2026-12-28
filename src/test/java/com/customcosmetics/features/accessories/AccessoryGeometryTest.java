@@ -6,6 +6,35 @@ import static com.customcosmetics.features.accessories.AccessoryGeometry.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AccessoryGeometryTest {
+    @Test void trimReplacesSharedPixelsEvenWhenTheFaceListWasAlreadyBaked() {
+        var path = List.of(new Point(0, 0, 0), new Point(0, 5, 0));
+        float[] widths = {2, 2};
+        var body = new Builder();
+        var trim = new Builder();
+        body.pixelLoft(path, widths, widths, 1, 4);
+        trim.pixelLoft(path, widths, widths, 1, 6);
+        assertFalse(body.faces().isEmpty());
+        body.subtractPixels(trim);
+        assertTrue(body.faces().isEmpty());
+        assertClosed(trim);
+    }
+
+    @Test void curvedWingInlaysReplaceFullColumnsWithoutChangingTheOuterContour() {
+        var membrane = new Builder();
+        var trim = new Builder();
+        membrane.pixelPanel(List.of(new Point(0,0,0), new Point(6,0,2),
+            new Point(6,6,2), new Point(0,6,0)), 1, 1, 12);
+        var old = membrane.bounds();
+        membrane.inlay(trim, new Point(0,2.5f,0), new Point(6,2.5f,0), 1, 8);
+        membrane.subtractPixels(trim);
+        assertEquals(old, membrane.bounds());
+        assertEquals(old.minZ(), trim.bounds().minZ());
+        assertEquals(old.maxZ(), trim.bounds().maxZ());
+        assertEquals(1, trim.bounds().maxY() - trim.bounds().minY());
+        assertClosed(membrane);
+        assertClosed(trim);
+    }
+
     @Test void pixelFeathersHaveClosedDepthAndAxisAlignedFaces(){var shape=new Builder();shape.pixelLoft(List.of(new Point(0,0,0),new Point(2,5,1),new Point(4,9,2)),new float[]{2,3,.2f},new float[]{1,1.5f,.2f},.5f,4);assertClosed(shape);assertTrue(shape.bounds().maxZ()-shape.bounds().minZ()>=2);for(var face:shape.faces()){var n=face.normal();assertEquals(1,Math.abs(n.x())+Math.abs(n.y())+Math.abs(n.z()),1e-5);for(var p:face.points())assertEquals(Math.rint(p.x()*2),p.x()*2,1e-5);}}
     @Test void pixelWingPanelSealsItsBackAndRimAndIsDeterministic(){var points=List.of(new Point(0,0,0),new Point(8,-5,2),new Point(6,4,1.2f),new Point(3,1,.5f),new Point(0,5,0));var a=new Builder();var b=new Builder();a.pixelPanel(points,.8f,.5f,12);b.pixelPanel(points,.8f,.5f,12);assertClosed(a);assertEquals(a.faces(),b.faces());assertTrue(a.bounds().maxZ()-a.bounds().minZ()>2);}
     @Test void overlappingFeathersShareOneClosedSurfaceInsteadOfFightingAtTheSameDepth(){var path=List.of(new Point(0,0,0),new Point(2,5,1),new Point(4,9,2));var widths=new float[]{2,3,.2f};var depths=new float[]{1,1.5f,.2f};var shape=new Builder();shape.pixelLoft(path,widths,depths,1,4);var count=shape.faces().size();shape.pixelLoft(path,widths,depths,1,6);assertEquals(count,shape.faces().size());assertClosed(shape);var copy=new Builder();copy.add(shape,new Point(0,0,0),0,0,0);assertEquals(shape.faces(),copy.faces());}

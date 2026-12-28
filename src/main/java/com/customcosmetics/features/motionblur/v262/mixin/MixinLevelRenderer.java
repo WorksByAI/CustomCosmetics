@@ -31,6 +31,8 @@ public class MixinLevelRenderer {
     @Unique private final Matrix4f scratchProjection = new Matrix4f();
     @Unique private double prevCamX, prevCamY, prevCamZ;
     @Unique private boolean previousFrameReady = false;
+    @Unique private boolean csb$blurActive;
+    @Unique private boolean csb$recordingActive;
 
     @Inject(method = "render", at = @At("HEAD"))
     private void onRenderHead(
@@ -43,6 +45,10 @@ public class MixinLevelRenderer {
         boolean blurActive = config.enabled && config.getEffectiveMotionBlurStrength() != 0.0f;
         boolean recordingActive = config.recordingOverlayEnabled;
         boolean needsVelocityState = blurActive && config.usesVelocityBlur();
+        if (csb$blurActive && !blurActive) ShaderManager.invalidate();
+        if (csb$recordingActive && !recordingActive) RecordingShaderManager.destroyOnRenderThread();
+        csb$blurActive = blurActive;
+        csb$recordingActive = recordingActive;
 
         double cx = cameraState.pos.x();
         double cy = cameraState.pos.y();

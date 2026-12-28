@@ -67,6 +67,32 @@ public final class AccessoryGeometry {
         private void pixels(Set<Cell> cells,float pixel,int material){
             var volume=pixelVolumes.computeIfAbsent(pixel,ignored->new HashMap<>());for(var cell:cells)volume.put(cell,material);compiled=null;
         }
+        /** Paint a line through an existing pixel panel, following its curvature on both faces. */
+        void inlay(Builder trim, Point start, Point end, float width, int material) {
+            float dx = end.x - start.x, dy = end.y - start.y;
+            float lengthSq = dx * dx + dy * dy;
+            if (lengthSq == 0) return;
+            for (var volume : pixelVolumes.entrySet()) {
+                float pixel = volume.getKey();
+                var selected = new HashSet<Cell>();
+                for (var cell : volume.getValue().keySet()) {
+                    float x = (cell.x + .5f) * pixel - start.x;
+                    float y = (cell.y + .5f) * pixel - start.y;
+                    float t = Math.clamp((x * dx + y * dy) / lengthSq, 0, 1);
+                    float u = x - t * dx, v = y - t * dy;
+                    if (u * u + v * v <= width * width * .25f) selected.add(cell);
+                }
+                trim.pixels(selected, pixel, material);
+            }
+        }
+
+        // A pixel occupied by both materials gets a single outer surface in the trim color.
+        void subtractPixels(Builder overlay) {
+            for (var volume : pixelVolumes.entrySet()) {
+                var mask = overlay.pixelVolumes.get(volume.getKey());
+                if (mask != null && volume.getValue().keySet().removeAll(mask.keySet())) compiled = null;
+            }
+        }
         private static List<Face> pixelFaces(Map<Cell,Integer> cells,float pixel){
             var unit=new Builder();unit.box(1,1,1,0,0);var result=new ArrayList<Face>();
             var sorted=cells.keySet().stream().sorted(Comparator.comparingInt(Cell::x).thenComparingInt(Cell::y).thenComparingInt(Cell::z)).toList();

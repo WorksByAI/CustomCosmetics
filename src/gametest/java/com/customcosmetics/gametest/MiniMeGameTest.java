@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.gametest;
 
+import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.accessories.*;
 import com.customcosmetics.gui.*;
@@ -39,16 +42,82 @@ public final class MiniMeGameTest implements FabricClientGameTest {
             context.runOnClient(client->receive(Map.of(a,settings,b,settings)));context.waitTicks(4);
             context.runOnClient(client->ConfigManager.offlineMode=true);context.waitTicks(4);if(pixels(context)>without+150)throw new AssertionError("Remote pets remained visible offline");
             context.runOnClient(client->{ConfigManager.accessories=settings;ClientUiAccess.setScreen(client,new WardrobeScreen(null,"pet"));});context.waitTicks(5);
-            context.runOnClient(client->{var screen=ClientUiAccess.screen(client);var labels=screen.children().stream().filter(PinkUi.Action.class::isInstance).map(PinkUi.Action.class::cast).map(w->w.getMessage().getString()).toList();if(!labels.contains("Mini-Me"))throw new AssertionError("Mini-Me is missing from the Pets selector");if(screen.children().stream().anyMatch(PinkUi.Field.class::isInstance))throw new AssertionError("Mini-Me should use its skin, not recolor controls");});
+            context.runOnClient(client -> {
+                var screen = ClientUiAccess.screen(client);
+                // At compact GUI scales the pet list spans multiple pages.
+                int limit = AccessoryCatalog.styles("pet", AccessoryCatalog.Collection.PIXEL).size();
+                for (int page = 0; page < limit; page++) {
+                    var buttons = screen.children().stream().filter(PinkUi.Action.class::isInstance)
+                            .map(PinkUi.Action.class::cast).toList();
+                    if (buttons.stream().anyMatch(w -> w.getMessage().getString().equals("Mini-Me"))) {
+                        var colors = screen.children().stream().filter(PinkUi.Field.class::isInstance)
+                                .map(PinkUi.Field.class::cast).map(w -> w.getMessage().getString())
+                                .filter(s -> s.endsWith(" Hex")).toList();
+                        if (!colors.equals(List.of("Tray Hex", "Rim Hex")))
+                            throw new AssertionError("Mini-Me color controls must only refer to its tray: " + colors);
+                        return;
+                    }
+                    var next = buttons.stream().filter(w -> w.active && w.getMessage().getString().equals("›"))
+                            .findFirst().orElse(null);
+                    if (next == null) break;
+                    next.onClick(new net.minecraft.client.input.MouseButtonEvent(next.getX()+2, next.getY()+2,
+                            new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+                }
+                throw new AssertionError("Mini-Me is missing from the Pets selector");
+            });
             context.takeScreenshot("mini-me-seated-right-shoulder-preview");
             context.runOnClient(client->{var button=ClientUiAccess.screen(client).children().stream().filter(PinkUi.Action.class::isInstance).map(PinkUi.Action.class::cast).filter(w->w.getMessage().getString().equals("Right Shoulder")).findFirst().orElseThrow();button.onClick(new net.minecraft.client.input.MouseButtonEvent(button.getX()+2,button.getY()+2,new net.minecraft.client.input.MouseButtonInfo(0,0)),false);if(!ConfigManager.accessories.part("pet").side().equals("left"))throw new AssertionError("Pet side button did not save left shoulder");});context.waitTicks(4);context.takeScreenshot("mini-me-seated-left-shoulder-preview");
             context.runOnClient(client->{ConfigManager.accessories=AccessoriesSettings.parse(settings.json());if(!ConfigManager.accessories.part("pet").style().equals(MiniMePet.ID))throw new AssertionError("Mini-Me save round trip failed");ClientUiAccess.setScreen(client,null);ConfigManager.offlineMode=true;});
             context.runOnClient(client->{ClientUiAccess.setScreen(client,new AccessoryAdjustmentScreen(null,"pet"));});context.waitTicks(3);
             context.runOnClient(client->{var field=ClientUiAccess.screen(client).children().stream().filter(PinkUi.Field.class::isInstance).map(PinkUi.Field.class::cast).filter(w->w.getMessage().getString().equals("X · Right value")).findFirst().orElseThrow();field.setValue("4.00");if(ConfigManager.accessories.part("pet").offset().x()!=.25)throw new AssertionError("Position GUI did not convert pixels to shared block offset");if(AccessoriesSettings.parse(ConfigManager.accessories.json()).part("pet").offset().x()!=.25)throw new AssertionError("Position lost in wire round trip");});context.waitTicks(3);context.takeScreenshot("mini-me-position-adjustment");
+            positionPreview(context);
             context.runOnClient(client->{ClientUiAccess.setScreen(client,null);ConfigManager.accessories=AccessoriesSettings.NONE;});
             System.out.println("MINI_ME_NATIVE_OWNER_SKINS_WIDE_SLIM_PREVIEW_REMOTE_SYNC_OFFLINE_AND_SNAPSHOT_OK "+baseline+"/"+without);
         }catch(Exception error){throw new AssertionError(error);}
     }
+    private static MouseButtonEvent pointer(double x, double y) {
+        return new MouseButtonEvent(x, y, new MouseButtonInfo(ClientInput.MOUSE_LEFT, 0));
+    }
+
+    private static void positionPreview(ClientGameTestContext context) {
+        var original = new java.util.concurrent.atomic.AtomicReference<AccessoriesSettings>();
+        context.runOnClient(client -> {
+            var screen = (AccessoryAdjustmentScreen) ClientUiAccess.screen(client);
+            var sliders = screen.children().stream().filter(PinkUi.Slider.class::isInstance)
+                .map(PinkUi.Slider.class::cast).toList();
+            original.set(ConfigManager.accessories);
+            var x = sliders.get(0);
+            var start = pointer(x.getX() + x.getWidth() / 2., x.getY() - 29);
+            var end = pointer(start.x() + 96, start.y() + 10);
+            if (!screen.mouseClicked(start, false) || !screen.mouseDragged(end, 96, 10)
+                    || !screen.mouseReleased(end) || !screen.mouseScrolled(start.x(), start.y(), 0, 2))
+                throw new AssertionError("Position preview ignored front-side drag or wheel");
+            if (!original.get().equals(ConfigManager.accessories))
+                throw new AssertionError("Rotating the preview changed the outfit");
+        });
+        context.waitTicks(3);
+        context.takeScreenshot("mini-me-position-turned");
+        context.runOnClient(client -> {
+            var screen = (AccessoryAdjustmentScreen) ClientUiAccess.screen(client);
+            var sliders = screen.children().stream().filter(PinkUi.Slider.class::isInstance)
+                .map(PinkUi.Slider.class::cast).toList();
+            var y = sliders.get(1);
+            var rear = pointer(y.getX() + y.getWidth() / 2., y.getY() - 29);
+            var outside = pointer(rear.x() - 60, y.getY() + 21);
+            if (!screen.mouseClicked(rear, false) || !screen.mouseDragged(outside, -60, 50)
+                    || !screen.mouseReleased(outside) || screen.mouseDragged(rear, 60, -50))
+                throw new AssertionError("Position preview lost its drag or kept it after release");
+            if (screen.mouseScrolled(outside.x(), outside.y(), 0, 1))
+                throw new AssertionError("Preview intercepted the wheel over a slider");
+            if (!screen.mouseClicked(rear, true) || !screen.mouseReleased(rear)
+                    || !original.get().equals(ConfigManager.accessories))
+                throw new AssertionError("View reset changed the outfit");
+        });
+        context.waitTicks(3);
+        context.takeScreenshot("mini-me-position-reset");
+        System.out.println("POSITION_FRONT_BACK_DRAG_ZOOM_AND_RELEASE_OK");
+    }
+
     private static RemotePlayer player(net.minecraft.client.Minecraft client,UUID uuid,String name,boolean slim,int color){
         var id=net.minecraft.resources.Identifier.fromNamespaceAndPath("customcosmetics","mini-me-fixture-"+name.toLowerCase(Locale.ROOT));
         var image=new com.mojang.blaze3d.platform.NativeImage(64,64,false);
@@ -60,7 +129,7 @@ public final class MiniMeGameTest implements FabricClientGameTest {
         fill(image,32,48,16,16,0xFFF2BD8D);fill(image,36,52,4,4,color);
         fill(image,20,39,8,2,0xFFEFEAF4); // Jacket stripe verifies the skin's outer layer.
         var texture=new net.minecraft.core.ClientAsset.Texture(){public net.minecraft.resources.Identifier id(){return id;}public net.minecraft.resources.Identifier texturePath(){return id;}};
-        client.getTextureManager().register(id,new net.minecraft.client.renderer.texture.DynamicTexture(()->name,image));
+        com.customcosmetics.compatibility.ClientTextures.register(id, name, image);
         var skin=new net.minecraft.world.entity.player.PlayerSkin(texture,null,null,slim?PlayerModelType.SLIM:PlayerModelType.WIDE,true);
         return new RemotePlayer(client.level,new com.mojang.authlib.GameProfile(uuid,name)){
             @Override public net.minecraft.world.entity.player.PlayerSkin getSkin(){return skin;}

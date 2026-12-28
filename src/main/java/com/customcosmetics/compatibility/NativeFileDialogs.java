@@ -18,6 +18,7 @@ public final class NativeFileDialogs {
             return com.customcosmetics.gui.UiText.tr(switch (purpose) {
                 case "waypoint" -> "Import Skyblocker Waypoints";
                 case "fme" -> "Import FME Config";
+                case "avatar" -> "Choose Avatar Photo";
                 case "skin" -> "Choose Local Skin";
                 case "font" -> "Choose Font File";
                 case "window-icon" -> "Choose Window Icon";
@@ -25,7 +26,7 @@ public final class NativeFileDialogs {
             });
         }
         public String description(){return "waypoint".equals(purpose)?"Skyblocker waypoints.json":"fme".equals(purpose)?"FME JSON Config":"skin".equals(purpose)?"Skin PNG":"font".equals(purpose)?"Font files":atlas?"Cape PNG (*.png)":"Image files";}
-        public String[] extensions(){return "waypoint".equals(purpose)||"fme".equals(purpose)?new String[]{"json"}:"font".equals(purpose)?new String[]{"ttf","otf","ttc","otc"}:atlas?new String[]{"png"}:new String[]{"png","jpg","jpeg","bmp","gif"};}
+        public String[] extensions(){if ("avatar".equals(purpose)) return new String[]{"png","jpg","jpeg"};return "waypoint".equals(purpose)||"fme".equals(purpose)?new String[]{"json"}:"font".equals(purpose)?new String[]{"ttf","otf","ttc","otc"}:atlas?new String[]{"png"}:new String[]{"png","jpg","jpeg","bmp","gif"};}
     }
     public record Result(Path path,String error,boolean unavailable) {
         public static Result selected(String filename){if(filename==null||filename.isEmpty())return cancelled();try{return new Result(Path.of(filename).toAbsolutePath().normalize(),"",false);}catch(RuntimeException invalid){return new Result(null,"Invalid image path.",false);}}

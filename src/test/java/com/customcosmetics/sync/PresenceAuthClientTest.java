@@ -44,12 +44,25 @@ class PresenceAuthClientTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/health", "/items/policy", "/users.json", "/auth/challenge", "/register", "/report", "/auth/logout", "/capes/submit", "/capes/status", "/cape/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png"})
+    @ValueSource(strings = {"/health", "/items/policy", "/users.json", "/auth/challenge", "/register", "/report", "/auth/logout", "/capes/submit", "/capes/status",
+            "/avatars/submit", "/avatars/status", "/avatars/remove",
+            "/avatar/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png",
+            "/skin/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png",
+            "/cape/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png"})
     void acceptsApiPathsWithoutRelaxingTheConfiguredAddress(String path) {
         assertDoesNotThrow(() -> PresenceAuthClient.validateRequestUrl(LAN_BASE + path));
         assertDoesNotThrow(() -> PresenceAuthClient.validateRequestUrl("http://cosmetics.example:25577" + path));
         assertDoesNotThrow(() -> PresenceAuthClient.validateRequestUrl("https://cosmetics.example" + path));
         assertThrows(IOException.class, () -> PresenceAuthClient.validateBaseUrl(LAN_BASE + path));
+    }
+
+    @Test
+    void requiresExactImageHashesAndForbidsCredentialsOrQueries() {
+        for (String path : new String[] {"/avatar/../users.json", "/avatar/"+"0".repeat(63)+".png",
+                "/avatar/"+"1".repeat(64)+".png?peerExcluded="+PLAYER, "/avatars/admin", "/avatars/submit?token=test",
+                "/skin/"+"a".repeat(64)+".jpg"}) {
+            assertThrows(IOException.class, () -> PresenceAuthClient.validateRequestUrl(LAN_BASE + path));
+        }
     }
 
     @Test

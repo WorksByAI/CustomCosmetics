@@ -16,6 +16,16 @@ class AccessoryPlacementTest {
             assertEquals(new Bounds(minX,minY,minZ,maxX,maxY,maxZ),AccessoryPlacement.rotated(b,x,y,z));
         }
     }
+    @Test void dragonLiftIsMirroredAndStopsAtZeroSpeed(){
+        var b=new Bounds(0,-14,-1,24,4,3);
+        for(int phase=0;phase<120;phase++){
+            var left=AccessoryPlacement.wing(b,1,.6,phase,1,-1);
+            var right=AccessoryPlacement.wing(b,1,.6,phase,1,1);
+            assertEquals(-left.lift(),right.lift(),1e-9);
+            assertEquals(0,AccessoryPlacement.wing(b,1,.6,phase,0,1).lift(),1e-9);
+        }
+        assertTrue(AccessoryPlacement.wing(b,1,.6,20,1,1).lift()>.13);
+    }
     @Test void wingsSweepBehindThePlayerAtEveryFlapPhaseAndSize(){
         var b=new Bounds(-1,-16,-2,23,14,6);
         for(double size:new double[]{.5,1,2})for(int side:new int[]{-1,1})for(int phase=0;phase<300;phase++){
@@ -35,12 +45,14 @@ class AccessoryPlacementTest {
         assertEquals(coatRear+AccessoryPlacement.GAP,packOffset+pack.minZ()*2/16,1e-6);
         assertEquals(packOffset+pack.maxZ()*2/16,AccessoryPlacement.wingRear(settings,.15,s->s.kind().equals("outfit")?coat:pack),1e-6);
     }
-    @Test void tailsKeepTheirOwnCorridorBetweenBothWings(){
-        var wing=new Bounds(-1,-16,-2,23,14,6);var tail=new Bounds(-3,5,2,7,14,12);
-        var settings=AccessoriesSettings.NONE.with("tail",AccessoriesSettings.NONE.part("tail").enabled(true));
-        double center=AccessoryPlacement.wingX(settings,wing,1,s->tail);
-        double tailWidth=0;for(float angle:new float[]{-.13f,.13f}){var b=AccessoryPlacement.rotated(tail,0,angle,0);tailWidth=Math.max(tailWidth,Math.max(Math.abs(b.minX()),Math.abs(b.maxX()))/16);}
-        for(int phase=0;phase<300;phase++){var m=AccessoryPlacement.wing(wing,1,.6,phase,3,1);double angle=-m.yaw();double inner=center+(Math.cos(angle)*wing.minX()-Math.sin(angle)*wing.maxZ())/16;assertTrue(inner>=tailWidth+AccessoryPlacement.GAP-1e-6);}
+    @Test void aLargeTailDoesNotMoveTheWingHingesOffTheShoulderBlades() {
+        var b = new Bounds(-1, -16, -2, 23, 14, 6);
+        for (double size : new double[]{.5, 1, 2}) for (int side : new int[]{-1, 1}) {
+            var m = AccessoryPlacement.wing(b, size, .6, 1.25, 2, side);
+            assertEquals(.127 * side, m.x(), 1e-7);
+            assertTrue(Math.abs(m.x()) < 4.0 / 16);
+            assertEquals(10.0 / 16, AccessoryPlacement.pivot(10, size) + size * 10 / 16, 1e-7);
+        }
     }
     @Test void sleevesFitTheAsymmetricWideAndSlimArmCentersWithoutGrowingInLength(){
         for(float[] arm:new float[][]{{-3,1},{-1,3},{-2,1},{-1,2}})for(double size:new double[]{.5,1,2}){
@@ -55,14 +67,17 @@ class AccessoryPlacementTest {
         var settings=AccessoriesSettings.NONE.with("head",AccessoriesSettings.NONE.part("head").enabled(true)).with("hair",AccessoriesSettings.NONE.part("hair").enabled(true));
         assertTrue(AccessoryPlacement.covered("hair",settings));assertTrue(AccessoryPlacement.covered("face",settings));assertFalse(AccessoryPlacement.covered("hat",settings));assertTrue(settings.part("hair").enabled());
     }
-    @Test void hatBrimAndEarsAreSeparatedAtAllSupportedSizes(){
-        var hat=new Bounds(-7,-11,-7,7,1,7);var ear=new Bounds(-3,-7,-2,3,1,2);
-        for(double size:new double[]{.5,1,2}){
-            var settings=AccessoriesSettings.NONE.with("hat",AccessoriesSettings.NONE.part("hat").enabled(true).scale(size)).with("ears",AccessoriesSettings.EARS.enabled(true).scale(size));
-            var rotated=AccessoryPlacement.rotated(ear,0,0,.13f);
-            assertTrue(AccessoryHeadLayout.earX(settings,s->s.kind().equals("hat")?hat:ear)+rotated.minX()*size/16>=hat.maxX()*size/16+AccessoryPlacement.GAP-1e-6);
-            double hatBottom=-AccessoryHeadLayout.hatHeight(settings,false,s->s.kind().equals("hat")?hat:ear)+hat.maxY()*size/16;
-            assertTrue(hatBottom<-.525);
+    @Test void earsStayOnTheBrimEvenWithOversizedHats() {
+        var hat = new Bounds(-7, -11, -7, 7, 1, 7);
+        var ear = new Bounds(-3, -7, -2, 3, 1, 2);
+        for (double size : new double[]{.5, 1, 2}) {
+            var settings = AccessoriesSettings.NONE.with("hat", AccessoriesSettings.NONE.part("hat")
+                .style("witch").enabled(true).scale(size)).with("ears", AccessoriesSettings.EARS.enabled(true).scale(size));
+            double x = AccessoryHeadLayout.earX(settings, s -> s.kind().equals("hat") ? hat : ear);
+            assertTrue(x < hat.maxX() * size / 16);
+            double base = AccessoryHeadLayout.earHeight(settings, false, s -> s.kind().equals("hat") ? hat : ear);
+            double brim = AccessoryHeadLayout.hatHeight(settings, false, s -> hat);
+            assertEquals(.46 * size / 16, base - brim - .85 * size / 16, .001);
         }
     }
 }

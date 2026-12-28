@@ -27,7 +27,12 @@ final class SharingVisualsGameTest {
             ConfigManager.partyNametagStyle="simple";ConfigManager.offlineMode=false;
             ClientUiAccess.setScreen(client,new CosmeticsScreen(null,CosmeticsScreen.Page.PARTY));
         });
-        PartyGameTest.clickSetting(context,"Nametag Style: Simple");
+        PartyGameTest.clickSetting(context, "Nametag Style: Simple  ▾");
+        context.runOnClient(client -> {
+            var screen = ClientUiAccess.screen(client);
+            screen.keyPressed(new net.minecraft.client.input.KeyEvent(ClientInput.DOWN, 0, 0));
+            screen.keyPressed(new net.minecraft.client.input.KeyEvent(ClientInput.ENTER, 0, 0));
+        });
         context.runOnClient(client->{if(!ConfigManager.partyNametagStyle.equals("vanilla"))throw new AssertionError("Nametag style button did not change the local setting");ClientUiAccess.setScreen(client,null);});
         context.runOnClient(client->{try{
             var profile=new GameProfile(SHARED,"NativeMate");var info=new PlayerInfo(profile,true);

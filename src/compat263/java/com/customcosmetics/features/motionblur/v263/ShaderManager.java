@@ -81,6 +81,8 @@ public class ShaderManager {
 
     public static float getCurrentFPS() { return frameTimer.getFPS(); }
     public static void invalidate() {
+        frameAllocator = null;
+        cachedPreProcessor = cachedF5Processor = cachedPostProcessor = cachedIrisDeferredPreProcessor = null;
         preEntityUBO.reset();
         f5EntityUBO.reset();
         irisDeferredPreUBO.reset();

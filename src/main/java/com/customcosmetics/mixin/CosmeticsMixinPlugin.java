@@ -11,6 +11,15 @@ public final class CosmeticsMixinPlugin implements IMixinConfigPlugin {
     @Override public void onLoad(String mixinPackage) {}
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String target, String mixin) {
+        if (mixin.contains(".ChromaShutdown263Mixin$")) {
+            // These exact builds allocate global uniforms but never release them before device teardown.
+            if (!installed("minecraft", "26.3")) return false;
+            boolean skyHanni = installed("skyhanni", "9.9.0");
+            boolean devonian = installed("devonian", "1.39.9");
+            if (mixin.endsWith("$SkyHanni")) return skyHanni;
+            if (mixin.endsWith("$Devonian")) return devonian;
+            return skyHanni || devonian;
+        }
         if (mixin.endsWith("IqAddonsSpawnerGlowMixin"))
             return FabricLoader.getInstance().getModContainer("iqaddons").isPresent()
                 && FabricLoader.getInstance().getModContainer("minecraft").orElseThrow()
@@ -100,6 +109,11 @@ public final class CosmeticsMixinPlugin implements IMixinConfigPlugin {
         }
         return !mixin.contains("ModMenuNickTweaksMixin") || FabricLoader.getInstance().isModLoaded("modmenu");
     }
+    private static boolean installed(String id, String version) {
+        return FabricLoader.getInstance().getModContainer(id)
+            .filter(mod -> version.equals(mod.getMetadata().getVersion().getFriendlyString())).isPresent();
+    }
+
     @Override public void acceptTargets(Set<String> mine, Set<String> others) {}
     @Override public List<String> getMixins() { return null; }
     @Override public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) {}

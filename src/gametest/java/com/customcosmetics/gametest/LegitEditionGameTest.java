@@ -139,6 +139,11 @@ public final class LegitEditionGameTest implements FabricClientGameTest {
         context.waitTicks(8);
         context.runOnClient(client -> {
             var parent = ClientUiAccess.screen(client);
+            verify(parent.children().stream().noneMatch(item -> item instanceof AbstractWidget widget
+                && widget.getMessage().getString().equals("Reset HUD Element")), "Fine adjustments should start collapsed");
+            clickButton(parent, "Fine adjustments");
+            verify(button(parent, "Reset HUD Element").active, "Fine adjustments did not open");
+            clickButton(parent, "Fine adjustments");
             clickButton(parent, "Edit HUD Positions");
             var editor = ClientUiAccess.screen(client);
             verify(editor != parent && ConfigManager.hudLayoutEnabled, "HUD position editor did not open");

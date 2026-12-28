@@ -2,6 +2,7 @@
 package com.customcosmetics.features.motionblur.v263.mixin;
 
 import net.minecraft.client.Minecraft;
+import com.customcosmetics.features.motionblur.v263.ShaderManager;
 import com.customcosmetics.features.motionblur.v263.recording.RecordingShaderManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -29,7 +30,10 @@ public class MixinMinecraft {
     private void nmb$afterReloadResourcePacks(CallbackInfoReturnable<CompletableFuture<Void>> cir) {
         CompletableFuture<Void> reloadFuture = cir.getReturnValue();
         if (reloadFuture != null) {
-            reloadFuture.whenComplete((ignored, throwable) -> Minecraft.getInstance().execute(RecordingShaderManager::endResourceReload));
+            reloadFuture.whenComplete((ignored, throwable) -> Minecraft.getInstance().execute(() -> {
+                ShaderManager.invalidate();
+                RecordingShaderManager.endResourceReload();
+            }));
         } else {
             RecordingShaderManager.endResourceReload();
         }

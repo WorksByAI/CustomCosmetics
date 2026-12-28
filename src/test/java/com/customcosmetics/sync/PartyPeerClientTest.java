@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.sync;
 import com.customcosmetics.features.party.PartyRoster;
+import com.customcosmetics.features.skins.SkinTransfer;
 import com.google.gson.*;
 import org.junit.jupiter.api.Test;
 import java.net.*;
@@ -8,6 +9,158 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PartyPeerClientTest {
+    private static final class AvatarSource implements AvatarPeer.Source {
+        SkinTransfer.Document own, incoming;
+        String expected;
+        public SkinTransfer.Document local() { return own; }
+        public String wanted(UUID owner) { return owner.equals(A) && incoming == null ? expected : null; }
+        public void received(UUID owner, SkinTransfer.Document document) {
+            assertEquals(A,owner);
+            assertEquals(expected,document.hash());
+            incoming = document;
+        }
+    }
+
+    @Test void directAvatarRequiresAnApprovedHashAndAProvenPath() throws Exception {
+        var arena = new Arena(0);
+        var from = new AvatarSource();
+        var to = new AvatarSource();
+        byte[] bytes = new byte[145000];
+        new Random(12).nextBytes(bytes);
+        from.own = new SkinTransfer.Document(bytes,false);
+        to.expected = "a".repeat(64);
+        arena.a.avatars(from);
+        arena.b.avatars(to);
+        arena.run(500,false);
+        assertNull(to.incoming);
+        assertTrue(arena.sent.stream().noneMatch(p -> p.bytes[4] == 1));
+        arena.run(1300,true);
+        assertNull(to.incoming);
+        assertTrue(arena.a.direct().contains(B));
+        to.expected = from.own.hash();
+        arena.a.permit(ids(),arena.now);
+        arena.b.permit(ids(),arena.now);
+        arena.run(1700,true);
+        assertNotNull(to.incoming);
+        assertArrayEquals(bytes,to.incoming.bytes());
+        assertTrue(arena.sent.stream().allMatch(p -> p.bytes.length <= 1200));
+        assertFalse(arena.br.isEmpty());
+    }
+
+    @Test void noUnsolicitedAvatarTrafficOrAccessToAnotherHash() {
+        var source = new AvatarSource();
+        source.own = new SkinTransfer.Document(new byte[1200],false);
+        var sender = new AvatarPeer(B,source);
+        var packets = new ArrayList<JsonObject>();
+        var request = new JsonObject();
+        request.addProperty("op","fetch");
+        request.addProperty("hash","b".repeat(64));
+        sender.receive(request,0);
+        for (int i=0; i<10000; i+=50) sender.tick(i,source.own,packets::add);
+        assertTrue(packets.isEmpty());
+        request.addProperty("hash",source.own.hash());
+        sender.receive(request,10000);
+        sender.tick(10010,source.own,packets::add);
+        assertEquals(1,packets.size());
+        assertEquals("offer",packets.getFirst().get("op").getAsString());
+        sender.tick(16001,source.own,packets::add);
+        assertEquals(1,packets.size());
+    }
+
+    @Test void avatarAndSkinCanTransferTogetherWithoutMixingTheirBytes() throws Exception {
+        var arena = new Arena(0);
+        var from = new AvatarSource();
+        var to = new AvatarSource();
+        var skin = new SkinTransfer.Document(new byte[48000],true);
+        var received = new ArrayList<SkinTransfer.Document>();
+        from.own = new SkinTransfer.Document(new byte[135000],false);
+        to.expected = from.own.hash();
+        arena.a.avatars(from);
+        arena.b.avatars(to);
+        arena.a.skins(new SkinTransfer.Source() {
+            public SkinTransfer.Document local() { return skin; }
+            public boolean receiving() { return false; }
+            public void received(UUID owner,SkinTransfer.Document document) { fail("unsolicited skin"); }
+        });
+        arena.b.skins(new SkinTransfer.Source() {
+            public SkinTransfer.Document local() { return null; }
+            public boolean receiving() { return true; }
+            public void received(UUID owner,SkinTransfer.Document document) {
+                assertEquals(A,owner);
+                if (document != null) received.add(document);
+            }
+        });
+        arena.run(2300,true);
+        assertFalse(received.isEmpty());
+        assertTrue(received.stream().allMatch(image -> image.slim() && image.hash().equals(skin.hash())));
+        assertNotNull(to.incoming);
+        assertEquals(from.own.hash(),to.incoming.hash());
+        assertFalse(to.incoming.slim());
+        assertTrue(arena.sent.stream().allMatch(packet -> packet.bytes.length <= 1200));
+    }
+
+    @Test void corruptedBytesAndLateChunksNeverReplaceTheApprovedAvatar() {
+        var to = new AvatarSource();
+        byte[] image = new byte[700];
+        to.expected = SkinTransfer.hash(image);
+        var stream = new AvatarPeer(A,to);
+        var offer = new JsonObject();
+        offer.addProperty("op","offer");
+        offer.addProperty("hash",to.expected);
+        offer.addProperty("size",image.length);
+        offer.addProperty("slim",false);
+        var chunk = new JsonObject();
+        chunk.addProperty("op","chunk");
+        chunk.addProperty("hash",to.expected);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            String hash = to.expected;
+            stream.receive(offer,0);
+            chunk.addProperty("index",0);
+            chunk.addProperty("data",Base64.getEncoder().encodeToString(new byte[640]));
+            stream.receive(chunk,10);
+            byte[] last = new byte[60];
+            if (attempt == 0) last[0] = 1;
+            if (attempt == 1) to.expected = null;
+            chunk.addProperty("index",1);
+            chunk.addProperty("data",Base64.getEncoder().encodeToString(last));
+            stream.receive(chunk,20);
+            stream.tick(30,null,m -> true);
+            if (attempt < 2) assertNull(to.incoming);
+            to.expected = hash;
+        }
+        assertNotNull(to.incoming);
+        assertArrayEquals(image,to.incoming.bytes());
+    }
+
+    @Test void legacyAndOversizedAvatarOffersDoNotStartTransfers() throws Exception {
+        var arena = new Arena(0);
+        var from = new AvatarSource();
+        from.own = new SkinTransfer.Document(new byte[3200],false);
+        arena.a.avatars(from);
+        arena.run(1500,true);
+        assertTrue(arena.a.direct().contains(B));
+        var wire = new UdpPacket(HexFormat.of().parseHex(ID), HexFormat.of().parseHex(KEY), false, 4);
+        for (var packet : arena.sent) if (packet.fromA && packet.bytes[4] == 1) {
+            var payload = new String(wire.decode(packet.bytes).body(),java.nio.charset.StandardCharsets.UTF_8);
+            assertNotEquals("avatar",JsonParser.parseString(payload).getAsJsonObject().get("type").getAsString());
+        }
+        var to = new AvatarSource();
+        to.expected = from.own.hash();
+        var stream = new AvatarPeer(A,to);
+        var message = new JsonObject();
+        message.addProperty("op","offer");
+        message.addProperty("hash",to.expected);
+        message.addProperty("slim",false);
+        message.addProperty("size",3*1024*1024+1);
+        stream.receive(message,0);
+        stream.tick(100,null,p -> { assertEquals("fetch", p.get("op").getAsString()); return true; });
+        message.addProperty("size",3200);
+        stream.receive(message,200);
+        to.expected = null;
+        stream.tick(220,null,p -> { fail("revoked before first chunk");return false; });
+        assertNull(to.incoming);
+    }
+
     @Test void skinsOnlyTravelAfterAuthenticatedDirectSelectionAndStopWhenItFails()throws Exception{
         var arena=new Arena(0);byte[] bytes=new byte[7000];new Random(765).nextBytes(bytes);var document=new com.customcosmetics.features.skins.SkinTransfer.Document(bytes,true);var received=new ArrayList<com.customcosmetics.features.skins.SkinTransfer.Document>();
         arena.a.skins(new com.customcosmetics.features.skins.SkinTransfer.Source(){public com.customcosmetics.features.skins.SkinTransfer.Document local(){return document;}public boolean receiving(){return false;}public void received(UUID id,com.customcosmetics.features.skins.SkinTransfer.Document skin){}});

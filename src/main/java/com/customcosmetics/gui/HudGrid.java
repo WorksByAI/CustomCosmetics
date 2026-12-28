@@ -20,15 +20,12 @@ final class HudGrid {
     static void draw(GuiGraphicsExtractor graphics) {
         int width = graphics.guiWidth();
         int height = graphics.guiHeight();
-        for (int x = SPACING; x < width; x += SPACING) {
-            graphics.fill(x, 0, x + 1, height, lineColor(x));
-        }
-        for (int y = SPACING; y < height; y += SPACING) {
-            graphics.fill(0, y, width, y + 1, lineColor(y));
-        }
-    }
-
-    private static int lineColor(int position) {
-        return position % MAJOR_SPACING == 0 ? 0x49BACBE3 : 0x1DBACBE3;
+        // The 5 px snap still applies, but only draw the major guides during a drag.
+        for (int x = MAJOR_SPACING; x < width; x += MAJOR_SPACING)
+            graphics.fill(x, 0, x + 1, height, 0x32BACBE3);
+        for (int y = MAJOR_SPACING; y < height; y += MAJOR_SPACING)
+            graphics.fill(0, y, width, y + 1, 0x32BACBE3);
+        graphics.fill(width / 2, 0, width / 2 + 1, height, 0x78FFFFFF);
+        graphics.fill(0, height / 2, width, height / 2 + 1, 0x78FFFFFF);
     }
 }

@@ -217,6 +217,10 @@ public final class ConfigManager {
     public static double waypointMarkerSize=1,waypointOpacity=.5,waypointActivationRadius=2;
     public static boolean snaplookEnabled=true;
     public static String snaplookPerspective="back";
+    public static int avatarSizePercent = 100;
+    public static boolean avatarNametag = true;
+    public static boolean avatarParty = true;
+    public static boolean avatarLocation = true;
     public static boolean capeEnabled = true;
     public static boolean showLocalCape = true;
     public static boolean localSkinEnabled=true,localSkinSlim=false,skinP2pSharing=true,skinP2pReceiving=true;
@@ -631,6 +635,7 @@ public final class ConfigManager {
             hudLayout.values().removeIf(java.util.Objects::isNull);
             normalizePaperDollSettings();
             normalizePerformanceHudSettings();
+            avatarSizePercent = Math.clamp(avatarSizePercent, 50, 200);
             profitTrackerCategories=profitTrackerCategories.stream().filter(java.util.Objects::nonNull)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
             profitTrackerIdleSeconds=Math.clamp(profitTrackerIdleSeconds,15,120);

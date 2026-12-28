@@ -25,7 +25,7 @@ public final class CapeSync {
     private CapeSync(){}
     public static String status(){return status;}
     public static long cooldownSeconds(){return Math.max(0,(nextSubmissionAt-System.currentTimeMillis()+999)/1000);}
-    public static boolean canSubmit(){return RemoteAccess.online()&&CapeCosmetics.localPng()!=null&&!submitting.get()&&cooldownSeconds()==0;}
+    public static boolean canSubmit(){return RemoteAccess.online()&&CapeCosmetics.hasLocal()&&!submitting.get()&&cooldownSeconds()==0;}
     public static void modeChanged(){CapeCosmetics.clearRemote();LocalSkins.managed(Map.of());}
     record Snapshot(Map<UUID,String> hashes,Map<UUID,LocalSkins.ManagedSkin> skins,Set<UUID> managedCapes,int pending,long revision) {}
     static Snapshot prepareSnapshot(JsonObject snapshot){
@@ -65,7 +65,7 @@ public final class CapeSync {
             if(pending>0&&revision>notifiedRevision){notifiedRevision=revision;CapeCosmetics.reviewNotice(pending,base);}
         }
         var wanted=new LinkedHashSet<String>();if(client.player!=null&&hashes.containsKey(client.player.getUUID()))wanted.add(hashes.get(client.player.getUUID()));
-        if(client.level!=null)for(var player:client.level.players())if(hashes.containsKey(player.getUUID())&&wanted.size()<32)wanted.add(hashes.get(player.getUUID()));
+        if(!hashes.isEmpty()&&client.level!=null)for(var player:client.level.players())if(hashes.containsKey(player.getUUID())&&wanted.size()<32)wanted.add(hashes.get(player.getUUID()));
         LocalSkins.managed(snapshot.skins());
         var wantedSkins=new LinkedHashSet<String>();
         if(!snapshot.skins().isEmpty() && client.level!=null && com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.SKINS)){
@@ -76,10 +76,12 @@ public final class CapeSync {
             }
         }
         long generation=RemoteAccess.generation();
+        wanted.removeIf(CapeCosmetics::loaded);
+        if(wanted.isEmpty() && wantedSkins.isEmpty() && (identity==null || !CapeCosmetics.hasLocal()))return;
         if(!downloading.compareAndSet(false,true))return;
         CompletableFuture.runAsync(()->{
             try{
-                if(identity!=null&&CapeCosmetics.localPng()!=null&&RemoteAccess.current(generation)){
+                if(identity!=null&&CapeCosmetics.hasLocal()&&RemoteAccess.current(generation)){
                     try{JsonObject response=requestJson(base+"/capes/status","GET",null,identity.token());if(RemoteAccess.current(generation)&&!submitting.get())updateStatus(response);}catch(Exception ignored){}
                 }
                 for(String hash:wantedSkins){

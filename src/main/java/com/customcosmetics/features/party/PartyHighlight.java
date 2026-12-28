@@ -2,6 +2,7 @@
 package com.customcosmetics.features.party;
 import com.customcosmetics.compatibility.PartyRenderPipeline;
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.features.avatar.AvatarBillboards;
 import com.customcosmetics.sync.PartyClient;
 import com.customcosmetics.sync.PartySync;
 import com.customcosmetics.sync.RemoteAccess;
@@ -65,10 +66,17 @@ public final class PartyHighlight{
         return List.copyOf(targets.values());
     }
     private static void render(LevelRenderContext context){
-        var client=Minecraft.getInstance();var targets=targets(client);if(targets.isEmpty())return;
-        var camera=context.levelState().cameraRenderState;var queue=context.submitNodeCollector();
-        var origin=client.player.getPosition(client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
-        for(var target:targets)submit(target,camera,queue,client.font,origin);
+        var client = Minecraft.getInstance();
+        var camera = context.levelState().cameraRenderState;
+        var queue = context.submitNodeCollector();
+        try {
+            var targets = targets(client);
+            if (targets.isEmpty()) return;
+            var origin = client.player.getPosition(client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+            for (var target : targets) submit(target, camera, queue, client.font, origin);
+        } finally {
+            AvatarBillboards.finish(camera, queue);
+        }
     }
     public static void submit(Target target,CameraRenderState camera,SubmitNodeCollector queue,Font font){
         var client=Minecraft.getInstance();
@@ -100,6 +108,7 @@ public final class PartyHighlight{
             double range=Math.max(8,Math.min(128,camera.depthFar*.5));double length=rel.length();if(length>range)rel=rel.scale(range/length);
             var pose=new PoseStack();pose.translate(rel.x,rel.y,rel.z);pose.mulPose(new org.joml.Matrix4f().rotation(camera.orientation));
             float scale=PartyNametagScale.scale(SharingVisuals.nametagMode(target.party()),SharingVisuals.nametagSize(target.party()),length,Math.min(length,range));pose.scale(scale,-scale,scale);
+            AvatarBillboards.shared(target.uuid(), target.party(), pose, queue);
             boolean vanilla="vanilla".equals(SharingVisuals.nametagStyle(target.party()));
             var label=vanilla?SharingNametag.label(Minecraft.getInstance(),target.uuid(),target.name()):simpleLabel(target,Math.round(distance));
             boolean shadow = SharingVisuals.nametagShadow(target.party());

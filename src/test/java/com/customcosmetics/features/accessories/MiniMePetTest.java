@@ -14,14 +14,32 @@ class MiniMePetTest {
         assertEquals(AccessoriesSettings.NONE,AccessoriesSettings.choose(self,other,true,null,value));
         assertFalse(value.json().toString().contains("skin"));
     }
-    @Test void bothShouldersClearTheOwnersHeadAndKeepTheSeatedHipsAtShoulderHeight(){
-        for(String side:new String[]{"left","right"})for(double size:new double[]{.5,1,2})for(int age=0;age<300;age++){
-            var p=MiniMePet.mount(size,age,side);assertTrue(Math.abs(p.x())-p.scale()*.5>=.6-1e-9);
-            assertEquals(side.equals("left"),p.x()>0);
-            double hips=p.y()+p.scale()*.75;assertTrue(hips>=-.061&&hips<=-.019);
-            assertTrue(p.z()<0,"Stay in front of wings and capes");
+    @Test void compactPoseKeepsTheHeadSizeAndSeatHeight() {
+        for (double size : new double[]{.5, 1, 2}) {
+            double base = MiniMePet.scale(size);
+            double body = base * MiniMePet.BODY_SCALE;
+            double neck = MiniMePet.HIPS * (base - body);
+            assertEquals(11.25 * base, MiniMePet.HIPS * 16 * body, 1e-6);
+            assertEquals(size, body * MiniMePet.HEAD_SCALE, 1e-6);
+            assertEquals(2 * base / 16, MiniMePet.SEAT * base - (neck + MiniMePet.HIPS * body), 1e-6);
         }
-        assertEquals(.64,MiniMePet.scale(2),1e-6);
+    }
+
+    @Test void theTrayClearsBothShouldersAndStaysUnderTheSeatedHips() {
+        for (String side : new String[]{"left", "right"}) for (double size : new double[]{.5, 1, 2})
+            for (double clearance : new double[]{.5, .85, 1.2}) for (int tick = 0; tick < 300; tick++) {
+                var motion = new AccessoryMotion(tick, .9, tick * .3, 0, 0);
+                var p = MiniMePet.mount(size, side, clearance, motion);
+                assertTrue(Math.abs(p.x()) - p.scale() * .79 >= clearance);
+                assertEquals(side.equals("left"), p.x() > 0);
+                double seat = p.y() + MiniMePet.SEAT * p.scale();
+                assertEquals(motion.shoulderBob(), seat, 1e-6);
+                assertEquals(2 * p.scale() / 16, seat - (p.y() + .75 * p.scale()), 1e-6);
+                assertTrue(p.z() < 0);
+            }
+        assertEquals(.50, MiniMePet.scale(1), 1e-6);
+        assertEquals(1, MiniMePet.scale(1) * MiniMePet.BODY_SCALE * MiniMePet.HEAD_SCALE, 1e-6);
+        assertEquals(1, MiniMePet.scale(2), 1e-6);
     }
     @Test void oldAndMalformedSideValuesUseRightWithoutChangingOtherSlots(){
         var old=com.google.gson.JsonParser.parseString("{\"pet\":{\"enabled\":true,\"style\":\"cat\"},\"ears\":{\"enabled\":true,\"side\":\"left\"}}");

@@ -13,6 +13,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.customcosmetics.config.CosmeticsConfigDir;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.config.FeatureModules;
@@ -239,6 +240,7 @@ public final class PresenceSync {
     public static void tick() {
         if (!RemoteAccess.online()) return;
         if (RemoteServerConfig.reload(false)) onServerAddressChanged();
+        AvatarSync.tick();
         handleImmediateSyncTriggers();
     }
 
@@ -254,7 +256,7 @@ public final class PresenceSync {
             && session.validFor(serviceBaseUrl(), account.getProfileId(), account.getName()) ? session : null;
     }
 
-    /** Explicit cape submission may authenticate immediately; ordinary settings never call this. */
+    /** Explicit cape or avatar submission may authenticate immediately; ordinary settings never call this. */
     public static CompletableFuture<PresenceAuthClient.Session> authenticatedSession(){
         if(!RemoteAccess.online())return CompletableFuture.failedFuture(new java.io.IOException("Offline mode is enabled."));
         var account=Minecraft.getInstance().getUser();String base=serviceBaseUrl();long generation=RemoteAccess.generation();
@@ -292,6 +294,7 @@ public final class PresenceSync {
 
     public static void onModeChanged() {
         CapeSync.modeChanged();
+        AvatarSync.clear();
         SharedItemAppearances.resetLimit();
         nextItemLimitFetch = 0;
         ENDPOINT_VERSION.incrementAndGet();
@@ -741,8 +744,11 @@ public final class PresenceSync {
             HttpURLConnection connection = null;
             try {
                 long requestedHomeRevision=homeRevision;
+                long avatarRevision = AvatarSync.revision();
                 lastFetchStarted=System.currentTimeMillis();
                 connection = openHttpConnection(peerFetchUrl(url, httpAppearanceExclusions(peerSnapshots)), attempt);
+                if (com.customcosmetics.config.FeatureModules.enabled(com.customcosmetics.config.FeatureModules.Feature.AVATAR))
+                    connection.setRequestProperty("X-CustomCosmetics-Avatars", "1");
                 connection.setRequestMethod("GET");
                 connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
                 connection.setReadTimeout(FETCH_READ_TIMEOUT_MS);
@@ -766,6 +772,7 @@ public final class PresenceSync {
                         JsonObject payload;
                         RemoteSnapshot decoded;
                         CapeSync.Snapshot capes;
+                        AvatarSync.Snapshot avatars;
                         try {
                             var element = JsonParser.parseString(json);
                             if (!element.isJsonObject() || !element.getAsJsonObject().has("authVersion")
@@ -775,6 +782,7 @@ public final class PresenceSync {
                             payload = element.getAsJsonObject();
                             decoded = decodePayload(payload);
                             capes = CapeSync.prepareSnapshot(payload);
+                            avatars = AvatarSync.prepare(payload);
                         } catch (RuntimeException e) {
                             throw new SyncRequestException(SyncFailure.of(SyncFailure.Reason.INVALID_RESPONSE, SyncFailure.Stage.DOWNLOAD));
                         }
@@ -790,6 +798,7 @@ public final class PresenceSync {
                                 snapshotRefreshPending = false;
                             String base = serviceBaseUrl();
                             CapeSync.acceptSnapshot(capes, base);
+                            AvatarSync.accept(avatars, account.getProfileId(), avatarRevision, base);
                             if(identity!=null&&payload.has("announcements")&&payload.get("announcements").isJsonArray())ServerAnnouncements.accept(payload.getAsJsonArray("announcements"));
                             cacheLater(endpointVersion, () -> saveCacheToDisk(json, base));
                         }).join();
@@ -1231,8 +1240,14 @@ public final class PresenceSync {
         if(root.has("rankOverrides")&&root.get("rankOverrides").isJsonObject()){
             for(var entry:root.getAsJsonObject("rankOverrides").entrySet())try{
                 var value=entry.getValue().getAsJsonObject();var id=UUID.fromString(entry.getKey());
-                var prefix=RankSettings.adminPrefix(getAsString(value,"prefix",""));var name=getAsString(value,"name","");
-                if(!prefix.isEmpty()&&name.matches("[A-Za-z0-9_]{1,16}"))newRankProfiles.add(new RemoteRank(id,name,prefix,true));
+                // Older clients read the static fallback. New clients keep the authored &z spans.
+                var raw=value.get(value.has("animatedPrefix")?"animatedPrefix":"prefix");
+                if(!(raw instanceof JsonPrimitive text)||!text.isString())continue;
+                String input=text.getAsString(),prefix=RankSettings.adminPrefix(input);
+                // Only a deliberately empty prefix hides a rank. Ignore malformed replacements.
+                if(prefix.isEmpty()&&!input.isEmpty())continue;
+                var name=getAsString(value,"name","");
+                if(name.matches("[A-Za-z0-9_]{1,16}"))newRankProfiles.add(new RemoteRank(id,name,prefix,true));
             }catch(RuntimeException ignored){}
         }
         return new RemoteSnapshot(Map.copyOf(newUsers), Map.copyOf(newChromaByName),

@@ -17,8 +17,9 @@ public final class RankAppearance {
     private static Object snapshot,connection;
     private static RankSettings local;
     private static UUID self;
-    private static boolean online;
+    private static boolean online,localColor;
     private static long frame,revision;
+    private static int lastStep=-1;
     private static final List<IdentityFrameCache<Component,Component>> TAB_NAMES=List.of(new IdentityFrameCache<>(512),new IdentityFrameCache<>(512));
     private static List<PlayerBlocklist.Entry> blocked;
     private static final List<Map<String,String>> STRINGS=Arrays.stream(RankText.Context.values()).<Map<String,String>>map(context->new LinkedHashMap<>(16,.75f,true){
@@ -38,7 +39,9 @@ public final class RankAppearance {
         if(client==null||client.player==null||!PresenceWorld.isHypixel(client))return EMPTY;
         var id=client.getUser().getProfileId();
         Object version=PresenceSync.appearanceSnapshot();
-        if(snapshot==version&&online==!ConfigManager.offlineMode&&connection==client.getConnection()&&local!=null&&local.enabled()==enabled
+        boolean ownColor=ConfigManager.nickTweaksEnabled &&
+            (ConfigManager.nickTweaksCustomNickColorEnabled || ConfigManager.nickTweaksChromaEnabled);
+        if(snapshot==version&&localColor==ownColor&&online==!ConfigManager.offlineMode&&connection==client.getConnection()&&local!=null&&local.enabled()==enabled
             &&local.plusColor().equals(ConfigManager.nickTweaksRankPlusColor)&&local.type().equals(ConfigManager.nickTweaksRankType)
             &&local.tagColor().equals(ConfigManager.nickTweaksRankTagColor)
             &&id.equals(self)&&blocked==ConfigManager.nickTweaksBlockedPlayers)return cached;
@@ -48,14 +51,28 @@ public final class RankAppearance {
         for(var rank:remote){
             if(!rank.administrator()&&rank.uuid().equals(id)&&!PresenceSync.managedAppearance(id))continue;
             if(!rank.uuid().equals(id)&&PlayerBlocklist.contains(ConfigManager.nickTweaksBlockedPlayers,rank.uuid(),rank.name()))continue;
-            targets.put(rank.uuid(),new RankText.Target(rank.name(),rank.prefix()));
+            String prefix=rank.prefix();
+            // A color-only rank is a fallback. Leave custom name painting to Nick Tweaks.
+            if(rank.administrator()&&!prefix.isEmpty()&&net.minecraft.ChatFormatting.stripFormatting(prefix).isBlank()){
+                boolean custom=ownColor;
+                if(!rank.uuid().equals(id)||PresenceSync.managedAppearance(id)){
+                    var profile=PresenceSync.getChromaProfileByName(rank.name());
+                    custom=profile!=null&&(profile.customNickColorEnabled()||profile.chromaEnabled());
+                }
+                if(custom)prefix="";
+            }
+            targets.put(rank.uuid(),new RankText.Target(rank.name(),prefix));
         }
         cached=new RankText(List.copyOf(targets.values()));snapshot=version;connection=client.getConnection();
-        local=state;self=id;online=!ConfigManager.offlineMode;blocked=ConfigManager.nickTweaksBlockedPlayers;revision++;STRINGS.forEach(Map::clear);return cached;
+        localColor=ownColor;local=state;self=id;online=!ConfigManager.offlineMode;blocked=ConfigManager.nickTweaksBlockedPlayers;revision++;STRINGS.forEach(Map::clear);return cached;
     }
     public static boolean active(){return current().active();}
     public static String apply(String text){
         var renderer=current();if(!renderer.active())return text;
+        if(renderer.animated()){
+            int step=RankText.legacyStep(AnimationClock.millis());
+            if(step!=lastStep){STRINGS.forEach(Map::clear);lastStep=step;}
+        }
         var strings=STRINGS.get(RankDisplayContext.current().ordinal());var result=strings.get(text);if(result!=null)return result;
         result=renderer.apply(text,RankDisplayContext.current());strings.put(text,result);return result;
     }

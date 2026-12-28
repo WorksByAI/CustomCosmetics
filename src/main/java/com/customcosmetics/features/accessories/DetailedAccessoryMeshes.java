@@ -46,7 +46,7 @@ final class DetailedAccessoryMeshes {
                 var a=new Point(1.1f+i*1.78f,-2.6f-i*.9f+row*1.5f,-.55f-row*.8f);
                 s.leaf(false,a,a.plus(new Point(3.2f,4.5f,1)),3,.95f,4+row);
             }
-            s.tube(true,List.of(new Point(.2f,.4f,-.3f),new Point(3.2f,-4,-.7f),new Point(9,-8.5f,-1),new Point(14.3f,-10,-.2f)),.45f,8);
+            s.tube(true,List.of(new Point(.2f,.4f,-.3f),new Point(3.2f,-3.6f,-.7f),new Point(9,-6.4f,-.9f),new Point(12.3f,-7.9f,-.39f)),.54f,8);
             s.gem(true,2.5f,-1,-1.3f,1.8f,2.2f,.75f);return;
         }
         if(v==2){
@@ -120,7 +120,10 @@ final class DetailedAccessoryMeshes {
             s.box(true,0,1.5f,-3.3f,1.05f,1.15f,1);s.gem(true,0,1.5f,-3.9f,.55f,.8f,.5f);return;
         }
         s.tube(false,List.of(new Point(-3.8f,0,-2.1f),new Point(-2,1.3f,-2.6f),new Point(0,2.1f,-2.8f),new Point(2,1.3f,-2.6f),new Point(3.8f,0,-2.1f)),.24f,8);
-        s.ring(false,.75f,2.3f,.22f);s.gem(true,0,3.2f,-2.9f,1.9f,2.9f,1);s.gem(false,0,3.1f,-3.5f,1.1f,1.8f,.4f);
+        var loop = new Builder();
+        loop.torus(.51f, .18f, 0, 24);
+        s.body.add(loop, new Point(0, 2.21f, -3.06f), (float) Math.PI / 2, 0, 0);
+        s.gem(true,0,3.2f,-2.9f,1.9f,2.9f,1);s.gem(false,0,3.1f,-3.5f,1.1f,1.8f,.4f);
     }
     private static void back(Shape s,int v){
         if(v==0){

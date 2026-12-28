@@ -1,28 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.gui;
-import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.accessories.*;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.network.chat.Component;
 import java.util.*;
 import java.util.function.Consumer;
 import static com.customcosmetics.gui.PinkUi.*;
 
 /** A local wardrobe: selecting, resizing and recoloring never starts a remote request. */
-public final class WardrobeScreen extends ThemedScreen {
-    private final Screen parent;private String slot="wings";private int page;private AccessoryCatalog.Collection collection=AccessoryCatalog.Collection.PIXEL;private WardrobeCamera camera=WardrobeCamera.DEFAULT;private boolean turning;
+public final class WardrobeScreen extends WardrobePreviewScreen {
+    private String slot="wings";private int page;private AccessoryCatalog.Collection collection=AccessoryCatalog.Collection.PIXEL;
     private final List<AbstractWidget> widgets=new ArrayList<>();
     private int x,y,w,h,contentX,contentW,previewH,previewTop,optionsTop,colorsY,perPage,styleFooterY;
-    public WardrobeScreen(Screen parent){super(Component.literal("Wardrobe"));this.parent=parent;}
+    public WardrobeScreen(Screen parent){super(parent, "Wardrobe");}
     public WardrobeScreen(Screen parent,String slot){this(parent);if(!AccessoryCatalog.known(slot))throw new IllegalArgumentException(slot);this.slot=slot;}
     public WardrobeScreen(Screen parent,String slot,AccessoryCatalog.Collection collection){this(parent,slot);this.collection=Objects.requireNonNull(collection);}
     @Override protected void init(){
-        turning = false;
         widgets.clear();w=Math.min(740,width-16);h=Math.min(436,height-16);x=(width-w)/2;y=(height-h)/2;
         int side=w<480?84:112;contentX=x+side+20;contentW=w-side-36;
         var categories=AccessoryCatalog.slots(collection);if(categories.stream().noneMatch(category->category.id().equals(slot)))slot=categories.getFirst().id();
@@ -39,6 +35,8 @@ public final class WardrobeScreen extends ThemedScreen {
             for(int i=0;i<categories.size();i++){var category=categories.get(i);button(x+10,y+44+i*gap,side-8,gap-3,UiText.slotLabel(category.id(),category.label()),()->{slot=category.id();page=0;rebuildWidgets();}).selected(()->slot.equals(category.id()));}
         }else{button(x+10,y+58,side-8,24,"‹ Part",()->cycle(-1));button(x+10,y+90,side-8,24,"Part ›",()->cycle(1));}
         previewTop=y+43+headerOffset;previewH=h<240+headerOffset?0:Math.clamp(h-240-headerOffset,56,196);optionsTop=previewTop+previewH+11;
+        if (previewH > 0) previewBounds(contentX, previewTop + 1, contentW, previewH - 12);
+        else previewBounds(x + 10, y + 124, side - 8, h - 165);
         var styles=AccessoryCatalog.styles(slot,collection);int columns=contentW<360?2:3,rows=Math.clamp((h-179-previewH-headerOffset)/27,1,3);perPage=columns*rows-1;page=Math.min(page,(styles.size()-1)/perPage);
         int cell=(contentW-(columns-1)*6)/columns;var current=ConfigManager.accessories.part(slot);
         button(contentX,optionsTop,cell,23,"None",()->{update(p->p.enabled(false));rebuildWidgets();}).selected(()->!ConfigManager.accessories.part(slot).enabled());
@@ -50,7 +48,9 @@ public final class WardrobeScreen extends ThemedScreen {
         int navigationY=optionsTop+rows*27;styleFooterY=navigationY;button(contentX,navigationY,32,20,"‹",()->{page--;rebuildWidgets();}).active=page>0;
         button(contentX+contentW-32,navigationY,32,20,"›",()->{page++;rebuildWidgets();}).active=(page+1)*perPage<styles.size();
         colorsY=navigationY+26;int fieldW=(contentW-12)/2;
-        if(!MiniMePet.selected(AccessoryCatalog.style(slot,current.style()))){colorField(contentX,colorsY,fieldW,"Color",false);colorField(contentX+fieldW+12,colorsY,fieldW,"Accent",true);}
+        boolean mini = MiniMePet.selected(AccessoryCatalog.style(slot, current.style()));
+        colorField(contentX, colorsY, fieldW, mini ? "Tray" : "Color", false);
+        colorField(contentX + fieldW + 12, colorsY, fieldW, mini ? "Rim" : "Accent", true);
         int controlsY=colorsY+38;
         boolean garment=Set.of("outfit","arms","pants","feet").contains(slot);
         slider(contentX,controlsY,fieldW,garment?"Fit":"Size",Math.max(AccessoryPlacement.fitted(slot)?1:.5,current.scale()),AccessoryPlacement.fitted(slot)?1:.5,2,.05,v->update(p->p.scale(v)));
@@ -81,37 +81,18 @@ public final class WardrobeScreen extends ThemedScreen {
         UiFonts.drawTitle(g,UiText.tr("Wardrobe"),x+16,y+16,PINK,contentX-x-32);
         int previewTint = ClickGuiChrome.previewTint();
         if(previewH>0){rounded(g,contentX,previewTop,contentW,previewH+5,6,previewTint);
-            int half=contentW/2;CapePreview.drawAccessories(g,contentX,previewTop+1,half,previewH-12,true,camera);CapePreview.drawAccessories(g,contentX+half,previewTop+1,half,previewH-12,false,camera);uiText(g,font,"Drag to rotate · Scroll to zoom",contentX+10,previewTop+previewH-9,MUTED,contentW-20);}
-        else{int side=contentX-x-20;rounded(g,x+10,y+122,side-8,h-161,6,previewTint);CapePreview.drawAccessories(g,x+10,y+124,side-8,h-165,true,camera);}
+            drawPreview(g, true);
+            uiText(g,font,"Drag to rotate · Scroll to zoom",contentX+10,previewTop+previewH-9,MUTED,contentW-20);
+        } else {
+            rounded(g, x+10, y+122, contentX-x-28, h-161, 6, previewTint);
+            drawPreview(g, false);
+        }
         text(g,font,UiText.slotLabel(slot,AccessoryCatalog.slot(slot).label())+" · "+(page+1)+" / "+((AccessoryCatalog.styles(slot,collection).size()+perPage-1)/perPage)+" · "+UiText.tr(AccessoryCatalog.count(collection)+" styles"),contentX+40,styleFooterY+5,PINK,contentW-80);
-        if(MiniMePet.selected(AccessoryCatalog.style(slot,ConfigManager.accessories.part(slot).style())))uiText(g,font,"Uses the wearer's skin, including outer layers.",contentX,colorsY+9,MUTED,contentW);
-        else{uiText(g,font,"Color",contentX,colorsY+9,TEXT,52);uiText(g,font,"Accent",contentX+(contentW-12)/2+12,colorsY+9,TEXT,52);}
+        boolean mini = MiniMePet.selected(AccessoryCatalog.style(slot, ConfigManager.accessories.part(slot).style()));
+        uiText(g, font, mini ? "Tray" : "Color", contentX, colorsY + 9, TEXT, 52);
+        uiText(g, font, mini ? "Rim" : "Accent", contentX + (contentW - 12) / 2 + 12, colorsY + 9, TEXT, 52);
         String status=AccessoryPlacement.covered(slot,ConfigManager.accessories)?"Covered by your Head accessory. Selection is kept.":"";
         uiText(g,font,status,contentX,y+h-25,MUTED,Math.max(0,contentW-224));
         for(var widget:widgets)widget.extractRenderState(g,mx,my,dt);
     }
-    @Override public boolean isPauseScreen(){return false;}
-    private boolean insidePreview(double mx,double my){return previewH>0?mx>=contentX&&mx<contentX+contentW&&my>=previewTop&&my<previewTop+previewH:mx>=x+10&&mx<contentX-20&&my>=y+122&&my<y+h-39;}
-    @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
-        if (event.button() != ClientInput.MOUSE_LEFT || !insidePreview(event.x(), event.y())) {
-            return super.mouseClicked(event, twice);
-        }
-        CosmeticsScreen.childInteraction();
-        turning = true;
-        if (twice) camera = WardrobeCamera.DEFAULT;
-        return true;
-    }
-    @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (!turning || event.button() != ClientInput.MOUSE_LEFT) return super.mouseDragged(event, dx, dy);
-        CosmeticsScreen.childInteraction();
-        camera = camera.drag(dx, dy);
-        return true;
-    }
-    @Override public boolean mouseReleased(MouseButtonEvent event) {
-        if (!turning || event.button() != ClientInput.MOUSE_LEFT) return super.mouseReleased(event);
-        turning = false;
-        return true;
-    }
-    @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical){if(insidePreview(mx,my)){CosmeticsScreen.childInteraction();camera=camera.zoom(vertical);return true;}return super.mouseScrolled(mx,my,horizontal,vertical);}
-    @Override public void onClose(){ConfigManager.requestSave();ClientUiAccess.setScreen(minecraft,parent);}
 }

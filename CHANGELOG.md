@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.6.0
+
+- new feat: Crop and submit a profile photo for review in Connections and show approved avatars above nametags, Location Sharing and Party Sharing markers.
+- new feat: Adjust the size of all players' avatars on your screen.
+- new feat: Add Classic Dragon Wings, Elytra, Mushroom Cap, Slime and End Crystal to Pixel equipment.
+- new feat: Animate equipment with player movement.
+- new feat: Give Mini-Me a compact seated pose and a customizable shoulder tray.
+- new feat: Simplify HUD Manager with an element picker and inline controls.
+- new feat: Use `&z` for animated rainbow text in custom ranks.
+- new feat: Hide a rank with an empty prefix or use a color code alone to tint the player name.
+- bug fix: Preserve custom name colors when a rank contains only a color code.
+- bug fix: Remove the extra space before names with hidden ranks.
+- bug fix: Let players rotate, zoom and reset the preview while adjusting equipment positions.
+- bug fix: Restore left-button dragging in avatar and cape crops on Minecraft 26.3 and later.
+- bug fix: Fit equipment and wardrobe previews to scaled players, slim arms and armor.
+- bug fix: Preserve equipment shapes when Sodium optimizes entity rendering.
+- bug fix: Reduce per-frame allocations for sharing markers and cape settings.
+- bug fix: Restore downloads for administrator-managed skins.
+- bug fix: Keep the Dojo particle handler compatible with Minecraft 26.2 through 26.4.1.
+- bug fix: Prevent Hit Color from writing to a closed texture on Minecraft 26.4 and 26.4.1.
+- bug fix: Restore motion blur shaders on Minecraft 26.4 and 26.4.1.
+- bug fix: Restore sky rendering on Minecraft 26.4 and 26.4.1.
+- bug fix: Respect custom font smoothing in world text on Minecraft 26.4 and 26.4.1.
+- bug fix: Release motion blur buffers and custom textures when they are no longer in use.
+- bug fix: Close leftover Chroma buffers from SkyHanni 9.9.0 and Devonian 1.39.9 on Minecraft 26.3 shutdown.
+
 ## 3.5.6
 
 - new feat: Support Minecraft 26.2 through 26.4.1 in one JAR per edition. Minecraft 26.4 and 26.4.1 are marked untested for this release.

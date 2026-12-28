@@ -4,11 +4,14 @@ import com.customcosmetics.compatibility.*;
 import com.customcosmetics.config.*;
 import com.customcosmetics.gui.*;
 import com.customcosmetics.features.cape.*;
+import com.customcosmetics.features.avatar.AvatarTextures;
 import com.customcosmetics.sync.*;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 import java.awt.image.BufferedImage;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
@@ -33,6 +36,23 @@ public final class CapeGameTest implements FabricClientGameTest {
             try{
             world.getServer().runCommand("time set noon");world.getServer().runCommand("weather clear");
             context.waitTicks(10);context.getInput().resizeWindow(1600,1000);
+            context.runOnClient(client -> {
+                var manager = client.getTextureManager();
+                var photo = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+                var id = AvatarTextures.register("test-preview", AvatarTextures.pixels(photo));
+                try {
+                    var first = manager.getTexture(id).getTextureView().texture();
+                    if (first.isClosed()) throw new AssertionError("Avatar preview was closed during upload");
+                    AvatarTextures.register("test-preview", AvatarTextures.pixels(photo));
+                    var replacement = manager.getTexture(id).getTextureView().texture();
+                    if (!first.isClosed() || replacement.isClosed()) throw new AssertionError("Preview replacement leaked or closed the wrong image");
+                    AvatarTextures.release(id);
+                    if (!replacement.isClosed()) throw new AssertionError("Preview removal did not close the GPU image");
+                    System.out.println("CSB_AVATAR_GPU_LIFETIME_OK");
+                } finally {
+                    AvatarTextures.release(id);
+                }
+            });
             if(Files.exists(CosmeticsConfigDir.getCosmeticsConfigDir().resolve("cape-local.png"))){
                 context.runOnClient(client->{
                     ConfigManager.capeEnabled=true;CosmeticsMode.setOffline(true);CapeCosmetics.tick();
@@ -54,6 +74,17 @@ public final class CapeGameTest implements FabricClientGameTest {
                 client.player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
                 fileSelections.add(NativeFileDialogs.Result.selected(file.toString()));ClientUiAccess.setScreen(client,new CapeScreen(null));
             });click(context,"Choose Image & Crop");context.waitFor(client->ClientUiAccess.screen(client) instanceof CapeCropScreen);context.waitTicks(3);context.takeScreenshot("cape-crop");
+            context.runOnClient(client -> {
+                var editor = (CapeCropScreen) ClientUiAccess.screen(client);
+                int x = editor.width / 2, y = editor.height / 2;
+                var left = new MouseButtonInfo(ClientInput.MOUSE_LEFT, 0);
+                var start = new MouseButtonEvent(x, y, left);
+                var end = new MouseButtonEvent(x + 6, y - 5, left);
+                if (!editor.mouseScrolled(x, y, 0, 2) || !editor.mouseClicked(start, false)
+                        || !editor.mouseDragged(end, 6, -5) || !editor.mouseReleased(end))
+                    throw new AssertionError("Cape crop did not accept a left drag");
+            });
+            click(context,"Reset Crop");
             click(context,"Save Local Cape");context.waitTicks(4);
             context.runOnClient(client->{
                 if(CapeCosmetics.localPng()==null||client.player.getSkin().cape()==null)throw new AssertionError("Local cape did not reach the actual player skin");

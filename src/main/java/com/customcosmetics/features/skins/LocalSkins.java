@@ -6,7 +6,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import com.customcosmetics.compatibility.ClientTextures;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.*;
 import java.util.*;
@@ -140,7 +140,7 @@ public final class LocalSkins {
                         registerTexture(prepared.hash, prepared.pixels);
                         hash = prepared.hash;
                         applied.complete(null);
-                    } catch (RuntimeException failure) { prepared.pixels.close(); applied.completeExceptionally(failure); }
+                    } catch (RuntimeException failure) { applied.completeExceptionally(failure); }
                 });
                 return applied;
             }).thenCompose(result -> result);
@@ -148,8 +148,10 @@ public final class LocalSkins {
     }
     private static Identifier registerTexture(String hash,NativeImage pixels){
         var existing=textures.get(hash);if(existing!=null){pixels.close();return existing;}
-        var id=Identifier.fromNamespaceAndPath("customcosmetics","skin/"+hash);Minecraft.getInstance().getTextureManager().register(id,new DynamicTexture(()->"CustomSkyBlock skin",pixels));textures.put(hash,id);
-        while(textures.size()>20){var first=textures.entrySet().iterator();var entry=first.next();first.remove();Minecraft.getInstance().getTextureManager().release(entry.getValue());}return id;
+        var id=Identifier.fromNamespaceAndPath("customcosmetics","skin/"+hash);
+        ClientTextures.register(id, "CustomSkyBlock skin", pixels);
+        textures.put(hash,id);
+        while(textures.size()>20){var first=textures.entrySet().iterator();var entry=first.next();first.remove();ClientTextures.release(entry.getValue());}return id;
     }
     private static Identifier texture(byte[] png)throws IOException{
         String hash=SkinTransfer.hash(png);var existing=textures.get(hash);if(existing!=null)return existing;
@@ -234,6 +236,6 @@ public final class LocalSkins {
         var texture=textures.get(hash);if(texture==null)return original;
         return skinCache.body(id,original,texture,slim?PlayerModelType.SLIM:PlayerModelType.WIDE);
     }
-    public static void close(){managed=Map.of();if(other!=null)other.invalidate();if(selfMask!=null)selfMask.invalidate();for(var texture:textures.values())Minecraft.getInstance().getTextureManager().release(texture);textures.clear();remote.clear();pending.clear();direct=Set.of();skinCache.clear();}
+    public static void close(){managed=Map.of();if(other!=null)other.invalidate();if(selfMask!=null)selfMask.invalidate();for(var texture:textures.values())ClientTextures.release(texture);textures.clear();remote.clear();pending.clear();direct=Set.of();skinCache.clear();}
     private static void notice(String text){com.customcosmetics.features.cape.CapeCosmetics.notice(text);}
 }

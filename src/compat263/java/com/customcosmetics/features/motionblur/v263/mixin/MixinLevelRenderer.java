@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 package com.customcosmetics.features.motionblur.v263.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
@@ -51,6 +54,8 @@ public class MixinLevelRenderer {
     @Unique private final Matrix4f scratchProjection = new Matrix4f();
     @Unique private double prevCamX, prevCamY, prevCamZ;
     @Unique private boolean previousFrameReady = false;
+    @Unique private boolean csb$blurActive;
+    @Unique private boolean csb$recordingActive;
     @Unique private boolean naturalMotionBlur$mainPassSplit = false;
     @Unique private boolean naturalMotionBlur$insideClassicTransparencyReplacement = false;
     @Unique private RenderPass naturalMotionBlur$closedTerrainPass = null;
@@ -69,6 +74,10 @@ public class MixinLevelRenderer {
         boolean blurActive = config.enabled && config.getEffectiveMotionBlurStrength() != 0.0f;
         boolean recordingActive = config.recordingOverlayEnabled;
         boolean needsVelocityState = blurActive && config.usesVelocityBlur();
+        if (csb$blurActive && !blurActive) ShaderManager.invalidate();
+        if (csb$recordingActive && !recordingActive) RecordingShaderManager.destroyOnRenderThread();
+        csb$blurActive = blurActive;
+        csb$recordingActive = recordingActive;
 
         double cx = cameraState.pos.x();
         double cy = cameraState.pos.y();
@@ -161,18 +170,31 @@ public class MixinLevelRenderer {
         ShaderManager.applyPreEntityVelocityOnly(
                 naturalMotionBlur$shouldUseSpecialSingleBlur());
 
-        RenderTarget mainTarget = this.targets.main.get();
-        assert mainTarget.getColorTextureView() != null;
-        try (RenderPass featurePass = RenderSystem.getDevice()
-                .createCommandEncoder()
-                .createRenderPass(
-                        () -> "CustomSkyBlock / Solid features",
-                        mainTarget.getColorTextureView(),
-                        Optional.empty(),
-                        mainTarget.getDepthTextureView(),
-                        OptionalDouble.empty())) {
+        try (RenderPass featurePass = naturalMotionBlur$resumeMainPass()) {
             RenderSystem.bindDefaultUniforms(featurePass);
             featureFrame.executeSolid(featurePass);
+        }
+    }
+
+    @Unique
+    private RenderPass naturalMotionBlur$resumeMainPass() {
+        RenderTarget main = targets.main.get();
+        return RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                () -> "CustomSkyBlock / Resume main pass",
+                main.getColorTextureView(), Optional.empty(), main.getDepthTextureView(), OptionalDouble.empty());
+    }
+
+    // 26.4 composites the sky between solid features and transparency. The original terrain
+    // pass was closed for the velocity pass, so forward only that call to a fresh pass.
+    @WrapMethod(method = "blitSky", require = 0)
+    private void naturalMotionBlur$compositeSky(RenderPass pass, GpuSampler sampler, Operation<Void> original) {
+        if (!naturalMotionBlur$mainPassSplit || pass != naturalMotionBlur$closedTerrainPass) {
+            original.call(pass, sampler);
+            return;
+        }
+        try (RenderPass resumed = naturalMotionBlur$resumeMainPass()) {
+            RenderSystem.bindDefaultUniforms(resumed);
+            original.call(resumed, sampler);
         }
     }
 
@@ -192,22 +214,10 @@ public class MixinLevelRenderer {
             return;
         }
 
-        RenderTarget mainTarget = this.targets.main.get();
         naturalMotionBlur$insideClassicTransparencyReplacement = true;
-        try {
-            assert mainTarget.getColorTextureView() != null;
-            try (RenderPass transparencyPass = RenderSystem.getDevice()
-                    .createCommandEncoder()
-                    .createRenderPass(
-                            () -> "CustomSkyBlock / Classic transparency",
-                            mainTarget.getColorTextureView(),
-                            Optional.empty(),
-                            mainTarget.getDepthTextureView(),
-                            OptionalDouble.empty())) {
-                RenderSystem.bindDefaultUniforms(transparencyPass);
-                executeClassicTransparency(
-                        chunkSectionsToRender, featureFrame, transparencyPass);
-            }
+        try (RenderPass transparencyPass = naturalMotionBlur$resumeMainPass()) {
+            RenderSystem.bindDefaultUniforms(transparencyPass);
+            executeClassicTransparency(chunkSectionsToRender, featureFrame, transparencyPass);
         } finally {
             naturalMotionBlur$insideClassicTransparencyReplacement = false;
         }

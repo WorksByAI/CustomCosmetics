@@ -15,6 +15,24 @@
           "collection": "pixel"
         },
         {
+          "id": "ender_dragon",
+          "label": "Classic Dragon Wings",
+          "kind": "ender_dragon",
+          "variant": 0,
+          "color": "#6635A1",
+          "accent": "#241D32",
+          "collection": "pixel"
+        },
+        {
+          "id": "elytra",
+          "label": "Elytra",
+          "kind": "elytra",
+          "variant": 0,
+          "color": "#807D94",
+          "accent": "#423E53",
+          "collection": "pixel"
+        },
+        {
           "id": "seraph",
           "label": "Seraph Wings",
           "kind": "feather",
@@ -372,7 +390,8 @@
           "variant": 4,
           "color": "#BA986B",
           "accent": "#BDE2E8",
-          "collection": "pixel"
+          "collection": "pixel",
+          "retired": true
         },
         {
           "id": "space",
@@ -396,6 +415,15 @@
           "variant": 0,
           "color": "#F4CA67",
           "accent": "#EB89BD",
+          "collection": "pixel"
+        },
+        {
+          "id": "red_mushroom",
+          "label": "Mushroom Cap",
+          "kind": "red_mushroom",
+          "variant": 0,
+          "color": "#DC3831",
+          "accent": "#FFF1CC",
           "collection": "pixel"
         },
         {
@@ -477,7 +505,8 @@
           "variant": 9,
           "color": "#AB7BD2",
           "accent": "#ECB2D6",
-          "collection": "pixel"
+          "collection": "pixel",
+          "retired": true
         },
         {
           "id": "headphones",
@@ -624,7 +653,8 @@
           "variant": 3,
           "color": "#AABDE4",
           "accent": "#E4DDF9",
-          "collection": "pixel"
+          "collection": "pixel",
+          "retired": true
         }
       ]
     },
@@ -762,7 +792,8 @@
           "variant": 7,
           "color": "#66647A",
           "accent": "#FFAFD1",
-          "collection": "pixel"
+          "collection": "pixel",
+          "retired": true
         },
         {
           "id": "starpack",
@@ -993,6 +1024,15 @@
           "collection": "pixel"
         },
         {
+          "id": "slime",
+          "label": "Slime",
+          "kind": "slime",
+          "variant": 0,
+          "color": "#79D555",
+          "accent": "#305627",
+          "collection": "pixel"
+        },
+        {
           "id": "owl",
           "label": "Shoulder Owl",
           "kind": "animal",
@@ -1035,6 +1075,15 @@
           "collection": "pixel"
         },
         {
+          "id": "end_crystal",
+          "label": "End Crystal",
+          "kind": "end_crystal",
+          "variant": 0,
+          "color": "#E041AA",
+          "accent": "#99ECF5",
+          "collection": "pixel"
+        },
+        {
           "id": "owl",
           "label": "Floating Owl",
           "kind": "animal",
@@ -1066,8 +1115,8 @@
           "label": "Mini-Me",
           "kind": "mini_me",
           "variant": 0,
-          "color": "#FFFFFF",
-          "accent": "#FFFFFF",
+          "color": "#6F537B",
+          "accent": "#FFD087",
           "collection": "pixel"
         },
         {

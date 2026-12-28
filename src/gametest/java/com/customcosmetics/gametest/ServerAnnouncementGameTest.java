@@ -10,6 +10,7 @@ import java.lang.reflect.Method;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 
 final class ServerAnnouncementGameTest {
     static void check(ClientGameTestContext context){
@@ -24,9 +25,9 @@ final class ServerAnnouncementGameTest {
                 show.invoke(null,new ServerNoticeInbox.Notice("chat-fixture","chat","&aHi &l粗体§r /plain"));
                 var formatted = latest(messages, chat);
                 if (!formatted.getString().equals("Hi 粗体 /plain")) throw new AssertionError("Chat text was altered");
-                assertText(formatted.getSiblings().get(0), "Hi ", ChatFormatting.GREEN.getColor());
+                assertText(formatted.getSiblings().get(0), "Hi ", TextColor.fromLegacyFormat(ChatFormatting.GREEN).getValue());
                 var bold = formatted.getSiblings().get(1);
-                assertText(bold, "粗体", ChatFormatting.GREEN.getColor());
+                assertText(bold, "粗体", TextColor.fromLegacyFormat(ChatFormatting.GREEN).getValue());
                 if (!bold.getStyle().isBold()) throw new AssertionError("Chat style was lost");
                 assertText(formatted.getSiblings().get(2), " /plain", null);
                 ConfigManager.uiLanguage="en_us";UiLocale.refresh();
@@ -37,7 +38,7 @@ final class ServerAnnouncementGameTest {
                 if (!heading.getString().equals("CustomSkyBlock") || !secondLine.getString().equals("Announcement test")) {
                     throw new AssertionError("Title or subtitle text was altered");
                 }
-                assertText(heading.getSiblings().getFirst(), "CustomSkyBlock", ChatFormatting.GOLD.getColor());
+                assertText(heading.getSiblings().getFirst(), "CustomSkyBlock", TextColor.fromLegacyFormat(ChatFormatting.GOLD).getValue());
                 assertText(secondLine.getSiblings().getFirst(), "Announcement test", 0x55FFFF);
             }catch(ReflectiveOperationException error){throw new AssertionError(error);}
         });

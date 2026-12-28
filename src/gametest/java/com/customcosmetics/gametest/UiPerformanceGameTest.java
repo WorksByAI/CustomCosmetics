@@ -80,6 +80,12 @@ public final class UiPerformanceGameTest implements FabricClientGameTest {
                         if (phase.equals("FONTS_APPLY")) {
                             long start = System.nanoTime();
                             int sampling = fontWeights == null ? 2 : UiFonts.MAX_SAMPLING;
+                            if (fontWeights != null) {
+                                if (ConfigManager.uiFontOversample != UiFonts.DEFAULT_SAMPLING)
+                                    throw new AssertionError("Unexpected default font sampling");
+                                // Exercise the upper limit through both the initial load and the bold reload.
+                                ConfigManager.uiFontOversample = sampling;
+                            }
                             UiFonts.load(client, Path.of(fontPath), new UiFonts.Style(9, 0, sampling, 0, 1), success -> {
                                 System.out.println("FONT_APPLY_LATENCY_MS " + (System.nanoTime() - start) / 1e6);
                                 if (success && fontWeights != null) ConfigManager.uiFontPath = fontPath;
@@ -108,6 +114,12 @@ public final class UiPerformanceGameTest implements FabricClientGameTest {
                     world.getServer().runCommand("summon minecraft:text_display 0.5 86.6 5 "
                         + "{text:[{text:'[522] ',color:'dark_red'},{text:'ToryHi ',color:'red'},"
                         + "{text:'♦ ',color:'aqua'},{text:'5145 ❤ 山海',color:'white'}],billboard:'center',shadow:1b}");
+                    var nearest = new CompletableFuture<Boolean>();
+                    context.runOnClient(client -> UiFonts.load(client, Path.of(fontPath),
+                        new UiFonts.Style(9, 0, 2, 0, 1, false, true), nearest::complete));
+                    context.waitFor(client -> nearest.isDone(), 300);
+                    if (!nearest.join()) throw new AssertionError("Local font failed to load without smoothing");
+                    context.runOnClient(client -> assertFontSampling(client, "NEAREST"));
                     var applied = new CompletableFuture<Boolean>();
                     var style = chatFixture ? new UiFonts.Style(9.5f, .3f, 5, 0, .6f)
                         : new UiFonts.Style(9, 0, inlineBold == null ? 2 : UiFonts.MAX_SAMPLING, 0, 1);
@@ -115,6 +127,7 @@ public final class UiPerformanceGameTest implements FabricClientGameTest {
                         style, applied::complete));
                     context.waitFor(client -> applied.isDone(), 300);
                     if (!applied.join()) throw new AssertionError("Local font failed to reload");
+                    context.runOnClient(UiPerformanceGameTest::assertFontSampling);
                     context.waitTicks(5);
                     context.takeScreenshot("world_font");
                     if (inlineBold != null) {
@@ -165,7 +178,7 @@ public final class UiPerformanceGameTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             if (UiFonts.boldAvailable() != expected || fontBoldToggle(client).active != expected
                     || ConfigManager.uiFontOversample != UiFonts.MAX_SAMPLING)
-                throw new AssertionError("Unexpected bold control or sampling default");
+                throw new AssertionError("Unexpected bold control or sampling after font load");
         });
         if (!expected) return;
         String sample = "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz";
@@ -202,19 +215,27 @@ public final class UiPerformanceGameTest implements FabricClientGameTest {
     }
 
     private static void assertFontSampling(Minecraft client) {
+        assertFontSampling(client, "LINEAR");
+    }
+
+    private static void assertFontSampling(Minecraft client, String expected) {
         var fallback = ((UiFontAccess) (Object) client.font).customcosmetics$provider().glyphs(FontDescription.DEFAULT);
         var local = UiFonts.gameSource(FontDescription.DEFAULT, fallback);
         var glyph = local.getGlyph('W').createGlyph(0, 0, 0xFFFFFFFF, 0, Style.EMPTY, 0, 0);
         var worldAtlas = UiFonts.localAtlas(glyph.textureView());
         var guiSampler = new GlyphRenderState(new Matrix3x2f(), glyph, null).textureSetup().sampler0();
-        if (worldAtlas == null || !worldAtlas.getSampler().getMinFilter().name().equals("LINEAR")
-                || !guiSampler.getMinFilter().name().equals("LINEAR")) {
-            throw new AssertionError("Local font atlas must use linear sampling in the GUI and world");
+        if (worldAtlas == null) throw new AssertionError("Missing local font atlas for the world glyph");
+        var worldSampler = worldAtlas.getSampler();
+        if (!worldSampler.getMinFilter().name().equals(expected) || !worldSampler.getMagFilter().name().equals(expected)
+                || !guiSampler.getMinFilter().name().equals(expected) || !guiSampler.getMagFilter().name().equals(expected)) {
+            throw new AssertionError("Expected " + expected + " font filtering, got world "
+                + worldSampler.getMinFilter() + "/" + worldSampler.getMagFilter() + " and GUI "
+                + guiSampler.getMinFilter() + "/" + guiSampler.getMagFilter());
         }
         if (local.getGlyph(0xE000) != fallback.getGlyph(0xE000)) {
             throw new AssertionError("Local font replaced a private-use glyph");
         }
-        System.out.println("LOCAL_FONT_GUI_WORLD_SAMPLING_AND_PRIVATE_USE_FALLBACK_OK");
+        System.out.println("LOCAL_FONT_GUI_WORLD_SAMPLING_AND_PRIVATE_USE_FALLBACK_OK " + expected);
     }
 
     private static void checkInlineBold(Minecraft client, String mode) {

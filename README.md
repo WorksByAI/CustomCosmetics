@@ -6,7 +6,7 @@ This is a private mod. Quality and stability are not guaranteed.
 
 选择 **Legit** 或 **Cheating** 安装包，用 `/csb` 打开。更新器沿用已安装的类型。试用过统一包的玩家，切换时需移除统一包和 `CustomSkyBlock-optional-module.jar`。
 
-v3.5.6。支持 Minecraft 26.2～26.4.1 的 Fabric 模组，部分外观可在玩家间同步。支持中英文、系统字体和本地字体。
+v3.6.0。支持 Minecraft 26.2～26.4.1 的 Fabric 模组，部分外观可在玩家间同步。支持中英文、系统字体和本地字体。
 
 目前模组所有功能（[√] 表示其他安装本模组的玩家可见）：
 
@@ -14,8 +14,10 @@ v3.5.6。支持 Minecraft 26.2～26.4.1 的 Fabric 模组，部分外观可在�
 - **[√] Creature Model**：把自己的可见模型切换成原版生物，并同步给安装模组的玩家；只改变画面，不改变碰撞。
 - **[√] Nick Changer**：自定义昵称，支持分段渐变、流光和彩色效果，可屏蔽其他玩家的昵称。
 - **[√] Animation**：还原 1.7 防砍格挡，可添加武器是否格挡的黑／白名单。同时可调整手持物品大小、位置、旋转和挥动速度。
+- **[√] Avatar** 在 Connections 裁剪照片（≤3 MiB）并送审，通过后显示在原版名牌、位置和队伍共享标签上方。
 - **[√] Cape**：自定义披风，支持图片裁剪与预览，也可上传原版格式的披风；在线共享需审核，本地披风仅自己可见。
-- **[√] Equipments**：原创饰品，支持自由搭配、调色、大小、位置微调。
+- **[√] Equipments** 随体型和动作调整，支持调色、缩放和定位。Pets 里可选带托盘的 Mini-Me。
+- **HUD Manager** 拖动定位，滚轮缩放，框选多项。「选择 HUD」可找回隐藏项。
 - **[√] Sharing**：Hypixel 队友显示、远处标记、追踪线与 IRC；可向同一世界公开或指定玩家共享位置（默认关闭）。
 - **[√] Skins**：支持导入最高 1024×1024 像素的皮肤，共享仅在 P2P 打洞成功后对其他玩家可见。
 - **Item Customization**：自定义物品名称、图标模型、头颅皮肤及穿戴护甲模型与颜色。
@@ -34,28 +36,30 @@ Cheating 模块和可选的 Experimental Features 插件仅提供英文。插件
 
 The Experimental Features addon appears under Cheating → Addons.
 
-Choose **Legit** or **Cheating** and open `/csb`. Updates keep your edition. When switching from the unified preview, remove its client JAR and `CustomSkyBlock-optional-module.jar`.
+Use **Legit** or **Cheating** and open `/csb`. Updates keep your edition. Upgrading from the unified preview? Remove its JAR and `CustomSkyBlock-optional-module.jar`.
 
-v3.5.6. Fabric cosmetics for Minecraft 26.2–26.4.1 with optional sync, English and Simplified Chinese, and system or local font support.
+v3.6.0. Fabric cosmetics for Minecraft 26.2–26.4.1. Optional sync, English, Simplified Chinese and local fonts.
 
-Build all supported versions with Java 25 and Python 3 using `python gradle/universal.py`. Install the JARs from `build/universal/`.
+Build with Java 25 and `python gradle/universal.py`. Install from `build/universal/`.
 
 Features ([√] visible to other mod users):
 
 - **[√] Player Size**: Adjustable proportions and an optional miniature player model.
-- **[√] Creature Model**: Choose a vanilla mob appearance shared with other mod users; collisions remain unchanged.
+- **[√] Creature Model** shows a vanilla mob without changing collisions.
 - **[√] Nick Changer**: Nicknames, segmented gradients, shimmer and independent blocking.
 - **[√] Animation**: 1.7-style blocking, weapon filters, held-item transforms and swing adjustments.
+- **[√] Avatar** crops photos (≤3 MiB) in Connections. Approved images appear above nametags and sharing labels.
 - **[√] Cape**: Import, crop and preview capes. Online sharing requires approval.
-- **[√] Equipments**: Accessories with configurable colors, sizes and offsets.
-- **[√] Sharing**: Hypixel party member displays, distant markers, tracers and IRC. Optionally share your position publicly within the same world or with selected players (off by default).
-- **[√] Skins**: Import skins up to 1024×1024 pixels. Shared skins are visible to other players only after a direct P2P connection is established.
+- **[√] Equipments** fit your size and movement. Customize colors, scale and offsets. Find Mini-Me in Pets.
+- **HUD Manager** supports dragging, box selection and scroll to resize.
+- **[√] Sharing** adds party markers, tracers and IRC. Opt in to share your position with selected players or the same world.
+- **[√] Skins** supports up to 1024×1024 pixels and shares only over direct P2P.
 - **Item Customization**: Local item names, icon models, head skins, worn armor models and colors.
 - **Damage Splash**: Damage-number animations, gradients, rainbow colors and formatting.
 - **Map Editor**: Visual-only Catacombs/Kuudra map editing and bulk block replacement.
 - **Waypoints / Shortcuts**: Hypixel Mod API island markers, routes, Skyblocker import, command aliases and key/mouse shortcuts.
 - **Command Tooltips / Snaplook**: Preview chat commands or hold a key to switch perspective.
-- **Offline Mode**: Disconnect all remote synchronization connections. Sharing is disabled, and other players' cosmetics are not shown.
+- **Offline Mode** stops sync and sharing, and hides remote cosmetics.
 - Modules: Settings → Module Manager.
 
 Requires Java 25, Fabric Loader 0.19.5+ and Fabric API. Dungeons need Fabric Language Kotlin 1.14.2+. Sharing needs [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api).

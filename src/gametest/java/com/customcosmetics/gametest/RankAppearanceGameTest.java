@@ -64,20 +64,85 @@ public final class RankAppearanceGameTest implements FabricClientGameTest {
                 require(RankAppearance.apply("[VIP] Alice").equals("[VIP] Alice"),"Offline transition reused a remote admin rank");
                 ConfigManager.offlineMode=false;
                 require(RankAppearance.apply("[VIP] Alice").contains("YOUTUBE"),"Online transition did not restore the admin rank");
+                var gray=snapshot(client.getUser().getProfileId(),self,true);
+                gray.getAsJsonObject("rankOverrides").getAsJsonObject(ALICE.toString()).addProperty("prefix","&7");
+                apply(gray);
+                var line=RankAppearance.apply(Component.literal("[MVP+] Alice: hello").getVisualOrderText());
+                require(plain(line).equals("Alice: hello"),"Color-only rank left a rank or separator");
+                line.accept((index,style,cp)->{
+                    if(index<5)require(style.getColor()!=null&&style.getColor().getValue()==0xAAAAAA,"Name lost its gray color");
+                    else require(style.getColor()==null,"Rank color leaked into chat");
+                    return true;
+                });
+                System.out.println("RANK_COLOR_ONLY_OK");
+                var aliceNick=gray.getAsJsonObject("users").getAsJsonObject(ALICE.toString())
+                    .getAsJsonObject("features").getAsJsonObject("nickTweaks");
+                aliceNick.addProperty("customNickColorEnabled",true);
+                var solid=new JsonObject();
+                solid.addProperty("customColorStart","#12AB34");
+                solid.addProperty("customColorEnd","#12AB34");
+                aliceNick.add("solid",solid);
+                gray.getAsJsonObject("rankOverrides").getAsJsonObject(client.getUser().getProfileId().toString()).addProperty("prefix","&7");
+                apply(gray);
+                var painted=NickRenderUtils.handleCharSequence(Component.literal("[VIP] Alice").getVisualOrderText());
+                require(plain(painted).equals("PrettyAlice"),"Empty rank lost custom nickname");
+                painted.accept((index,style,cp)->{
+                    require(style.getColor()!=null&&style.getColor().getValue()==0x12AB34,"Rank replaced custom name color");
+                    return true;
+                });
+                ConfigManager.nickTweaksEnabled=true;
+                ConfigManager.nickTweaksChromaEnabled=true;
+                require(RankAppearance.apply("[VIP] "+self).equals(self),"Local Chroma inherited rank gray");
+                ConfigManager.nickTweaksChromaEnabled=false;
+                require(RankAppearance.apply("[VIP] "+self).contains("§7"),"Rank color did not return");
+                ConfigManager.nickTweaksEnabled=false;
+                System.out.println("RANK_CUSTOM_COLOR_PRIORITY_OK");
+                var tag=gray.getAsJsonObject("rankOverrides").getAsJsonObject(ALICE.toString());
+                tag.addProperty("prefix","&c[Y&6O&eU&aTU&bB&9E&d]");
+                tag.addProperty("animatedPrefix","&z[YOUTUBE]");
+                gray.getAsJsonObject("rankOverrides").getAsJsonObject(client.getUser().getProfileId().toString())
+                    .addProperty("prefix","&z[VIP]");
+                apply(gray);
+                ClientUiAccess.setScreen(client,new Samples());
+            });
+            context.waitTicks(3);
+            context.takeScreenshot("rank-rainbow-start");
+            var colors=new HashSet<Integer>();
+            for(int frame=0;frame<3;frame++){
+                context.runOnClient(client->{
+                    var line=NickRenderUtils.handleCharSequence(Component.literal("[VIP] Alice: hello").getVisualOrderText());
+                    require(plain(line).equals("[YOUTUBE] PrettyAlice: hello"),"Rainbow changed nickname or spacing");
+                    // Composed sequences may restart the source index for each glyph.
+                    int[] position={0};
+                    line.accept((index,style,cp)->{
+                        int i=position[0]++;
+                        if(i==0)colors.add(style.getColor().getValue());
+                        if(i>=10&&i<21)require(style.getColor()!=null&&style.getColor().getValue()==0x12AB34,"Rainbow leaked into nickname");
+                        if(i>=21)require(style.getColor()==null,"Rainbow leaked into message");
+                        return true;
+                    });
+                });
+                context.waitTicks(5);
+            }
+            context.takeScreenshot("rank-rainbow-later");
+            context.runOnClient(client->{
+                String self=client.getUser().getName();
+                require(colors.size()>1,"Rainbow stayed static across frames");
+                System.out.println("RANK_RAINBOW_OK");
                 apply(snapshot(client.getUser().getProfileId(),self,false));
                 require(plain(NickRenderUtils.handleCharSequence(Component.literal("[VIP] "+self).getVisualOrderText())).equals("[MVP+] "+self),"Cleared admin override stayed cached");
                 ClientUiAccess.setScreen(client,new Samples());
             });context.waitTicks(3);context.takeScreenshot("rank-sync-nick-and-original-colors");
             context.runOnClient(client->ClientUiAccess.setScreen(client,new CosmeticsScreen(null,CosmeticsScreen.Page.RANK)));
             context.waitTicks(3);context.takeScreenshot("rank-page-official-palette");
-            click(context,"Rank Type: [MVP+]");
+            select(context,"Rank Type: [MVP+]",ClientInput.DOWN);
             context.runOnClient(client->require(ConfigManager.nickTweaksRankType.equals("mvp_plus_plus"),"Rank type button did not select MVP++"));
             context.takeScreenshot("rank-page-mvp-plus-plus");
-            click(context,"MVP++ Style: Gold");
+            select(context,"MVP++ Style: Gold",ClientInput.UP);
             context.runOnClient(client->require(ConfigManager.nickTweaksRankTagColor.equals("aqua"),"MVP++ style button did not select aqua"));
             context.takeScreenshot("rank-page-mvp-plus-plus-aqua");
             context.getInput().setCursorPos(1100,750);context.getInput().scroll(-3);context.waitTicks(2);
-            click(context,"Black");
+            select(context,"Plus Color: Dark Blue",ClientInput.UP);
             context.runOnClient(client->require(ConfigManager.nickTweaksRankPlusColor.equals("black"),"Color selection did not save"));
             context.getInput().resizeWindow(854,480);context.waitTicks(3);context.takeScreenshot("rank-page-compact");
             context.runOnClient(client->{
@@ -171,9 +236,12 @@ public final class RankAppearanceGameTest implements FabricClientGameTest {
     private static void setWorldFixture(boolean active){try{var field=Class.forName("com.customcosmetics.features.animations.PresenceWorld").getDeclaredField("customcosmetics$rankTestWorld");field.setAccessible(true);field.setBoolean(null,active);}catch(Exception e){throw new AssertionError(e);}}
     private static String plain(FormattedCharSequence text){var out=new StringBuilder();text.accept((i,s,c)->{out.appendCodePoint(c);return true;});return out.toString();}
     private static void require(boolean value,String message){if(!value)throw new AssertionError(message);}
-    private static void click(ClientGameTestContext context,String name){
-        var position=new double[2];context.runOnClient(client->{var widget=ClientUiAccess.screen(client).children().stream().filter(PinkUi.Action.class::isInstance).map(AbstractWidget.class::cast).filter(w->w.getMessage().getString().equals(name)).findFirst().orElseThrow();double scale=client.getWindow().getGuiScale();position[0]=(widget.getX()+widget.getWidth()/2d)*scale;position[1]=(widget.getY()+widget.getHeight()/2d)*scale;});
+    private static void select(ClientGameTestContext context,String name,int direction){
+        var position=new double[2];context.runOnClient(client->{var widget=ClientUiAccess.screen(client).children().stream().filter(PinkUi.Action.class::isInstance).map(AbstractWidget.class::cast).filter(w->w.getMessage().getString().startsWith(name)).findFirst().orElseThrow();double scale=client.getWindow().getGuiScale();position[0]=(widget.getX()+widget.getWidth()/2d)*scale;position[1]=(widget.getY()+widget.getHeight()/2d)*scale;});
         context.getInput().setCursorPos(position[0],position[1]);context.getInput().pressMouse(ClientInput.MOUSE_LEFT);context.waitTicks(2);
+        context.getInput().pressKey(direction);
+        context.getInput().pressKey(ClientInput.ENTER);
+        context.waitTicks(2);
     }
     private static final class Samples extends Screen{
         Samples(){super(Component.literal("Ranks"));}

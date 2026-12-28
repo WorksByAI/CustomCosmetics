@@ -68,6 +68,10 @@ public final class RealtimeClient implements WebSocket.Listener,RemoteAccess.Cha
         return new RealtimeClient(base, session, true, DatagramSocket::new, com.customcosmetics.config.ConfigManager.getSyncP2pPort(), true);
     }
     private RealtimeClient(String base,PresenceAuthClient.Session session,boolean forceWss,DatagramFactory datagrams,int requestedUdpPort,boolean notificationsOnly){
+        this(base,session,forceWss,datagrams,requestedUdpPort,notificationsOnly,AvatarSync.exchange());
+    }
+    RealtimeClient(String base,PresenceAuthClient.Session session,boolean forceWss,DatagramFactory datagrams,
+                   int requestedUdpPort,boolean notificationsOnly,AvatarPeer.Source avatars){
         this.notificationsOnly = notificationsOnly;
         if(requestedUdpPort<0||requestedUdpPort>65535)throw new IllegalArgumentException("Invalid local UDP port");
         if(session==null||!session.baseUrl().equals(base))throw new IllegalArgumentException("Realtime requires an authenticated service session");
@@ -75,6 +79,7 @@ public final class RealtimeClient implements WebSocket.Listener,RemoteAccess.Cha
         this.forceWss=forceWss;this.datagrams=datagrams;this.requestedUdpPort=requestedUdpPort;token=session.token();self=session.uuid();
         peers=new PartyPeerClient((bytes,address)->{if(udp==null)throw new java.io.IOException("UDP unavailable");udp.send(new DatagramPacket(bytes,bytes.length,address));},m->acceptRecord(m,0,RealtimeConnections.Path.P2P));
         peers.skins(com.customcosmetics.features.skins.LocalSkins.exchange());
+        peers.avatars(avatars);
         try {
             worker.scheduleWithFixedDelay(() -> {
                 try { pump(); }

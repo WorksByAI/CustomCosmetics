@@ -80,6 +80,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     private PinkUi.Action quoteButton;
     private HomeQuote.ButtonState quoteButtonState;
     private HudLayout.Element hudElement=HudLayout.Element.ITEM_NAME;
+    private boolean hudDetails;
     private HudLayout.Element performanceMetric = HudLayout.Element.PERFORMANCE_FPS;
     private final List<AbstractWidget> navigation = new ArrayList<>();
     private final List<AbstractWidget> pinnedControls = new ArrayList<>();
@@ -545,6 +546,7 @@ public final class CosmeticsScreen extends ThemedScreen {
         navItem("Player Size", Page.SIZE);
         navItem("Skins", Page.SKINS);
         navSection(Section.CONNECTIONS);
+        navAction("Avatar", this::openAvatar, () -> false);
         navItem("Location Sharing", Page.LOCATION_SHARING);
         navItem("Party Sharing", Page.PARTY);
         navSection(Section.QOL);
@@ -1121,8 +1123,14 @@ public final class CosmeticsScreen extends ThemedScreen {
             return;
         }
         toggleRow("HUD Manager","",()->ConfigManager.hudLayoutEnabled,v->ConfigManager.hudLayoutEnabled=v);
-        toggleRow("5 px Grid","Show the grid and snap position changes to it.",()->ConfigManager.hudLayoutGrid,v->ConfigManager.hudLayoutGrid=v);
         fullButton("Edit HUD Positions", this::openHudEditor, true);
+        toggleRow("5 px Grid","Snap to 5 px while dragging.",()->ConfigManager.hudLayoutGrid,v->ConfigManager.hudLayoutGrid=v);
+        fullButton("Fine adjustments", () -> {
+            hudDetails = !hudDetails;
+            rebuildWidgets();
+        }, false, "Choose a HUD to edit its position, scale and opacity.")
+            .displayAs(UiText.tr("Fine adjustments") + (hudDetails ? "  ▴" : "  ▾")).selected(() -> hudDetails);
+        if (!hudDetails) return;
         var elements=List.of(HudLayout.Element.values());
         for(var element:elements)indexOption(element.label,"",rowY);
         dropdown("HUD Element",elements.stream().map(Enum::name).toList(),elements.stream().map(e->e.label).toList(),
@@ -1239,6 +1247,11 @@ public final class CosmeticsScreen extends ThemedScreen {
         toggleRow("Sky Debug Logging","",()->ConfigManager.customSkyDebug,v->ConfigManager.customSkyDebug=v);
     }
 
+    private void openAvatar() {
+        RecentModules.visit("AVATAR");
+        ClientUiAccess.setScreen(minecraft, new AvatarScreen(this));
+    }
+
     private void openCape() {
         RecentModules.visit("CAPE");
         ClientUiAccess.setScreen(minecraft, new CapeScreen(this));
@@ -1335,6 +1348,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     private List<String> availablePins() {
         var keys = new java.util.LinkedHashSet<String>();
         keys.add("CAPE");
+        keys.add("AVATAR");
         for (Page candidate : Page.values()) {
             switch (candidate) {
                 case CHEATING, MAIN, SEARCH, EXPERIMENTAL, COLOR, CHROMA, PRESETS, BLOCKED_NICKS, BLOCKED_ACCESSORIES,
@@ -1369,6 +1383,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     private static String historyLabel(String key) {
         if (key == null || key.isBlank() || key.length() > 128) return null;
         if ("CAPE".equals(key)) return "Cape";
+        if ("AVATAR".equals(key)) return "Avatar";
         if (key.startsWith(RecentModules.GAME))
             return com.customcosmetics.client.ClientEdition.hasCheating() && key.length() > RecentModules.GAME.length()
                 ? key.substring(RecentModules.GAME.length()) : null;
@@ -1377,6 +1392,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
     private void reopen(String key) {
         if ("CAPE".equals(key)) openCape();
+        else if ("AVATAR".equals(key)) openAvatar();
         else if (key.startsWith(RecentModules.GAME)) {
             if (com.customcosmetics.client.ClientEdition.hasCheating())
                 openCheating(key.substring(RecentModules.GAME.length()));
@@ -1463,10 +1479,12 @@ public final class CosmeticsScreen extends ThemedScreen {
         for(var result:results){
             int y=rowY;
             var action=fullButton(result.title(),()->{
+                if(result.page().equals("AVATAR")){openAvatar();return;}
                 if(result.page().equals("CAPE")){openCape();return;}
                 if(result.page().equals("SIZE")&&com.customcosmetics.features.creature.CreatureModels.availableChoices().stream().anyMatch(c->c.label.equals(result.title()))){
                     rememberPage(Page.SIZE); ClientUiAccess.setScreen(minecraft,new CreatureModelScreen(this,result.title()));return;
                 }
+                if (result.page().equals("HUD_LAYOUT")) hudDetails = result.title().equals("Fine adjustments");
                 if (result.title().equals("Shimmer Colors")) editingShimmerColors = true;
                 else if (result.title().equals("Gradient Colors")) editingShimmerColors = false;
                 open(Page.valueOf(result.page()));

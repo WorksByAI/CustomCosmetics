@@ -5,7 +5,7 @@ import com.customcosmetics.config.*;
 import com.customcosmetics.sync.RemoteAccess;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import com.customcosmetics.compatibility.ClientTextures;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
 import java.util.*;
@@ -38,9 +38,9 @@ public final class CapeCosmetics {
     public static synchronized Identifier texture(byte[] png)throws IOException{
         String hash=CapeImages.hash(png);Identifier existing=textures.get(hash);if(existing!=null)return existing;
         var id=Identifier.fromNamespaceAndPath("customcosmetics","cape/"+hash);
-        var pixels=NativeImage.read(png);var texture=new DynamicTexture(()->"CustomSkyBlock cape",pixels);
-        Minecraft.getInstance().getTextureManager().register(id,texture);textures.put(hash,id);
-        while(textures.size()>64){var iterator=textures.entrySet().iterator();var first=iterator.next();iterator.remove();Minecraft.getInstance().getTextureManager().release(first.getValue());}
+        ClientTextures.register(id, "CustomSkyBlock cape", NativeImage.read(png));
+        textures.put(hash,id);
+        while(textures.size()>64){var iterator=textures.entrySet().iterator();var first=iterator.next();iterator.remove();ClientTextures.release(first.getValue());}
         return id;
     }
     public static synchronized PlayerSkin skin(UUID uuid,PlayerSkin original){
@@ -55,12 +55,13 @@ public final class CapeCosmetics {
     }
     public static void beginPreview(){previewDepth++;}public static void endPreview(){previewDepth=Math.max(0,previewDepth-1);}
     public static void notice(String text){var client=Minecraft.getInstance();client.execute(()->{if(client.player!=null)com.customcosmetics.compatibility.ClientUiAccess.chat(client).addClientSystemMessage(com.customcosmetics.utils.MessageUtils.createMessageWithPrefix(net.minecraft.network.chat.Component.literal(text)));});}
-    public static void reviewNotice(int count,String base){
+    public static void reviewNotice(int count,String base){reviewNotice(count,base,"cape");}
+    public static void reviewNotice(int count,String base,String kind){
         var client=Minecraft.getInstance();client.execute(()->{
             if(!RemoteAccess.online()||client.player==null)return;
             var link=net.minecraft.network.chat.Component.literal("[Review]").withStyle(style->style.withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(java.net.URI.create(base+"/admin"))));
-            com.customcosmetics.compatibility.ClientUiAccess.chat(client).addClientSystemMessage(com.customcosmetics.utils.MessageUtils.createMessageWithPrefix(net.minecraft.network.chat.Component.literal(count+" cape submission(s) await review. ").append(link)));
+            com.customcosmetics.compatibility.ClientUiAccess.chat(client).addClientSystemMessage(com.customcosmetics.utils.MessageUtils.createMessageWithPrefix(net.minecraft.network.chat.Component.literal(count+" "+kind+" submission(s) await review. ").append(link)));
         });
     }
-    public static synchronized void close(){for(var id:textures.values())Minecraft.getInstance().getTextureManager().release(id);textures.clear();approved=Map.of();skinCache.clear();}
+    public static synchronized void close(){for(var id:textures.values())ClientTextures.release(id);textures.clear();approved=Map.of();skinCache.clear();}
 }

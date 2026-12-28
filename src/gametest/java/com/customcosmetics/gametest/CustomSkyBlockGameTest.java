@@ -42,9 +42,11 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             var cheating = widget(client, "Cheating", false);
             int fixedY = cheating.getY();
+            var hud = widget(client, "HUD Manager", false);
             int footerY = widget(client, "Settings", false).getY();
-            check(cheating.getBottom() < footerY && footerY - cheating.getBottom() <= 16,
-                "Cheating is outside the sidebar footer: " + fixedY + "–" + cheating.getBottom() + ", Settings " + footerY);
+            check(cheating.getBottom() < hud.getY() && hud.getY() - cheating.getBottom() <= 16
+                    && hud.getBottom() < footerY && footerY - hud.getBottom() <= 16,
+                "Expected Cheating and HUD Manager directly above Settings in the sidebar footer");
             check(!widget(client, "Nick Changer", true).visible, "Appearance should start collapsed");
             click(client, "Appearance", false);
             check(widget(client, "Cape", true).visible, "Appearance did not open");
@@ -72,7 +74,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             check(missingEnchants instanceof PinkUi.Toggle && widget(client, "Require Shift", false) instanceof PinkUi.Toggle,
                 "Missing Enchants controls are missing from Tooltip Tweaks or remain in the sidebar");
             ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.HIT_COLOR));
-            check(ClientUiAccess.screen(client).children().stream().anyMatch(child -> child instanceof PinkUi.Toggle toggle
+            check(activePane(client).children().stream().anyMatch(child -> child instanceof PinkUi.Toggle toggle
                 && toggle.getMessage().getString().startsWith("Hit Color") && toggle.visible), "Offline QOL did not open Hit Color");
             click(client, "Cheating", false);
             check(!widget(client, "I understand", false).active, "Confirmation was immediately enabled");
@@ -83,10 +85,12 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             click(client, "I understand", false);
             check(ConfigManager.gameplayPanelConfirmed, "Confirmation was not saved");
-            var a = widget(client, "Auto Book Combine", false);
-            var b = widget(client, "Auto Clicker", false);
-            var c = widget(client, "Auto Experiments", false);
-            check(a.getY() == b.getY() && b.getY() == c.getY() && a.getX() < b.getX() && b.getX() < c.getX(),
+            var a = widget(client, "Action Rings", false);
+            var b = widget(client, "Auto Book Combine", false);
+            var c = widget(client, "Auto Clicker", false);
+            var nextRow = widget(client, "Auto Experiments", false);
+            check(a.getY() == b.getY() && b.getY() == c.getY() && a.getX() < b.getX() && b.getX() < c.getX()
+                    && nextRow.getX() == a.getX() && nextRow.getY() > a.getY(),
                 "Modules were not laid out in three sorted columns");
             click(client, "Auto Clicker", false, ClientInput.MOUSE_RIGHT);
             check(widget(client, "Left Click Keybind", false) instanceof PinkUi.Action
@@ -103,7 +107,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             click(client, "Auto Book Combine", false, ClientInput.MOUSE_RIGHT);
             click(client, "Auto Experiments", false, ClientInput.MOUSE_RIGHT);
             for (String label : java.util.List.of("Min Click Delay (ms)", "Max Click Delay (ms)", "Serums Applied"))
-                check(ClientUiAccess.screen(client).children().stream().anyMatch(child -> child instanceof PinkUi.Slider slider
+                check(activePane(client).children().stream().anyMatch(child -> child instanceof PinkUi.Slider slider
                     && slider.getMessage().getString().startsWith(label)), "Auto Experiments is missing " + label);
             click(client, "Auto Close", false);
             click(client, "Get Max", false);
@@ -129,44 +133,46 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             click(client, "Device", false, ClientInput.MOUSE_RIGHT);
             var leap = (PinkUi.Field) widget(client, "Search modules", false);
             leap.setValue("Health and Mana");
-            check(ClientUiAccess.screen(client).children().stream().noneMatch(child -> child instanceof PinkUi.Action action
+            check(activePane(client).children().stream().noneMatch(child -> child instanceof PinkUi.Action action
                 && action.getMessage().getString().equals("Health and Mana")), "Removed HUD still has a module card");
             for (String name : java.util.List.of("Auto Kick", "Auto Sell")) {
                 leap = (PinkUi.Field) widget(client, "Search modules", false);
                 leap.setValue(name);
-                check(ClientUiAccess.screen(client).children().stream().noneMatch(child -> child instanceof PinkUi.Action action
+                check(activePane(client).children().stream().noneMatch(child -> child instanceof PinkUi.Action action
                     && action.getMessage().getString().equals(name)), name + " still has a module card");
             }
-            check(ClientUiAccess.screen(client).children().stream().filter(AbstractWidget.class::isInstance)
+            check(activePane(client).children().stream().filter(AbstractWidget.class::isInstance)
                 .map(AbstractWidget.class::cast).noneMatch(widget -> List.of("Kuudra", "Slayer").contains(widget.getMessage().getString())),
                 "Retired categories are still visible");
             for (var module : GameplayModule.values()) {
                 if (!module.localControl() || module == GameplayModule.AUTO_I4 || module == GameplayModule.DEVICE) continue;
                 ((PinkUi.Field) widget(client, "Search modules", false)).setValue(module.label);
                 var card = widget(client, module.label, false);
-                int collapsedCount = ClientUiAccess.screen(client).children().size();
+                int collapsedCount = activePane(client).children().size();
                 int expandedCount = -1;
                 for (int i = 0; i < 2; i++) {
-                    click(client, "⚙", false);
+                    click(client, "Settings for ", false);
                     var keybind = widget(client, "Keybind", false);
-                    check(keybind.getY() == widget(client, module.label, false).getY() + 46,
-                        "Settings start with extra space for " + module.label);
-                    int count = ClientUiAccess.screen(client).children().size();
+                    var reset = widget(client, "Reset Settings", false);
+                    check(reset.getY() == widget(client, module.label, false).getBottom() + 14
+                            && keybind.getY() == reset.getBottom() + 5,
+                        "Unexpected space around the reset and keybind controls for " + module.label);
+                    int count = activePane(client).children().size();
                     check(expandedCount == -1 || count == expandedCount, "Settings duplicated for " + module.label);
                     expandedCount = count;
-                    click(client, "⌃", false);
-                    check(ClientUiAccess.screen(client).children().size() == collapsedCount
+                    click(client, "Settings for ", false);
+                    check(activePane(client).children().size() == collapsedCount
                         && widget(client, module.label, false).getY() == card.getY(),
                         "Closing settings left extra space for " + module.label);
                 }
             }
             ((PinkUi.Field) widget(client, "Search modules", false)).setValue("Dojo");
-            click(client, "⚙", false);
+            click(client, "Settings for ", false);
             check(widget(client, "Swiftness: Rotation Curve", false) instanceof PinkUi.Action
                 && widget(client, "Control: Prediction (ticks):", false) instanceof PinkUi.Slider,
                 "Dojo rotation and prediction settings are missing");
             ((PinkUi.Field) widget(client, "Search modules", false)).setValue("Mirrorverse");
-            click(client, "⚙", false);
+            click(client, "Settings for ", false);
             check(widget(client, "Lava Parkour", false) instanceof PinkUi.Action
                 && widget(client, "Punch Delay (ticks):", false) instanceof PinkUi.Slider,
                 "Mirrorverse route and dance settings are missing");
@@ -175,12 +181,12 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             var refillMode = widget(client, "Refill Mode", false);
             int refillY = refillMode.getY();
             int refillHeight = widget(client, "Dungeon Only", false).getY() - refillY;
-            int refillWidgetCount = ClientUiAccess.screen(client).children().size();
+            int refillWidgetCount = activePane(client).children().size();
             for (int i = 0; i < 6; i++) {
                 click(client, "Refill Mode", false);
                 check(widget(client, "Refill Mode", false).getY() == refillY
                     && widget(client, "Dungeon Only", false).getY() == refillY + refillHeight
-                    && ClientUiAccess.screen(client).children().size() == refillWidgetCount,
+                    && activePane(client).children().size() == refillWidgetCount,
                     "Rebuilding Auto GFS settings changed their layout or duplicated widgets");
             }
             ((PinkUi.Field) widget(client, "Search modules", false)).setValue("Trevor Helper");
@@ -201,14 +207,16 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                 "Dungeon modules did not open in the CSB grid");
             ((PinkUi.Field) widget(client, "Search modules", false)).setValue("Auto Harp");
             var harp = com.customcosmetics.features.gameplay.GameplayModule.AUTO_HARP;
-            if (!harp.enabled()) click(client, "Auto Harp", false);
+            check(!harp.enabled(), "Auto Harp should start disabled");
+            click(client, "Auto Harp", false);
+            verifyModuleNotification(client, true);
             click(client, "Enabled Modules", false);
             check(widget(client, "Auto Harp", false).visible, "Enabled modules view omitted a module from another category");
             click(client, "Auto Harp", false);
-            check(!harp.enabled() && ClientUiAccess.screen(client).children().stream()
+            check(!harp.enabled() && activePane(client).children().stream()
                 .noneMatch(widget -> widget instanceof PinkUi.Action action && action.getMessage().getString().equals("Auto Harp")),
                 "Disabled module remained in the enabled modules view");
-            verifyModuleNotification(client);
+            verifyModuleNotification(client, false);
             click(client, "Dungeon", false);
             ((PinkUi.Field) widget(client, "Search modules", false)).setValue("Interactive Map");
             click(client, "Interactive Map", false, ClientInput.MOUSE_RIGHT);
@@ -221,7 +229,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             click(client, "Close on", false);
             click(client, "+ Visuals", false);
             check(widget(client, "Map scale", false) instanceof PinkUi.Slider, "Nested dungeon setting was lost");
-            check(!widget(client, "HUD Manager", false).active, "Dungeon HUD Editor is clickable");
+            check(widget(client, "HUD Manager", false).active, "The shared HUD Manager is disabled");
             verifyAutoCroesusDefaults(client);
             verifyDungeonModules();
             verifyRouteImport();
@@ -231,13 +239,14 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         screenshot(context, "csb-300-module-search");
         context.runOnClient(client -> {
             ClientUiAccess.screen(client).onClose();
-            click(client, "Cheating", false);
+            // Opening the studio restores its last pane automatically.
+            ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.MAIN));
             check(widget(client, "Auto Routes", false).visible, "Cheating screen did not restore the Dungeon page");
             ClientUiAccess.screen(client).onClose();
             expireCheatingSession();
-            click(client, "Cheating", false);
+            ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.MAIN));
             check(widget(client, "Auto Harp", false).visible, "Expired Cheating screen did not return to General");
-            check(!widget(client, "HUD Manager", false).active, "HUD Editor is clickable");
+            check(widget(client, "HUD Manager", false).active, "HUD Manager was lost on session reset");
             ClientUiAccess.setScreen(client, null);
             try {
                 var dispatcher = new com.mojang.brigadier.CommandDispatcher<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource>();
@@ -252,7 +261,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                 throw new AssertionError("/csb cheating failed", error);
             }
         });
-        context.waitFor(client -> ClientUiAccess.screen(client) instanceof com.customcosmetics.gui.CheatingScreen, 30);
+        context.waitFor(client -> activePane(client) instanceof com.customcosmetics.gui.CheatingScreen, 30);
         verifySettingsReset(context);
         verifyWindowAppearance(context);
         try (var world = context.worldBuilder().create()) {
@@ -281,8 +290,10 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                 verifyTooltipContent();
                 verifyDuplicateEnchantTooltip(client);
                 check(!MotionBlurPort.getConfig().enabled, "Motion Blur should be off by default");
-                check(java.util.Arrays.stream(client.options.keyMappings).anyMatch(key -> key.getName().equals("Toggle Motion Blur")),
-                    "Motion Blur keybind was not registered");
+                var blurKeys = com.customcosmetics.features.shortcuts.CsbKeybinds.mappings("Toggle Motion Blur");
+                check(blurKeys.size() == 1 && java.util.Arrays.stream(client.options.keyMappings)
+                    .noneMatch(key -> key.getName().equals("Toggle Motion Blur")),
+                    "Motion Blur keybind should be registered only in CSB controls");
                 ClientUiAccess.setScreen(client, new CosmeticsScreen(null, CosmeticsScreen.Page.MOTION_BLUR));
                 check(widget(client, "Blur Algorithm", false).visible && widget(client, "Enable OBS Spout Output", false).visible,
                     "Motion Blur settings did not open in CustomSkyBlock");
@@ -1367,8 +1378,12 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                 names.add(name);
                 check(!((java.util.List<?>) settings.invoke(module)).isEmpty(), "Missing upstream key/settings for " + name);
             }
-            check(names.size() == 21 && names.containsAll(java.util.List.of(
-                "Auto Routes", "Terminals", "Barrier Boom", "Puzzle Solvers", "Auto Croesus", "Lights Device")),
+            check(names.size() == modules.size() && names.equals(java.util.Set.of(
+                "Action Rings", "Loadout Keybinds", "Pet Keybinds", "Slot Binds", "Slayer Nametags",
+                "Crystal Hollows Map", "Auto Lasso", "Auto Blood Rush", "Auto Routes", "Interactive Map",
+                "Auto Croesus", "Auto Door Opener", "Blood Camp", "Dungeon Abilities", "Dungeon Breaker",
+                "Dungeon ESP", "Puzzle Solvers", "Secrets", "Arrow Align", "Auto Invincibility", "Auto Leap",
+                "Barrier Boom", "Crystals", "Lights Device", "Relics", "Simon Says", "Terminals", "Wither Cloak")),
                 "Dungeon manifest mismatch " + names);
         } catch (ReflectiveOperationException error) {
             throw new AssertionError("Dungeon source module did not load", error);
@@ -1390,7 +1405,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                 list.clear();
                 ((PinkUi.Field) widget(client, "Search modules", false)).setValue("Auto Croesus");
                 click(client, "Auto Croesus", false, ClientInput.MOUSE_RIGHT);
-                var screen = ClientUiAccess.screen(client);
+                var screen = activePane(client);
                 var top = screen.getClass().getDeclaredField("cardsTop");
                 top.setAccessible(true);
                 var button = widget(client, label, false);
@@ -1404,7 +1419,10 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                     "The defaults button did not add exactly the 13 unique entries");
                 click(client, label, false);
                 var notices = chatMessages(client, history).stream().filter(line -> line.contains("default Always buy items.")).toList();
-                check(notices.size() == before + 1 && notices.getFirst().startsWith("[csb] Added 13"),
+                var notice = notices.isEmpty() ? "" : notices.getFirst();
+                if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("chatpatches"))
+                    notice = notice.replaceFirst("^\\[[0-9]{2}:[0-9]{2}:[0-9]{2}\\] ", "");
+                check(notices.size() == before + 1 && notice.startsWith("[csb] Added 13"),
                     "Auto Croesus repeated a no-op notification or used the wrong chat prefix");
             } finally {
                 list.clear();
@@ -1481,8 +1499,14 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         context.waitTicks(55);
         context.runOnClient(client -> {
             var debug = client.getDebugOverlay();
-            check(debug.getPingLogger().size() == 0, "Unexpected background ping sample with network charts closed");
+            // Odin's ClientPacketListenerMixin.alwaysSendPing keeps sampling with the charts closed.
+            boolean odin = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("odin");
+            check(!debug.showNetworkCharts(), "A mod opened the network overlay in the background");
+            check((debug.getPingLogger().size() > 0) == odin,
+                odin ? "Missing Odin background ping sample" : "Unexpected background ping sample with network charts closed");
+            debug.getPingLogger().reset();
             debug.toggleNetworkCharts();
+            check(debug.showNetworkCharts(), "Network overlay did not open");
         });
         context.waitFor(client -> client.getDebugOverlay().getPingLogger().size() > 0, 30);
         context.runOnClient(client -> {
@@ -1498,8 +1522,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
     }
 
     private static void verifyMouseRefocus(Minecraft client) {
-        var game = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft").orElseThrow();
-        boolean sdl = game.getMetadata().getVersion().getFriendlyString().startsWith("26.3");
+        boolean sdl = WindowAppearance.usesSdl();
         var window = client.getWindow();
         var mouse = client.mouseHandler;
         boolean previousFocus = client.isWindowActive();
@@ -1602,19 +1625,16 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         System.out.println("CSB_MOUSE_REFOCUS_NATIVE_OK");
     }
 
-    private static void verifyModuleNotification(Minecraft client) {
+    private static void verifyModuleNotification(Minecraft client, boolean expected) {
         try {
-            var history = net.minecraft.client.gui.components.ChatComponent.class.getDeclaredField("allMessages");
-            history.setAccessible(true);
-            var messages = (List<?>) history.get(ClientUiAccess.chat(client));
-            var texts = messages.stream().map(net.minecraft.client.multiplayer.chat.GuiMessage.class::cast)
-                .map(message -> message.content().getString()).toList();
-            for (String status : List.of("Enabled.", "Disabled.")) {
-                String expected = "[csb] Auto Harp: " + status;
-                check(texts.contains(expected), "Missing module notice: " + expected);
-            }
+            var type = Class.forName("com.customcosmetics.gui.GameplayToggleToast")
+                    .asSubclass(net.minecraft.client.gui.components.toasts.Toast.class);
+            var toast = client.gui.toastManager().getToast(type, "Auto Harp");
+            var enabled = type.getDeclaredField("enabled");
+            enabled.setAccessible(true);
+            check(toast != null && enabled.getBoolean(toast) == expected, "Wrong Auto Harp toggle notification");
         } catch (ReflectiveOperationException error) {
-            throw new AssertionError("Could not verify module notification", error);
+            throw new AssertionError("Could not verify the module notification", error);
         }
     }
 
@@ -1861,7 +1881,10 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             steps = 0;
             while (current.get(null) != null && steps++ < 500) advance.invoke(null, client);
             var found = (java.util.List<?>) markers.get(null);
-            var jasper = (java.util.List<?>) grottos.get(null);
+            var clusters = grottos.get(null);
+            var grottoMarkers = clusters.getClass().getDeclaredMethod("markers");
+            grottoMarkers.setAccessible(true);
+            var jasper = java.util.List.copyOf((java.util.Collection<?>) grottoMarkers.invoke(clusters));
             check(found.size() == 1 && found.getFirst().toString().contains("Temple"), "Scanner missed temple across sections");
             check(jasper.size() == 1, "Scanner missed Fairy Grotto");
             var count = jasper.getFirst().getClass().getDeclaredMethod("blockCount");
@@ -2026,8 +2049,23 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         catch (Exception failure) { throw new AssertionError(failure); }
     }
 
+    private static net.minecraft.client.gui.screens.Screen activePane(Minecraft client) {
+        var root = ClientUiAccess.screen(client);
+        if (root instanceof CosmeticsScreen studio) {
+            try {
+                var field = CosmeticsScreen.class.getDeclaredField("cheatingPane");
+                field.setAccessible(true);
+                if (field.get(studio) instanceof net.minecraft.client.gui.screens.Screen pane) return pane;
+            } catch (ReflectiveOperationException error) {
+                throw new AssertionError(error);
+            }
+        }
+        return root;
+    }
+
     private static AbstractWidget widget(Minecraft client, String prefix, boolean sidebar) {
-        return ClientUiAccess.screen(client).children().stream().filter(AbstractWidget.class::isInstance)
+        var pane = sidebar || prefix.equals("HUD Manager") ? ClientUiAccess.screen(client) : activePane(client);
+        return pane.children().stream().filter(AbstractWidget.class::isInstance)
             .map(AbstractWidget.class::cast).filter(widget -> widget.getMessage().getString().startsWith(prefix))
             .filter(widget -> !sidebar || widget.getX() < client.getWindow().getGuiScaledWidth() / 3)
             .findFirst().orElseThrow(() -> new AssertionError("Missing " + prefix));

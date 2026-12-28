@@ -30,7 +30,9 @@ import net.minecraft.network.chat.Style;
 public final class NicknameGradientGameTest implements FabricClientGameTest {
     @Override public void runTest(ClientGameTestContext context) {
         context.runOnClient(client -> {
+            // Local presence fixtures still require the online rendering path. Keep real sync disabled.
             ConfigManager.syncEnabled=false;ConfigManager.swordBlockingSyncEnabled=false;
+            ConfigManager.offlineMode=false;
             ConfigManager.smolpeopleMode=false;ConfigManager.resetAnimations();
         });
         try(var world=context.worldBuilder().create()) {
@@ -257,7 +259,7 @@ public final class NicknameGradientGameTest implements FabricClientGameTest {
             com.customcosmetics.compatibility.ClientInput.ESCAPE, 0, 0)));
         editorClick(context, "Rebind", 0, com.customcosmetics.gui.PinkUi.Action.class);
         context.runOnClient(client -> {
-            int next = org.lwjgl.glfw.GLFW.GLFW_KEY_F10;
+            int next = com.mojang.blaze3d.platform.InputConstants.getKey("key.keyboard.f10").getValue();
             Screen screen = ClientUiAccess.screen(client);
             var event = new net.minecraft.client.input.KeyEvent(next, 0, 0);
             var current = net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(client.options.keyUp);

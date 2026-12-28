@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class AccessoryMotionPreviewMixin {
     @Inject(method="setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V",at=@At("HEAD"))
     private void motion(AvatarRenderState state,CallbackInfo ci){
-        int phase=AccessoriesGameTest.previewPose;if(phase==0)return;
+        int phase=AccessoriesGameTest.previewPose;if(phase==0 || state.id == Integer.MIN_VALUE)return;
         state.yRot=phase%2==0?55:-55;state.xRot=phase%2==0?25:-20;
         if(phase<5){state.walkAnimationSpeed=1;state.walkAnimationPos=phase*1.1f;}
         else try {

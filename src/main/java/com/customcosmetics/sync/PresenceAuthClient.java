@@ -19,8 +19,10 @@ public final class PresenceAuthClient {
     private static final URI MOJANG_JOIN = URI.create("https://sessionserver.mojang.com/session/minecraft/join");
     private static final Set<String> REQUEST_PATHS = Set.of(
         "/health", "/items/policy", "/users.json", "/auth/challenge", "/auth/experimental", "/register", "/report", "/auth/logout", "/actions", "/actions/udp-session", "/capes/status", "/capes/submit",
+        "/avatars/status", "/avatars/submit", "/avatars/remove",
         "/mod/moderation/check", "/mod/moderation/poll", "/mod/moderation/activate",
         "/mod/moderation/templates", "/mod/moderation/action");
+    private static final Pattern IMAGE_PATH = Pattern.compile("/(?:cape|avatar|skin)/[a-f0-9]{64}\\.png");
     private static final String UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
     private static final Pattern PEER_EXCLUSIONS = Pattern.compile("peerExcluded=" + UUID_PATTERN + "(?:," + UUID_PATTERN + "){0,15}");
 
@@ -84,7 +86,7 @@ public final class PresenceAuthClient {
     public static void validateRequestUrl(String requestUrl) throws IOException {
         URI uri = validateOrigin(requestUrl);
         String path = uri.getRawPath();
-        if (path == null || !REQUEST_PATHS.contains(path) && !path.matches("/cape/[a-f0-9]{64}\\.png"))
+        if (path == null || !REQUEST_PATHS.contains(path) && !IMAGE_PATH.matcher(path).matches())
             throw invalidAddress();
         String query = uri.getRawQuery();
         if (query != null && (!"/users.json".equals(path) || !PEER_EXCLUSIONS.matcher(query).matches()))

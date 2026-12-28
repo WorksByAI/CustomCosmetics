@@ -433,7 +433,7 @@ else {
     }
     def generated = layout.buildDirectory.dir('generated/mc264')
     def generate = tasks.register('generate264', Exec) {
-        inputs.files(fileTree('src/test/java'), fileTree('src/gametest/java'), fileTree('src/main/java'), fileTree('src/compat263/java'), fileTree('src/miningAddon/java'), file('gradle/mc264.py'))
+        inputs.files(fileTree('src/test/java'), fileTree('src/gametest/java'), fileTree('src/main/java'), fileTree('src/compat263/java'), fileTree('src/compat264/java'), fileTree('src/miningAddon/java'), file('gradle/mc264.py'))
         outputs.dir(generated)
         commandLine 'python', 'gradle/mc264.py', generated.get().asFile
     }
@@ -443,6 +443,11 @@ else {
     tasks.withType(JavaCompile).configureEach { dependsOn generate }
     tasks.named('sourcesJar') { dependsOn generate }
     processResources {
+        // Fabric selects the post chains from this version's nested runtime.
+        exclude 'assets/csb_motionblur_262/**'
+        filesMatching('assets/csb_motionblur_263/post_effect/*.json') {
+            filter { line -> line.replace('minecraft:core/screenquad', 'minecraft:core/screentriangle') }
+        }
         doLast {
             File metadata = new File(destinationDir, 'fabric.mod.json')
             def json = new groovy.json.JsonSlurper().parse(metadata)
@@ -480,7 +485,7 @@ tasks.register('fullSourceZip', Zip) {
             include 'LICENSE', 'NOTICE', 'LICENSES/**', 'README.md', 'CHANGELOG.md'
             include '.gitignore', '.gitattributes', 'build.gradle', 'settings.gradle', 'gradle.properties'
             include 'gradlew', 'gradlew.bat', 'gradle/wrapper/gradle-wrapper.jar', 'gradle/wrapper/gradle-wrapper.properties'
-            include 'gradle/client-compat.gradle', 'gradle/dungeon.gradle', 'gradle/mc264.py', 'gradle/universal.py', 'src/compat263/**'
+            include 'gradle/client-compat.gradle', 'gradle/dungeon.gradle', 'gradle/mc264.py', 'gradle/universal.py', 'src/compat263/**', 'src/compat264/**'
             include 'src/dungeon/src/main/**', 'src/dungeon/src/test/**', 'src/dungeon/LICENSE', 'src/dungeon/*.kts', 'src/dungeon/gradle.properties', 'src/dungeon/versions/*/gradle.properties'
             include 'src/main/**', 'src/test/**', 'src/gametest/**'
             include 'tools/*.py'
