@@ -24,13 +24,7 @@ This is a private mod. Quality and stability are not guaranteed.
 - **Offline Mode**：断开所有远程同步连接，不使用共享功能，也无法看见别人的装饰品。
 - 模块：Settings → Module Manager。
 
-需要 Java 25、Fabric Loader 0.19.5+ 和 Fabric API。地牢模块需 Fabric Language Kotlin 1.14.2+。共享需 [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api)。
-
-Cheating 模块和可选的 Experimental Features 插件仅提供英文。插件设置入口为 Cheating → Addons。
-
 ## English
-
-The Experimental Features addon appears under Cheating → Addons.
 
 Use **Legit** or **Cheating** and open `/csb`. Updates keep your edition. Upgrading from the unified preview? Remove its JAR and `CustomSkyBlock-optional-module.jar`.
 
@@ -57,8 +51,6 @@ Features ([√] visible to other mod users):
 - **Command Tooltips / Snaplook**: Preview chat commands or hold a key to switch perspective.
 - **Offline Mode** stops sync and sharing, and hides remote cosmetics.
 - Modules: Settings → Module Manager.
-
-Requires Java 25, Fabric Loader 0.19.5+ and Fabric API. Dungeons need Fabric Language Kotlin 1.14.2+. Sharing needs [Hypixel Mod API](https://modrinth.com/mod/hypixel-mod-api).
 
 采用 / Licensed under **AGPL-3.0-or-later**。部分代码移植自 / Portions ported from [Baity](https://github.com/raueyhs/Baity), originally authored by raueyhs. See [LICENSE](https://github.com/WorksByAI/CustomCosmetics/blob/main/LICENSE) and [NOTICE](https://github.com/WorksByAI/CustomCosmetics/blob/main/NOTICE).
 

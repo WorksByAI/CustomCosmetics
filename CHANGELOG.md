@@ -22,7 +22,6 @@
 - 饰品和衣橱预览现在能适配缩放后的体型、细手臂模型和穿戴的盔甲。
 - 修复了 Sodium 优化实体渲染时饰品变形的问题。
 - 减少了绘制共享标记和披风设置界面时每帧分配的内存。
-- 管理员为玩家设置的皮肤可以正常下载了。
 - Dojo 的粒子处理逻辑现已兼容 Minecraft 26.2 至 26.4.1。
 - 在 Minecraft 26.4 和 26.4.1 中，「受击颜色」不再向已关闭的纹理写入数据。
 - 修复了 Minecraft 26.4 和 26.4.1 中动态模糊着色器失效的问题。
@@ -49,7 +48,6 @@
 - bug fix: Fit equipment and wardrobe previews to scaled players, slim arms and armor.
 - bug fix: Preserve equipment shapes when Sodium optimizes entity rendering.
 - bug fix: Reduce per-frame allocations for sharing markers and cape settings.
-- bug fix: Restore downloads for administrator-managed skins.
 - bug fix: Keep the Dojo particle handler compatible with Minecraft 26.2 through 26.4.1.
 - bug fix: Prevent Hit Color from writing to a closed texture on Minecraft 26.4 and 26.4.1.
 - bug fix: Restore motion blur shaders on Minecraft 26.4 and 26.4.1.
@@ -134,7 +132,6 @@
 
 **新增功能**
 
-- 管理员可在后台为每位玩家单独设置物品外观共享上限。
 - Cheating 版新增渲染选项 No Gemstone Desync，修复挖掘宝石后相邻方块未及时更新的问题。
 
 **问题修复**
@@ -142,19 +139,18 @@
 - 取消物品共享后立即生效，对应的共享槽位会在下次同步成功时刷新。
 - 收益追踪从空闲状态恢复时，只补计尚未统计的储物袋活动时间。
 - 减少了队伍聊天和伤害数字显示时的内存分配，避免重复测量模块名称的宽度。
-- 减少了不必要的后台刷新、实时消息打包和披风目录扫描。
+- 减少了不必要的实时消息打包和披风目录扫描。
 - 开启 Use ClickGUI Font 后，模块列表会使用「模组设置字体」。
 - 重新打开 ClickGUI 时，会保留上次选中的字体配置。
 
 <details>
 <summary>English</summary>
 
-- new feat: Set per-player item appearance sharing limits in the server admin panel.
 - new feat: Add the No Gemstone Desync rendering option to the Cheating edition.
 - bug fix: Stop sharing an item immediately and refresh its shared slot on the next successful sync.
 - bug fix: Count only previously uncounted Sacks time when Profit Tracker resumes after idle.
 - bug fix: Reduce allocations in party chat and damage labels and avoid repeated module label measurements.
-- bug fix: Avoid redundant admin refresh work, realtime envelopes, and cape catalog scans.
+- bug fix: Avoid redundant realtime envelopes and cape catalog scans.
 - bug fix: Use the Mod Settings Font for the Module List HUD when Use ClickGUI Font is enabled.
 - bug fix: Remember the selected font profile when reopening ClickGUI.
 
@@ -419,7 +415,6 @@
 ## 3.4.1
 
 - new feat: Add Prevent Closing Screens under QOL > Vanilla Fixes.
-- bug fix: Display server announcements as authored with Minecraft formatting codes.
 - bug fix: Keep damage numbers readable when entities overlap them.
 
 ## 3.4.0
@@ -435,7 +430,7 @@
 - new feat: Move Fonts and Animations to Appearance, add Hider to Nick Changer, and separate Hypixel Rank.
 - bug fix: Enlarge Crystal Hollows structure markers and labels and add independent outline and opacity controls.
 - bug fix: Apply route thickness and opacity to map dots and world outlines.
-- bug fix: Use the current CustomSkyBlock chat colour for discoveries, party notices and announcements.
+- bug fix: Use the current CustomSkyBlock chat colour for discoveries and party notices.
 - bug fix: Store integrated settings under CustomSkyBlock and align bundled modules, resources and menus with the client.
 - bug fix: Sort module lists alphabetically within each category.
 - bug fix: Move and resize the Crystal Hollows map in the CustomSkyBlock HUD Editor.
@@ -456,8 +451,6 @@
 ## 3.3.0
 
 - new feat: Prefer direct peer connections for sword blocking, with UDP and WebSocket fallback.
-- new feat: Assign player skins from the administration page across all sync routes.
-- new feat: Edit the full shared appearance document from the player administration page.
 - new feat: Drag HUD elements directly from the HUD Manager position editor.
 - bug fix: Keep home-server appearance settings synchronized across direct and relayed connections.
 - bug fix: Honor manual blocking UDP while keeping appearance sharing connected.
@@ -554,7 +547,7 @@
 ## 3.1.0
 
 - new feat: Customize and share SkyBlock levels with tier presets and per-digit colors.
-- new feat: Share item appearances, preview them in the admin panel, and show the server limit in-game. The default is five.
+- new feat: Share item appearances and show the server limit in-game. The default is five.
 - bug fix: Render color codes in Nick Hider self aliases.
 - bug fix: Avoid conflicts with standalone HUD Manager and Baity motion blur.
 
@@ -607,7 +600,6 @@
 ## 2.0.1
 
 - Add animated SkyBlock head skins and per-item glint removal; fix animated-dye armor and inventory icons.
-- Add targeted/all-online administrator announcements in chat or titles.
 - Add 2D Drop and a rotatable player preview with visible depth scaling.
 - Offer bundled-font and nofont builds with flavor-preserving updates.
 
