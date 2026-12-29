@@ -1,14 +1,271 @@
 package com.customcosmetics.config;
 
+import com.customcosmetics.features.hud.PerformanceBorder;
+import com.customcosmetics.features.hud.PerformanceChroma;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.*;
 import java.lang.reflect.*;
 import java.util.*;
+import static com.customcosmetics.features.hud.HudLayout.Element.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConfigManagerTest {
+    @Test void chromaPersistsPerWidgetAndPerColorWithoutReplacingTheChosenRgb() throws Exception {
+        var file = directory.resolve("chroma.json");
+        ConfigManager.resetSettings("performance*");
+        ConfigManager.performanceFpsValueColor = 0x536180;
+        ConfigManager.performancePingBackgroundOpacity = .55f;
+        assertFalse(PerformanceChroma.VALUE.enabled(PERFORMANCE_FPS));
+        PerformanceChroma.VALUE.toggle(PERFORMANCE_FPS);
+        PerformanceChroma.LABEL.toggle(PERFORMANCE_TPS);
+        PerformanceChroma.BACKGROUND.toggle(PERFORMANCE_PING);
+        PerformanceChroma.BORDER.toggle(PERFORMANCE_CPS);
+        PerformanceChroma.PRESSED_TEXT.toggle(PERFORMANCE_KEYSTROKES);
+        PerformanceChroma.PRESSED_BACKGROUND.toggle(PERFORMANCE_KEYSTROKES);
+        ConfigManager.save(file);
+        ConfigManager.resetSettings("performance*");
+        ConfigManager.load(file);
+        assertEquals(Set.of(PerformanceChroma.VALUE), ConfigManager.performanceFpsChroma);
+        assertEquals(Set.of(PerformanceChroma.LABEL), ConfigManager.performanceTpsChroma);
+        assertEquals(Set.of(PerformanceChroma.BACKGROUND), ConfigManager.performancePingChroma);
+        assertEquals(Set.of(PerformanceChroma.BORDER), ConfigManager.performanceCpsChroma);
+        assertEquals(Set.of(PerformanceChroma.PRESSED_TEXT, PerformanceChroma.PRESSED_BACKGROUND),
+            ConfigManager.performanceKeystrokesChroma);
+        assertEquals(.55f, ConfigManager.performancePingBackgroundOpacity);
+        PerformanceChroma.VALUE.toggle(PERFORMANCE_FPS);
+        assertEquals(0x536180, PerformanceChroma.VALUE.rgb(PERFORMANCE_FPS, ConfigManager.performanceFpsValueColor));
+        ConfigManager.resetSettings("performanceKeystrokes*");
+        assertTrue(ConfigManager.performanceKeystrokesChroma.isEmpty());
+        assertTrue(PerformanceChroma.BORDER.enabled(PERFORMANCE_CPS));
+    }
+
+    @Test void profitActivitiesAndOldPetChoicesSurviveReload() throws Exception {
+        var path = directory.resolve("activities.json");
+        ConfigManager.resetSettings("miningProfit*", "profitTracker*");
+        Files.writeString(path, """
+            {"settings":{"profitTrackerCategories":["FISHING","MINING"],"miningProfitItems":["LVL_1_BABY_YETI_EPIC","RAW_FISH"]}}
+            """);
+        ConfigManager.load(path);
+        assertFalse(ConfigManager.profitTrackerExclusiveDrops);
+        ConfigManager.profitTrackerExclusiveDrops = true;
+        ConfigManager.save(path);
+        ConfigManager.resetSettings("miningProfit*", "profitTracker*");
+        ConfigManager.load(path);
+        assertEquals(Set.of("FISHING", "MINING"), ConfigManager.profitTrackerCategories.stream()
+            .map(Enum::name).collect(java.util.stream.Collectors.toSet()));
+        assertTrue(ConfigManager.profitTrackerExclusiveDrops);
+        assertEquals(Set.of("LVL_1_EPIC_BABY_YETI","RAW_FISH"), ConfigManager.miningProfitItems);
+    }
+
+    @Test void eachPerformanceBorderPersistsAndResetsIndependently() throws Exception {
+        var path = directory.resolve("performance-borders.json");
+        var borders = Map.of(
+            PERFORMANCE_FPS, new PerformanceBorder(true, 1, 0xDA2626),
+            PERFORMANCE_TPS, new PerformanceBorder(true, 2, 0x00FF00),
+            PERFORMANCE_PING, new PerformanceBorder(false, 3, 0x345678),
+            PERFORMANCE_CPS, new PerformanceBorder(true, 3, 0xEEAABB),
+            PERFORMANCE_KEYSTROKES, new PerformanceBorder(true, 2, 0x123456));
+        ConfigManager.resetSettings("performance*");
+        Files.writeString(path, "{\"settings\":{\"performanceCpsEnabled\":true}}");
+        ConfigManager.load(path);
+        for (var key : borders.keySet()) assertEquals(PerformanceBorder.DEFAULT, PerformanceBorder.get(key));
+        borders.forEach(PerformanceBorder::set);
+        ConfigManager.save(path);
+        ConfigManager.resetSettings("performance*");
+        for (var key : borders.keySet()) assertEquals(PerformanceBorder.DEFAULT, PerformanceBorder.get(key));
+        ConfigManager.load(path);
+        borders.forEach((key, border) -> assertEquals(border, PerformanceBorder.get(key)));
+        ConfigManager.resetSettings("performanceCps*");
+        assertEquals(PerformanceBorder.DEFAULT, PerformanceBorder.get(PERFORMANCE_CPS));
+        assertEquals(borders.get(PERFORMANCE_KEYSTROKES), ConfigManager.performanceKeystrokesBorder);
+    }
+
+    @Test void performanceIntervalsPersistAndResetIndependently() throws Exception {
+        var path = directory.resolve("hud-intervals.json");
+        ConfigManager.resetSettings("performanceFps*", "performanceTps*", "performancePing*");
+        assertEquals(250, ConfigManager.performanceFpsUpdateMs);
+        assertEquals(250, ConfigManager.performanceTpsUpdateMs);
+        assertEquals(250, ConfigManager.performancePingUpdateMs);
+        Files.writeString(path, """
+            {"settings":{"performanceFpsUpdateMs":0,"performanceTpsUpdateMs":99999,"performancePingUpdateMs":381}}
+            """);
+        ConfigManager.load(path);
+        assertEquals(50, ConfigManager.performanceFpsUpdateMs);
+        assertEquals(5000, ConfigManager.performanceTpsUpdateMs);
+        assertEquals(400, ConfigManager.performancePingUpdateMs);
+        ConfigManager.save(path);
+        ConfigManager.resetSettings("performanceFps*", "performanceTps*", "performancePing*");
+        ConfigManager.load(path);
+        assertEquals(50, ConfigManager.performanceFpsUpdateMs);
+        assertEquals(5000, ConfigManager.performanceTpsUpdateMs);
+        assertEquals(400, ConfigManager.performancePingUpdateMs);
+        ConfigManager.resetSettings("performancePing*");
+        assertEquals(250, ConfigManager.performancePingUpdateMs);
+        assertEquals(50, ConfigManager.performanceFpsUpdateMs);
+        assertEquals(5000, ConfigManager.performanceTpsUpdateMs);
+    }
+
+    @Test void loadingPerformanceBordersClampsWidthAndStripsAlpha() throws Exception {
+        var path = directory.resolve("border-limits.json");
+        Files.writeString(path, """
+            {"settings":{"performanceFpsBorder":{"enabled":true,"width":99,"color":-2},
+                         "performanceCpsBorder":{"enabled":false,"width":-1,"color":16777216}}}
+            """);
+        ConfigManager.load(path);
+        assertEquals(new PerformanceBorder(true, 3, 0xFFFFFE), ConfigManager.performanceFpsBorder);
+        assertEquals(new PerformanceBorder(false, 1, 0), ConfigManager.performanceCpsBorder);
+    }
+
+    @Test void cpsAndKeystrokesPersistAndResetIndependently() throws Exception {
+        var path = directory.resolve("input-huds.json");
+        ConfigManager.resetSettings("performanceCps*", "performanceKeystrokes*");
+        assertFalse(ConfigManager.performanceCpsEnabled || ConfigManager.performanceKeystrokesEnabled);
+        assertEquals("", ConfigManager.performanceCpsPrefix);
+        assertEquals(" CPS", ConfigManager.performanceCpsSuffix);
+        assertEquals("#left | #right", ConfigManager.performanceCpsFormat);
+        assertEquals(.45f, ConfigManager.performanceCpsBackgroundOpacity);
+        assertTrue(ConfigManager.performanceKeystrokesMovement && ConfigManager.performanceKeystrokesMouse
+            && ConfigManager.performanceKeystrokesJump && ConfigManager.performanceKeystrokesShowCps);
+        assertTrue(ConfigManager.performanceKeystrokesFollowClickGuiFont && ConfigManager.performanceKeystrokesShadow);
+        assertEquals(.5f, ConfigManager.performanceKeystrokesBackgroundOpacity);
+        assertEquals(.9f, ConfigManager.performanceKeystrokesPressedOpacity);
+
+        ConfigManager.performanceCpsEnabled = true;
+        ConfigManager.performanceCpsFormat = "#total";
+        ConfigManager.performanceCpsShadow = false;
+        ConfigManager.performanceKeystrokesShowCps = false;
+        ConfigManager.performanceKeystrokesPressedColor = 0x342156;
+        ConfigManager.save(path);
+        ConfigManager.resetSettings("performanceCps*", "performanceKeystrokes*");
+        ConfigManager.load(path);
+        assertTrue(ConfigManager.performanceCpsEnabled);
+        assertEquals("#total", ConfigManager.performanceCpsFormat);
+        assertFalse(ConfigManager.performanceCpsShadow);
+        assertTrue(ConfigManager.performanceKeystrokesShadow);
+        assertFalse(ConfigManager.performanceKeystrokesEnabled);
+        assertFalse(ConfigManager.performanceKeystrokesShowCps);
+        ConfigManager.resetSettings("performanceCps*");
+        assertEquals(0x342156, ConfigManager.performanceKeystrokesPressedColor);
+        ConfigManager.performanceKeystrokesEnabled = true;
+        assertFalse(ConfigManager.performanceCpsEnabled);
+        ConfigManager.resetSettings("performanceKeystrokes*");
+        assertEquals(0xFFFFFF, ConfigManager.performanceKeystrokesPressedColor);
+        assertEquals(0x141414, ConfigManager.performanceKeystrokesPressedTextColor);
+    }
+
+    @Test void inputHudColorsOpacityAndFormatStayInBounds() throws Exception {
+        var path = directory.resolve("input-hud-limits.json");
+        Files.writeString(path, """
+            {"settings":{"performanceCpsBracket":"invalid","performanceCpsPrefix":"a\\nb",
+             "performanceCpsFormat":"%s","performanceCpsLabelColor":-1,"performanceCpsBackgroundOpacity":2,
+             "performanceKeystrokesTextOpacity":-1,"performanceKeystrokesPressedOpacity":2,
+             "performanceKeystrokesBackgroundOpacity":-3,"performanceKeystrokesPressedColor":-2,
+             "performanceKeystrokesPressedTextColor":16777216}}
+            """.formatted("x".repeat(64)));
+        ConfigManager.load(path);
+        assertEquals("none", ConfigManager.performanceCpsBracket);
+        assertEquals("a b", ConfigManager.performanceCpsPrefix);
+        assertEquals(48, ConfigManager.performanceCpsFormat.length());
+        assertEquals(0xFFFFFF, ConfigManager.performanceCpsLabelColor);
+        assertEquals(1f, ConfigManager.performanceCpsBackgroundOpacity);
+        assertEquals(0f, ConfigManager.performanceKeystrokesTextOpacity);
+        assertEquals(1f, ConfigManager.performanceKeystrokesPressedOpacity);
+        assertEquals(0f, ConfigManager.performanceKeystrokesBackgroundOpacity);
+        assertEquals(0xFFFFFE, ConfigManager.performanceKeystrokesPressedColor);
+        assertEquals(0, ConfigManager.performanceKeystrokesPressedTextColor);
+    }
+
+    @Test void moduleListBackgroundStartsOffButRetainsAnExplicitColorAndToggle() throws Exception {
+        var path = directory.resolve("module-list-background.json");
+        ConfigManager.resetSettings("enabledModulesBackground*");
+        Files.writeString(path, "{\"settings\":{\"enabledModulesHud\":true}}");
+        ConfigManager.load(path);
+        assertFalse(ConfigManager.enabledModulesBackground);
+        assertNotEquals(0, ConfigManager.enabledModulesBackgroundColor >>> 24);
+        ConfigManager.enabledModulesBackground = true;
+        ConfigManager.enabledModulesBackgroundColor = 0x66335588;
+        ConfigManager.save(path);
+        ConfigManager.resetSettings("enabledModulesBackground*");
+        assertFalse(ConfigManager.enabledModulesBackground);
+        ConfigManager.load(path);
+        assertTrue(ConfigManager.enabledModulesBackground);
+        assertEquals(0x66335588, ConfigManager.enabledModulesBackgroundColor);
+    }
+
+    @Test void moduleListDefaultsOffAndKeepsSavedPreferences() throws Exception {
+        var path = directory.resolve("module-list.json");
+        ConfigManager.resetSettings("enabledModulesHud");
+        Files.writeString(path, "{\"settings\":{\"gameplayPanelConfirmed\":true}}");
+        ConfigManager.load(path);
+        assertFalse(ConfigManager.enabledModulesHud);
+
+        ConfigManager.enabledModulesHud = true;
+        ConfigManager.save(path);
+        ConfigManager.resetSettings("enabledModulesHud");
+        assertFalse(ConfigManager.enabledModulesHud);
+        ConfigManager.load(path);
+        assertTrue(ConfigManager.enabledModulesHud);
+
+        ConfigManager.enabledModulesHud = false;
+        ConfigManager.save(path);
+        ConfigManager.enabledModulesHud = true;
+        ConfigManager.load(path);
+        assertFalse(ConfigManager.enabledModulesHud);
+    }
+
+    @Test void avatarPositionDefaultsAboveAndPersistsIndependentlyOfSize() throws Exception {
+        var path = directory.resolve("avatar-position.json");
+        var original = ConfigManager.avatarPosition;
+        int size = ConfigManager.avatarSizePercent;
+        try {
+            Files.writeString(path, "{\"settings\":{\"avatarSizePercent\":125}}");
+            ConfigManager.load(path);
+            assertEquals(ConfigManager.AvatarPosition.ABOVE, ConfigManager.avatarPosition);
+            for (var position : ConfigManager.AvatarPosition.values()) {
+                ConfigManager.avatarPosition = position;
+                ConfigManager.save(path);
+                ConfigManager.resetSettings("avatarPosition");
+                assertEquals(ConfigManager.AvatarPosition.ABOVE, ConfigManager.avatarPosition);
+                assertEquals(125, ConfigManager.avatarSizePercent);
+                ConfigManager.load(path);
+                assertEquals(position, ConfigManager.avatarPosition);
+            }
+            ConfigManager.resetSettings("avatarSizePercent");
+            assertEquals(ConfigManager.AvatarPosition.RIGHT, ConfigManager.avatarPosition);
+        } finally {
+            ConfigManager.avatarPosition = original;
+            ConfigManager.avatarSizePercent = size;
+        }
+    }
+
+    @Test void avatarPositionMigratesOldBooleanAndPrefersAnExplicitPosition() throws Exception {
+        var path = directory.resolve("legacy-avatar-position.json");
+        var original = ConfigManager.avatarPosition;
+        try {
+            Files.writeString(path, "{\"settings\":{\"avatarLeftOfNametag\":true}}");
+            ConfigManager.load(path);
+            assertEquals(ConfigManager.AvatarPosition.LEFT, ConfigManager.avatarPosition);
+            ConfigManager.save(path);
+            assertFalse(Files.readString(path).contains("avatarLeftOfNametag"));
+            Files.writeString(path, "{\"settings\":{\"avatarLeftOfNametag\":false}}");
+            ConfigManager.load(path);
+            assertEquals(ConfigManager.AvatarPosition.ABOVE, ConfigManager.avatarPosition);
+            Files.writeString(path, "{\"settings\":{\"avatarLeftOfNametag\":true,\"avatarPosition\":\"RIGHT\"}}");
+            ConfigManager.load(path);
+            assertEquals(ConfigManager.AvatarPosition.RIGHT, ConfigManager.avatarPosition);
+            for (String invalid : new String[]{"null", "{}", "\"unknown\""}) {
+                ConfigManager.avatarPosition = ConfigManager.AvatarPosition.RIGHT;
+                Files.writeString(path, "{\"settings\":{\"avatarPosition\":" + invalid + "}}");
+                ConfigManager.load(path);
+                assertEquals(ConfigManager.AvatarPosition.ABOVE, ConfigManager.avatarPosition);
+            }
+        } finally {
+            ConfigManager.avatarPosition = original;
+        }
+    }
+
     @Test void avatarDisplaySizeIsLocalAndBounded() throws Exception {
         var path = directory.resolve("avatar-display.json");
         int original = ConfigManager.avatarSizePercent;
@@ -185,6 +442,16 @@ class ConfigManagerTest {
             ConfigManager.uiBackgroundBlur = previousBlur;
             ConfigManager.uiGlassOpacity = previousOpacity;
         }
+    }
+
+    @Test void autoClickAcceptsTwentyFiveAndClampsHigherRates() throws Exception {
+        var file = directory.resolve("auto-click-rates.json");
+        Files.writeString(file, """
+            {"settings":{"autoClickerLeftCps":25,"autoClickerRightCps":30}}
+            """);
+        ConfigManager.load(file);
+        assertEquals(25, ConfigManager.autoClickerLeftCps);
+        assertEquals(25, ConfigManager.autoClickerRightCps);
     }
 
     @Test void autoClickMigratesLegacyCpsWithoutReplacingNewSettings() throws Exception {

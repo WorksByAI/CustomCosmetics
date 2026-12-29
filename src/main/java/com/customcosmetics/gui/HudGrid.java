@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.gui;
 
+import com.customcosmetics.features.hud.HudEditTarget.Bounds;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 final class HudGrid {
@@ -11,6 +12,16 @@ final class HudGrid {
 
     static int snap(double position) {
         return (int) Math.round(position / SPACING) * SPACING;
+    }
+
+    /** Prefer the other input HUD's center over the grid when stacking the two panels. */
+    static int snapX(int x, int y, Bounds moving, Bounds partner) {
+        if (partner != null && moving.height() > 0 && partner.height() > 0) {
+            int gap = Math.max(y - partner.y() - partner.height(), partner.y() - y - moving.height());
+            int centered = partner.x() + Math.round((partner.width() - moving.width()) / 2f);
+            if (gap >= -SPACING && gap <= 3 * SPACING && Math.abs(x - centered) <= SPACING) return centered;
+        }
+        return snap(x);
     }
 
     static float fraction(double position, int viewport, int maximum) {

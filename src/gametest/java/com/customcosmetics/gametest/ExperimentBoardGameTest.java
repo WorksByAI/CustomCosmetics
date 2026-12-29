@@ -125,9 +125,8 @@ public final class ExperimentBoardGameTest implements FabricClientGameTest {
                     for (var target : List.of("Maxor death leap", "Necron death leap"))
                         if (!hasSetting(leap.settings().get(), target)) throw new AssertionError(target);
                     System.out.println("DEATH_LEAP_SETTINGS_OK");
-                    var rings = entries.stream().filter(e -> e.name().equals("Action Rings")).findFirst().orElseThrow();
-                    var open = rings.settings().get().stream().filter(c -> c.name().equals("Open editor")).findFirst().orElseThrow();
-                    ((DungeonMenu.Button) open.input()).action().run();
+                    if (entries.stream().anyMatch(e -> e.name().equals("Action Rings")))
+                        throw new AssertionError("Removed Action Rings module is still listed");
                 } finally {
                     ConfigManager.experimentChronoHints = hints;
                     ConfigManager.gameplayPanelConfirmed = confirmed;
@@ -135,14 +134,6 @@ public final class ExperimentBoardGameTest implements FabricClientGameTest {
                     reset.invoke(null);
                     ConfigManager.experimentAutoClose = close;
                 }
-            });
-            context.waitTicks(6);
-            context.runOnClient(client -> {
-                var editor = client.gui.screen();
-                if (editor == null || !editor.getTitle().getString().equals("Action Rings"))
-                    throw new AssertionError("Editor did not open: " + editor);
-                editor.onClose();
-                System.out.println("ACTION_RINGS_EDITOR_OK");
             });
         } catch (ReflectiveOperationException error) {
             throw new AssertionError(error);

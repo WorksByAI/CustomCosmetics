@@ -6,6 +6,14 @@ import static com.customcosmetics.features.hud.PerformanceHudText.Metric.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class PerformanceHudTextTest {
+    @Test void cpsIncludesBothButtonsAndSupportsCustomLabelsAndTotals() {
+        assertEquals(new PerformanceHudText.Line("", "8 | 3", " CPS"),
+            PerformanceHudText.cps(8, 3, "", " CPS", "", "none"));
+        assertEquals(new PerformanceHudText.Line("[L ", "8 | R 3 = 11", "]"),
+            PerformanceHudText.cps(8, 3, "L ", "", "#left | R #right = #total", "square"));
+        assertEquals("0", PerformanceHudText.cps(0, 1, "", "", "#cps", "none").value());
+    }
+
     @Test void bracketsWrapTheWholeLine() {
         assertEquals(new PerformanceHudText.Line("[FPS: ", "144", "]"),
             PerformanceHudText.format(FPS, 144, "FPS: ", "", "#fps", "square"));

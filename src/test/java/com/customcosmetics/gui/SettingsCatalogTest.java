@@ -4,13 +4,38 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SettingsCatalogTest {
+    @Test void activitySearchFindsTheProfitTracker() {
+        for (String query : new String[]{"Activities", "Fishing", "钓鱼", "仅专属掉落"})
+            assertTrue(SettingsCatalog.find(query).stream().anyMatch(entry -> entry.page().equals("MINING_PROFIT")
+                && entry.title().equals("Activities")),query);
+    }
+
     @Test void catalogueCoversEveryStudioSectionIncludingModuleControls() {
         for (String page : new String[]{"SIZE", "NICK", "COLOR", "CHROMA", "PRESETS", "ANIMATIONS", "DAMAGE",
-            "ITEMS", "ACCESSORIES", "CAPE", "PARTY", "SKINS", "MAP", "SYNC", "MODULES"}) {
+            "ITEMS", "ACCESSORIES", "CAPE", "AVATAR", "PARTY", "SKINS", "MAP", "SYNC", "MODULES"}) {
             assertTrue(SettingsCatalog.entries().stream().anyMatch(entry -> entry.page().equals(page)), page);
         }
         assertTrue(SettingsCatalog.find("模块").stream().anyMatch(entry -> entry.page().equals("MODULES")));
         assertTrue(SettingsCatalog.find("地图替换材质").stream().anyMatch(entry -> entry.title().equals("Replace Materials")));
+    }
+    @Test void avatarPositionIsSearchableInBothLanguages() {
+        for (String query : new String[]{"Avatar Position", "头像位置", "Above Head", "头顶", "Left of Nametag", "名牌左侧",
+                "Right of Nametag", "名牌右侧"})
+            assertTrue(SettingsCatalog.find(query).stream().anyMatch(e -> e.page().equals("AVATAR")), query);
+    }
+    @Test void inputHudSearchRoutesToTheRequestedMetric() {
+        for (String[] sample : new String[][]{
+            {"FPS 刷新间隔", "Performance HUD", "FPS Update Interval"},
+            {"TPS 刷新间隔", "Performance HUD", "TPS Update Interval"},
+            {"延迟刷新间隔", "Performance HUD", "Ping Update Interval"},
+            {"边框", "Performance HUD", "Border"}, {"CPS 边框粗细", "CPS", "Border Thickness"},
+            {"Keystrokes Border Color", "Keystrokes", "Border Color"}, {"按键 边框颜色", "Keystrokes", "Border Color"},
+            {"显示 CPS", "CPS", "Show CPS"}, {"每秒点击数", "CPS", "Show CPS"}, {"#total", "CPS", "Value Format"},
+            {"Show Keystrokes", "Keystrokes", "Show Keystrokes"}, {"按键显示", "Keystrokes", "Show Keystrokes"},
+            {"WASD", "Keystrokes", "Movement Keys"}, {"鼠标按键", "Keystrokes", "CPS on Mouse Buttons"},
+            {"按下时的背景不透明度", "Keystrokes", "Pressed Background Opacity"}})
+            assertTrue(SettingsCatalog.find(sample[0]).stream().anyMatch(e -> e.page().equals("PERFORMANCE_HUD")
+                && e.section().equals(sample[1]) && e.title().equals(sample[2])), sample[0]);
     }
     @Test void reorganizedSettingsOpenTheirNewDestinations() {
         for (String[] item : new String[][]{

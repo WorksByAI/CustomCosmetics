@@ -108,6 +108,13 @@ public final class CheatingScreen extends ThemedScreen.English {
         com.customcosmetics.client.CustomCosmeticsClient.requestScreen(() -> new CosmeticsScreen(null, CosmeticsScreen.Page.CHEATING));
     }
 
+    static Screen addonSettings(Screen parent, CheatingAddon addon, String group) {
+        var screen = AddonSettingsScreen.open(parent, addon);
+        if (screen == parent) return new AddonsScreen(parent, CheatingAddons.loaded(), addon);
+        if (group != null && screen instanceof AddonSettingsScreen settings) settings.revealGroup(group);
+        return screen;
+    }
+
     private static final class AddonsScreen extends ThemedScreen.English {
         @Override public boolean keepsHudVisible() { return true; }
         private final Screen parent;
@@ -132,11 +139,7 @@ public final class CheatingScreen extends ThemedScreen.English {
             if (selected == null) {
                 for (var addon : addons) {
                     addRenderableWidget(new PinkUi.Action(x,y,w,23,addon.name(),false,
-                        () -> {
-                            var categories = addon.categories();
-                            ClientUiAccess.setScreen(minecraft, categories.isEmpty() ? new AddonsScreen(this, addons, addon)
-                                : new AddonSettingsScreen(this,addon.name(),categories,addon::saveSettings));
-                        }).leftAligned());
+                        () -> ClientUiAccess.setScreen(minecraft, addonSettings(this, addon, null))).leftAligned());
                     y += 27;
                 }
             } else {
@@ -909,10 +912,10 @@ public final class CheatingScreen extends ThemedScreen.English {
     private void autoClickSettings() {
         option("Enable Left Click", () -> ConfigManager.autoClickerLeft, value -> ConfigManager.autoClickerLeft = value);
         clickKey("Left Click Keybind", AutoClick.key(true));
-        slider("Left CPS", ConfigManager.autoClickerLeftCps, 5, 20, 1, value -> ConfigManager.autoClickerLeftCps = (int) value);
+        slider("Left CPS", ConfigManager.autoClickerLeftCps, 5, AutoClick.MAX_CPS, 1, value -> ConfigManager.autoClickerLeftCps = (int) value);
         option("Enable Right Click", () -> ConfigManager.autoClickerRight, value -> ConfigManager.autoClickerRight = value);
         clickKey("Right Click Keybind", AutoClick.key(false));
-        slider("Right CPS", ConfigManager.autoClickerRightCps, 5, 20, 1, value -> ConfigManager.autoClickerRightCps = (int) value);
+        slider("Right CPS", ConfigManager.autoClickerRightCps, 5, AutoClick.MAX_CPS, 1, value -> ConfigManager.autoClickerRightCps = (int) value);
         slider("CPS Jitter", ConfigManager.autoClickerJitter, 1, 3, 1, value -> ConfigManager.autoClickerJitter = (int) value);
         option("Click in GUI", () -> ConfigManager.autoClickerClickInGui, value -> ConfigManager.autoClickerClickInGui = value)
             .setTooltip(Tooltip.create(Component.literal("Repeat clicks on the slot under the cursor while holding the Auto Clicker key in a container.")));
@@ -1261,7 +1264,8 @@ public final class CheatingScreen extends ThemedScreen.English {
     @Override public boolean keyPressed(KeyEvent event) {
         if (!recording) {
             if (event.key() == ClientInput.ESCAPE && editing != null) {
-                showSettings(editing);
+                if (parent instanceof CosmeticsScreen studio && studio.fromHudEditor()) studio.onClose();
+                else showSettings(editing);
                 return true;
             }
             return super.keyPressed(event);

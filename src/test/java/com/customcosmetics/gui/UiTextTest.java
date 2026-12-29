@@ -54,6 +54,29 @@ class UiTextTest {
             "Hidden", "Module off", "Show", "Hide", "Reset", "Next HUD", "X Offset", "Y Offset", "Tray", "Rim"})
             translated(action);
     }
+    @Test void avatarPositionControlsUseLocalDisplayLabels() {
+        UiText.configure("zh_cn", "en_us");
+        assertEquals("头像大小", UiText.tr("Avatar Size"));
+        assertEquals("头像位置", UiText.tr("Avatar Position"));
+        assertEquals("头顶", UiText.tr("Above Head"));
+        assertEquals("头顶", UiText.tr("Above"));
+        assertEquals("名牌左侧", UiText.tr("Left of Nametag"));
+        assertEquals("名牌右侧", UiText.tr("Right of Nametag"));
+        translated("Changes avatar placement for all players on your screen only.");
+    }
+    @Test void inputHudControlsTranslateWithoutChangingCpsTokens() {
+        UiText.configure("zh_cn", "en_us");
+        assertEquals("HUD 指标：每秒点击数  ▾", UiText.tr("HUD Metric: CPS  ▾"));
+        assertEquals("HUD 指标：按键显示  ▾", UiText.tr("HUD Metric: Keystrokes  ▾"));
+        for (String label : new String[]{"Show CPS", "Show Keystrokes", "Movement Keys", "Mouse Buttons",
+                "Border", "Border Thickness", "Border Color", "Visible Keys", "Keys", "Text Format", "Colors & Font",
+                "Jump Key", "CPS on Mouse Buttons", "Use ClickGUI Font", "Pressed Background Opacity",
+                "Pressed Text Color", "Pressed Background Color", "Show left and right clicks per second.",
+                "Show click counts on the mouse buttons independently of the CPS HUD."}) translated(label);
+        String hint = "Use #left or #cps for left clicks, #right for right clicks and #total for both.";
+        translated(hint);
+        for (String token : new String[]{"#left", "#right", "#cps", "#total"}) assertTrue(UiText.tr(hint).contains(token));
+    }
     @Test void cheatingLabelsHaveEnglishFallbacksInChinese()throws Exception{
         UiText.configure("zh_cn","zh_cn");
         for (String label : new String[]{"Cheating", "Config Manager", "Auto Clicker", "Crystal Hollows Map", "Module List Style"})

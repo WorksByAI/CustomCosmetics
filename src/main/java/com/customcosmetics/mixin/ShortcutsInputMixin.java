@@ -6,6 +6,7 @@ import com.customcosmetics.client.ClientEdition;
 import com.customcosmetics.features.gameplay.GameplayKeybinds;
 import com.customcosmetics.features.gameplay.AutoClick;
 import com.customcosmetics.features.gameplay.TooltipTweaks;
+import com.customcosmetics.features.hud.PerformanceHud;
 import com.customcosmetics.config.ConfigManager;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyboardHandler;
@@ -35,13 +36,17 @@ public final class ShortcutsInputMixin {
     public abstract static class Mouse {
         @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
         private void customcosmetics$shortcut(long window, MouseButtonInfo event, int action, CallbackInfo callback) {
+            boolean captured = false;
             if (ConfigManager.tooltipShowHex) TooltipTweaks.keyEvent(window, action, InputConstants.Type.MOUSE.getOrCreate(event.button()));
             if (Shortcuts.mouse(window, event, action)) callback.cancel();
             else if (ClientEdition.hasCheating()) {
                 if (GameplayKeybinds.acceptsInput(window, action))
                     GameplayKeybinds.press(InputConstants.Type.MOUSE.getOrCreate(event.button()));
-                if (AutoClick.mouse(window, event.button(), action)) callback.cancel();
+                captured = AutoClick.mouse(window, event.button(), action);
+                if (captured) callback.cancel();
             }
+            if (ConfigManager.performanceCpsEnabled || ConfigManager.performanceKeystrokesEnabled)
+                PerformanceHud.mouse(window, event.button(), action, captured);
         }
     }
 }

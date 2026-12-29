@@ -2,6 +2,7 @@
 package com.customcosmetics.gametest;
 import com.customcosmetics.compatibility.*;
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.config.ConfigManager.AvatarPosition;
 import com.customcosmetics.features.party.*;
 import com.customcosmetics.gui.CosmeticsScreen;
 import com.customcosmetics.sync.*;
@@ -360,6 +361,24 @@ public final class PartyGameTest implements FabricClientGameTest{
                 throw new AssertionError("Avatar size must work without a selected photo");
             double party = ConfigManager.partyNametagSize, location = ConfigManager.locationNametagSize;
             var left = new MouseButtonInfo(ClientInput.MOUSE_LEFT, 0);
+            var positions = editor.children().stream().filter(com.customcosmetics.gui.PinkUi.Action.class::isInstance)
+                    .map(com.customcosmetics.gui.PinkUi.Action.class::cast).toList();
+            var above = positions.stream().filter(b -> b.getMessage().getString().equals("Above Head")).findFirst().orElseThrow();
+            var onLeft = positions.stream().filter(b -> b.getMessage().getString().equals("Left of Nametag")).findFirst().orElseThrow();
+            var onRight = positions.stream().filter(b -> b.getMessage().getString().equals("Right of Nametag")).findFirst().orElseThrow();
+            if (ConfigManager.avatarPosition != AvatarPosition.ABOVE || !above.active || !onLeft.active || !onRight.active
+                    || size.getRight() > above.getX() || above.getRight() > onLeft.getX()
+                    || onLeft.getRight() > onRight.getX() || onRight.getRight() > editor.width)
+                throw new AssertionError("Avatar position must default above and stay accessible beside the size slider");
+            for (var button : List.of(onLeft, onRight)) {
+                var click = new MouseButtonEvent(button.getX() + button.getWidth() / 2, button.getY() + 10, left);
+                editor.mouseClicked(click, false);
+                editor.mouseReleased(click);
+                var expected = button == onLeft ? AvatarPosition.LEFT : AvatarPosition.RIGHT;
+                if (ConfigManager.avatarPosition != expected || avatarMask() != initial || size.actual() != 100
+                        || ConfigManager.avatarSizePercent != 100)
+                    throw new AssertionError("Avatar placement failed or changed another display setting: " + expected);
+            }
             int x = size.getX() + 4, y = size.getY() + 22;
             for (int percent : new int[]{50, 200, 125, 100}) {
                 int dx = Math.round((size.getWidth() - 8) * (percent - 50) / 150f);
@@ -367,7 +386,7 @@ public final class PartyGameTest implements FabricClientGameTest{
                 editor.mouseClicked(new MouseButtonEvent(x, y, left), false);
                 editor.mouseDragged(end, dx, 0);
                 editor.mouseReleased(end);
-                if (ConfigManager.avatarSizePercent != percent || avatarMask() != initial
+                if (ConfigManager.avatarSizePercent != percent || avatarMask() != initial || ConfigManager.avatarPosition != AvatarPosition.RIGHT
                         || ConfigManager.partyNametagSize != party || ConfigManager.locationNametagSize != location)
                     throw new AssertionError("Avatar size affected visibility or name text at " + percent);
             }
@@ -375,10 +394,14 @@ public final class PartyGameTest implements FabricClientGameTest{
             for(int i=0;i<3;i++) {
                 var toggle=toggles.get(i);
                 toggle.onClick(null,false);
-                if (avatarMask()!=(initial^(1<<i))) throw new AssertionError("Avatar switch changed another channel");
+                if (avatarMask()!=(initial^(1<<i)) || ConfigManager.avatarPosition != AvatarPosition.RIGHT || ConfigManager.avatarSizePercent != 100)
+                    throw new AssertionError("Avatar switch changed another channel or display setting");
                 toggle.onClick(null,false);
             }
-            if (avatarMask()!=initial) throw new AssertionError("Could not restore avatar visibility");
+            above.onClick(null, false);
+            if (avatarMask()!=initial || ConfigManager.avatarPosition != AvatarPosition.ABOVE || ConfigManager.avatarSizePercent != 100)
+                throw new AssertionError("Could not restore avatar visibility, size and placement");
+            System.out.println("AVATAR_LOCAL_POSITION_WITHOUT_UPLOAD_AND_CHANNEL_ISOLATION_OK");
             editor.onClose();
             if (ClientUiAccess.screen(client)!=parent.get()) throw new AssertionError("Lost Connections on close");
         });

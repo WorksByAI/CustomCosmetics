@@ -53,7 +53,7 @@ public final class SettingsCatalog {
         add(entries, "Equipments", "ACCESSORIES", "Accessories outfit wardrobe style colors size shoulder", "Open Wardrobe|Clear Outfit");
         add(entries, "Equipments", "BLOCKED_ACCESSORIES", "Blocked accessories players outfit", "Block Other Players' Equipments");
         add(entries, "Avatar", "AVATAR", "Connections photo picture upload square crop approval P2P display size scale",
-            "Choose Avatar Photo|Submit for Review|Avatar Size · All players on your screen|Nametags|Location Sharing|Party Sharing");
+            "Choose Avatar Photo|Submit for Review|Avatar Size · All players on your screen|Avatar Position|Above Head|Left of Nametag|Right of Nametag|Nametags|Location Sharing|Party Sharing");
         add(entries, "Cape", "CAPE", "Cape visibility local import texture upload approval",
             "Show Custom Capes|Choose Image & Crop|Choose Vanilla-Format Cape Image|Submit for Review");
         add(entries, "Party Sharing", "PARTY", "Party teammates markers locations",
@@ -84,9 +84,14 @@ public final class SettingsCatalog {
         add(entries, "Paper Doll", "PAPER_DOLL", "Bedrock player model character avatar HUD size",
             "Show Paper Doll|Live Pose|Hide Armor|Head Restore|Restore Speed|Facing Angle|Head Yaw Range|Head Pitch Range|Edit HUD Positions");
         add(entries, "Performance HUD", "PERFORMANCE_HUD", "Frames per second ticks per second server latency FPS TPS ping",
-            "Show FPS|Show TPS|Show Ping|HUD Metric|Brackets|Metric Label Position|Text Prefix|Text Suffix|Value Format|TPS Decimal Places|Keep TPS Trailing Zeros|Use ClickGUI Font|Text Shadow|Text Opacity|Background Opacity|Label Color|Value Color|Background Color");
+            "Show FPS|Show TPS|Show Ping|FPS Update Interval|TPS Update Interval|Ping Update Interval|HUD Metric|Edit HUD Positions|Border|Border Thickness|Border Color|Brackets|Metric Label Position|Text Prefix|Text Suffix|Value Format|TPS Decimal Places|Keep TPS Trailing Zeros|Use ClickGUI Font|Text Shadow|Text Opacity|Background Opacity|Label Color|Value Color|Background Color");
+        add(entries, "CPS", "PERFORMANCE_HUD", "Performance HUD clicks per second #left #right #cps #total",
+            "Show CPS|Border|Border Thickness|Border Color|Value Format");
+        add(entries, "Keystrokes", "PERFORMANCE_HUD", "Performance HUD keyboard WASD mouse",
+            "Show Keystrokes|Border|Border Thickness|Border Color|Movement Keys|Jump Key|Mouse Buttons|CPS on Mouse Buttons|Pressed Background Opacity|Text Color|Pressed Text Color|Pressed Background Color");
         add(entries, "Mineshaft Announce", "MINESHAFT_ANNOUNCE", "glacite mining corpses party chat", "Mineshaft Announce");
         add(entries, "Profit Tracker", "MINING_PROFIT", "sacks inventory loot mining fishing categories compactor Bazaar Auction House earnings", "Profit Tracker|Manage Tracked Items");
+        add(entries, "Profit Tracker", "MINING_PROFIT", "fishing 钓鱼 mining 挖矿 farming combat slayer dungeons foraging events drops 玩法 掉落 exclusive drops only 仅专属掉落", "Activities");
         add(entries, "Windowed Fullscreen", "WINDOW", "Window mode borderless window title icon", "Windowed Fullscreen");
         add(entries, "Fast Ping", "FAST_PING", "Server list DNS numeric IP addresses", "Fast Ping");
         add(entries, "Vanilla Fixes", "PREVENT_CLOSING_SCREENS", "Server closes chat pause menu settings", "Prevent Closing Screens");

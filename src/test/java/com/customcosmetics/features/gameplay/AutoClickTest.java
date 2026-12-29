@@ -8,10 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AutoClickTest {
-    @Test void jitterDoesNotExceedTheTickRateOrStopClickingEntirely() {
+    @Test void jitterCanExceedTheTickRateButStaysWithinTheClickLimit() {
         assertEquals(1, AutoClick.adjustedCps(5, -6));
         assertEquals(12, AutoClick.adjustedCps(10, 2));
-        assertEquals(20, AutoClick.adjustedCps(20, 6));
+        assertEquals(23, AutoClick.adjustedCps(20, 3));
+        assertEquals(25, AutoClick.adjustedCps(25, 6));
     }
 
     @Test void theRequiredKeyCanGateBothClicksOrInvertTheCondition() {

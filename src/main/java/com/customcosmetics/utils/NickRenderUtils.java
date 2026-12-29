@@ -284,6 +284,14 @@ public final class NickRenderUtils {
         CLICK_GUI_RENDER_SCOPE.set(Boolean.FALSE);
     }
 
+    /** Keep vanilla name submission and the avatar's left edge on the same rendered text. */
+    public static Component nametagText(Component original) {
+        if (original == null) return null;
+        var level = com.customcosmetics.features.nickname.SkyBlockLevelAppearance.nametag(original);
+        var processed = handleFormattedText(level);
+        return processed instanceof Component component ? component : level;
+    }
+
     public static FormattedText handleFormattedText(FormattedText text) {
         if (text == null) return null;
         if (shouldSkipNickTweakSubstitution()) return text;

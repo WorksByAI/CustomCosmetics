@@ -85,10 +85,10 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             click(client, "I understand", false);
             check(ConfigManager.gameplayPanelConfirmed, "Confirmation was not saved");
-            var a = widget(client, "Action Rings", false);
-            var b = widget(client, "Auto Book Combine", false);
-            var c = widget(client, "Auto Clicker", false);
-            var nextRow = widget(client, "Auto Experiments", false);
+            var a = widget(client, "Auto Book Combine", false);
+            var b = widget(client, "Auto Clicker", false);
+            var c = widget(client, "Auto Experiments", false);
+            var nextRow = widget(client, "Auto GFS", false);
             check(a.getY() == b.getY() && b.getY() == c.getY() && a.getX() < b.getX() && b.getX() < c.getX()
                     && nextRow.getX() == a.getX() && nextRow.getY() > a.getY(),
                 "Modules were not laid out in three sorted columns");
@@ -342,11 +342,17 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
         var requirement = com.customcosmetics.features.gameplay.AutoClick.requiredKey();
         var attack = client.options.keyAttack;
         var use = client.options.keyUse;
+        var modules = ConfigManager.gameplayModules;
+        boolean confirmed = ConfigManager.gameplayPanelConfirmed;
         try {
-            var tick = com.customcosmetics.features.gameplay.AutoClick.class.getDeclaredMethod("tickActive", Minecraft.class);
+            var tick = com.customcosmetics.features.gameplay.AutoClick.class.getDeclaredMethod("tick", Minecraft.class);
             tick.setAccessible(true);
+            ConfigManager.gameplayPanelConfirmed = true;
+            ConfigManager.gameplayModules = java.util.Set.of("AUTO_CLICKER");
             ConfigManager.autoClickerLeft = ConfigManager.autoClickerRight = true;
-            ConfigManager.autoClickerLeftCps = ConfigManager.autoClickerRightCps = 20;
+            ConfigManager.autoClickerLeftCps = 25;
+            ConfigManager.autoClickerRightCps = 21;
+            ConfigManager.autoClickerJitter = 0;
             ConfigManager.autoClickerBreakBlocks = false;
             ConfigManager.autoClickerRequireKey = true;
             left.setDown(true);
@@ -355,10 +361,11 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             tick.invoke(null, client);
             check(!attack.consumeClick() && !use.consumeClick(), "Auto Click ignored its required key");
             requirement.setDown(true);
-            tick.invoke(null, client);
-            tick.invoke(null, client);
-            check(attack.consumeClick(), "Auto Click never queued a left click");
-            check(use.consumeClick(), "Auto Click never queued a right click");
+            for (int i = 0; i < 20; i++) tick.invoke(null, client);
+            int attacks = 0, uses = 0;
+            while (attack.consumeClick()) attacks++;
+            while (use.consumeClick()) uses++;
+            check(attacks == 25 && uses == 21, "Wrong offline Auto Click counts: " + attacks + "/" + uses);
         } catch (ReflectiveOperationException error) {
             throw new AssertionError("Auto Click runtime test failed", error);
         } finally {
@@ -367,6 +374,8 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
             requirement.setDown(false);
             while (attack.consumeClick()) { }
             while (use.consumeClick()) { }
+            ConfigManager.gameplayModules = modules;
+            ConfigManager.gameplayPanelConfirmed = confirmed;
             ConfigManager.resetSettings("autoClicker*");
         }
     }
@@ -1379,7 +1388,7 @@ public final class CustomSkyBlockGameTest implements FabricClientGameTest {
                 check(!((java.util.List<?>) settings.invoke(module)).isEmpty(), "Missing upstream key/settings for " + name);
             }
             check(names.size() == modules.size() && names.equals(java.util.Set.of(
-                "Action Rings", "Loadout Keybinds", "Pet Keybinds", "Slot Binds", "Slayer Nametags",
+                "Loadout Keybinds", "Pet Keybinds", "Slot Binds", "Slayer Nametags",
                 "Crystal Hollows Map", "Auto Lasso", "Auto Blood Rush", "Auto Routes", "Interactive Map",
                 "Auto Croesus", "Auto Door Opener", "Blood Camp", "Dungeon Abilities", "Dungeon Breaker",
                 "Dungeon ESP", "Puzzle Solvers", "Secrets", "Arrow Align", "Auto Invincibility", "Auto Leap",

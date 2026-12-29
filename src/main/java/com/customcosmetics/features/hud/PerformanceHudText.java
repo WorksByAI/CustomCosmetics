@@ -37,6 +37,18 @@ final class PerformanceHudText {
             case TPS -> format.replace("#tps", value);
             case PING -> format.replace("#pingms", known ? value + " ms" : value).replace("#ping", value);
         };
+        return line(prefix, suffix, bracket, content);
+    }
+
+    static Line cps(int left, int right, String prefix, String suffix, String template, String bracket) {
+        String format = safe(template, 48);
+        if (format.isBlank()) format = "#left | #right";
+        String lmb = Integer.toString(left);
+        return line(prefix, suffix, bracket, format.replace("#left", lmb).replace("#cps", lmb)
+            .replace("#right", Integer.toString(right)).replace("#total", Integer.toString(left + right)));
+    }
+
+    private static Line line(String prefix, String suffix, String bracket, String content) {
         String before = safe(prefix, 32), after = safe(suffix, 32);
         if (bracket != null) switch (bracket) {
             case "square" -> { before = "[" + before; after += "]"; }

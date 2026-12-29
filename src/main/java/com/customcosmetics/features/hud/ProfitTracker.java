@@ -32,7 +32,8 @@ import java.util.regex.Pattern;
 public final class ProfitTracker {
     public static final List<String> GEMSTONE_TIERS = List.of("DEFAULT", "ROUGH", "FLAWED", "FINE", "FLAWLESS");
     public record Row(ProfitCatalog.Item item, double quantity, double value, boolean priced) {}
-    private static final ProfitLedger LEDGER = new ProfitLedger();
+    private static final int ACTIVITY_COUNT = ProfitCatalog.Category.values().length;
+    private static final ProfitLedger LEDGER = new ProfitLedger(ProfitTracker::selected);
     private static final ProfitInventory INVENTORY = new ProfitInventory();
     private static final ProfitDungeonRewards DUNGEON_REWARDS = new ProfitDungeonRewards();
     private static final ProfitUptime UPTIME = new ProfitUptime();
@@ -129,7 +130,7 @@ public final class ProfitTracker {
             if (title.contains("sack") || title.contains("compactor"))
                 ignoreSacksUntil=now+35_000;
         }
-        if (ConfigManager.profitTrackerTrackPurse && PURSE.sample(client,now)) {
+        if (trackingPurse() && PURSE.sample(client,now)) {
             UPTIME.gain(now,idleMillis());
             dirty=true;
         }
@@ -276,7 +277,7 @@ public final class ProfitTracker {
 
     private static void recordChatDrop(ProfitChatDrops.Drop drop,long now) {
         LEDGER.announce(drop,now);
-        if (ConfigManager.profitTrackerNaturalDrops) UPTIME.gain(now,idleMillis());
+        if (ConfigManager.profitTrackerNaturalDrops && selected(drop.id())) UPTIME.gain(now,idleMillis());
         dirty=true;
     }
 
@@ -284,9 +285,8 @@ public final class ProfitTracker {
         if (deltas.isEmpty()) return;
         boolean sourceEnabled=source==ProfitLedger.Source.SACK ? ConfigManager.profitTrackerSackDrops
             : ConfigManager.profitTrackerInventoryDrops;
-        if (LEDGER.record(source,deltas,now,acceptsPickups) && sourceEnabled
-                && deltas.entrySet().stream().anyMatch(entry -> entry.getValue()>0 && includeSource(
-                    ProfitCatalog.item(entry.getKey()),source==ProfitLedger.Source.SACK))) {
+        if (LEDGER.record(source,deltas,now,acceptsPickups,
+                id -> sourceEnabled && includeSource(ProfitCatalog.item(id),source==ProfitLedger.Source.SACK))) {
             UPTIME.gain(now,idleMillis(),sackWindowMillis);
         }
         dirty = true;
@@ -300,17 +300,40 @@ public final class ProfitTracker {
     public static boolean tracked(String id) {
         return ConfigManager.miningProfitTrackAll != ConfigManager.miningProfitItems.contains(id);
     }
+    public static boolean filteringActivities() {
+        int count = ConfigManager.profitTrackerCategories.size();
+        return count > 0 && count < ACTIVITY_COUNT;
+    }
+    static boolean trackingPurse() {
+        return ConfigManager.profitTrackerTrackPurse && !filteringActivities();
+    }
+    static boolean selected(String id) {
+        return tracked(id) && matchesCategories(ProfitCatalog.item(id));
+    }
     public static boolean matchesCategories(ProfitCatalog.Item item) {
-        return ConfigManager.profitTrackerCategories.isEmpty()
-            || !Collections.disjoint(ConfigManager.profitTrackerCategories,item.categories());
+        if (!filteringActivities()) return true;
+        if (item == null) return false;
+        var groups = ProfitItemSources.activities(item);
+        if (ConfigManager.profitTrackerExclusiveDrops && (groups.size() != 1 || groups.contains(ProfitCatalog.Category.OTHER)))
+            return false;
+        return !Collections.disjoint(ConfigManager.profitTrackerCategories, groups);
+    }
+    public static void exclusiveDrops(boolean value) {
+        ConfigManager.profitTrackerExclusiveDrops = value;
+        displayChanged();
+    }
+    private static void activities(Set<ProfitCatalog.Category> selection) {
+        boolean wasFiltered = filteringActivities();
+        ConfigManager.profitTrackerCategories = Set.copyOf(selection);
+        if (wasFiltered != filteringActivities()) PURSE.rebase();
+        displayChanged();
     }
     public static void toggleCategory(ProfitCatalog.Category category) {
         var selection=new HashSet<>(ConfigManager.profitTrackerCategories);
         if (!selection.add(category)) selection.remove(category);
-        ConfigManager.profitTrackerCategories=Set.copyOf(selection);
-        changed();
+        activities(selection);
     }
-    public static void allCategories() { ConfigManager.profitTrackerCategories=Set.of(); changed(); }
+    public static void allCategories() { activities(Set.of()); }
     public static void trackAll(boolean value) {
         ConfigManager.miningProfitTrackAll = value;
         ConfigManager.miningProfitItems = Set.of();
@@ -387,6 +410,7 @@ public final class ProfitTracker {
         var rows = new ArrayList<Row>();
         Collection<ProfitCatalog.Item> items=foundOnly ? LEDGER.ids().stream().map(ProfitCatalog::item).filter(Objects::nonNull).toList() : ProfitCatalog.items();
         for (var item : items) {
+            if (!matchesCategories(item)) continue;
             String id=item.id();
             double priceMarket=marketPrice(item,selectedPrices,listings,ConfigManager.miningProfitGemstoneTier);
             boolean hasMarket=bazaarPrices.prices().containsKey(id) || bazaarPrices.instantBuyPrices().containsKey(id) || listings.containsKey(id);
@@ -403,10 +427,11 @@ public final class ProfitTracker {
     }
 
     private static void updateHud(long now) {
-        double purse=ConfigManager.profitTrackerTrackPurse ? PURSE.total() : 0;
+        double purse=trackingPurse() ? PURSE.total() : 0;
         if (LEDGER.isEmpty() && purse==0) { ProfitTrackerHud.clear(); return; }
         var items = rows(true);
-        items.removeIf(row -> !tracked(row.item().id()) || !matchesCategories(row.item()));
+        items.removeIf(row -> !tracked(row.item().id()));
+        if (items.isEmpty() && purse==0) { ProfitTrackerHud.clear(); return; }
         long limit=idleMillis();
         boolean paused=UPTIME.manuallyPaused() || UPTIME.idle(now,limit);
         ProfitTrackerHud.update(items,UPTIME.elapsed(now,limit),UPTIME.minimumRateMillis(limit),paused,

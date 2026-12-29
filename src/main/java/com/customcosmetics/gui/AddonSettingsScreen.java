@@ -34,6 +34,7 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
     private int category, contentX, contentWidth, top, bottom, scroll, heightUsed, grab = -1;
     private boolean dirty;
     private KeyMapping capture;
+    private AddonSettings.Entry<?> requestedGroup;
 
     private record Row(int y, int x, int width, int height, String label, AbstractWidget widget, boolean mutedLabel) {
         Row(int y, int x, int width, int height, String label, AbstractWidget widget) {
@@ -51,6 +52,28 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
         this.parent = parent;
         this.categories = categories;
         this.save = save;
+    }
+
+    void revealGroup(String name) {
+        for (int i = 0; i < categories.size(); i++) {
+            var candidate = categories.get(i);
+            if (candidate.label.getString().equalsIgnoreCase(name)) category = i;
+            if (expandGroup(candidate.entries(), name)) {
+                category = i;
+                return;
+            }
+        }
+    }
+
+    private boolean expandGroup(List<AddonSettings.Entry<?>> entries, String name) {
+        for (var entry : entries) {
+            if (entry.kind != AddonSettings.Kind.GROUP) continue;
+            if (entry.label.getString().equalsIgnoreCase(name)) requestedGroup = entry;
+            else if (!expandGroup(entry.children, name)) continue;
+            entry.expanded = true;
+            return true;
+        }
+        return false;
     }
 
     @Override protected void init() {
@@ -110,6 +133,10 @@ public final class AddonSettingsScreen extends ThemedScreen.English {
         switch (entry.kind) {
             case NOTE -> rowHeight = 20;
             case GROUP -> {
+                if (entry == requestedGroup) {
+                    scroll = used;
+                    requestedGroup = null;
+                }
                 widget = new Action(x,y,available,22,(entry.expanded ? "▾ " : "› ") + label,false,() -> {
                     entry.expanded = !entry.expanded;
                     rebuildWidgets();

@@ -135,6 +135,7 @@ public final class CheatingConfigs {
                     dungeon.loadConfig(root.get("dungeon").toString());
                 }
                 for (var entry : values.entrySet()) entry.getKey().set(null, entry.getValue());
+                ConfigManager.normalizeAutoClicker();
                 ConfigManager.gameplayKeybinds = GameplayKeybinds.normalize(ConfigManager.gameplayKeybinds);
                 com.customcosmetics.features.shortcuts.CsbKeybinds.bindAll(keys);
                 if (ConfigManager.gameplayDeviceEnabled != before.getAsJsonObject("local").get("gameplayDeviceEnabled").getAsBoolean())

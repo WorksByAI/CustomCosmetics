@@ -6,7 +6,7 @@ import com.customcosmetics.client.ModErrors;
 import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.config.ConfigManager;
-import com.customcosmetics.features.animations.PresenceWorld;
+import com.customcosmetics.features.hud.PerformanceHud;
 import com.customcosmetics.features.map.Freecam;
 import com.customcosmetics.features.pack.LegacyPackItems;
 import com.customcosmetics.utils.MessageUtils;
@@ -38,6 +38,7 @@ public final class AutoClick {
     public static final String LEFT_KEY = "key.customcosmetics.auto_clicker.left";
     public static final String RIGHT_KEY = "key.customcosmetics.auto_clicker.right";
     public static final String REQUIRED_KEY = "key.customcosmetics.auto_clicker.required";
+    public static final int MAX_CPS = 25;
     private static final int TICKS_PER_SECOND = 20;
     private static final Button LEFT = new Button(true), RIGHT = new Button(false);
     private static KeyMapping required;
@@ -68,12 +69,12 @@ public final class AutoClick {
             else ConfigManager.autoClickerRightItems = Set.copyOf(items);
         }
 
-        boolean clickDue() {
+        int clicksDue() {
             int jitter = ConfigManager.autoClickerJitter * 2;
             progress += adjustedCps(cps(), ThreadLocalRandom.current().nextInt(-jitter, jitter + 1));
-            if (progress < TICKS_PER_SECOND) return false;
-            progress -= TICKS_PER_SECOND;
-            return true;
+            int clicks = progress / TICKS_PER_SECOND;
+            progress %= TICKS_PER_SECOND;
+            return clicks;
         }
 
         boolean heldInGui() { return enabled() && guiKey != null && key.matches(guiKey); }
@@ -110,7 +111,7 @@ public final class AutoClick {
     public static KeyMapping key(boolean left) { return (left ? LEFT : RIGHT).key; }
     public static KeyMapping requiredKey() { return required; }
 
-    static int adjustedCps(int base, int offset) { return Math.clamp(base + offset, 1, TICKS_PER_SECOND); }
+    static int adjustedCps(int base, int offset) { return Math.clamp(base + offset, 1, MAX_CPS); }
 
     static boolean requirementAllows(boolean enabled, boolean reversed, boolean pressed) {
         return !enabled || pressed != reversed;
@@ -131,7 +132,7 @@ public final class AutoClick {
         }
         if (action != InputConstants.PRESS || !GameplayModule.AUTO_CLICKER.enabled()
                 || !(LEFT.enabled() && LEFT.key.matches(input) || RIGHT.enabled() && RIGHT.key.matches(input))
-                || !ready(client) || !PresenceWorld.isHypixel(client) || !PresenceWorld.isSkyblock(client)
+                || !ready(client)
                 || !requirementAllows(ConfigManager.autoClickerRequireKey, ConfigManager.autoClickerReverseKey,
                     required.isDown() || required.matches(input))) return false;
         return captureMouse(client.player.getMainHandItem(), input);
@@ -185,8 +186,7 @@ public final class AutoClick {
     }
 
     private static void tick(Minecraft client) {
-        if (!GameplayModule.AUTO_CLICKER.enabled() || !clientReady(client)
-                || !PresenceWorld.isHypixel(client) || !PresenceWorld.isSkyblock(client)) {
+        if (!GameplayModule.AUTO_CLICKER.enabled() || !clientReady(client)) {
             reset();
             return;
         }
@@ -222,8 +222,16 @@ public final class AutoClick {
             && client.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
             && !client.level.getBlockState(hit.getBlockPos()).isAir();
         if (mining || client.gameMode.isDestroying()) return;
-        if (left && LEFT.clickDue()) KeyMapping.click(KeyMappingHelper.getBoundKeyOf(client.options.keyAttack));
-        if (right && RIGHT.clickDue()) KeyMapping.click(KeyMappingHelper.getBoundKeyOf(client.options.keyUse));
+        if (left) click(client, client.options.keyAttack, LEFT);
+        if (right) click(client, client.options.keyUse, RIGHT);
+    }
+
+    private static void click(Minecraft client, KeyMapping target, Button button) {
+        if (target.isUnbound()) return;
+        for (int n = button.clicksDue(); n > 0; n--) {
+            KeyMapping.click(KeyMappingHelper.getBoundKeyOf(target));
+            PerformanceHud.recordAutomaticClick(client, !button.left);
+        }
     }
 
     private static void tickGui(Minecraft client, AbstractContainerScreen<?> screen) {
@@ -234,19 +242,24 @@ public final class AutoClick {
         var attributes = itemAttributes(item);
         if (blocked(attributes)) return;
         String identity = ConfigManager.autoClickerWhitelistOnly ? itemKey(item, attributes) : "";
-        if (left && LEFT.allows(identity) && LEFT.clickDue()) clickGui(client, screen, ClientInput.MOUSE_LEFT);
-        if (right && RIGHT.allows(identity) && RIGHT.clickDue() && ClientUiAccess.screen(client) == screen) {
-            clickGui(client, screen, ClientInput.MOUSE_RIGHT);
-        }
+        if (left && LEFT.allows(identity)) clickGui(client, screen, LEFT);
+        if (right && RIGHT.allows(identity)) clickGui(client, screen, RIGHT);
     }
 
-    private static void clickGui(Minecraft client, AbstractContainerScreen<?> screen, int button) {
+    private static void clickGui(Minecraft client, AbstractContainerScreen<?> screen, Button button) {
+        int clicks = button.clicksDue();
+        if (clicks == 0) return;
         var window = client.getWindow();
         double x = client.mouseHandler.getScaledXPos(window), y = client.mouseHandler.getScaledYPos(window);
-        if (((ContainerSlots) screen).customcosmetics$slotAt(x, y) == null) return;
         int modifiers = client.hasShiftDown() ? ClientInput.SHIFT_MODIFIER : 0;
-        var event = new MouseButtonEvent(x, y, new MouseButtonInfo(button, modifiers));
-        if (screen.mouseClicked(event, false) && ClientUiAccess.screen(client) == screen) screen.mouseReleased(event);
+        var event = new MouseButtonEvent(x, y, new MouseButtonInfo(button.left ? ClientInput.MOUSE_LEFT : ClientInput.MOUSE_RIGHT, modifiers));
+        for (int n = 0; n < clicks; n++) {
+            // A click may have closed or replaced this container earlier in the same tick.
+            if (ClientUiAccess.screen(client) != screen || ClientUiAccess.hasOverlay(client)
+                    || client.player == null || client.player.containerMenu != screen.getMenu()
+                    || ((ContainerSlots) screen).customcosmetics$slotAt(x, y) == null) return;
+            if (screen.mouseClicked(event, false) && ClientUiAccess.screen(client) == screen) screen.mouseReleased(event);
+        }
     }
 
     public static boolean continuesMining(Minecraft client) {

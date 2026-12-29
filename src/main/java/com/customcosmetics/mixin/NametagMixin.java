@@ -61,7 +61,7 @@ public final class NametagMixin {
         private void customcosmetics$avatar(EntityRenderState state, PoseStack pose, SubmitNodeCollector collector,
                                              CameraRenderState camera, int line, CallbackInfo ci) {
             if (state.nameTag != null) com.customcosmetics.features.avatar.AvatarBillboards.vanilla(
-                    ((EntityIdentity) state).customcosmetics$getAvatarOwner(), pose, state.nameTagAttachment, camera, line);
+                    ((EntityIdentity) state).customcosmetics$getAvatarOwner(), pose, state.nameTagAttachment, camera, line, state.nameTag);
         }
     }
 
@@ -73,10 +73,7 @@ public final class NametagMixin {
         },
             at = @At("HEAD"), argsOnly = true)
         private Component customcosmetics$layoutNickname(Component original) {
-            if (original == null) return null;
-            var level = com.customcosmetics.features.nickname.SkyBlockLevelAppearance.nametag(original);
-            var processed = NickRenderUtils.handleFormattedText(level);
-            return processed instanceof Component component ? component : level;
+            return NickRenderUtils.nametagText(original);
         }
     }
 }

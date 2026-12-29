@@ -415,6 +415,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    int w = client.getWindow().getGuiScaledWidth(), h = client.getWindow().getGuiScaledHeight();
    int x = EnabledModulesHud.x(w), y = EnabledModulesHud.y(h);
    var start = mouseAt(x + EnabledModulesHud.width() - 5, y + 5);
+   checkModuleListShortcut(editor);
    var end = mouseAt((int) start.x() - 23, (int) start.y() + 17);
    if (!editor.mouseClicked(start, false) || !editor.mouseDragged(end, -23, 17) || !editor.mouseReleased(end)
        || EnabledModulesHud.x(w) != x - 23 || EnabledModulesHud.y(h) != y + 17) {
@@ -426,6 +427,12 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
     throw new AssertionError("Module List lost half-screen-edge dragging after the first move");
    }
    EnabledModulesHud.move(x, y, w, h);
+   var right = new MouseButtonEvent(start.x(), start.y(), new MouseButtonInfo(ClientInput.MOUSE_RIGHT, 0));
+   if (!editor.mouseClicked(right, false) || !(ClientUiAccess.screen(client) instanceof CheatingConfigScreen style)
+       || !style.previewsModuleList()) throw new AssertionError("Right click did not open Module List Style");
+   style.onClose();
+   if (ClientUiAccess.screen(client) != editor || EnabledModulesHud.x(w) != x || EnabledModulesHud.y(h) != y)
+    throw new AssertionError("Right click lost the editor or moved the HUD");
    click(widget(editor, "Select HUD"));
    var previous = widget(editor, "‹");
    for (int i = 0; i < HudLayout.Element.values().length && previous.active; i++) click(previous);
@@ -442,6 +449,15 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
   context.takeScreenshot("hud-manager-picker-hidden");
   context.runOnClient(client -> {
    var editor = ClientUiAccess.screen(client);
+   var hidden = widget(editor, UiText.tr(HudLayout.Element.ACTION_BAR.label));
+   var menuClick = new MouseButtonEvent(hidden.getX() + 6, hidden.getY() + 6, new MouseButtonInfo(ClientInput.MOUSE_RIGHT, 0));
+   if (!editor.mouseClicked(menuClick, false) || !(ClientUiAccess.screen(client) instanceof CosmeticsScreen settings)
+       || !widget(settings, "HUD Element").visible)
+    throw new AssertionError("Hidden Action Bar should open its fine adjustments");
+   settings.onClose();
+   if (ClientUiAccess.screen(client) != editor || HudLayout.options(HudLayout.Element.ACTION_BAR).visible())
+    throw new AssertionError("Right click should keep a hidden HUD hidden");
+   click(widget(editor, "Select HUD"));
    click(widget(editor, UiText.tr(HudLayout.Element.ACTION_BAR.label)));
    click(widget(editor, "Show"));
    var shown = HudLayout.options(HudLayout.Element.ACTION_BAR);
@@ -458,7 +474,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    click(widget(editor, "Modules"));
    if (widget(editor, "Reset").visible) throw new AssertionError("Selection leaked across tabs");
    click(widget(editor, "Select HUD"));
-   if (!widget(editor, "Module List Style").visible) throw new AssertionError("Missing style settings");
+   checkModuleListShortcut(editor);
    click(widget(editor, "Select HUD"));
    click(widget(editor, "General"));
    editor.onClose();
@@ -598,6 +614,14 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
       .filter(widget -> widget.getMessage().getString().startsWith(prefix)).findFirst().orElseThrow();
  }
 
+ private static void checkModuleListShortcut(Screen editor) {
+  var picker = widget(editor, "Select HUD");
+  var style = widget(editor, "Module List Style");
+  if (!style.visible || !style.active || style.getY() != picker.getY() || style.getX() < picker.getRight()
+      || style.getRight() > editor.width || style.getBottom() > editor.height)
+   throw new AssertionError("Module List Style must sit beside the HUD picker");
+ }
+
  private static void checkFloatingHudPanel(ClientGameTestContext context) throws ReflectiveOperationException {
   context.runOnClient(client -> {
    ConfigManager.gameplayPanelConfirmed = true;
@@ -631,8 +655,9 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    if (!ConfigManager.hudLayoutGrid || !grid.getMessage().getString().equals("Snap on"))
     throw new AssertionError("Snap state not reflected in the dock");
    click(widget(editor, "Select HUD"));
-   var style = widget(editor, "Module List Style");
-   if (!style.visible || style.getY() < 0 || style.getBottom() >= tools.getY())
+   checkModuleListShortcut(editor);
+   var next = widget(editor, "Next HUD");
+   if (!next.visible || next.getY() < 0 || next.getBottom() >= tools.getY())
     throw new AssertionError("HUD picker did not open above the bottom dock");
    click(widget(editor, "Select HUD"));
    HudLayout.set(HudLayout.Element.MINING_PROFIT, new HudLayout.Options(true, .5f, 1, 500, 0));
@@ -665,7 +690,7 @@ public final class CheatingGuiGameTest implements FabricClientGameTest {
    ConfigManager.trevorHudY = .32f;
    if (!widget(editor, "Reset").visible || !widget(editor, "+").visible)
     throw new AssertionError("Group controls didn't follow the selection");
-   click(widget(editor, "Select HUD"));
+   checkModuleListShortcut(editor);
    click(widget(editor, "Module List Style"));
   });
   context.waitTicks(3);

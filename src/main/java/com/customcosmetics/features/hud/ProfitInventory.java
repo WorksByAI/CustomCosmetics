@@ -187,7 +187,7 @@ final class ProfitInventory {
         return new ItemKey(ProfitCatalog.normalizeId(id),ProfitCatalog.normalizeId(id));
     }
 
-    private static String petId(String petInfo,String name) {
+    static String petId(String petInfo,String name) {
         if (petInfo.isEmpty() || petInfo.length()>4096) return "";
         try {
             var pet=JsonParser.parseString(petInfo).getAsJsonObject();

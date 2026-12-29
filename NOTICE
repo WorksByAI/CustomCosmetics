@@ -224,7 +224,8 @@ for the CC0 legal text. No Hypixel resource pack files are included.
 https://github.com/Noamm9/PackDisabler/tree/cbf53d76457be5346fa636191aa4e3cc65940b7e
 UUID-based armor dye and manifest prefetch follow PackDisabler 1.1.4 (62840c8).
 NEU repository metadata: MIT License, Copyright (c) 2020 Moulberry.
-Profit Tracker source metadata also includes activity drop lists from
+Profit Tracker uses NEU drop recipes at ac01500ee3e51691b5de136768edfd2aa11437b4
+and activity tables at 445ed2b56e62a6bfacb4dfc4971b1a131beae1b8 from
 https://github.com/SkyHanniStudios/SkyHanni-REPO (MIT License, Copyright (c) 2022 hannibal2).
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -302,8 +303,8 @@ The Croesus menu action and Custom Triggers editor incorporate Quoi commits
 Auto Lasso is adapted from Quoi commit ec7e3c1d78a79a267509489c6e19c00d015b3277.
 The Crystal Hollows map and scanner integrate Quoi's mining modules. The map image uses upstream revision 8502f7a.
 Selected map, route, Croesus and configuration changes are adapted from Quoi's multiversion branch through 6f3b26d.
-Action Rings (excluding the BlackAddons alignment implementation) and the Maxor and
-Necron death triggers are adapted from Quoi commits 80392015 and f62049a6.
+The standalone timer and Maxor and Necron death triggers are adapted from
+Quoi commits 80392015 and f62049a6.
 The death triggers also credit Noamm9 (NoammAddons, CC0-1.0).
 No Gemstone Desync is adapted from Quoi commits 684a83b6 and 3f9077b9.
 

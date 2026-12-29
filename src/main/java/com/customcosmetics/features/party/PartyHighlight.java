@@ -108,12 +108,13 @@ public final class PartyHighlight{
             double range=Math.max(8,Math.min(128,camera.depthFar*.5));double length=rel.length();if(length>range)rel=rel.scale(range/length);
             var pose=new PoseStack();pose.translate(rel.x,rel.y,rel.z);pose.mulPose(new org.joml.Matrix4f().rotation(camera.orientation));
             float scale=PartyNametagScale.scale(SharingVisuals.nametagMode(target.party()),SharingVisuals.nametagSize(target.party()),length,Math.min(length,range));pose.scale(scale,-scale,scale);
-            AvatarBillboards.shared(target.uuid(), target.party(), pose, queue);
             boolean vanilla="vanilla".equals(SharingVisuals.nametagStyle(target.party()));
             var label=vanilla?SharingNametag.label(Minecraft.getInstance(),target.uuid(),target.name()):simpleLabel(target,Math.round(distance));
+            float textLeft = -font.width(label) / 2f;
+            AvatarBillboards.shared(target.uuid(), target.party(), pose, queue, textLeft);
             boolean shadow = SharingVisuals.nametagShadow(target.party());
             var glyphs = label.getVisualOrderText();
-            queue.submitText(pose, -font.width(label) / 2f, 0, shadow ? glyphs : NickRenderUtils.withoutShadow(glyphs),
+            queue.submitText(pose, textLeft, 0, shadow ? glyphs : NickRenderUtils.withoutShadow(glyphs),
                 shadow, Font.DisplayMode.SEE_THROUGH, 0xF000F0, vanilla ? 0xFFFFFFFF : 0xFF000000 | color,
                 SharingVisuals.nametagBackground(target.party()), 0);
         }

@@ -444,6 +444,8 @@ public final class CheatingConfigScreen extends ThemedScreen.English implements 
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
         if (!insidePanel(event.x(), event.y())) {
+            if (hudEditor != null && event.button() == ClientInput.MOUSE_RIGHT)
+                return hudEditor.openSettingsAt(event.x(), event.y());
             return hudEditor != null && hudEditor.beginHudDrag(event) || super.mouseClicked(panelEvent(event), twice);
         }
         var local = panelEvent(event);

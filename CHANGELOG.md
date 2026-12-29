@@ -1,5 +1,61 @@
 # Changelog
 
+## 3.6.1
+
+**新增功能**
+
+- 在「连接 → 头像」中，可将所有玩家的头像显示在头顶、名牌左侧或右侧。该设置同样适用于位置共享和队友共享，只影响自己的画面。
+- Module List HUD 默认关闭，已保存的开关状态保持不变。
+- Performance HUD 新增 CPS 显示，分别统计最近一秒的鼠标左键和右键点击次数。
+- Performance HUD 新增按键显示，实时高亮移动键、跳跃键和鼠标按键，可在 HUD 管理器中单独移动和缩放。
+- FPS、TPS、延迟、CPS 和按键显示可分别开启边框，调整颜色和粗细（1–3 像素）。
+- FPS、TPS 和延迟可分别设置刷新间隔，范围为 50–5000 毫秒，默认均为 250 毫秒。
+- 同一缩放下，FPS、TPS、延迟和 CPS 统一使用 70 × 17 像素的居中显示框，仍可单独移动和缩放。
+- 性能 HUD 的每种颜色均可单独开启动态彩虹色，包括边框和按键按下时的颜色。关闭后恢复原色。
+- 收益追踪新增玩法多选，可按钓鱼、挖矿等玩法筛选物品。开启「仅专属掉落」可排除已知的共享掉落。筛选时不计钱包变化。
+- 性能 HUD 设置页按组件分栏，切换后可直接预览效果，按需展开内容和外观设置。
+- 在 HUD 管理器里右键点击预览或列表中的名称，即可打开对应设置。
+- Cheating 版将 Module List Style 放在「选择 HUD」旁，常规和模块两页都能直接打开。
+- Module List 默认不显示背景，保留已保存的背景开关、颜色和透明度。
+- Cheating 版的 Auto Clicker 现可在单人世界和所有多人服务器中使用。
+- Auto Clicker 的左右键上限分别提高到 25 CPS，容器内连点同样生效。
+- 移除 Action Rings 及其编辑器，保留独立计时命令 `/csbdungeon timer`。
+
+**问题修复**
+
+- CPS 和按键显示在相同缩放下默认等宽。开启吸附后，将两者上下拖近即可沿中线对齐。
+- 修复 Cheating 版中 CPS 和按键显示漏记 Auto Clicker 在游戏内触发的左右键点击的问题。
+- 延迟 HUD 改用 F3+3 网络图表的最新往返时间，修复玩家列表延迟固定时一直显示 1 ms 的问题。关闭图表后仍会按设置测量。
+- 修复 HUD 管理器在预览重叠时隐藏延迟等小组件的问题。从性能 HUD 设置进入位置编辑时会选中当前组件。
+- 统一聊天与背包中的宠物掉落标识，避免同一只宠物重复计入收益或查不到拍卖行价格。
+
+<details>
+<summary>English</summary>
+
+- new feat: Show avatars above, to the left or to the right of nametags and sharing labels on your screen.
+- new feat: Turn off the Module List HUD by default and keep existing preferences.
+- new feat: Show separate left and right clicks per second in the Performance HUD.
+- new feat: Highlight movement, jump and mouse inputs in Keystrokes and adjust its position and scale in HUD Manager.
+- new feat: Customize border color and thickness (1-3 px) separately for FPS, TPS, Ping, CPS and Keystrokes.
+- new feat: Set separate refresh intervals for FPS, TPS and Ping from 50 to 5000 ms. Each defaults to 250 ms.
+- new feat: Center FPS, TPS, Ping and CPS in matching 70 x 17 px boxes with independent positioning and scaling.
+- new feat: Toggle Chroma for each Performance HUD color, including borders and pressed keys. Turning it off restores the saved color.
+- new feat: Filter Profit Tracker by one or more activities such as fishing and mining. Exclusive Drops Only excludes known shared drops. Filtered totals exclude purse changes.
+- new feat: Preview each Performance HUD widget in its own tab and expand its content and appearance controls as needed.
+- new feat: Right-click a HUD preview or its name in the picker to open its settings.
+- new feat: Open Module List Style beside Select HUD on both the General and Modules tabs in the Cheating edition.
+- new feat: Hide the Module List background by default and keep saved background preferences.
+- new feat: Use Auto Clicker in singleplayer and on all multiplayer servers in the Cheating edition.
+- new feat: Set Auto Clicker up to 25 CPS per mouse button, including in containers.
+- new feat: Remove Action Rings and its editor while keeping the standalone `/csbdungeon timer` command.
+- bug fix: Match the default CPS and Keystrokes widths at the same scale and snap their centers together when stacked.
+- bug fix: Count in-game Auto Clicker inputs in CPS and Keystrokes in the Cheating edition.
+- bug fix: Use the latest F3+3 round-trip sample for Ping so a fixed player-list value cannot leave it stuck at 1 ms. Keep sampling at the selected interval with the chart closed.
+- bug fix: Keep small previews such as Ping visible when HUDs overlap. Opening the layout editor from Performance HUD selects the current widget.
+- bug fix: Match pet drops across chat and inventory to prevent double counting and missing auction prices.
+
+</details>
+
 ## 3.6.0
 
 **新增功能**

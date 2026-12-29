@@ -5,6 +5,7 @@ import com.customcosmetics.compatibility.ClientInput;
 import com.customcosmetics.compatibility.ClientUiAccess;
 import com.customcosmetics.compatibility.NativeFileDialogs;
 import com.customcosmetics.config.ConfigManager;
+import com.customcosmetics.config.ConfigManager.AvatarPosition;
 import com.customcosmetics.features.avatar.AvatarImages;
 import com.customcosmetics.features.avatar.AvatarTextures;
 import com.customcosmetics.features.window.WindowAppearance;
@@ -34,8 +35,8 @@ public final class AvatarScreen extends ThemedScreen {
     private Identifier preview;
     private int x, y, w, h, left, top, side, controls, span, hintY;
     private Action choose, reset, rotate, plus, minus, submit, remove, refresh;
-    private record VisibilityLabel(String text, int x, int y, int width) {}
-    private final java.util.List<VisibilityLabel> visibility = new java.util.ArrayList<>(3);
+    private record DisplayLabel(String text, int x, int y, int width) {}
+    private final java.util.List<DisplayLabel> labels = new java.util.ArrayList<>(4);
     private String notice = "", status = "Not submitted";
     private boolean busy, removable, confirm, checked, refreshing;
     private long generation, statusRequest;
@@ -78,14 +79,8 @@ public final class AvatarScreen extends ThemedScreen {
         remove = addRenderableWidget(new Action(controls,top+side-bh,span,bh,"Remove Avatar",false,this::removeAvatar));
         tooltip(remove,"Remove the approved avatar and any pending submission.");
         confirm(confirm);
-        var size = addRenderableWidget(new Slider(left, y+h-76, w-28, "Avatar Size · All players on your screen",
-                ConfigManager.avatarSizePercent, 50, 200, 5, value -> {
-                    ConfigManager.avatarSizePercent = (int) value;
-                    ConfigManager.requestSave();
-                }).showValue(value -> (int) value + "%"));
-        size.setTooltip(Tooltip.create(UiText.guiComponent("Only changes your view. The uploaded photo stays the same.")));
-        size.setTooltipDelay(java.time.Duration.ofMillis(400));
-        visibility.clear();
+        labels.clear();
+        displayControls(y + h - 76);
         int cell = (w - 28 - 64 - 18) / 3, row = y + h - 37;
         toggle(left, row, cell, "Nametags", () -> ConfigManager.avatarNametag,
                 () -> ConfigManager.avatarNametag = !ConfigManager.avatarNametag);
@@ -102,13 +97,45 @@ public final class AvatarScreen extends ThemedScreen {
         }
     }
 
+    private void displayControls(int row) {
+        // Keep the size slider usable even at 320 GUI pixels.
+        int positionWidth = Math.max(182, w * 58 / 100);
+        int sizeWidth = w - 28 - positionWidth - 6;
+        String title = "Avatar Size · All players on your screen";
+        var uiFont = UiFonts.get(font);
+        if (uiFont.width(UiText.tr(title)) + uiFont.width("200%") + 6 > sizeWidth) title = "Avatar Size";
+        var size = addRenderableWidget(new Slider(left, row, sizeWidth, title,
+                ConfigManager.avatarSizePercent, 50, 200, 5, value -> {
+                    ConfigManager.avatarSizePercent = (int) value;
+                    ConfigManager.requestSave();
+                }).showValue(value -> (int) value + "%"));
+        size.setTooltip(Tooltip.create(UiText.guiComponent("Only changes your view. The uploaded photo stays the same.")));
+        size.setTooltipDelay(java.time.Duration.ofMillis(400));
+        int start = left + sizeWidth + 6, first = positionWidth * 30 / 100;
+        int second = (positionWidth - first) / 2;
+        labels.add(new DisplayLabel(UiText.tr("Avatar Position"), start, row, positionWidth));
+        position(start, row + 11, first, "Above Head", "Above", AvatarPosition.ABOVE);
+        position(start + first, row + 11, second, "Left of Nametag", "Left", AvatarPosition.LEFT);
+        position(start + first + second, row + 11, positionWidth - first - second, "Right of Nametag", "Right", AvatarPosition.RIGHT);
+    }
+
+    private void position(int x, int y, int width, String label, String compact, AvatarPosition value) {
+        var option = addRenderableWidget(new Action(x, y, width, 20, label, false, () -> {
+            if (ConfigManager.avatarPosition == value) return;
+            ConfigManager.avatarPosition = value;
+            ConfigManager.requestSave();
+        }).leftAligned().filled().selected(() -> ConfigManager.avatarPosition == value));
+        if (UiFonts.get(font).width(UiText.tr(label)) > width - 22) option.displayAs(UiText.tr(compact));
+        tooltip(option, "Changes avatar placement for all players on your screen only.");
+    }
+
     private void toggle(int x, int y, int width, String label, BooleanSupplier selected, Runnable change) {
         boolean stacked = width < 130;
         int available = stacked ? width : width - 40;
         String text = UiText.tr(label);
         if (font.width(text) > available) text = UiText.tr(label.replace(" Sharing", ""));
         int offset = Math.max(0, (available - font.width(text)) / 2);
-        visibility.add(new VisibilityLabel(text, x + offset, y + (stacked ? -3 : 8), available));
+        labels.add(new DisplayLabel(text, x + offset, y + (stacked ? -3 : 8), available));
         int inset = stacked ? (width - 34) / 2 : offset;
         addRenderableWidget(new Toggle(x + inset, y + (stacked ? 10 : 3), label, selected, () -> {
             change.run();
@@ -257,7 +284,7 @@ public final class AvatarScreen extends ThemedScreen {
         if (hintY >= 0) uiText(g,font,editing ? "Drag to move · Scroll to zoom" : "PNG or JPEG · Max 3 MiB",controls,hintY,DIM,span);
         String message = notice.isEmpty() ? DISCLOSURE : notice;
         uiText(g,font,message,left,y+h-94,notice.isEmpty() ? MUTED : TEXT,w-28);
-        for (var label : visibility) text(g,font,label.text,label.x,label.y,TEXT,label.width);
+        for (var label : labels) text(g,font,label.text,label.x,label.y,TEXT,label.width);
         choose.active = !busy && !NativeFileDialogs.busy();
         refresh.active = online && !busy && !refreshing;
         rotate.active = reset.active = editing && !busy;

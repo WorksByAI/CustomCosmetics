@@ -2,6 +2,7 @@
 package com.customcosmetics.features.hud;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 /** Reconciles signed Sack and inventory changes before counting the same items again. */
 final class ProfitLedger {
@@ -30,6 +31,10 @@ final class ProfitLedger {
     private final Map<String,Double> rareDrops=new HashMap<>(), rareInSack=new HashMap<>(), rareInInventory=new HashMap<>();
     private final Deque<Announcement> announcements=new ArrayDeque<>();
     private final Map<String,Long> lastGain=new HashMap<>();
+    private final Predicate<String> selected;
+
+    ProfitLedger() { this(id -> true); }
+    ProfitLedger(Predicate<String> selected) { this.selected=selected; }
 
     private static final class Announcement {
         final String id;
@@ -99,13 +104,18 @@ final class ProfitLedger {
                 adjust(Source.INVENTORY,change.id,credit);
                 matchDrops(change);
                 markGain(change.id,before,now);
-                gained=true;
+                gained |= selected.test(change.id);
             }
         }
         return new RewardMatch(matched,gained);
     }
 
     boolean record(Source source,Map<String,Long> changes,long now,boolean acceptUnmatched) {
+        return record(source,changes,now,acceptUnmatched,id -> true);
+    }
+
+    // Reconcile all items even when only some should keep the activity timer running.
+    boolean record(Source source,Map<String,Long> changes,long now,boolean acceptUnmatched,Predicate<String> includeSource) {
         expire(now);
         var batch = new ArrayList<Change>();
         changes.forEach((id,delta) -> { if (delta!=0) batch.add(new Change(source,id,delta,now)); });
@@ -128,7 +138,6 @@ final class ProfitLedger {
             if (change.added && acceptUnmatched) {
                 change.credited=change.remaining;
                 adjust(source,change.id,change.credited);
-                gained=true;
             }
             recent.addLast(change);
         }
@@ -139,12 +148,13 @@ final class ProfitLedger {
             removed.computeIfAbsent(delta.id,ignored->new ArrayList<>()).add(delta);
         if (!removed.isEmpty()) for (var delta : recent) {
             if (!delta.added || delta.remaining<=0) continue;
-            gained |= compact(delta,removed,now);
+            gained |= compact(delta,removed,now) && selected.test(delta.id) && includeSource.test(delta.id);
         }
         recent.removeIf(change -> change.remaining<=0);
         for (var change : batch) {
             matchDrops(change);
-            if (change.added) markGain(change.id,change.before,now);
+            if (change.added && markGain(change.id,change.before,now))
+                gained |= selected.test(change.id) && includeSource.test(change.id);
         }
         while (recent.size()>MAX_RECENT) recent.removeFirst();
         return gained;
@@ -222,8 +232,10 @@ final class ProfitLedger {
         if (includeDrops) return sackCount + inventoryCount + Math.max(0,rareDrops.getOrDefault(id,0d)-duplicate);
         return Math.max(0,sackCount + inventoryCount - duplicate - (useInventory ? confirmed : 0));
     }
-    private void markGain(String id,double before,long now) {
-        if (quantity(id,true,true)>before+0.0000001) lastGain.put(id,now);
+    private boolean markGain(String id,double before,long now) {
+        if (quantity(id,true,true)<=before+0.0000001) return false;
+        lastGain.put(id,now);
+        return true;
     }
 
     boolean recentlyGained(String id,long now) {

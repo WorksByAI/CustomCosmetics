@@ -86,9 +86,20 @@ public final class ProfitCatalog {
             OBSERVED.put(id,new Item(id,name,0,categories,null,0,false));
     }
 
+    private static final Set<String> PET_TIERS = Set.of("COMMON","UNCOMMON","RARE","EPIC","LEGENDARY","MYTHIC");
+
+    /** Earlier chat announcements placed the rarity after the pet name, unlike inventory and auction IDs. */
+    public static String savedItemId(String id) {
+        if (!id.startsWith("LVL_1_")) return id;
+        int last = id.lastIndexOf('_');
+        if (last <= 6 || PET_TIERS.contains(id.substring(6, id.indexOf('_',6)))) return id;
+        String tier = id.substring(last+1);
+        return PET_TIERS.contains(tier) ? "LVL_1_" + tier + "_" + id.substring(6,last) : id;
+    }
+
     static String rareItem(String name,String petTier) {
         if (petTier!=null) {
-            String id="LVL_1_"+identifier(name)+"_"+petTier;
+            String id="LVL_1_"+petTier+"_"+identifier(name);
             observe(id,name,Set.of(Category.OTHER));
             return id;
         }

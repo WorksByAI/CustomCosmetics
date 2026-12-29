@@ -7,6 +7,7 @@ import com.customcosmetics.features.gameplay.dungeonapi.DungeonMenu;
 import com.customcosmetics.features.hud.HudEditTarget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,7 +15,18 @@ public final class GameplayHudTargets {
     private GameplayHudTargets() {}
     public static void init() {
         HudLayoutEditor.installModuleSupport(GameplayHudTargets::entries, new GameplayTarget(2),
-            parent -> new CheatingConfigScreen(parent,true));
+            GameplayHudTargets::settings);
+    }
+
+    private static Screen settings(Screen parent, HudEditTarget target) {
+        if (target instanceof GameplayTarget local && local.id() == 2) return new CheatingConfigScreen(parent, true);
+        if (target instanceof GameplayTarget || target instanceof MapTarget)
+            return CosmeticsScreen.forHudModule(parent, target.name());
+        if (target instanceof DungeonTarget dungeon)
+            return CosmeticsScreen.forHudModule(parent, dungeon.moduleName());
+        var addon = CheatingAddons.hudOwner(target);
+        if (addon == null) return parent;
+        return CosmeticsScreen.forHudAddon(parent, () -> CheatingScreen.addonSettings(parent, addon, target.name()));
     }
 
     static List<HudEditTarget> entries() {
@@ -24,13 +36,21 @@ public final class GameplayHudTargets {
             result.add(new MapTarget(menu,menu.hollowsHud()));
             for (var target : menu.hudTargets()) result.add(new DungeonTarget(menu,target));
         }
-        result.add(new GameplayTarget(0));
+        if (GameplayModule.F7_TIMER.localControl()) result.add(new GameplayTarget(0));
         result.add(new GameplayTarget(1));
         for (var hud : CheatingAddons.huds()) result.add(hud.target());
         return List.copyOf(result);
     }
     private record DungeonTarget(DungeonMenu menu,DungeonMenu.PositionHud hud) implements HudEditTarget {
         public String name() { return hud.name(); }
+        String moduleName() {
+            // CsbDungeonMenu names a position HUD "Module · HUD" in every bundled variant.
+            String title = hud.name();
+            for (var entry : menu.modules()) {
+                if (title.equals(entry.name()) || title.startsWith(entry.name() + " · ")) return entry.name();
+            }
+            return null;
+        }
         public boolean enabled() { return true; }
         public Bounds bounds(int width,int height) {
             var b=hud.bounds(width,height);

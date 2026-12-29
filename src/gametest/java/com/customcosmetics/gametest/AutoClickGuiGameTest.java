@@ -11,7 +11,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -64,7 +63,7 @@ public final class AutoClickGuiGameTest implements FabricClientGameTest {
         if (client.hasShiftDown() != shift) throw new AssertionError("Unexpected Shift state in click test");
         screen.clicks = 0;
         screen.expected = shift ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP;
-        var tick = AutoClick.class.getDeclaredMethod("tickGui", Minecraft.class, AbstractContainerScreen.class);
+        var tick = AutoClick.class.getDeclaredMethod("tick", Minecraft.class);
         tick.setAccessible(true);
         var left = AutoClick.key(true);
         var right = AutoClick.key(false);
@@ -77,31 +76,32 @@ public final class AutoClickGuiGameTest implements FabricClientGameTest {
             ConfigManager.gameplayPanelConfirmed = true;
             ConfigManager.gameplayModules = Set.of(GameplayModule.AUTO_CLICKER.name());
             ConfigManager.autoClickerLeft = ConfigManager.autoClickerRight = true;
-            ConfigManager.autoClickerLeftCps = ConfigManager.autoClickerRightCps = 20;
+            ConfigManager.autoClickerLeftCps = ConfigManager.autoClickerRightCps = 25;
+            ConfigManager.autoClickerJitter = 0; // Deterministic counts for the simulated ticks.
             left.setKey(leftBind);
             right.setKey(rightBind);
             if (ConfigManager.autoClickerClickInGui) throw new AssertionError("Click in GUI is enabled by default");
             AutoClick.guiInput(window, InputConstants.PRESS, leftBind);
-            for (int i = 0; i < 3; i++) tick.invoke(null, client, screen);
+            for (int i = 0; i < 3; i++) tick.invoke(null, client);
             if (screen.clicks != 0) throw new AssertionError("Auto Click repeated with Click in GUI disabled");
 
             ConfigManager.autoClickerClickInGui = true;
             AutoClick.guiInput(window, InputConstants.PRESS, leftBind);
-            for (int i = 0; i < 3; i++) tick.invoke(null, client, screen);
+            for (int i = 0; i < 20; i++) tick.invoke(null, client);
             int held = screen.clicks;
-            if (held < 2 || screen.button != LEFT_PICKUP) {
+            if (held != 25 || screen.button != LEFT_PICKUP) {
                 var clientWindow = client.getWindow();
                 throw new AssertionError("Auto Click did not repeat container left clicks (count=" + held
                     + ", button=" + screen.button + ", focused=" + client.isWindowActive() + ", cursor=" + client.mouseHandler.getScaledXPos(clientWindow)
                     + "," + client.mouseHandler.getScaledYPos(clientWindow) + ", slot=" + screen.slotX() + "," + screen.slotY() + ")");
             }
             AutoClick.guiInput(window, InputConstants.RELEASE, leftBind);
-            for (int i = 0; i < 3; i++) tick.invoke(null, client, screen);
+            for (int i = 0; i < 3; i++) tick.invoke(null, client);
             if (screen.clicks != held) throw new AssertionError("Auto Click continued after release");
 
             AutoClick.mouse(window, ClientInput.MOUSE_RIGHT, InputConstants.PRESS);
-            for (int i = 0; i < 3; i++) tick.invoke(null, client, screen);
-            if (screen.clicks < held + 2 || screen.button != RIGHT_PICKUP) {
+            for (int i = 0; i < 20; i++) tick.invoke(null, client);
+            if (screen.clicks != held + 25 || screen.button != RIGHT_PICKUP) {
                 throw new AssertionError("Auto Click did not repeat container right clicks");
             }
             AutoClick.mouse(window, ClientInput.MOUSE_RIGHT, InputConstants.RELEASE);

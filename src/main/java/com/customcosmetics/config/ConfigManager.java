@@ -10,7 +10,11 @@ package com.customcosmetics.config;
 import java.util.Set;
 
 import com.customcosmetics.client.ClientEdition;
+import com.customcosmetics.features.gameplay.AutoClick;
 import com.customcosmetics.features.gameplay.dungeonapi.DeviceConfig;
+import com.customcosmetics.features.hud.PerformanceBorder;
+import com.customcosmetics.features.hud.PerformanceChroma;
+import com.customcosmetics.features.hud.PerformanceRefresh;
 import com.customcosmetics.features.nickname.SkyBlockLevelColors;
 import com.customcosmetics.gui.FontCoverage;
 import com.customcosmetics.gui.UiFonts;
@@ -83,11 +87,15 @@ public final class ConfigManager {
     public static float paperDollHeadRestoreSpeed = 1f, paperDollFacingAngle = 20f,
         paperDollHeadYawRange = 30f, paperDollHeadPitchRange = 50f;
     public static boolean performanceFpsEnabled, performanceFpsShadow = true;
+    public static int performanceFpsUpdateMs = PerformanceRefresh.DEFAULT_MS;
     public static boolean performanceFpsFollowClickGuiFont = true;
     public static String performanceFpsBracket = "none", performanceFpsPrefix = "FPS: ", performanceFpsSuffix = "", performanceFpsFormat = "#fps";
     public static int performanceFpsLabelColor = 0xE8EFFA, performanceFpsValueColor = 0xFFFFFF, performanceFpsBackgroundColor = 0x000000;
     public static float performanceFpsTextOpacity = 1f, performanceFpsBackgroundOpacity = 0f;
+    public static PerformanceBorder performanceFpsBorder = PerformanceBorder.DEFAULT;
+    public static Set<PerformanceChroma> performanceFpsChroma = Set.of();
     public static volatile boolean performanceTpsEnabled;
+    public static int performanceTpsUpdateMs = PerformanceRefresh.DEFAULT_MS;
     public static boolean performanceTpsShadow = true;
     public static boolean performanceTpsFollowClickGuiFont = true;
     public static int performanceTpsDecimals = 1;
@@ -95,11 +103,31 @@ public final class ConfigManager {
     public static String performanceTpsBracket = "none", performanceTpsPrefix = "TPS: ", performanceTpsSuffix = "", performanceTpsFormat = "#tps";
     public static int performanceTpsLabelColor = 0xE8EFFA, performanceTpsValueColor = 0xFFFFFF, performanceTpsBackgroundColor = 0x000000;
     public static float performanceTpsTextOpacity = 1f, performanceTpsBackgroundOpacity = 0f;
+    public static PerformanceBorder performanceTpsBorder = PerformanceBorder.DEFAULT;
+    public static Set<PerformanceChroma> performanceTpsChroma = Set.of();
     public static boolean performancePingEnabled, performancePingShadow = true;
+    public static int performancePingUpdateMs = PerformanceRefresh.DEFAULT_MS;
     public static boolean performancePingFollowClickGuiFont = true;
     public static String performancePingBracket = "none", performancePingPrefix = "Ping: ", performancePingSuffix = "", performancePingFormat = "#pingms";
     public static int performancePingLabelColor = 0xE8EFFA, performancePingValueColor = 0xFFFFFF, performancePingBackgroundColor = 0x000000;
     public static float performancePingTextOpacity = 1f, performancePingBackgroundOpacity = 0f;
+    public static PerformanceBorder performancePingBorder = PerformanceBorder.DEFAULT;
+    public static Set<PerformanceChroma> performancePingChroma = Set.of();
+    public static boolean performanceCpsEnabled, performanceCpsShadow = true;
+    public static boolean performanceCpsFollowClickGuiFont = true;
+    public static String performanceCpsBracket = "none", performanceCpsPrefix = "", performanceCpsSuffix = " CPS", performanceCpsFormat = "#left | #right";
+    public static int performanceCpsLabelColor = 0xE8EFFA, performanceCpsValueColor = 0xFFFFFF, performanceCpsBackgroundColor = 0;
+    public static float performanceCpsTextOpacity = 1f, performanceCpsBackgroundOpacity = .45f;
+    public static PerformanceBorder performanceCpsBorder = PerformanceBorder.DEFAULT;
+    public static Set<PerformanceChroma> performanceCpsChroma = Set.of();
+    public static boolean performanceKeystrokesEnabled;
+    public static boolean performanceKeystrokesMovement = true, performanceKeystrokesMouse = true, performanceKeystrokesJump = true;
+    public static boolean performanceKeystrokesShowCps = true, performanceKeystrokesFollowClickGuiFont = true, performanceKeystrokesShadow = true;
+    public static int performanceKeystrokesTextColor = 0xFFFFFF, performanceKeystrokesPressedTextColor = 0x141414;
+    public static int performanceKeystrokesBackgroundColor = 0, performanceKeystrokesPressedColor = 0xFFFFFF;
+    public static float performanceKeystrokesTextOpacity = 1f, performanceKeystrokesBackgroundOpacity = .5f, performanceKeystrokesPressedOpacity = .9f;
+    public static PerformanceBorder performanceKeystrokesBorder = PerformanceBorder.DEFAULT;
+    public static Set<PerformanceChroma> performanceKeystrokesChroma = Set.of();
     public static boolean miningProfitEnabled, miningProfitTrackAll = true;
     public static Set<String> miningProfitItems = Set.of();
     public static String miningProfitGemstoneTier = "DEFAULT";
@@ -114,6 +142,7 @@ public final class ConfigManager {
     public static String profitTrackerBazaarPrice = "instant_sell";
     public static int profitTrackerIdleSeconds = 60;
     public static Set<com.customcosmetics.features.hud.ProfitCatalog.Category> profitTrackerCategories = Set.of();
+    public static boolean profitTrackerExclusiveDrops;
     public static boolean hudLayoutGrid;
     public static java.util.EnumMap<com.customcosmetics.features.hud.HudLayout.Element,com.customcosmetics.features.hud.HudLayout.Options> hudLayout=
         new java.util.EnumMap<>(com.customcosmetics.features.hud.HudLayout.Element.class);
@@ -218,6 +247,8 @@ public final class ConfigManager {
     public static boolean snaplookEnabled=true;
     public static String snaplookPerspective="back";
     public static int avatarSizePercent = 100;
+    public enum AvatarPosition { ABOVE, LEFT, RIGHT }
+    public static AvatarPosition avatarPosition = AvatarPosition.ABOVE;
     public static boolean avatarNametag = true;
     public static boolean avatarParty = true;
     public static boolean avatarLocation = true;
@@ -242,7 +273,8 @@ public final class ConfigManager {
     public static boolean spinHeadEnabled, spinBodyEnabled;
     public static float spinHeadSpeed = 1, spinBodySpeed = 1;
     public static boolean missingEnchantsEnabled, missingEnchantsRequireShift = true;
-    public static boolean enabledModulesHud = true, enabledModulesShadow = true, enabledModulesBackground = true;
+    public static boolean enabledModulesHud;
+    public static boolean enabledModulesShadow = true, enabledModulesBackground;
     public static float enabledModulesX = .8f, enabledModulesY = .05f, enabledModulesScale = 1f;
     public static float enabledModulesAnchorWidth = -1, enabledModulesAnchorHeight = -1;
     public static int enabledModulesColor = 0xFFFFA6CF, enabledModulesBackgroundColor = 0x88000000;
@@ -455,6 +487,9 @@ public final class ConfigManager {
     }
 
     private static void normalizePerformanceHudSettings() {
+        performanceFpsUpdateMs = PerformanceRefresh.normalize(performanceFpsUpdateMs);
+        performanceTpsUpdateMs = PerformanceRefresh.normalize(performanceTpsUpdateMs);
+        performancePingUpdateMs = PerformanceRefresh.normalize(performancePingUpdateMs);
         performanceFpsBracket = performanceHudBracket(performanceFpsBracket);
         performanceFpsPrefix = performanceHudText(performanceFpsPrefix, "FPS: ", 32);
         performanceFpsSuffix = performanceHudText(performanceFpsSuffix, "", 32);
@@ -477,6 +512,20 @@ public final class ConfigManager {
         performancePingLabelColor &= 0xFFFFFF; performancePingValueColor &= 0xFFFFFF; performancePingBackgroundColor &= 0xFFFFFF;
         performancePingTextOpacity = performanceHudOpacity(performancePingTextOpacity, 1f);
         performancePingBackgroundOpacity = performanceHudOpacity(performancePingBackgroundOpacity, 0f);
+        performanceCpsBracket = performanceHudBracket(performanceCpsBracket);
+        performanceCpsPrefix = performanceHudText(performanceCpsPrefix, "", 32);
+        performanceCpsSuffix = performanceHudText(performanceCpsSuffix, " CPS", 32);
+        performanceCpsFormat = performanceHudText(performanceCpsFormat, "#left | #right", 48);
+        performanceCpsLabelColor &= 0xFFFFFF; performanceCpsValueColor &= 0xFFFFFF; performanceCpsBackgroundColor &= 0xFFFFFF;
+        performanceCpsTextOpacity = performanceHudOpacity(performanceCpsTextOpacity, 1f);
+        performanceCpsBackgroundOpacity = performanceHudOpacity(performanceCpsBackgroundOpacity, .45f);
+        performanceKeystrokesTextColor &= 0xFFFFFF;
+        performanceKeystrokesPressedTextColor &= 0xFFFFFF;
+        performanceKeystrokesBackgroundColor &= 0xFFFFFF;
+        performanceKeystrokesPressedColor &= 0xFFFFFF;
+        performanceKeystrokesTextOpacity = performanceHudOpacity(performanceKeystrokesTextOpacity, 1f);
+        performanceKeystrokesBackgroundOpacity = performanceHudOpacity(performanceKeystrokesBackgroundOpacity, .5f);
+        performanceKeystrokesPressedOpacity = performanceHudOpacity(performanceKeystrokesPressedOpacity, .9f);
     }
 
     private static final java.util.Map<Field, Object> DEFAULT_SETTINGS = captureDefaults();
@@ -533,9 +582,15 @@ public final class ConfigManager {
             int legacy = readNumber(settings, "autoClickerCps", fallback);
             int minimum = readNumber(settings, prefix + "Min", legacy);
             int maximum = readNumber(settings, prefix + "Max", minimum);
-            fallback = (Math.clamp(minimum, 1, 20) + Math.clamp(maximum, 1, 20) + 1) / 2;
+            fallback = (Math.clamp(minimum, 1, AutoClick.MAX_CPS) + Math.clamp(maximum, 1, AutoClick.MAX_CPS) + 1) / 2;
         }
-        return Math.clamp(fallback, 5, 20);
+        return fallback;
+    }
+
+    public static void normalizeAutoClicker() {
+        autoClickerLeftCps = Math.clamp(autoClickerLeftCps, 5, AutoClick.MAX_CPS);
+        autoClickerRightCps = Math.clamp(autoClickerRightCps, 5, AutoClick.MAX_CPS);
+        autoClickerJitter = Math.clamp(autoClickerJitter, 1, 3);
     }
 
     private static int readNumber(com.google.gson.JsonObject settings, String key, int fallback) {
@@ -636,6 +691,13 @@ public final class ConfigManager {
             normalizePaperDollSettings();
             normalizePerformanceHudSettings();
             avatarSizePercent = Math.clamp(avatarSizePercent, 50, 200);
+            if (!settings.has("avatarPosition")) {
+                avatarPosition = new com.google.gson.JsonPrimitive(true).equals(settings.get("avatarLeftOfNametag"))
+                    ? AvatarPosition.LEFT : AvatarPosition.ABOVE;
+            } else if (!(settings.get("avatarPosition") instanceof com.google.gson.JsonPrimitive position && position.isString())
+                    || avatarPosition == null) avatarPosition = AvatarPosition.ABOVE;
+            miningProfitItems=miningProfitItems.stream().filter(java.util.Objects::nonNull)
+                .map(com.customcosmetics.features.hud.ProfitCatalog::savedItemId).collect(java.util.stream.Collectors.toUnmodifiableSet());
             profitTrackerCategories=profitTrackerCategories.stream().filter(java.util.Objects::nonNull)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
             profitTrackerIdleSeconds=Math.clamp(profitTrackerIdleSeconds,15,120);
@@ -778,7 +840,7 @@ public final class ConfigManager {
             fastLeapTarget = fastLeapTarget != null && fastLeapTarget.matches("[A-Za-z0-9_]{1,16}") ? fastLeapTarget : "";
             autoClickerLeftCps = readAutoClickCps(settings, "Left", autoClickerLeftCps);
             autoClickerRightCps = readAutoClickCps(settings, "Right", autoClickerRightCps);
-            autoClickerJitter = Math.clamp(autoClickerJitter, 1, 3);
+            normalizeAutoClicker();
             autoI4RotationTime = Math.clamp(autoI4RotationTime, 0, 250);
             autoI4SwapOrder = Math.clamp(autoI4SwapOrder, 0, 1);
             autoI4LeapPriority = Math.clamp(autoI4LeapPriority, 0, 3);

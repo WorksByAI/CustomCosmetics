@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.customcosmetics.features.hud;
 
+import com.customcosmetics.config.ConfigManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.Util;
 
-/** Read-only client FPS, server tick cadence, and already-received player latency. */
+/** Client FPS, server tick cadence, and the most recent vanilla network chart RTT. */
 public final class PerformanceMetrics {
     /** Unknown TPS is NaN, and unknown FPS/ping is -1. Only remote packet TPS is estimated. */
     public record Snapshot(int fps, double tps, int ping, boolean estimatedTps) {}
@@ -76,9 +78,8 @@ public final class PerformanceMetrics {
                     && System.nanoTime() - reading.observedAt() < LOCAL_STALE) tps = reading.rate();
         } else if (remoteConnection != null) {
             wasPaused = false;
-            var info = remoteConnection.getPlayerInfo(client.player.getUUID());
-            // The play-list entry starts at zero before it has a usable remote latency.
-            if (info != null && info.getLatency() > 0) ping = info.getLatency();
+            if (remoteConnection instanceof PingSamples.Source source)
+                ping = source.csb$pingSamples().latestMillis(Util.getMillis(), ConfigManager.performancePingUpdateMs);
             var tickRate = client.level.tickRateManager();
             if (!tickRate.isFrozen()) tps = REMOTE.rate(System.nanoTime(), tickRate.tickrate());
             estimated = Double.isFinite(tps);

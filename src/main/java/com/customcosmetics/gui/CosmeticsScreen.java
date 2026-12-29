@@ -8,6 +8,10 @@ import com.customcosmetics.compatibility.NativeFileDialogs;
 import com.customcosmetics.config.ConfigManager;
 import com.customcosmetics.features.hud.HudLayout;
 import com.customcosmetics.features.hud.ItemCooldown;
+import com.customcosmetics.features.hud.PerformanceBorder;
+import com.customcosmetics.features.hud.PerformanceChroma;
+import com.customcosmetics.features.hud.PerformanceHud;
+import com.customcosmetics.features.hud.PerformanceRefresh;
 import com.customcosmetics.features.hud.ProfitTracker;
 import com.customcosmetics.features.hud.PurseDisplay;
 import com.customcosmetics.features.motionblur.BlurSettings;
@@ -72,6 +76,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     private Screen cheatingPane;
     private boolean paneFocused;
     private String requestedCheatingModule;
+    private Supplier<Screen> pendingHudAddon;
     private PinkUi.Action acceptCheating;
     private long consentDeadline;
     private boolean editingPins;
@@ -399,7 +404,8 @@ public final class CosmeticsScreen extends ThemedScreen {
                 ConfigManager.requestSave();
             }
             case PERFORMANCE_HUD -> {
-                ConfigManager.resetSettings("performanceFps*", "performanceTps*", "performancePing*");
+                ConfigManager.resetSettings("performanceFps*", "performanceTps*", "performancePing*",
+                    "performanceCps*", "performanceKeystrokes*");
                 for (var metric : PERFORMANCE_METRICS) HudLayout.set(metric, HudLayout.Options.DEFAULT);
                 ConfigManager.requestSave();
             }
@@ -983,9 +989,8 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private static final List<HudLayout.Element> PERFORMANCE_METRICS = List.of(
-        HudLayout.Element.PERFORMANCE_FPS, HudLayout.Element.PERFORMANCE_TPS, HudLayout.Element.PERFORMANCE_PING);
-    private static final List<String> PERFORMANCE_METRIC_IDS = PERFORMANCE_METRICS.stream().map(Enum::name).toList();
-    private static final List<String> PERFORMANCE_METRIC_NAMES = PERFORMANCE_METRICS.stream().map(metric -> metric.label).toList();
+        HudLayout.Element.PERFORMANCE_FPS, HudLayout.Element.PERFORMANCE_TPS, HudLayout.Element.PERFORMANCE_PING,
+        HudLayout.Element.PERFORMANCE_CPS, HudLayout.Element.PERFORMANCE_KEYSTROKES);
 
     private record PerformanceSetting<T>(Supplier<T> get, Consumer<T> set) {}
     private record PerformanceSettings(
@@ -1034,22 +1039,159 @@ public final class CosmeticsScreen extends ThemedScreen {
             new PerformanceSetting<>(() -> ConfigManager.performancePingValueColor, v -> ConfigManager.performancePingValueColor = v),
             new PerformanceSetting<>(() -> ConfigManager.performancePingBackgroundColor, v -> ConfigManager.performancePingBackgroundColor = v),
             new PerformanceSetting<>(() -> ConfigManager.performancePingTextOpacity, v -> ConfigManager.performancePingTextOpacity = v),
-            new PerformanceSetting<>(() -> ConfigManager.performancePingBackgroundOpacity, v -> ConfigManager.performancePingBackgroundOpacity = v));
+            new PerformanceSetting<>(() -> ConfigManager.performancePingBackgroundOpacity, v -> ConfigManager.performancePingBackgroundOpacity = v)),
+        CPS_SETTINGS = new PerformanceSettings(
+            new PerformanceSetting<>(() -> ConfigManager.performanceCpsEnabled, v -> ConfigManager.performanceCpsEnabled = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceCpsShadow, v -> ConfigManager.performanceCpsShadow = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceCpsFollowClickGuiFont, v -> ConfigManager.performanceCpsFollowClickGuiFont = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceCpsBracket, v -> ConfigManager.performanceCpsBracket = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceCpsPrefix, v -> ConfigManager.performanceCpsPrefix = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceCpsSuffix, v -> ConfigManager.performanceCpsSuffix = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceCpsFormat, v -> ConfigManager.performanceCpsFormat = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceCpsLabelColor, v -> ConfigManager.performanceCpsLabelColor = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceCpsValueColor, v -> ConfigManager.performanceCpsValueColor = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceCpsBackgroundColor, v -> ConfigManager.performanceCpsBackgroundColor = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceCpsTextOpacity, v -> ConfigManager.performanceCpsTextOpacity = v),
+            new PerformanceSetting<>(() -> ConfigManager.performanceCpsBackgroundOpacity, v -> ConfigManager.performanceCpsBackgroundOpacity = v));
+
+    private enum HudOptions { NONE, CONTENT, APPEARANCE }
+    private HudOptions hudOptions = HudOptions.NONE;
+    private String expandedHudColor = "";
+
+    private void performanceTabs() {
+        indexOption("HUD Metric", "", rowY);
+        boolean narrow = contentWidth < 206;
+        int y = row(narrow ? 42 : 26);
+        for (int i = 0; i < PERFORMANCE_METRICS.size(); i++) {
+            var item = PERFORMANCE_METRICS.get(i);
+            int columns = narrow ? (i < 3 ? 3 : 2) : PERFORMANCE_METRICS.size();
+            int column = narrow && i >= 3 ? i - 3 : i;
+            int step = narrow ? contentWidth / columns : (contentWidth - 36) / columns;
+            int width = column == columns - 1 ? contentWidth - column * step : step - 2;
+            int tabY = narrow && i >= 3 ? y + 21 : y;
+            var tab = add(new PinkUi.Action(contentX + column * step, tabY, width, narrow ? 21 : 24,
+                item.label, item == performanceMetric, () -> {
+                if (performanceMetric == item) return;
+                performanceMetric = item;
+                expandedHudColor = "";
+                scroll = 0;
+                rebuildWidgets();
+            }).filled());
+            if (item == HudLayout.Element.PERFORMANCE_CPS) tab.rawLabel();
+        }
+    }
 
     private void performanceHud() {
-        toggleRow("Show FPS", "", FPS_SETTINGS.enabled().get()::get, FPS_SETTINGS.enabled().set());
-        toggleRow("Show TPS", "Estimated from the server's clock updates.", TPS_SETTINGS.enabled().get()::get,
-            TPS_SETTINGS.enabled().set());
-        toggleRow("Show Ping", "", PING_SETTINGS.enabled().get()::get, PING_SETTINGS.enabled().set());
-        fullButton("Edit HUD Positions", this::openHudEditor, true);
-        section("HUD Style", "");
-        dropdown("HUD Metric", PERFORMANCE_METRIC_IDS, PERFORMANCE_METRIC_NAMES,
-            () -> performanceMetric.name(), id -> performanceMetric = HudLayout.Element.valueOf(id));
-        var style = switch (performanceMetric) {
+        performanceTabs();
+        var metric = performanceMetric;
+        boolean keys = metric == HudLayout.Element.PERFORMANCE_KEYSTROKES;
+        var style = switch (metric) {
             case PERFORMANCE_TPS -> TPS_SETTINGS;
             case PERFORMANCE_PING -> PING_SETTINGS;
-            default -> FPS_SETTINGS;
+            case PERFORMANCE_CPS -> CPS_SETTINGS;
+            case PERFORMANCE_FPS -> FPS_SETTINGS;
+            default -> null;
         };
+        int top = rowY;
+        boolean stacked = contentWidth < 235;
+        int controlsWidth = stacked ? contentWidth : (contentWidth + 10) / 2;
+        String hint = switch (metric) {
+            case PERFORMANCE_CPS -> "Show left and right clicks per second.";
+            case PERFORMANCE_TPS -> "Estimated from the server's clock updates.";
+            default -> "";
+        };
+        toggleCell("Show " + metric.label, hint,
+            keys ? () -> ConfigManager.performanceKeystrokesEnabled : style.enabled().get()::get,
+            keys ? v -> ConfigManager.performanceKeystrokesEnabled = v : style.enabled().set(),
+            true, contentX, row(24), controlsWidth);
+        toggleCell("Border", "", () -> PerformanceBorder.get(metric).enabled(), enabled -> {
+            var border = PerformanceBorder.get(metric);
+            PerformanceBorder.set(metric, new PerformanceBorder(enabled, border.width(), border.color()));
+            expandedHudColor = "";
+            rebuildWidgets();
+        }, true, contentX, row(24), controlsWidth);
+        int editY = row(26);
+        indexOption("Edit HUD Positions", "", editY);
+        add(new PinkUi.Action(contentX, editY, controlsWidth, 24, "Edit HUD Positions", false, this::openHudEditor).filled());
+
+        int previewX = stacked ? contentX : contentX + controlsWidth + 10;
+        int previewY = stacked ? row(keys ? 82 : 39) : top;
+        int previewW = contentX + contentWidth - previewX;
+        int previewH = stacked ? rowY - previewY - 4 : editY + 24 - top;
+        art.add(bounded(previewY, previewY + previewH, g -> {
+            rounded(g, previewX, previewY, previewW, previewH, 6, 0xE6374255);
+            PerformanceHud.drawSample(g, metric, previewX + 5, previewY + 4, previewW - 10, previewH - 8);
+        }));
+
+        switch (metric) {
+            case PERFORMANCE_FPS -> updateInterval("FPS Update Interval", ConfigManager.performanceFpsUpdateMs,
+                ms -> ConfigManager.performanceFpsUpdateMs = ms);
+            case PERFORMANCE_TPS -> updateInterval("TPS Update Interval", ConfigManager.performanceTpsUpdateMs,
+                ms -> ConfigManager.performanceTpsUpdateMs = ms);
+            case PERFORMANCE_PING -> updateInterval("Ping Update Interval", ConfigManager.performancePingUpdateMs,
+                ms -> ConfigManager.performancePingUpdateMs = ms);
+        }
+        if (PerformanceBorder.get(metric).enabled()) {
+            rowY += 4;
+            int width = contentWidth >= 460 ? (contentWidth - 16) / 2 : contentWidth;
+            int y = row(32);
+            indexOption("Border Thickness", "", y);
+            add(new PinkUi.Slider(contentX + 4, y + 1, width - 8, "Border Thickness",
+                PerformanceBorder.get(metric).width(), PerformanceBorder.MIN_WIDTH, PerformanceBorder.MAX_WIDTH, 1, v -> {
+                    var border = PerformanceBorder.get(metric);
+                    PerformanceBorder.set(metric, new PerformanceBorder(true, (int)v, border.color()));
+                    changed();
+                }).showValue(v -> (int)v + " px"));
+            int colorX = contentX + contentWidth - width;
+            hudColor(PerformanceChroma.BORDER, PerformanceBorder.get(metric).color(), color -> {
+                var border = PerformanceBorder.get(metric);
+                PerformanceBorder.set(metric, new PerformanceBorder(true, border.width(), color));
+            }, colorX, width == contentWidth ? row(28) : y, width);
+        }
+
+        rowY += 4;
+        int y = row(26), half = (contentWidth - 6) / 2;
+        hudGroup(keys ? "Visible Keys" : "Text Format", HudOptions.CONTENT, contentX, y, half);
+        hudGroup("Colors & Font", HudOptions.APPEARANCE, contentX + half + 6, y, half);
+        if (hudOptions == HudOptions.CONTENT) {
+            if (keys) keystrokesContent();
+            else metricContent(style);
+        } else if (hudOptions == HudOptions.APPEARANCE) {
+            if (keys) keystrokesStyle();
+            else metricStyle(style);
+        }
+    }
+
+    private void hudGroup(String title, HudOptions group, int x, int y, int width) {
+        boolean open = hudOptions == group;
+        String label = UiText.tr(title);
+        if (font.width(label) + 23 > width) {
+            label = UiText.tr(group == HudOptions.APPEARANCE ? "Style" : title.equals("Visible Keys") ? "Keys" : "Format");
+        }
+        indexOption(title, "", y);
+        add(new PinkUi.Action(x, y, width, 24, title, false, () -> {
+            hudOptions = open ? HudOptions.NONE : group;
+            expandedHudColor = "";
+            rebuildWidgets();
+            if (!open) {
+                scroll = Math.clamp(y - viewTop, 0, maxScroll());
+                positionControls();
+            }
+        }).filled().selected(() -> open).displayAs((open ? "- " : "+ ") + label));
+    }
+
+    private void updateInterval(String label, int current, java.util.function.IntConsumer save) {
+        rowY += 4;
+        int y = row(32);
+        indexOption(label, "", y);
+        add(new PinkUi.Slider(contentX + 4, y + 1, contentWidth - 8, label, current,
+            PerformanceRefresh.STEP_MS, PerformanceRefresh.MAX_MS, PerformanceRefresh.STEP_MS, value -> {
+                save.accept((int) value);
+                changed();
+            }).showValue(value -> (int) value + " ms"));
+    }
+
+    private void metricContent(PerformanceSettings style) {
         dropdown("Brackets", List.of("none", "square", "round", "curly", "angle"),
             List.of("None", "[ ]", "( )", "{ }", "< >"), style.bracket().get(), style.bracket().set());
         String metricLabel = performanceMetric.label;
@@ -1069,7 +1211,8 @@ public final class CosmeticsScreen extends ThemedScreen {
         fieldRow("Text Suffix", "Text Suffix", style.suffix().get().get(), 32, "", 132,
             value -> { style.suffix().set().accept(value); changed(); });
         fieldRow("Value Format", "Value Format", style.format().get().get(), 48,
-            "Customize how the metric value and its units are displayed.", 132,
+            style == CPS_SETTINGS ? "Use #left or #cps for left clicks, #right for right clicks and #total for both."
+                : "Customize how the metric value and its units are displayed.", 132,
             value -> { style.format().set().accept(value); changed(); });
         if (performanceMetric == HudLayout.Element.PERFORMANCE_TPS) {
             sliderGrid(List.of(new NumericSetting("TPS Decimal Places", () -> ConfigManager.performanceTpsDecimals,
@@ -1077,24 +1220,128 @@ public final class CosmeticsScreen extends ThemedScreen {
             toggleRow("Keep TPS Trailing Zeros", "", () -> ConfigManager.performanceTpsTrailingZeros,
                 v -> ConfigManager.performanceTpsTrailingZeros = v);
         }
+    }
+
+    private void metricStyle(PerformanceSettings style) {
         toggleRow("Use ClickGUI Font", "", style.followClickGuiFont().get()::get, style.followClickGuiFont().set());
         toggleRow("Text Shadow", "", style.shadow().get()::get, style.shadow().set());
         sliderGrid(List.of(
             new NumericSetting("Text Opacity", () -> style.textOpacity().get().get(), 0, 1, .05, 1,
                 v -> style.textOpacity().set().accept((float) v)),
-            new NumericSetting("Background Opacity", () -> style.backgroundOpacity().get().get(), 0, 1, .05, 0,
+            new NumericSetting("Background Opacity", () -> style.backgroundOpacity().get().get(), 0, 1, .05, style == CPS_SETTINGS ? .45 : 0,
                 v -> style.backgroundOpacity().set().accept((float) v))));
-        performanceHudColor("Label Color", style.labelColor().get().get(), style.labelColor().set()::accept);
-        performanceHudColor("Value Color", style.valueColor().get().get(), style.valueColor().set()::accept);
-        performanceHudColor("Background Color", style.backgroundColor().get().get(), style.backgroundColor().set()::accept);
+        performanceHudColor(PerformanceChroma.LABEL, style.labelColor().get().get(), style.labelColor().set()::accept);
+        performanceHudColor(PerformanceChroma.VALUE, style.valueColor().get().get(), style.valueColor().set()::accept);
+        performanceHudColor(PerformanceChroma.BACKGROUND, style.backgroundColor().get().get(), style.backgroundColor().set()::accept);
     }
 
-    private void performanceHudColor(String title, int color, IntConsumer save) {
-        int y = row(73);
+    private void keystrokesContent() {
+        toggleRow("Movement Keys", "", () -> ConfigManager.performanceKeystrokesMovement, v -> ConfigManager.performanceKeystrokesMovement = v);
+        toggleRow("Jump Key", "", () -> ConfigManager.performanceKeystrokesJump, v -> ConfigManager.performanceKeystrokesJump = v);
+        toggleRow("Mouse Buttons", "", () -> ConfigManager.performanceKeystrokesMouse, v -> ConfigManager.performanceKeystrokesMouse = v);
+        toggleRow("CPS on Mouse Buttons", "Show click counts on the mouse buttons independently of the CPS HUD.",
+            () -> ConfigManager.performanceKeystrokesShowCps, v -> ConfigManager.performanceKeystrokesShowCps = v);
+    }
+
+    private void keystrokesStyle() {
+        toggleRow("Use ClickGUI Font", "", () -> ConfigManager.performanceKeystrokesFollowClickGuiFont,
+            v -> ConfigManager.performanceKeystrokesFollowClickGuiFont = v);
+        toggleRow("Text Shadow", "", () -> ConfigManager.performanceKeystrokesShadow, v -> ConfigManager.performanceKeystrokesShadow = v);
+        sliderGrid(List.of(
+            new NumericSetting("Text Opacity", () -> ConfigManager.performanceKeystrokesTextOpacity, 0, 1, .05, 1,
+                v -> ConfigManager.performanceKeystrokesTextOpacity = (float)v),
+            new NumericSetting("Background Opacity", () -> ConfigManager.performanceKeystrokesBackgroundOpacity, 0, 1, .05, .5,
+                v -> ConfigManager.performanceKeystrokesBackgroundOpacity = (float)v),
+            new NumericSetting("Pressed Background Opacity", () -> ConfigManager.performanceKeystrokesPressedOpacity, 0, 1, .05, .9,
+                v -> ConfigManager.performanceKeystrokesPressedOpacity = (float)v)),
+            contentWidth >= 500 ? 3 : contentWidth >= 330 ? 2 : 1, true, true);
+        performanceHudColor(PerformanceChroma.TEXT, ConfigManager.performanceKeystrokesTextColor, v -> ConfigManager.performanceKeystrokesTextColor = v);
+        performanceHudColor(PerformanceChroma.BACKGROUND, ConfigManager.performanceKeystrokesBackgroundColor, v -> ConfigManager.performanceKeystrokesBackgroundColor = v);
+        performanceHudColor(PerformanceChroma.PRESSED_TEXT, ConfigManager.performanceKeystrokesPressedTextColor, v -> ConfigManager.performanceKeystrokesPressedTextColor = v);
+        performanceHudColor(PerformanceChroma.PRESSED_BACKGROUND, ConfigManager.performanceKeystrokesPressedColor, v -> ConfigManager.performanceKeystrokesPressedColor = v);
+    }
+
+    private void performanceHudColor(PerformanceChroma role, int color, IntConsumer save) {
+        hudColor(role, color, save, contentX, row(26), contentWidth);
+    }
+
+    private void hudColor(PerformanceChroma role, int color, IntConsumer save, int x, int y, int width) {
+        var element = performanceMetric;
+        String title = role.label;
         indexOption(title, "", y);
-        label(title, contentX + 6, y + 1, TEXT, contentWidth - 12);
-        add(new PinkUi.ColorPicker(contentX + 6, y + 15, Math.min(290, contentWidth - 12), 54, color,
-            rgb -> { save.accept(rgb); changed(); }));
+        int right = x + width - 4;
+        int toggleWidth = font.width(UiText.tr("Chroma")) + 40;
+        boolean narrow = width < toggleWidth + 114;
+        boolean stacked = font.width(UiText.tr(title)) + toggleWidth + 120 > width;
+        label(title, x + 4, y + (stacked ? 1 : 9), TEXT, width - (stacked ? 8 : toggleWidth + 116));
+        if (stacked) {
+            y += 14;
+            rowY += 14;
+        }
+        int toggleX = narrow || stacked ? x + 4 : right - 106 - toggleWidth;
+        label("Chroma", toggleX, y + 9, TEXT, toggleWidth - 36);
+        var chroma = add(new PinkUi.Toggle(toggleX, y + 4, title + " Chroma", () -> role.enabled(element), () -> {
+            role.toggle(element);
+            changed();
+        }).rowWidth(toggleWidth));
+        chroma.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent("Animate this color without changing the saved RGB value.")));
+        if (narrow) {
+            y += 23;
+            rowY += 23;
+        }
+        boolean expanded = title.equals(expandedHudColor);
+        var field = add(new PinkUi.Field(font, right - 96, y + 2, 60, title, 22));
+        field.setMaxLength(7);
+        field.setValue(hex(color));
+        var swatch = new PinkUi.Action(right - 32, y + 2, 32, 22, title, false, () -> {
+            expandedHudColor = expanded ? "" : title;
+            rebuildWidgets();
+        }) {
+            int rgb = color;
+            @Override protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
+                int sx = getX(), sy = getY();
+                outline(g, sx, sy, 32, 22, 5, isHoveredOrFocused() || expanded ? PINK : BORDER, CARD);
+                rounded(g, sx + 4, sy + 4, 14, 14, 3, 0xFF000000 | role.rgb(element, rgb));
+                for (int i = 0; i < 3; i++) {
+                    int line = sy + (expanded ? 12 - i : 10 + i);
+                    g.fill(sx + 22 + i, line, sx + 27 - i, line + 1, TEXT);
+                }
+            }
+        };
+        swatch.setTooltip(net.minecraft.client.gui.components.Tooltip.create(UiText.guiComponent(title)));
+        add(swatch);
+        var palette = expanded ? add(new PinkUi.ColorPicker(x + 4, row(56), width - 8, 52, color,
+            rgb -> field.setValue(hex(rgb)))) : null;
+        field.setResponder(value -> {
+            boolean valid = value.matches("#?[0-9a-fA-F]{6}");
+            field.invalid(!valid);
+            if (!valid) return;
+            int rgb = Integer.parseInt(value.replace("#", ""), 16);
+            swatch.rgb = rgb;
+            if (palette != null && field.isFocused()) palette.setColor(rgb);
+            save.accept(rgb);
+            changed();
+        });
+    }
+
+    private void selectHudOption(SettingsSearch.Entry option) {
+        String title = option.title();
+        if (option.section().equals("Keystrokes")) performanceMetric = HudLayout.Element.PERFORMANCE_KEYSTROKES;
+        else if (option.section().equals("CPS")) performanceMetric = HudLayout.Element.PERFORMANCE_CPS;
+        else if (title.contains("TPS")) performanceMetric = HudLayout.Element.PERFORMANCE_TPS;
+        else if (title.contains("Ping")) performanceMetric = HudLayout.Element.PERFORMANCE_PING;
+        else if (title.contains("FPS") || performanceMetric == HudLayout.Element.PERFORMANCE_KEYSTROKES
+            && java.util.Set.of("Brackets", "Metric Label Position", "Text Prefix", "Text Suffix", "Value Format",
+                "Label Color", "Value Color").contains(title)) performanceMetric = HudLayout.Element.PERFORMANCE_FPS;
+        hudOptions = switch (title) {
+            case "Movement Keys", "Jump Key", "Mouse Buttons", "CPS on Mouse Buttons", "Brackets", "Metric Label Position",
+                "Text Prefix", "Text Suffix", "Value Format", "TPS Decimal Places", "Keep TPS Trailing Zeros" -> HudOptions.CONTENT;
+            case "Use ClickGUI Font", "Text Shadow", "Text Opacity", "Background Opacity", "Pressed Background Opacity",
+                "Label Color", "Value Color", "Text Color", "Background Color", "Pressed Text Color",
+                "Pressed Background Color" -> HudOptions.APPEARANCE;
+            default -> HudOptions.NONE;
+        };
+        expandedHudColor = title.endsWith(" Color") ? title : "";
     }
 
     private void paperDoll() {
@@ -1116,6 +1363,36 @@ public final class CosmeticsScreen extends ThemedScreen {
             new NumericSetting("Head Pitch Range", () -> ConfigManager.paperDollHeadPitchRange, 0, 90, 1, 50,
                 v -> ConfigManager.paperDollHeadPitchRange = (float) v)));
     }
+
+    static CosmeticsScreen forHud(HudLayoutEditor editor, HudLayout.Element element) {
+        Page destination = switch (element) {
+            case PAPER_DOLL -> Page.PAPER_DOLL;
+            case MINING_PROFIT -> Page.MINING_PROFIT;
+            default -> PerformanceHud.isMetric(element) ? Page.PERFORMANCE_HUD : Page.HUD_LAYOUT;
+        };
+        var screen = new CosmeticsScreen(editor, destination);
+        if (destination == Page.PERFORMANCE_HUD) screen.performanceMetric = element;
+        if (destination == Page.HUD_LAYOUT) {
+            screen.hudElement = element;
+            screen.hudDetails = true;
+        }
+        return screen;
+    }
+
+    static CosmeticsScreen forHudModule(Screen parent, String moduleName) {
+        var screen = new CosmeticsScreen(parent, Page.CHEATING);
+        screen.requestedCheatingModule = moduleName;
+        return screen;
+    }
+
+    static Screen forHudAddon(Screen parent, Supplier<Screen> destination) {
+        if (ConfigManager.gameplayPanelConfirmed) return destination.get();
+        var screen = new CosmeticsScreen(parent, Page.CHEATING);
+        screen.pendingHudAddon = destination;
+        return screen;
+    }
+
+    boolean fromHudEditor() { return parent instanceof HudLayoutEditor; }
 
     private void hudLayout(){
         if (!HudLayout.available()) {
@@ -1143,7 +1420,7 @@ public final class CosmeticsScreen extends ThemedScreen {
             new NumericSetting("Scale",()->HudLayout.options(element).scale(),.25,3,.05,1,v->{var o=HudLayout.options(element);HudLayout.set(element,new HudLayout.Options(o.visible(),(float)v,o.opacity(),o.x(),o.y()));}),
             new NumericSetting("Opacity",()->HudLayout.options(element).opacity(),0,1,.05,1,v->{var o=HudLayout.options(element);HudLayout.set(element,new HudLayout.Options(o.visible(),o.scale(),(float)v,o.x(),o.y()));})
         ));
-        fullButton("Reset HUD Element",()->{HudLayout.set(element,HudLayout.Options.DEFAULT);changed();rebuildWidgets();},false);
+        fullButton("Reset HUD Element",()->{HudLayout.set(element,HudLayout.defaults(element));changed();rebuildWidgets();},false);
     }
 
     private void openHudEditor() {
@@ -1151,18 +1428,28 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void openHudEditor(boolean modules) {
+        if (parent instanceof HudLayoutEditor editor) {
+            if (page == Page.PERFORMANCE_HUD) editor.focusMetric(performanceMetric);
+            onClose();
+            return;
+        }
         if (HudLayout.available()) {
             ConfigManager.hudLayoutEnabled = true;
             com.customcosmetics.config.FeatureModules.set(com.customcosmetics.config.FeatureModules.Feature.HUD_LAYOUT, true);
             ConfigManager.requestSave();
         }
-        ClientUiAccess.setScreen(minecraft, new HudLayoutEditor(this,modules));
+        var editor = new HudLayoutEditor(this, modules);
+        if (page == Page.PERFORMANCE_HUD) editor.focusMetric(performanceMetric);
+        ClientUiAccess.setScreen(minecraft, editor);
     }
 
     private void miningProfit() {
         section("Tracking", "");
         toggleRow("Profit Tracker","Estimate the value of loot added to sacks and your inventory.",()->ConfigManager.miningProfitEnabled,
             value->ConfigManager.miningProfitEnabled=value);
+        compactColumns = 0;
+        fullButton("Activities", () -> ClientUiAccess.setScreen(minecraft, new ProfitTrackerScreen(this, true)),
+            true, "Select which activities to track. Filtered totals exclude purse changes.");
         toggleRow("Track Sack Drops","",()->ConfigManager.profitTrackerSackDrops,value->ConfigManager.profitTrackerSackDrops=value);
         toggleRow("Track Inventory Drops","Count new inventory items that have a Bazaar or Auction House price.",
             ()->ConfigManager.profitTrackerInventoryDrops,value->ConfigManager.profitTrackerInventoryDrops=value);
@@ -1176,7 +1463,9 @@ public final class CosmeticsScreen extends ThemedScreen {
                 ConfigManager.profitTrackerCraftedItems=value;
                 ProfitTracker.displayChanged();
             });
-        toggleRow("Track Purse Changes","Count coins gained or spent outside bank and market transactions.",
+        toggleRow("Track Purse Changes", ProfitTracker.filteringActivities()
+            ? "Purse changes are excluded while filtering activities."
+            : "Count coins gained or spent outside bank and market transactions.",
             ()->ConfigManager.profitTrackerTrackPurse,ProfitTracker::trackPurse);
         compactColumns = 0;
         textAction("Manage Tracked Items", "", () -> ClientUiAccess.setScreen(minecraft, new ProfitTrackerScreen(this)));
@@ -1485,6 +1774,7 @@ public final class CosmeticsScreen extends ThemedScreen {
                     rememberPage(Page.SIZE); ClientUiAccess.setScreen(minecraft,new CreatureModelScreen(this,result.title()));return;
                 }
                 if (result.page().equals("HUD_LAYOUT")) hudDetails = result.title().equals("Fine adjustments");
+                if (result.page().equals("PERFORMANCE_HUD")) selectHudOption(result);
                 if (result.title().equals("Shimmer Colors")) editingShimmerColors = true;
                 else if (result.title().equals("Gradient Colors")) editingShimmerColors = false;
                 open(Page.valueOf(result.page()));
@@ -3426,11 +3716,18 @@ public final class CosmeticsScreen extends ThemedScreen {
             if (System.nanoTime() - consentDeadline < 0) return;
             ConfigManager.gameplayPanelConfirmed = true;
             ConfigManager.saveConfig();
+            if (pendingHudAddon != null) {
+                ClientUiAccess.setScreen(minecraft, pendingHudAddon.get());
+                return;
+            }
             rebuildWidgets();
         }, true);
         acceptCheating.active = false;
         updateConsentButton();
-        textAction("Cancel", "", () -> open(Page.MAIN));
+        textAction("Cancel", "", () -> {
+            if (fromHudEditor()) onClose();
+            else open(Page.MAIN);
+        });
     }
 
     private void updateConsentButton() {
@@ -3442,6 +3739,7 @@ public final class CosmeticsScreen extends ThemedScreen {
     }
 
     private void open(Page page) {
+        pendingHudAddon = null;
         releaseCheatingPane();
         editingPins = false;
         pinCatalog = List.of();
@@ -3686,8 +3984,12 @@ public final class CosmeticsScreen extends ThemedScreen {
             int brandWidth=(splitNavigation() ? sideWidth+moduleWidth : sideWidth)-50;
             g.pose().pushMatrix();g.pose().translate(panelX+44,brandY+2);float brandScale=Math.min(1,brandWidth/(float)Math.max(1,font.width(brand)));g.pose().scale(brandScale,brandScale);g.text(font,brand,0,0,TEXT,false);g.pose().popMatrix();
             text(g,font,DISPLAY_VERSION,panelX+44,brandY+18,DIM,brandWidth);
-            if (cheatingPane == null) UiFonts.drawTitle(g,UiText.tr(pageTitle(page)),contentX+contentOffset,panelY+(splitNavigation() ? 58 : 21),TEXT,
-                Math.max(1,contentWidth-28-(resetAvailable?SettingsResetButton.WIDTH+7:0)), 1.53f);
+            if (cheatingPane == null) {
+                int titleWidth = Math.max(1,contentWidth-28-(resetAvailable?SettingsResetButton.WIDTH+7:0));
+                String title = UiText.tr(pageTitle(page));
+                if (page == Page.PERFORMANCE_HUD && font.width(title) * 1.53f > titleWidth) title = "HUD";
+                UiFonts.drawTitle(g,title,contentX+contentOffset,panelY+(splitNavigation() ? 58 : 21),TEXT,titleWidth,1.53f);
+            }
             // Separate disjoint UI regions from the full-panel background. Native GUI
             // overlap ordering otherwise searches the accumulated background subtree per quad.
             g.nextStratum();

@@ -19,6 +19,23 @@ class CheatingConfigsTest {
         var field=com.customcosmetics.config.CosmeticsConfigDir.class.getDeclaredField("cosmeticsConfigDir");
         field.setAccessible(true);field.set(null,previousDirectory);
     }
+    @Test void importedClickRatesStayWithinSliderLimits() {
+        var before = CheatingConfigs.capture();
+        try {
+            var profile = before.deepCopy();
+            var local = profile.getAsJsonObject("local");
+            local.addProperty("autoClickerLeftCps", 26);
+            local.addProperty("autoClickerRightCps", 24);
+            local.addProperty("autoClickerJitter", 9);
+            CheatingConfigs.apply(profile);
+            assertEquals(25, ConfigManager.autoClickerLeftCps);
+            assertEquals(24, ConfigManager.autoClickerRightCps);
+            assertEquals(3, ConfigManager.autoClickerJitter);
+        } finally {
+            CheatingConfigs.apply(before);
+        }
+    }
+
     @Test void savedFileCanBeLoadedAndRemoved() throws Exception {
         int old=ConfigManager.experimentMinDelay;
         try {

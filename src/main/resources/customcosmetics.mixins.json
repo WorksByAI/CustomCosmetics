@@ -13,6 +13,7 @@
     "ItemCooldownMixin$Input",
     "ItemCooldownMixin$Feedback",
     "PerformanceHudTimeMixin",
+    "PerformancePingMixin",
     "TooltipTweaksMixin$VanillaEnchants",
     "TooltipTweaksMixin$CakeYears",
     "SkyPass26_2Mixin",

@@ -132,7 +132,7 @@ class ProfitTrackerTest {
         assertEquals(new ProfitChatDrops.Drop("GRIFFIN_FEATHER",1),rare("RARE DROP! You dug out a Griffin Feather!"));
         assertEquals(new ProfitChatDrops.Drop("SHARD_HIVETHIEF",2),rare("You caught x2 Hivethief Shards!"));
         assertEquals(new ProfitChatDrops.Drop("SHARD_HONEYBUZZ",1),rare("You caught a Honeybuzz Shard!"));
-        assertEquals(new ProfitChatDrops.Drop("LVL_1_BABY_YETI_EPIC",1),rare("§6§lPET DROP! §r§5Baby Yeti §b(+168✯ Magic Find)"));
+        assertEquals(new ProfitChatDrops.Drop("LVL_1_EPIC_BABY_YETI",1),rare("§6§lPET DROP! §r§5Baby Yeti §b(+168✯ Magic Find)"));
         assertNull(rare("RNG DROP! [MVP+] SomePlayer just found a Wither Shield!"));
         assertNull(rare("You sent 2 Scarf Shards to your Hunting Box!"));
         assertNull(rare("RARE DROP! Enchanted Book (+133✯ Magic Find)"));
