@@ -2,6 +2,38 @@
 
 ## 3.6.0
 
+**新增功能**
+
+- 可在「连接」中裁剪照片并提交审核。审核通过后，头像会显示在玩家名牌、位置共享标记和队友共享标记上方。
+- 可统一调整所有玩家的头像大小，仅在自己的屏幕上生效。
+- 「像素风」饰品新增经典末影龙翼、鞘翅、红蘑菇帽、史莱姆和末地水晶。
+- 饰品会随玩家的动作自然摆动。
+- 迷你分身（Mini-Me）改用更紧凑的坐姿，肩上的托盘也可自定义。
+- HUD 管理器新增元素选择器，可直接在当前界面调整所选元素的设置。
+- 自定义头衔支持用 `&z` 显示流动的彩虹色文字。
+- 将头衔前缀留空即可隐藏头衔。只填颜色代码时，颜色会应用到玩家名上。
+
+**问题修复**
+
+- 头衔只有颜色代码时，优先保留玩家自定义的名字颜色。
+- 隐藏头衔后，玩家名前不再多出一个空格。
+- 调整饰品位置时，可旋转、缩放和重置预览。
+- 修复了在 Minecraft 26.3 及更高版本中裁剪头像或披风时无法用鼠标左键拖动的问题。
+- 饰品和衣橱预览现在能适配缩放后的体型、细手臂模型和穿戴的盔甲。
+- 修复了 Sodium 优化实体渲染时饰品变形的问题。
+- 减少了绘制共享标记和披风设置界面时每帧分配的内存。
+- 管理员为玩家设置的皮肤可以正常下载了。
+- Dojo 的粒子处理逻辑现已兼容 Minecraft 26.2 至 26.4.1。
+- 在 Minecraft 26.4 和 26.4.1 中，「受击颜色」不再向已关闭的纹理写入数据。
+- 修复了 Minecraft 26.4 和 26.4.1 中动态模糊着色器失效的问题。
+- 修复了 Minecraft 26.4 和 26.4.1 中天空渲染异常的问题。
+- 在 Minecraft 26.4 和 26.4.1 中，世界内的文字能正确应用自定义字体的平滑设置。
+- 及时释放不再使用的动态模糊缓冲区和自定义纹理。
+- 退出 Minecraft 26.3 时，会清理 SkyHanni 9.9.0 和 Devonian 1.39.9 遗留的 Chroma 缓冲区。
+
+<details>
+<summary>English</summary>
+
 - new feat: Crop and submit a profile photo for review in Connections and show approved avatars above nametags, Location Sharing and Party Sharing markers.
 - new feat: Adjust the size of all players' avatars on your screen.
 - new feat: Add Classic Dragon Wings, Elytra, Mushroom Cap, Slime and End Crystal to Pixel equipment.
@@ -26,14 +58,40 @@
 - bug fix: Release motion blur buffers and custom textures when they are no longer in use.
 - bug fix: Close leftover Chroma buffers from SkyHanni 9.9.0 and Devonian 1.39.9 on Minecraft 26.3 shutdown.
 
+</details>
+
 ## 3.5.6
+
+**新增功能**
+
+- Legit 和 Cheating 各用一个 JAR 即可兼容 Minecraft 26.2 至 26.4.1。**本次发布时，Minecraft 26.4 和 26.4.1 尚未经过测试。**
+- 新增 Action Rings，可在游戏内编辑触发区域，设置到达指定位置时执行的动作。
+- Auto Leap 新增两个触发时机，可在 Maxor 死亡或 M7 的 Necron 死亡时自动传送。
+- Chronomatron 会高亮当前和下一个方块，其余方块显示为灰色。
+
+<details>
+<summary>English</summary>
 
 - new feat: Support Minecraft 26.2 through 26.4.1 in one JAR per edition. Minecraft 26.4 and 26.4.1 are marked untested for this release.
 - new feat: Add Action Rings and an in-game editor for location-based actions.
 - new feat: Add Auto Leap triggers for Maxor and M7 Necron deaths.
 - new feat: Highlight the current and next Chronomatron tiles and gray out the others.
 
+</details>
+
 ## 3.5.5
+
+**问题修复**
+
+- 开启或关闭模块时，模块列表（Module List）不再偏离设定位置。
+- 首次打开 HUD 管理器时即可拖动模块列表。
+- 移除了重复的物品外观共享提示。
+- 在 Minecraft 26.3 中，SkyHanni Chroma 渲染游戏世界中的灰度文字时不再导致崩溃。
+- 使用自定义字体绘制透墙可见的文字时，会正确绑定 SkyHanni Chroma 的着色器参数。
+- 关闭 SkyHanni 9.9.0 的 Chroma 后，字符不再残留之前的颜色。
+
+<details>
+<summary>English</summary>
 
 - bug fix: Keep the Module List anchored when toggling modules.
 - bug fix: Allow dragging the Module List the first time HUD Manager opens.
@@ -42,7 +100,25 @@
 - bug fix: Bind SkyHanni Chroma uniforms when drawing see-through text with custom fonts.
 - bug fix: Clear stale glyph coloring after disabling SkyHanni 9.9.0 Chroma.
 
+</details>
+
 ## 3.5.4
+
+**新增功能**
+
+- 「便捷功能」和 HUD 管理器新增参考 Baity 设计的「纸娃娃」，可在屏幕上显示玩家模型。
+- HUD 元素可向屏幕任意一侧拖动，最多能将元素的一半移出屏幕。
+- 「便捷功能」和 HUD 管理器新增 FPS、TPS 和延迟（Ping）显示，可分别设置样式。
+- 各个 HUD 元素可单独设置字体，背景默认透明。TPS 显示可调整小数位数。
+
+**问题修复**
+
+- 计算 TPS 时优先使用最近的采样数据，收不到更新时不再推算 TPS。
+- 移除了 TPS 数值前的约等号。
+- 在 Vulkan 下启用内置字体平滑时，会清空字形图集中的留白区域。
+
+<details>
+<summary>English</summary>
 
 - new feat: Add a Baity-inspired Paper Doll to QOL and the HUD Manager.
 - new feat: Let HUDs move halfway past any screen edge.
@@ -52,7 +128,26 @@
 - bug fix: Show TPS without an approximation prefix.
 - bug fix: Clear glyph atlas padding for smooth built-in fonts on Vulkan.
 
+</details>
+
 ## 3.5.3
+
+**新增功能**
+
+- 管理员可在后台为每位玩家单独设置物品外观共享上限。
+- Cheating 版新增渲染选项 No Gemstone Desync，修复挖掘宝石后相邻方块未及时更新的问题。
+
+**问题修复**
+
+- 取消物品共享后立即生效，对应的共享槽位会在下次同步成功时刷新。
+- 收益追踪从空闲状态恢复时，只补计尚未统计的储物袋活动时间。
+- 减少了队伍聊天和伤害数字显示时的内存分配，避免重复测量模块名称的宽度。
+- 减少了不必要的后台刷新、实时消息打包和披风目录扫描。
+- 开启 Use ClickGUI Font 后，模块列表会使用「模组设置字体」。
+- 重新打开 ClickGUI 时，会保留上次选中的字体配置。
+
+<details>
+<summary>English</summary>
 
 - new feat: Set per-player item appearance sharing limits in the server admin panel.
 - new feat: Add the No Gemstone Desync rendering option to the Cheating edition.
@@ -63,32 +158,59 @@
 - bug fix: Use the Mod Settings Font for the Module List HUD when Use ClickGUI Font is enabled.
 - bug fix: Remember the selected font profile when reopening ClickGUI.
 
+</details>
+
 ## 3.5.2
 
+**新增功能**
+
+- 开关 Cheating 模块时，可选择显示带有快速过渡动画的半透明通知。
+- 队友共享和位置共享可分别设置名牌背景不透明度和文字阴影。
+- Auto Clicker 可选择在容器界面内连点。
+- 「原版修复」可隐藏资源重载时的全屏界面，并可选择显示进度条。
+
+**问题修复**
+
+- Auto Clicker 在容器中连点时，按住 Shift 仍可快速移动物品。
+- 玩家潜行时，共享名牌会保持在站立时的高度。
+
+<details>
+<summary>English</summary>
+
 - new feat: Add optional, translucent Cheating toggle notifications with quick animations.
-- new feat: Add a general Ungrab Mouse toggle and keybind to the Gameplay Addon.
 - new feat: Add separate nametag background opacity and text shadow settings for Party and Location Sharing.
-- new feat: Add optional sea creature combat to Auto Fish with configurable attacks and automatic melee selection.
-- new feat: Batch sea creature combat in Auto Fish with a configurable catch threshold.
-- new feat: Read Mining Speed and pickaxe abilities in the Gameplay Addon, with optional automatic ability use.
 - new feat: Add optional container clicking to Auto Clicker.
 - new feat: Hide the resource reload overlay and optionally show a progress bar in Vanilla Fixes.
 - bug fix: Preserve Shift quick-move actions when Auto Clicker repeats container clicks.
-- bug fix: Restore the addon's packet-based rotating mining with synchronized swings.
 - bug fix: Keep shared nametags at standing height when a player crouches.
-- bug fix: Include Ungrab Mouse in the Module List HUD.
-- bug fix: Detect sea creatures after manual reels and recognize formatted catches and separate mob nameplates.
-- bug fix: Smooth Auto Fish camera turns and wait for aim before attacking.
-- bug fix: Explain unusable Auto Fish hotbar slots in chat and match overlapping Double Hook catches.
-- bug fix: Recognize Flaming Flay as an Auto Fish weapon and cast Hyperion once at the player's feet.
-- bug fix: Resume Auto Cast promptly after a reel without a sea creature.
-- bug fix: Use vanilla combat clicks and match sea creatures along the fishing line as they are reeled in.
-- bug fix: Vary Hyperion turns while keeping the cast aimed near the player's feet.
-- bug fix: Stop Auto Fish if the fishing bobber disappears before a reel.
-- bug fix: Recognize Corrupted and Runic sea creatures and keep the camera steady on the first Flaming Flay attack.
-- bug fix: Favor connected deposits in Metal Miner.
+
+</details>
 
 ## 3.5.1
+
+**新增功能**
+
+- 昵称新增动态「闪光」（Sparkle）渐变效果，并支持与其他玩家同步昵称前缀。
+- 可在「原版修复」中检查按键冲突，并重新绑定键盘和鼠标按键。
+- 可自定义并同步昵称后缀，也可分别设置和同步前缀与后缀的颜色。
+- 可单独调整 SkyBlock 等级颜色，原本显示的等级数值保持不变。
+- 昵称中的表情符号按需下载，已缓存的图片可直接复用。
+- 自动下载并缓存默认字体 Work Sans ShuSong。
+- 可在主设置窗口中浏览 Cheating 的分类和模块。
+
+**问题修复**
+
+- 修复了使用 SDL 时无法打开键盘总览的问题。总览中会区分调试快捷键和按键冲突。
+- 加宽了键盘总览中的操作下拉菜单，可同时看到更多选项。
+- 昵称前后缀能正确显示彩色表情符号和由多个字符组成的旗帜表情。
+- 已保存的昵称颜色预设会正确显示「闪光」标签。
+- 所有模块统一使用同一个 HUD 管理器。
+- 修复了 Cheating 版首次启动时未加载 Cheating 模块的问题。
+- HUD 管理器的工具栏不再遮挡 Boss 血条，也可拖动到其他位置。
+- 默认仅在模组设置界面使用内置字体。
+
+<details>
+<summary>English</summary>
 
 - new feat: Add an animated Sparkle nickname gradient and a shared nickname prefix.
 - new feat: Inspect binding conflicts and reassign keyboard and mouse controls in Vanilla Fixes.
@@ -106,17 +228,55 @@
 - bug fix: Move the HUD Manager toolbar away from the boss bar and make it draggable.
 - bug fix: Use the built-in font by default only in mod settings.
 
+</details>
+
 ## 3.5.0
 
-- new feat: Bind Auto Fish and set reel and cast delays in seconds with millisecond precision.
-- new feat: Add Netherrack as a Block Miner target.
+**新增功能**
+
+- 收益追踪可选择按集市（Bazaar）的即时卖出价或即时买入价计价。
+- 可在背包界面暂停或继续收益追踪计时。
+- Auto Croesus 新增两种交互模式。Aura 可与附近的 Croesus 交互，Triggerbot 则在准星对准 Croesus 时交互。
+- ClickGUI 改用三栏布局，分类栏带有过渡动画，首页内容分两列显示。
+- ClickGUI 的控件会根据可用宽度自动分行对齐，各分区通过不同的文字样式区分。
+- 重新设计了 Cheating 菜单，采用圆角模块卡片和统一的玻璃风格布局。
+- 默认使用随模组提供的 Work Sans ShuSong 字体，支持中文显示。
+- 字体样式更改后自动生效，移除了多余的样式按钮。
+- 「Hypixel 头衔」改用下拉菜单，并提供更紧凑的预览。
+- 皮肤模型改用下拉菜单选择，皮肤文件操作也更简便。
+- CustomSkyBlock 的按键绑定改为保存在模组配置中，已有绑定会自动迁移。
+- 重新整理了 SkyBlock 设置，按功能分组排列控件，并缩小了预览区域。
+
+**问题修复**
+
+- 将 HUD 管理器的工具集中到更大的弹出菜单，腾出屏幕四角。
+- Cheating 菜单的展开和收起图标会跟随主题配色，鼠标悬停时显示圆角边框。
+- 「原版修复」改用文字链接导航。
+- 队友共享和位置共享的控件按类型分组显示。
+- 收益追踪首次收到储物袋收益提示时，使用提示中的完整时长计算累计时间和每小时收益。
+- 更多客户端回调在遇到可恢复的错误时会单独处理，并在聊天栏中提示。
+- 收益追踪从空闲状态恢复时，会补计储物袋的活动时间，最多补计一个空闲超时周期。
+- 收益追踪会复用背包数据缓冲区，并减少 HUD 文字的重复排版。
+- 更新了地牢问答的答案，现在还能识别三种新的 Ice Fill 冰面谜题房间布局。
+- 「字体」设置中的「使用粗体」与「文字阴影偏移」并排对齐。
+- 面板越透明，玻璃反光也会越淡。
+- 「字体」设置中的「字符范围」移到了「字体配置」旁。
+- 恢复了 ClickGUI 分区标题旁的主题色装饰。
+- 对齐了「动画」设置中的剑格挡按钮和共享控件。
+- 修复了 ClickGUI 切换分栏时模块行颜色不一致的问题。
+- 移除了 ClickGUI 的分隔线和「设置」中重复的版本号。
+- 从 Cheating 中移除了 Custom Triggers 模块。
+- 移除了 Minecraft 26.1.2 的兼容代码。
+
+<details>
+<summary>English</summary>
+
 - new feat: Choose Bazaar instant sell or instant buy prices in Profit Tracker.
 - new feat: Pause and resume the Profit Tracker timer from its inventory controls.
 - new feat: Add Aura and Triggerbot interaction modes to Auto Croesus.
 - new feat: Add a three-column ClickGUI layout with an animated category column and a two-column Home.
 - new feat: Align ClickGUI controls in responsive rows and distinguish sections with typography.
 - new feat: Redesign the Cheating menu with rounded module cards and a shared glass layout.
-- new feat: Use held vanilla mining input while rotating to addon targets.
 - new feat: Use the bundled Work Sans ShuSong font by default, with Chinese glyphs.
 - new feat: Apply font style changes automatically and remove redundant font style buttons.
 - new feat: Use dropdowns and a compact preview for Hypixel Rank.
@@ -127,13 +287,6 @@
 - bug fix: Use theme-aware disclosure icons and rounded hover outlines in Cheating.
 - bug fix: Use text links for Vanilla Fixes navigation.
 - bug fix: Group Party Sharing and Location Sharing controls by type.
-- bug fix: Choose stable aim points inside visible mining targets, with a slight bias toward the next block.
-- bug fix: Honor the configured range while rotating to mining targets and prioritize partially mined blocks.
-- bug fix: Allow Metal Miner to select cobblestone targets independently of clay.
-- bug fix: Reel in when the SkyBlock bite marker appears near the player's fishing hook.
-- bug fix: Synchronize mining swing animations with nearby players on Minecraft 26.3.
-- bug fix: Align the minimum and maximum delay controls in the Auto Fish settings.
-- bug fix: Keep Auto Fish reeling and casting while Minecraft is unfocused.
 - bug fix: Seed Profit Tracker uptime and hourly profit from the first Sack gain's full reported duration.
 - bug fix: Isolate recoverable errors in additional client callbacks and report them in chat.
 - bug fix: Credit Sack activity when Profit Tracker resumes from idle, capped at the idle timeout.
@@ -148,6 +301,8 @@
 - bug fix: Remove ClickGUI divider lines and the duplicate version label in Settings.
 - bug fix: Remove Custom Triggers from Cheating.
 - bug fix: Remove Minecraft 26.1.2 compatibility code.
+
+</details>
 
 ## 3.4.4
 
