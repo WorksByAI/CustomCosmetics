@@ -4,10 +4,6 @@
 
 This is a private mod. Quality and stability are not guaranteed.
 
-选择 **Legit** 或 **Cheating** 安装包，用 `/csb` 打开。更新器沿用已安装的类型。试用过统一包的玩家，切换时需移除统一包和 `CustomSkyBlock-optional-module.jar`。
-
-v3.6.0。支持 Minecraft 26.2～26.4.1 的 Fabric 模组，部分外观可在玩家间同步。支持中英文、系统字体和本地字体。
-
 目前模组所有功能（[√] 表示其他安装本模组的玩家可见）：
 
 - **[√] Player Size**：调整人物比例，也可切换迷你模型。

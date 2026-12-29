@@ -16,10 +16,12 @@ class LicensePackagingTest {
         String[] languages=readme.split("## English",2);
         assertEquals(2,languages.length);
         String version=System.getProperty("customcosmetics.version");
-        if (!version.contains("-")) for (var section : languages) assertTrue(section.contains(version));
+        if (!version.contains("-")) assertTrue(languages[1].contains("v" + version + "."));
         assertTrue(languages[0].contains("此为私人模组，不保证质量与稳定性"));
         assertTrue(languages[0].contains("This is a private mod. Quality and stability are not guaranteed."));
-        assertTrue(languages[0].contains("Fabric") && languages[1].contains("Fabric"));
+        assertTrue(languages[0].contains("目前模组所有功能"));
+        assertFalse(languages[0].contains("CustomSkyBlock-optional-module.jar"));
+        assertFalse(languages[0].contains("。支持 Minecraft "));
         for(String section:languages){
             for(String feature:new String[]{"Player Size","Creature Model","Nick Changer","Animation","Avatar","Cape","Equipments","Sharing","Skins","Item Customization","Damage Splash","Map Editor","Offline Mode"})
                 assertTrue(section.contains(feature+"**"),feature);
@@ -238,8 +240,8 @@ class LicensePackagingTest {
     void readmeStaysConciseAndThirdPartyLogoHasSeparateRights() throws Exception {
         String readme = Files.readString(ROOT.resolve("README.md"));
         assertTrue(readme.length() < 4500, "The bilingual README should stay a short feature overview");
-        assertTrue(readme.contains("## English") && readme.contains("玩家间同步") && readme.contains("Fabric cosmetics"));
-        assertTrue(readme.contains("26.2～26.4.1") && readme.contains("26.2–26.4.1"));
+        assertTrue(readme.contains("Fabric cosmetics for Minecraft 26.2–26.4.1"));
+        assertTrue(readme.contains("其他安装本模组的玩家可见"));
         assertFalse(readme.contains("26.1.x / 26.2 / 26.3"));
         assertFalse(readme.contains("/docs/") || readme.contains("SOURCE-DELIVERY.md"));
         String changes = Files.readString(ROOT.resolve("CHANGELOG.md"));
@@ -280,19 +282,36 @@ class LicensePackagingTest {
         assertFalse(Files.readString(ROOT.resolve("NOTICE")).contains("docs/"));
     }
 
-    @Test void latestChangelogUsesConciseEnglishEntries() throws Exception {
+    @Test void latestChangelogPairsChineseAndEnglishEntries() throws Exception {
         String changes=Files.readString(ROOT.resolve("CHANGELOG.md")).replace("\r\n","\n");
         String version=System.getProperty("customcosmetics.version");
-        int start=changes.indexOf("## "+(version.contains("-dev.")?"Unreleased":version));
+        int start=changes.indexOf("## "+(version.contains("-dev.")?"Unreleased":version)+"\n");
         assertTrue(start>=0);int end=changes.indexOf("\n## ",start+3);
-        String entry=changes.substring(start,end<0?changes.length():end);
-        assertTrue(entry.chars().allMatch(c->c<128), "Use English release notes");
-        var entries = entry.lines().skip(1).filter(line -> !line.isBlank()).toList();
-        assertFalse(entries.isEmpty(), "Include at least one release note");
-        for (String line : entries) {
-            assertTrue(line.startsWith("- new feat: ") || line.startsWith("- bug fix: "),
-                "Prefix each release note with its type: " + line);
+        String entry=changes.substring(start,end<0?changes.length():end).strip();
+        String[] sections = entry.split("<details>\n<summary>English</summary>", -1);
+        assertEquals(2, sections.length);
+        assertTrue(sections[1].endsWith("</details>"));
+        var english = sections[1].substring(0, sections[1].length() - "</details>".length())
+            .lines().filter(line -> !line.isBlank()).toList();
+        assertFalse(english.isEmpty(), "Include at least one release note");
+        var chinese = sections[0].lines().skip(1).filter(line -> !line.isBlank()).iterator();
+        String group = "";
+        for (String line : english) {
+            boolean feature = line.startsWith("- new feat: ");
+            assertTrue(feature || line.startsWith("- bug fix: "), line);
+            assertTrue(line.chars().allMatch(c -> c < 128), line);
+            String heading = feature ? "**新增功能**" : "**问题修复**";
+            if (!heading.equals(group)) {
+                assertFalse(feature && !group.isEmpty(), "List features before fixes");
+                assertTrue(chinese.hasNext(), heading);
+                assertEquals(heading, chinese.next());
+                group = heading;
+            }
+            assertTrue(chinese.hasNext(), "Missing translation for " + line);
+            String translation = chinese.next();
+            assertTrue(translation.startsWith("- ") && translation.matches(".*\\p{IsHan}.*"), translation);
         }
+        assertFalse(chinese.hasNext(), "Unmatched Chinese entry");
     }
 
     @Test
